@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // argonauta: navegador inerte. Sin pestañas, sin menú, sin memoria. MIT.
 // Ayuda: misma lista para `argo --help` y para F1 dentro del navegador.
-const KEYS = [['Ctrl+L', 'Barra de URL (Enter confirma, Esc cierra)'], ['Ctrl+N', 'Ventana nueva'], ['Ctrl+R', 'Recargar'],
+const KEYS = [['Ctrl+L', 'Barra de URL (Enter confirma, Esc cierra)'], ['Ctrl+N', 'Ventana nueva en blanco'], ['Ctrl+R', 'Recargar'],
   ['Ctrl+Shift+R', 'Recargar sin caché'], ['Ctrl+B', 'Alternar borde fino'], ['F12 / Ctrl+Shift+I', 'DevTools'], ['F1 / Ctrl+/', 'Esta ayuda']]
 if (process.argv.some(a => a === '--help' || a === '-h')) {
   console.log("uso: argo [--temp] ['url']        sin url abre http://localhost:3000\n  --temp   no usar el perfil persistente de localhost\n" +
@@ -30,7 +30,6 @@ Menu.setApplicationMenu(null)
 
 const fix = u => /^[a-z][\w+.-]*:(\/\/|\D)/i.test(u) ? u
   : (/^(localhost|127\.|0\.0\.0\.0|\[::1\])/i.test(u) ? 'http://' : 'https://') + u
-const go = (wc, u) => wc.loadURL(fix(u)).catch(() => {}) // un fallo de carga no es un error fatal
 const arg = process.argv.slice(app.isPackaged ? 1 : 2).find(a => !a.startsWith('-'))
 // Barra de título: se arrastra para mover; muestra el título de la web y los controles (avisan a main vía console.log).
 const G = 32, TITLE = 'data:text/html;charset=utf-8,' + encodeURIComponent('<style>body{margin:0;height:100vh;display:flex;align-items:center;' +
@@ -43,8 +42,21 @@ const HELP = 'data:text/html;charset=utf-8,' + encodeURIComponent('<style>body{m
   'background:#000b;color:#ccc;font:14px system-ui}table{background:#1b1b1b;padding:16px 20px;border-radius:8px;border-spacing:18px 8px}' +
   'td:first-child{font-family:monospace;color:#fff}</style><table>' + KEYS.map(([k, d]) => `<tr><td>${k}<td>${d}`).join('') +
   '</table><script>onclick = () => console.log("arg:help")</script>')
-const BAR = 'data:text/html;charset=utf-8,' + encodeURIComponent('<style>body{margin:0;background:#111}input{all:unset;box-sizing:border-box;' +
-  'width:100%;height:36px;padding:0 12px;color:#eee;font:14px monospace}</style><input id=i spellcheck=false>')
+// Barra de URL flotante: tarjeta separada del borde; el host se resalta. El texto real de la input es transparente
+// y debajo (#m) se pinta una copia coloreada, alineada gracias a la fuente monoespaciada.
+const BAR = 'data:text/html;charset=utf-8,' + encodeURIComponent('<style>body{margin:0;height:100vh;overflow:hidden;background:#0005}' +
+  '#c{position:relative;box-sizing:border-box;width:min(760px,calc(100% - 48px));height:46px;margin:16px auto 0;padding:0 16px;' +
+  'background:#1c1c1f;border:1px solid #3a3a40;border-radius:12px;box-shadow:0 16px 40px #000a,0 0 0 4px #0003}' +
+  '#i{all:unset;display:block;width:100%;height:44px;color:transparent;caret-color:#fff}' + // all:unset primero: si no, borra la fuente
+  '#m,#i{font:14px/44px ui-monospace,"JetBrains Mono",monospace;white-space:pre}#m{position:absolute;inset:0 16px;overflow:hidden;' +
+  'color:#6b6b75;pointer-events:none}#m b{font-weight:400;color:#fff;background:#2b4f80;border-radius:3px;box-shadow:0 0 0 3px #2b4f80}' +
+  '#i::selection{background:#5b8def55}#i::placeholder{color:#55555c}</style>' +
+  '<div id=c><div id=m></div><input id=i spellcheck=false placeholder="Escribe una URL o un host…"></div><script>' +
+  'const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);' +
+  'function paint() { const [, p = "", h, r] = /^([a-z][\\w+.-]*:\\/\\/)?([^\\/?#]*)([\\s\\S]*)$/i.exec(i.value);' +
+  ' m.innerHTML = esc(p) + (h ? "<b>" + esc(h) + "</b>" : "") + esc(r) }' +
+  'i.oninput = paint; (function f() { m.scrollLeft = i.scrollLeft; requestAnimationFrame(f) })();' +
+  'onmousedown = e => { if (!c.contains(e.target)) console.log("arg:bar") }</script>')
 
 // Localhost: perfil persistente en ~/.config/argonauta/localhost (no hay que loguearse cada vez). --temp lo desactiva.
 // Solo un proceso a la vez lo usa (ventanas de Ctrl+N incluidas); si otro lo tiene, este va en temporal.
@@ -61,28 +73,26 @@ const sessionFor = u => {
   return owner ? session.fromPath(LOCAL) : session.fromPartition('argonauta')
 }
 
-function open(url, ask) { // una ventana = una página; Ctrl+N abre otra
+function open(url, ask) { // una ventana = una página; Ctrl+N abre otra en blanco
   const win = new BaseWindow({ width: 1280, height: 800, frame: false, backgroundColor: '#666' }), mem = { session: session.fromPartition('argonauta') }
-  const page = new WebContentsView({ webPreferences: { session: sessionFor(url) } }), wc = page.webContents
   const bar = new WebContentsView({ webPreferences: mem }), title = new WebContentsView({ webPreferences: mem })
-  const help = new WebContentsView({ webPreferences: mem }), views = [title, page, help, bar]
-  for (const v of views) win.contentView.addChildView(v)
-  page.setBackgroundColor('#fff'); help.setBackgroundColor('#0000'); help.setVisible(false); bar.setVisible(false)
+  const help = new WebContentsView({ webPreferences: mem })
+  for (const v of [title, help, bar]) win.contentView.addChildView(v)
+  help.setBackgroundColor('#0000'); bar.setBackgroundColor('#0000'); help.setVisible(false); bar.setVisible(false)
   title.webContents.loadURL(TITLE); bar.webContents.loadURL(BAR); help.webContents.loadURL(HELP)
 
-  let border = false
+  let border = false, helping = false, page, wc, ses
   const layout = () => {
     const { width: w, height: h } = win.getContentBounds(), b = border ? 1 : 0
     title.setBounds({ x: b, y: b, width: w - 2 * b, height: G })
-    for (const v of [page, help]) v.setBounds({ x: b, y: b + G, width: w - 2 * b, height: h - 2 * b - G })
-    bar.setBounds({ x: b, y: b + G, width: w - 2 * b, height: 36 })
+    for (const v of [page, help, bar]) v.setBounds({ x: b, y: b + G, width: w - 2 * b, height: h - 2 * b - G })
   }
+  const blank = () => /^(about:blank)?$/.test(wc.getURL())
   const hideBar = () => { bar.setVisible(false); wc.focus() }
-  let helping = false
   const toggleHelp = () => { helping = !helping; help.setVisible(helping); (helping ? help.webContents : wc).focus() }
   const showBar = () => {
     bar.setVisible(true); bar.webContents.focus()
-    bar.webContents.executeJavaScript(`i.value=${JSON.stringify(wc.getURL() || url)};i.focus();i.select()`)
+    bar.webContents.executeJavaScript(`i.value=${JSON.stringify(blank() ? '' : wc.getURL())};paint();i.focus();i.select()`)
   }
   const keys = (e, i) => {
     if (i.type !== 'keyDown') return
@@ -91,27 +101,40 @@ function open(url, ask) { // una ventana = una página; Ctrl+N abre otra
     else if (c && k === 'r') i.shift ? wc.reloadIgnoringCache() : wc.reload()
     else if (c && k === 'b') { border = !border; layout() }
     else if (c && k === 'l') showBar()
-    else if (c && k === 'n') open(wc.getURL() || url, true)
+    else if (c && k === 'n') open('about:blank', true)
     else if (i.key === 'F1' || (c && i.key === '/')) toggleHelp()
     else return
     e.preventDefault()
   }
-  wc.on('before-input-event', keys); title.webContents.on('before-input-event', keys)
+  const mount = u => { // crea la vista de la página con el perfil que toca a esa URL
+    if (page) { win.contentView.removeChildView(page); wc.close() }
+    ses = sessionFor(u); page = new WebContentsView({ webPreferences: { session: ses } }); wc = page.webContents
+    win.contentView.addChildView(page, 1); page.setBackgroundColor(u === 'about:blank' ? '#161618' : '#fff')
+    wc.on('before-input-event', keys)
+    wc.setWindowOpenHandler(({ url }) => (nav(url), { action: 'deny' })) // los enlaces nuevos se abren en la misma ventana
+    wc.on('page-title-updated', (e, t) => { win.setTitle(t); title.webContents.executeJavaScript(`t.textContent=${JSON.stringify(t)}`) })
+    layout()
+  }
+  const nav = u => { // desde una ventana en blanco, cambia de perfil si la URL lo pide (p. ej. localhost)
+    u = fix(u); if (blank() && sessionFor(u) !== ses) mount(u)
+    page.setBackgroundColor('#fff'); wc.loadURL(u).catch(() => {}) // un fallo de carga no es un error fatal
+  }
+  title.webContents.on('before-input-event', keys)
   help.webContents.on('before-input-event', (e, i) => i.type === 'keyDown' && i.key === 'Escape' ? toggleHelp() : keys(e, i))
   help.webContents.on('console-message', (e, ...a) => (e.message ?? a[1]) === 'arg:help' && toggleHelp())
+  bar.webContents.on('console-message', (e, ...a) => (e.message ?? a[1]) === 'arg:bar' && hideBar())
   const ctl = { min: () => win.minimize(), max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
   title.webContents.on('console-message', (e, ...a) => { const m = /^arg:(\w+)$/.exec(e.message ?? a[1]); if (m) ctl[m[1]]?.(), wc.focus() })
   bar.webContents.on('before-input-event', (e, i) => {
     if (i.type !== 'keyDown') return
     if (i.key === 'Escape') hideBar()
-    else if (i.key === 'Enter') bar.webContents.executeJavaScript('i.value.trim()').then(u => { if (u) go(wc, u); hideBar() })
+    else if (i.key === 'Enter') bar.webContents.executeJavaScript('i.value.trim()').then(u => { if (u) nav(u); hideBar() })
     else return keys(e, i)
   })
-  wc.setWindowOpenHandler(({ url }) => (go(wc, url), { action: 'deny' })) // los enlaces nuevos se abren en la misma ventana
-  wc.on('page-title-updated', (e, t) => { win.setTitle(t); title.webContents.executeJavaScript(`t.textContent=${JSON.stringify(t)}`) })
   win.on('resize', layout)
-  win.on('closed', () => { for (const v of views) v.webContents.close() }) // BaseWindow no cierra sus vistas solo
-  layout(); go(wc, url); ask ? showBar() : wc.focus()
+  win.on('closed', () => { for (const v of [title, page, help, bar]) v.webContents.close() }) // BaseWindow no cierra sus vistas solo
+  mount(url); url === 'about:blank' ? wc.loadURL(url) : nav(url) // about:blank se carga igual: sin documento no llegan las teclas
+  ask ? showBar() : wc.focus()
 }
 app.on('window-all-closed', () => app.quit())
 app.whenReady().then(() => open(fix(arg || 'localhost:3000')))

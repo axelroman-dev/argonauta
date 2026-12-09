@@ -23,8 +23,8 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 
 | Tecla            | Acción                              |
 | ---------------- | ----------------------------------- |
-| `Ctrl+N`         | Ventana nueva (con la barra de URL abierta) |
-| `Ctrl+L`         | Barra de URL (Enter confirma, Esc cierra) |
+| `Ctrl+N`         | Ventana nueva en blanco, con la barra lista |
+| `Ctrl+L`         | Barra de URL (Enter confirma; Esc o clic fuera cierra) |
 | `Ctrl+R`         | Recargar                            |
 | `Ctrl+Shift+R`   | Recargar sin caché                  |
 | `Ctrl+B`         | Alternar borde fino                 |
