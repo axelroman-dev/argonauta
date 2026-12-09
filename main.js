@@ -132,7 +132,9 @@ const CREDS = 'data:text/html;charset=utf-8,' + encodeURIComponent('<style>body{
   'input:focus{border-color:#5b8def}input::placeholder{color:#555}#host{width:240px}button{all:unset;cursor:pointer;color:#999;' +
   'border-radius:6px;display:grid;place-items:center;height:30px;min-width:30px}button:hover{background:#2a2a2e;color:#fff}' +
   'button.on{color:#8ab4f8}#add{color:#8ab4f8;padding:0 10px;margin-top:6px;height:28px}#add:disabled{opacity:.4}' +
-  '.e{color:#777;padding:10px 0}#st{flex:1}.err{color:#e8a33d}</style><div id=c><header><h1>Credenciales de prueba</h1>' +
+  '.e{color:#777;padding:10px 0}#st{flex:1}.err{color:#e8a33d}.cf{grid-column:1/-1;display:flex;align-items:center;gap:6px;height:32px;' +
+  'padding:0 4px 0 12px;background:#2a1b1b;border:1px solid #5a2c2c;border-radius:6px}.cf span{flex:1;color:#eee}.cf button{padding:0 12px;height:26px}' +
+  '.cf .rm{background:#c42b1c;color:#fff}.cf .rm:hover{background:#d8402f}</style><div id=c><header><h1>Credenciales de prueba</h1>' +
   '<input id=host list=hl placeholder="host:puerto" spellcheck=false><datalist id=hl></datalist>' +
   '<button id=x title="Cerrar (Esc)"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 1l8 8M9 1l-8 8"/></svg></button>' +
   '</header><div id=rows></div><footer><span id=st></span><span>Se guarda solo · texto plano: solo para pruebas</span></footer></div><script>' +
@@ -152,7 +154,12 @@ const CREDS = 'data:text/html;charset=utf-8,' + encodeURIComponent('<style>body{
   ' placeholder: ph, type, spellcheck: false, disabled: locked, oninput() { u[k] = this.value; save() } });' +
   ' const pw = f("clave", "clave", "password"), eye = el("button", { title: "Ver la clave", innerHTML: svg(ICON.eye),' +
   '  onclick() { pw.type = pw.type === "password" ? "text" : "password"; this.classList.toggle("on") } });' +
-  ' const del = el("button", { title: "Borrar", innerHTML: svg(ICON.del), onclick() { if (!locked) { list.splice(i, 1); save(); render() } } });' +
+  ' const drop = () => { list.splice(i, 1); save(); render() };' + // pide confirmación salvo si la fila está vacía
+  ' const del = el("button", { title: "Borrar", innerHTML: svg(ICON.del), onclick() { if (locked) return;' +
+  '  if (!u.nombre && !u.usuario && !u.clave) return drop();' +
+  '  const who = u.nombre || u.usuario || "este usuario", no = el("button", { textContent: "Cancelar", onclick: render });' +
+  '  const q = el("span", { textContent: "¿Borrar a " + who + (u.usuario && u.usuario !== who ? " (" + u.usuario + ")" : "") + "?" });' +
+  '  r.replaceChildren(el("div", { className: "cf" })); r.firstChild.append(q, el("button", { className: "rm", textContent: "Borrar", onclick: drop }), no); no.focus() } });' +
   ' r.append(f("nombre", "Admin"), f("usuario", "admin@test.com"), pw, eye, del); return r }' +
   'host.oninput = render; x.onclick = () => console.log("arg:creds-close")</script>')
 
