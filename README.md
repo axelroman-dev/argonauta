@@ -14,6 +14,9 @@ argo localhost:5173          # -> http://localhost:5173
 argo github.com              # -> https://github.com
 ```
 
+`argo --help` muestra el uso y los atajos. Si la URL lleva parámetros, ponla entre comillas:
+`argo 'localhost:8080/app?id=5&debug=true'`.
+
 Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo demás.
 
 ## Atajos
@@ -26,6 +29,7 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | `Ctrl+Shift+R`   | Recargar sin caché                  |
 | `Ctrl+B`         | Alternar borde fino                 |
 | `F12` o `Ctrl+Shift+I` | DevTools (ventana aparte)      |
+| `F1` o `Ctrl+/`  | Ver los atajos (Esc o clic cierra)  |
 
 Para mover la ventana, arrastra la barra de título.
 
