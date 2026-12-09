@@ -7,10 +7,10 @@ if (!process.versions.electron) { // lanzado como `argonauta`/`ar` desde bun/nod
 } else argonauta()
 
 function argonauta() {
-const { app, BaseWindow, WebContentsView, Menu } = require('electron')
+const { app, BaseWindow, WebContentsView, Menu, session } = require('electron')
 const fs = require('fs'), os = require('os'), path = require('path')
 
-// Perfil temporal: userData en /tmp/argonauta-<pid> (se borra al salir) y partición en memoria (sin "persist:").
+// Perfil temporal (todo menos localhost): userData en /tmp/argonauta-<pid> (se borra al salir) y partición en memoria (sin "persist:").
 const T = os.tmpdir(), tmp = path.join(T, `argonauta-${process.pid}`)
 const rm = d => { try { fs.rmSync(d, { recursive: true, force: true }) } catch {} }
 const alive = pid => { try { return process.kill(pid, 0) } catch (e) { return e.code === 'EPERM' } }
@@ -34,11 +34,25 @@ const G = 32, TITLE = 'data:text/html;charset=utf-8,' + encodeURIComponent('<sty
 const BAR = 'data:text/html;charset=utf-8,' + encodeURIComponent('<style>body{margin:0;background:#111}input{all:unset;box-sizing:border-box;' +
   'width:100%;height:36px;padding:0 12px;color:#eee;font:14px monospace}</style><input id=i spellcheck=false>')
 
-app.whenReady().then(() => {
-  const win = new BaseWindow({ width: 1280, height: 800, frame: false, backgroundColor: '#666' })
-  const page = new WebContentsView({ webPreferences: { partition: 'argonauta' } }), wc = page.webContents
-  const bar = new WebContentsView({ webPreferences: { partition: 'argonauta' } })
-  const title = new WebContentsView({ webPreferences: { partition: 'argonauta' } })
+// Localhost: perfil persistente en ~/.config/argonauta/localhost (no hay que loguearse cada vez). --temp lo desactiva.
+// Solo un proceso a la vez lo usa (ventanas de Ctrl+N incluidas); si otro lo tiene, este va en temporal.
+const LOCAL = path.join(app.getPath('appData'), 'argonauta', 'localhost'), LOCK = path.join(LOCAL, 'argonauta.pid')
+let owner = null
+const sessionFor = u => {
+  if (process.argv.includes('--temp') || !/^https?:\/\/(localhost|127\.|0\.0\.0\.0|\[::1\])/i.test(u)) return session.fromPartition('argonauta')
+  if (owner === null) {
+    fs.mkdirSync(LOCAL, { recursive: true }); let p = 0; try { p = +fs.readFileSync(LOCK, 'utf8') } catch {}
+    owner = !(p && p !== process.pid && alive(p))
+    if (owner) { fs.writeFileSync(LOCK, String(process.pid)); process.on('exit', () => rm(LOCK)) }
+    else console.error('argonauta: el perfil de localhost está en uso por otro proceso; esta sesión es temporal')
+  }
+  return owner ? session.fromPath(LOCAL) : session.fromPartition('argonauta')
+}
+
+function open(url, ask) { // una ventana = una página; Ctrl+N abre otra
+  const win = new BaseWindow({ width: 1280, height: 800, frame: false, backgroundColor: '#666' }), mem = { session: session.fromPartition('argonauta') }
+  const page = new WebContentsView({ webPreferences: { session: sessionFor(url) } }), wc = page.webContents
+  const bar = new WebContentsView({ webPreferences: mem }), title = new WebContentsView({ webPreferences: mem })
   for (const v of [title, page, bar]) win.contentView.addChildView(v)
   page.setBackgroundColor('#fff'); title.webContents.loadURL(TITLE); bar.webContents.loadURL(BAR); bar.setVisible(false)
 
@@ -50,16 +64,19 @@ app.whenReady().then(() => {
     bar.setBounds({ x: b, y: b + G, width: w - 2 * b, height: 36 })
   }
   const hideBar = () => { bar.setVisible(false); wc.focus() }
+  const showBar = () => {
+    bar.setVisible(true); bar.webContents.focus()
+    bar.webContents.executeJavaScript(`i.value=${JSON.stringify(wc.getURL() || url)};i.focus();i.select()`)
+  }
   const keys = (e, i) => {
     if (i.type !== 'keyDown') return
     const c = i.control || i.meta, k = i.key.toLowerCase()
     if (i.key === 'F12' || (c && i.shift && k === 'i')) wc.isDevToolsOpened() ? wc.closeDevTools() : wc.openDevTools({ mode: 'detach' })
     else if (c && k === 'r') i.shift ? wc.reloadIgnoringCache() : wc.reload()
     else if (c && k === 'b') { border = !border; layout() }
-    else if (c && k === 'l') {
-      bar.setVisible(true); bar.webContents.focus()
-      bar.webContents.executeJavaScript(`i.value=${JSON.stringify(wc.getURL())};i.focus();i.select()`)
-    } else return
+    else if (c && k === 'l') showBar()
+    else if (c && k === 'n') open(wc.getURL() || url, true)
+    else return
     e.preventDefault()
   }
   wc.on('before-input-event', keys); title.webContents.on('before-input-event', keys)
@@ -71,9 +88,12 @@ app.whenReady().then(() => {
     else if (i.key === 'Enter') bar.webContents.executeJavaScript('i.value.trim()').then(u => { if (u) go(wc, u); hideBar() })
     else return keys(e, i)
   })
-  wc.setWindowOpenHandler(({ url }) => (go(wc, url), { action: 'deny' })) // sin pestañas ni ventanas nuevas
+  wc.setWindowOpenHandler(({ url }) => (go(wc, url), { action: 'deny' })) // los enlaces nuevos se abren en la misma ventana
   wc.on('page-title-updated', (e, t) => { win.setTitle(t); title.webContents.executeJavaScript(`t.textContent=${JSON.stringify(t)}`) })
-  win.on('resize', layout); win.on('closed', () => app.quit())
-  layout(); go(wc, arg || 'localhost:3000'); wc.focus()
-})
+  win.on('resize', layout)
+  win.on('closed', () => { for (const v of [title, page, bar]) v.webContents.close() }) // BaseWindow no cierra sus vistas solo
+  layout(); go(wc, url); ask ? showBar() : wc.focus()
+}
+app.on('window-all-closed', () => app.quit())
+app.whenReady().then(() => open(fix(arg || 'localhost:3000')))
 }

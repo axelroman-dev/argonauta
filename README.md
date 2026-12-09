@@ -1,7 +1,7 @@
 # argonauta
 
 Navegador minimalista para Linux hecho con Electron. Como el argón: inerte, sin extras.
-Una ventana sin marco con una barra de título mínima (título de la web, minimizar, maximizar, cerrar) y la página. Nada de pestañas, menús, extensiones ni telemetría.
+Una ventana sin marco con una barra de título mínima (título de la web, minimizar, maximizar, cerrar) y la página. Nada de pestañas (Ctrl+N abre otra ventana), menús, extensiones ni telemetría.
 
 ## Uso
 
@@ -20,6 +20,7 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 
 | Tecla            | Acción                              |
 | ---------------- | ----------------------------------- |
+| `Ctrl+N`         | Ventana nueva (con la barra de URL abierta) |
 | `Ctrl+L`         | Barra de URL (Enter confirma, Esc cierra) |
 | `Ctrl+R`         | Recargar                            |
 | `Ctrl+Shift+R`   | Recargar sin caché                  |
@@ -30,8 +31,14 @@ Para mover la ventana, arrastra la barra de título.
 
 ## Perfil
 
-Temporal: el directorio de datos vive en `/tmp` y se borra al salir, y la sesión es en memoria.
-No queda historial, cookies ni caché entre ejecuciones.
+- **Sitios externos:** perfil temporal. El directorio de datos vive en `/tmp` y se borra al salir,
+  y la sesión es en memoria. No queda historial, cookies ni caché entre ejecuciones.
+- **localhost / 127.0.0.1:** perfil persistente en `~/.config/argonauta/localhost`, para no tener
+  que loguearse en tu app cada vez. Se conservan cookies, localStorage e IndexedDB.
+  Lo decide la URL con la que se abre la ventana. Si desde ahí navegas a un sitio externo, también queda guardado.
+- `argo --temp localhost:3000` fuerza el modo temporal. Para olvidar todo: `rm -rf ~/.config/argonauta`.
+- Solo un proceso a la vez usa el perfil de localhost. Si ya hay uno abierto, el segundo va en temporal
+  (las ventanas de `Ctrl+N` comparten el del proceso).
 
 ## Empaquetar
 
