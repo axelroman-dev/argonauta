@@ -38,10 +38,35 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | `Ctrl+R`         | Recargar                            |
 | `Ctrl+Shift+R`   | Recargar sin caché                  |
 | `Ctrl+B`         | Alternar borde fino                 |
+| `Ctrl+U`         | Usuarios de prueba del login        |
 | `F12` o `Ctrl+Shift+I` | DevTools (ventana aparte)      |
 | `F1` o `Ctrl+/`  | Ver los atajos (Esc o clic cierra)  |
 
 Para mover la ventana, arrastra la barra de título.
+
+## Usuarios de prueba
+
+Para no escribir credenciales de prueba a cada rato, guárdalas por host en `~/.config/argonauta/usuarios.json`:
+
+```json
+{
+  "localhost:3000": [
+    { "nombre": "Admin",   "usuario": "admin@test.com",   "clave": "admin123" },
+    { "nombre": "Cliente", "usuario": "cliente@test.com", "clave": "1234" }
+  ]
+}
+```
+
+Al enfocar el campo de usuario o de contraseña de un login de ese host, aparece un desplegable con los usuarios
+(también en SPA, aunque el formulario aparezca sin recargar). Con las flechas y `Enter` se rellena; `Shift+Enter`
+rellena y envía; `Esc` cierra. `Ctrl+U` lo abre a mano. La clave `"localhost:3000"` también puede ser solo
+`"localhost"` para cualquier puerto. El archivo se relee en cada página, así que no hace falta reiniciar.
+
+- Las claves quedan en texto plano: úsalo solo con usuarios de prueba y dale `chmod 600` (si no, el desplegable lo avisa).
+  Para contraseñas reales, KeePassXC con Auto-Type.
+- La página solo recibe nombre y usuario; la clave se escribe en el campo al elegir. El desplegable corre en un
+  mundo aislado: el JavaScript de la página no ve su código.
+- No funciona en logins dentro de un iframe de otro origen.
 
 ## Perfil
 
