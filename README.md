@@ -1,17 +1,17 @@
 # argonauta
 
 Navegador minimalista para Linux hecho con Electron. Como el argón: inerte, sin extras.
-Una ventana sin marco, una franja fina arriba para moverla y la página. Nada de pestañas, menús, extensiones ni telemetría.
+Una ventana sin marco con una barra de título mínima (título de la web, minimizar, maximizar, cerrar) y la página. Nada de pestañas, menús, extensiones ni telemetría.
 
 ## Uso
 
 ```sh
 bun install
 bun start example.com
-bun link                     # instala los comandos `argonauta` y `ar` en ~/.bun/bin
-ar                           # abre http://localhost:3000
-ar localhost:5173            # -> http://localhost:5173
-ar github.com                # -> https://github.com
+bun link                     # instala los comandos `argonauta` y `arg` en ~/.bun/bin
+arg                          # abre http://localhost:3000
+arg localhost:5173           # -> http://localhost:5173
+arg github.com               # -> https://github.com
 ```
 
 Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo demás.
@@ -26,7 +26,7 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | `Ctrl+B`         | Alternar borde fino                 |
 | `F12`            | DevTools                            |
 
-Para mover la ventana, arrastra la franja oscura superior.
+Para mover la ventana, arrastra la barra de título.
 
 ## Perfil
 

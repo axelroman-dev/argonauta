@@ -24,7 +24,12 @@ const fix = u => /^[a-z][\w+.-]*:(\/\/|\D)/i.test(u) ? u
   : (/^(localhost|127\.|0\.0\.0\.0|\[::1\])/i.test(u) ? 'http://' : 'https://') + u
 const go = (wc, u) => wc.loadURL(fix(u)).catch(() => {}) // un fallo de carga no es un error fatal
 const arg = process.argv.slice(app.isPackaged ? 1 : 2).find(a => !a.startsWith('-'))
-const G = 10, GRIP = 'data:text/html,<body style="margin:0;height:100vh;background:%23222;-webkit-app-region:drag">' // asa para mover
+// Barra de título: se arrastra para mover; muestra el título de la web y los controles (avisan a main vía console.log).
+const G = 32, TITLE = 'data:text/html,' + encodeURIComponent('<style>body{margin:0;height:100vh;display:flex;align-items:center;' +
+  'background:#1b1b1b;color:#bbb;font:13px system-ui;user-select:none;-webkit-app-region:drag}#t{flex:1;padding:0 12px;' +
+  'overflow:hidden;white-space:nowrap;text-overflow:ellipsis}b{-webkit-app-region:no-drag;width:46px;line-height:32px;' +
+  'text-align:center;font-weight:400}b:hover{background:#333}b:last-child:hover{background:#c42b1c;color:#fff}</style>' +
+  '<div id=t>argonauta</div>' + [['min', '–'], ['max', '□'], ['close', '✕']].map(([a, s]) => `<b onclick="console.log('arg:${a}')">${s}</b>`).join(''))
 const BAR = 'data:text/html,' + encodeURIComponent('<style>body{margin:0;background:#111}input{all:unset;box-sizing:border-box;' +
   'width:100%;height:36px;padding:0 12px;color:#eee;font:14px monospace}</style><input id=i spellcheck=false>')
 
@@ -32,14 +37,14 @@ app.whenReady().then(() => {
   const win = new BaseWindow({ width: 1280, height: 800, frame: false, backgroundColor: '#666' })
   const page = new WebContentsView({ webPreferences: { partition: 'argonauta' } }), wc = page.webContents
   const bar = new WebContentsView({ webPreferences: { partition: 'argonauta' } })
-  const grip = new WebContentsView({ webPreferences: { partition: 'argonauta' } })
-  for (const v of [grip, page, bar]) win.contentView.addChildView(v)
-  page.setBackgroundColor('#fff'); grip.webContents.loadURL(GRIP); bar.webContents.loadURL(BAR); bar.setVisible(false)
+  const title = new WebContentsView({ webPreferences: { partition: 'argonauta' } })
+  for (const v of [title, page, bar]) win.contentView.addChildView(v)
+  page.setBackgroundColor('#fff'); title.webContents.loadURL(TITLE); bar.webContents.loadURL(BAR); bar.setVisible(false)
 
   let border = false
   const layout = () => {
     const { width: w, height: h } = win.getContentBounds(), b = border ? 1 : 0
-    grip.setBounds({ x: b, y: b, width: w - 2 * b, height: G })
+    title.setBounds({ x: b, y: b, width: w - 2 * b, height: G })
     page.setBounds({ x: b, y: b + G, width: w - 2 * b, height: h - 2 * b - G })
     bar.setBounds({ x: b, y: b + G, width: w - 2 * b, height: 36 })
   }
@@ -56,7 +61,9 @@ app.whenReady().then(() => {
     } else return
     e.preventDefault()
   }
-  wc.on('before-input-event', keys)
+  wc.on('before-input-event', keys); title.webContents.on('before-input-event', keys)
+  const ctl = { min: () => win.minimize(), max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
+  title.webContents.on('console-message', (e, ...a) => { const m = /^arg:(\w+)$/.exec(e.message ?? a[1]); if (m) ctl[m[1]]?.(), wc.focus() })
   bar.webContents.on('before-input-event', (e, i) => {
     if (i.type !== 'keyDown') return
     if (i.key === 'Escape') hideBar()
@@ -64,7 +71,7 @@ app.whenReady().then(() => {
     else return keys(e, i)
   })
   wc.setWindowOpenHandler(({ url }) => (go(wc, url), { action: 'deny' })) // sin pestañas ni ventanas nuevas
-  wc.on('page-title-updated', (e, t) => win.setTitle(t))
+  wc.on('page-title-updated', (e, t) => { win.setTitle(t); title.webContents.executeJavaScript(`t.textContent=${JSON.stringify(t)}`) })
   win.on('resize', layout); win.on('closed', () => app.quit())
   layout(); go(wc, arg || 'localhost:3000'); wc.focus()
 })
