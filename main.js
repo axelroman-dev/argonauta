@@ -3,7 +3,7 @@
 // Ayuda: misma lista para `argo --help` y para F1 dentro del navegador.
 const KEYS = [['Ctrl+L', 'Barra de URL (Enter confirma, Esc cierra)'], ['Ctrl+N', 'Ventana nueva en blanco'], ['Ctrl+R', 'Recargar'],
   ['Ctrl+Shift+R', 'Recargar sin caché'], ['Ctrl+B', 'Alternar borde fino'],
-  ['Ctrl+U', 'Usuarios de prueba del login (ver usuarios.json)'], ['F12 / Ctrl+Shift+I', 'DevTools'], ['F1 / Ctrl+/', 'Esta ayuda']]
+  ['Ctrl+U', 'Usuarios de prueba del login (ver usuarios.json)'], ['Ctrl+Shift+U', 'Credenciales de prueba (también la llave)'], ['F12 / Ctrl+Shift+I', 'DevTools'], ['F1 / Ctrl+/', 'Esta ayuda']]
 if (process.argv.some(a => a === '--help' || a === '-h')) {
   console.log("uso: argo [--temp] [--fg] ['url']   sin url abre http://localhost:3000\n  --temp   no usar el perfil persistente de localhost\n" +
     "  --fg     quedarse en primer plano, con los mensajes en la terminal (por defecto se separa de ella)\n" +
@@ -39,8 +39,9 @@ const G = 32, TITLE = 'data:text/html;charset=utf-8,' + encodeURIComponent('<sty
   'background:#1b1b1b;color:#bbb;font:13px system-ui;user-select:none;-webkit-app-region:drag}#t{flex:1;padding:0 12px;' +
   'overflow:hidden;white-space:nowrap;text-overflow:ellipsis}b{-webkit-app-region:no-drag;width:46px;height:100%;' +
   'display:grid;place-items:center}b:hover{background:#333}b:last-child:hover{background:#c42b1c;color:#fff}</style>' +
-  '<div id=t>argonauta</div>' + [['min', 'M1 5h8'], ['max', 'M1.5 1.5h7v7h-7z'], ['close', 'M1 1l8 8M9 1l-8 8']].map(([a, d]) =>
-  `<b onclick="console.log('arg:${a}')"><svg width=10 height=10 fill=none stroke=currentColor><path d="${d}"/></svg></b>`).join(''))
+  '<div id=t>argonauta</div>' + [['creds', 'M1 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M4.4 5.6L9 1M7 3l1.3 1.3M8 2l1 1', 'Credenciales (Ctrl+Shift+U)'],
+  ['min', 'M1 5h8'], ['max', 'M1.5 1.5h7v7h-7z'], ['close', 'M1 1l8 8M9 1l-8 8']].map(([a, d, t = '']) =>
+  `<b title="${t}" onclick="console.log('arg:${a}')"><svg width=10 height=10 fill=none stroke=currentColor><path d="${d}"/></svg></b>`).join(''))
 const HELP = 'data:text/html;charset=utf-8,' + encodeURIComponent('<style>body{margin:0;height:100vh;display:grid;place-items:center;' +
   'background:#000b;color:#ccc;font:14px system-ui}table{background:#1b1b1b;padding:16px 20px;border-radius:8px;border-spacing:18px 8px}' +
   'td:first-child{font-family:monospace;color:#fff}</style><table>' + KEYS.map(([k, d]) => `<tr><td>${k}<td>${d}`).join('') +
@@ -108,13 +109,58 @@ const sessionFor = u => {
 // En un login se ofrece un desplegable; la página solo recibe nombre y usuario, y la clave se escribe al elegir.
 const USERS = path.join(app.getPath('appData'), 'argonauta', 'usuarios.json')
 let loose = false // usuarios.json legible por otros usuarios del sistema
+const readUsers = () => { // { all } o { all: {}, err } si el archivo no es JSON válido (entonces no se sobrescribe)
+  try { const all = JSON.parse(fs.readFileSync(USERS, 'utf8')); loose = !!(fs.statSync(USERS).mode & 0o077)
+    return all && typeof all === 'object' && !Array.isArray(all) ? { all } : { all: {}, err: `${USERS}: no es un objeto` } }
+  catch (e) { return e.code === 'ENOENT' ? { all: {} } : { all: {}, err: `${USERS}: ${e.message}` } }
+}
 const usersFor = u => {
   if (!/^https?:/.test(u)) return []
-  let all; try { all = JSON.parse(fs.readFileSync(USERS, 'utf8')); loose = !!(fs.statSync(USERS).mode & 0o077) }
-  catch (e) { if (e.code !== 'ENOENT') console.error(`argonauta: ${USERS}: ${e.message}`); return [] }
+  const { all, err } = readUsers(); if (err) console.error(`argonauta: ${err}`)
   const { host, hostname } = new URL(u), l = all[host] || all[hostname]
   return Array.isArray(l) ? l : []
 }
+const saveUsers = all => { // escritura atómica y con permisos 600
+  const tmp = USERS + '.tmp'; fs.mkdirSync(path.dirname(USERS), { recursive: true })
+  fs.writeFileSync(tmp, JSON.stringify(all, null, 2) + '\n', { mode: 0o600 }); fs.chmodSync(tmp, 0o600); fs.renameSync(tmp, USERS); loose = false
+}
+// Manejador de credenciales (la llave de la barra de título, o Ctrl+Shift+U): edita usuarios.json y se guarda solo.
+const ICON = { eye: 'M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5zM8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4z', del: 'M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4' }
+const CREDS = 'data:text/html;charset=utf-8,' + encodeURIComponent('<style>body{margin:0;height:100vh;display:grid;place-items:center;' +
+  'background:#000b;color:#ccc;font:13px system-ui}#c{width:min(780px,calc(100% - 48px));max-height:calc(100% - 48px);display:flex;' +
+  'flex-direction:column;background:#1c1c1f;border:1px solid #3a3a40;border-radius:12px;box-shadow:0 16px 40px #000a}' +
+  'header,footer{display:flex;align-items:center;gap:10px;padding:12px 16px}header{border-bottom:1px solid #2a2a2e}' +
+  'footer{border-top:1px solid #2a2a2e;color:#666;font-size:12px}h1{margin:0;flex:1;font-size:15px;font-weight:600;color:#fff}' +
+  '#rows{overflow:auto;padding:10px 16px 14px}.r{display:grid;grid-template-columns:1fr 1.4fr 1.2fr 30px 30px;gap:6px;margin:5px 0}' +
+  '.hd{color:#777;font-size:12px;margin:0 0 2px}.hd span{padding-left:9px}input{all:unset;box-sizing:border-box;min-width:0;' +
+  'background:#141416;border:1px solid #2f2f35;border-radius:6px;padding:6px 8px;color:#eee;font:13px ui-monospace,monospace}' +
+  'input:focus{border-color:#5b8def}input::placeholder{color:#555}#host{width:240px}button{all:unset;cursor:pointer;color:#999;' +
+  'border-radius:6px;display:grid;place-items:center;height:30px;min-width:30px}button:hover{background:#2a2a2e;color:#fff}' +
+  'button.on{color:#8ab4f8}#add{color:#8ab4f8;padding:0 10px;margin-top:6px;height:28px}#add:disabled{opacity:.4}' +
+  '.e{color:#777;padding:10px 0}#st{flex:1}.err{color:#e8a33d}</style><div id=c><header><h1>Credenciales de prueba</h1>' +
+  '<input id=host list=hl placeholder="host:puerto" spellcheck=false><datalist id=hl></datalist>' +
+  '<button id=x title="Cerrar (Esc)"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 1l8 8M9 1l-8 8"/></svg></button>' +
+  '</header><div id=rows></div><footer><span id=st></span><span>Se guarda solo · texto plano: solo para pruebas</span></footer></div><script>' +
+  `const ICON = ${JSON.stringify(ICON)}, svg = d => '<svg width=14 height=14 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4><path d="' + d + '"/></svg>';` +
+  'let all = {}, locked = false, file = "", t; const el = (k, p) => Object.assign(document.createElement(k), p);' +
+  'function load(data, cur, path, err) { all = data; locked = !!err; file = path; host.value = cur || Object.keys(all)[0] || "";' +
+  ' status(err || path, !!err); hl.replaceChildren(...Object.keys(all).map(h => el("option", { value: h }))); render() }' +
+  'const status = (m, bad) => { st.textContent = m; st.className = bad ? "err" : "" };' +
+  'const save = () => { if (locked) return; clearTimeout(t); t = setTimeout(() => { for (const h in all) if (!all[h].length) delete all[h];' +
+  ' console.log("arg:creds:" + JSON.stringify(all)); status("Guardado en " + file) }, 300) };' +
+  'function render() { const h = host.value.trim(), list = Array.isArray(all[h]) ? all[h] : [];' +
+  ' const hd = el("div", { className: "r hd", innerHTML: "<span>Nombre</span><span>Usuario</span><span>Clave</span>" });' +
+  ' const add = el("button", { id: "add", textContent: "+ Agregar usuario", disabled: !h || locked, onclick() {' +
+  '  (all[h] = list).push({ nombre: "", usuario: "", clave: "" }); render(); rows.querySelector(".r:last-of-type input").focus() } });' +
+  ' rows.replaceChildren(hd, ...(list.length ? list.map(row) : [el("div", { className: "e", textContent: h ? "Sin usuarios para " + h : "Escribe un host" })]), add) }' +
+  'function row(u, i, list) { const r = el("div", { className: "r" }), f = (k, ph, type = "text") => el("input", { value: u[k] ?? "",' +
+  ' placeholder: ph, type, spellcheck: false, disabled: locked, oninput() { u[k] = this.value; save() } });' +
+  ' const pw = f("clave", "clave", "password"), eye = el("button", { title: "Ver la clave", innerHTML: svg(ICON.eye),' +
+  '  onclick() { pw.type = pw.type === "password" ? "text" : "password"; this.classList.toggle("on") } });' +
+  ' const del = el("button", { title: "Borrar", innerHTML: svg(ICON.del), onclick() { if (!locked) { list.splice(i, 1); save(); render() } } });' +
+  ' r.append(f("nombre", "Admin"), f("usuario", "admin@test.com"), pw, eye, del); return r }' +
+  'host.oninput = render; x.onclick = () => console.log("arg:creds-close")</script>')
+
 function picker(list, show, warn) { // se ejecuta en la página, en un mundo aislado (comparte el DOM, no las variables)
   const A = window.__arg ||= {}; A.list = list; A.warn = warn
   if (!A.box) {
@@ -191,22 +237,30 @@ function picker(list, show, warn) { // se ejecuta en la página, en un mundo ais
 function open(url, ask) { // una ventana = una página; Ctrl+N abre otra en blanco
   const win = new BaseWindow({ width: 1280, height: 800, frame: false, backgroundColor: '#666' }), mem = { session: session.fromPartition('argonauta') }
   const bar = new WebContentsView({ webPreferences: mem }), title = new WebContentsView({ webPreferences: mem })
-  const help = new WebContentsView({ webPreferences: mem })
-  for (const v of [title, help, bar]) win.contentView.addChildView(v)
-  help.setBackgroundColor('#0000'); bar.setBackgroundColor('#0000'); help.setVisible(false); bar.setVisible(false)
-  title.webContents.loadURL(TITLE); bar.webContents.loadURL(BAR); help.webContents.loadURL(HELP)
+  const help = new WebContentsView({ webPreferences: mem }), creds = new WebContentsView({ webPreferences: mem })
+  for (const v of [title, help, creds, bar]) win.contentView.addChildView(v)
+  for (const v of [help, creds, bar]) v.setBackgroundColor('#0000'), v.setVisible(false)
+  title.webContents.loadURL(TITLE); bar.webContents.loadURL(BAR); help.webContents.loadURL(HELP); creds.webContents.loadURL(CREDS)
 
-  let border = false, helping = false, page, wc, ses, failed = null // failed: URL que no cargó (se muestra la página de error)
+  let border = false, helping = false, crediting = false, page, wc, ses, failed = null // failed: URL que no cargó (se muestra la página de error)
   let retry = null // { u, n, t }: reintento automático en curso (ver DEV)
   const stopRetry = () => { if (retry) clearTimeout(retry.t); retry = null }
   const layout = () => {
     const { width: w, height: h } = win.getContentBounds(), b = border ? 1 : 0
     title.setBounds({ x: b, y: b, width: w - 2 * b, height: G })
-    for (const v of [page, help, bar]) v.setBounds({ x: b, y: b + G, width: w - 2 * b, height: h - 2 * b - G })
+    for (const v of [page, help, creds, bar]) v.setBounds({ x: b, y: b + G, width: w - 2 * b, height: h - 2 * b - G })
   }
   const blank = () => /^(about:blank)?$/.test(wc.getURL())
   const hideBar = () => { bar.setVisible(false); wc.focus() }
   const toggleHelp = () => { helping = !helping; help.setVisible(helping); (helping ? help.webContents : wc).focus() }
+  const toggleCreds = () => { // abre con el host de la página ya elegido
+    crediting = !crediting; creds.setVisible(crediting)
+    if (!crediting) return wc.focus()
+    const { all, err } = readUsers(), u = wc.getURL(), h = /^https?:/.test(u) ? new URL(u).host : ''
+    const short = USERS.replace(os.homedir(), '~'), why = err ? `${err.replace(USERS, short)}. Corrígelo a mano: así no se sobrescribe` : ''
+    creds.webContents.executeJavaScript(`load(${[all, h, short, why].map(v => JSON.stringify(v))})`)
+    creds.webContents.focus()
+  }
   const showBar = () => {
     if (retry) { stopRetry(); wc.loadURL(errorPage(failed, -102, 'ERR_CONNECTION_REFUSED')).catch(() => {}) } // Ctrl+L cancela la espera
     bar.setVisible(true); bar.webContents.focus()
@@ -220,7 +274,7 @@ function open(url, ask) { // una ventana = una página; Ctrl+N abre otra en blan
     else if (c && k === 'b') { border = !border; layout() }
     else if (c && k === 'l') showBar()
     else if (c && k === 'n') open('about:blank', true)
-    else if (c && k === 'u') users(true)
+    else if (c && k === 'u') i.shift ? toggleCreds() : users(true)
     else if (i.key === 'F1' || (c && i.key === '/')) toggleHelp()
     else return
     e.preventDefault()
@@ -258,10 +312,18 @@ function open(url, ask) { // una ventana = una página; Ctrl+N abre otra en blan
   }
   title.webContents.on('before-input-event', keys)
   help.webContents.on('before-input-event', (e, i) => i.type === 'keyDown' && i.key === 'Escape' ? toggleHelp() : keys(e, i))
+  creds.webContents.on('before-input-event', (e, i) => i.type === 'keyDown' && i.key === 'Escape' ? toggleCreds() : keys(e, i))
+  creds.webContents.on('console-message', (e, ...a) => {
+    const m = e.message ?? a[1]
+    if (m === 'arg:creds-close') return toggleCreds()
+    if (!m.startsWith('arg:creds:')) return
+    try { const all = JSON.parse(m.slice(10)); if (all && typeof all === 'object' && !Array.isArray(all)) saveUsers(all), users(false) }
+    catch (err) { console.error(`argonauta: no se pudo guardar ${USERS}: ${err.message}`) }
+  })
   help.webContents.on('console-message', (e, ...a) => (e.message ?? a[1]) === 'arg:help' && toggleHelp())
   bar.webContents.on('console-message', (e, ...a) => (e.message ?? a[1]) === 'arg:bar' && hideBar())
-  const ctl = { min: () => win.minimize(), max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
-  title.webContents.on('console-message', (e, ...a) => { const m = /^arg:(\w+)$/.exec(e.message ?? a[1]); if (m) ctl[m[1]]?.(), wc.focus() })
+  const ctl = { creds: toggleCreds, min: () => win.minimize(), max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
+  title.webContents.on('console-message', (e, ...a) => { const m = /^arg:(\w+)$/.exec(e.message ?? a[1]); if (m) ctl[m[1]]?.(), m[1] === 'creds' || wc.focus() })
   bar.webContents.on('before-input-event', (e, i) => {
     if (i.type !== 'keyDown') return
     if (i.key === 'Escape') hideBar()
@@ -269,7 +331,7 @@ function open(url, ask) { // una ventana = una página; Ctrl+N abre otra en blan
     else return keys(e, i)
   })
   win.on('resize', layout)
-  win.on('closed', () => { stopRetry(); for (const v of [title, page, help, bar]) v.webContents.close() }) // BaseWindow no cierra sus vistas solo
+  win.on('closed', () => { stopRetry(); for (const v of [title, page, help, creds, bar]) v.webContents.close() }) // BaseWindow no cierra sus vistas solo
   mount(url); url === 'about:blank' ? wc.loadURL(url) : nav(url) // about:blank se carga igual: sin documento no llegan las teclas
   ask ? showBar() : wc.focus()
 }

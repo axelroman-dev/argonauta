@@ -39,6 +39,7 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | `Ctrl+Shift+R`   | Recargar sin caché                  |
 | `Ctrl+B`         | Alternar borde fino                 |
 | `Ctrl+U`         | Usuarios de prueba del login        |
+| `Ctrl+Shift+U`   | Credenciales de prueba (o la llave de la barra) |
 | `F12` o `Ctrl+Shift+I` | DevTools (ventana aparte)      |
 | `F1` o `Ctrl+/`  | Ver los atajos (Esc o clic cierra)  |
 
@@ -46,7 +47,9 @@ Para mover la ventana, arrastra la barra de título.
 
 ## Usuarios de prueba
 
-Para no escribir credenciales de prueba a cada rato, guárdalas por host en `~/.config/argonauta/usuarios.json`:
+Para no escribir credenciales de prueba a cada rato, guárdalas por host. La llave de la barra de título
+(o `Ctrl+Shift+U`) abre el manejador: elige el host (viene puesto el de la página), agrega, edita o borra usuarios;
+se guarda solo, con permisos `600`, en `~/.config/argonauta/usuarios.json`. También puedes editar ese archivo a mano:
 
 ```json
 {
