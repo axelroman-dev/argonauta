@@ -4,14 +4,16 @@
 const KEYS = [['Ctrl+L', 'Barra de URL (Enter confirma, Esc cierra)'], ['Ctrl+N', 'Ventana nueva en blanco'], ['Ctrl+R', 'Recargar'],
   ['Ctrl+Shift+R', 'Recargar sin caché'], ['Ctrl+B', 'Alternar borde fino'], ['F12 / Ctrl+Shift+I', 'DevTools'], ['F1 / Ctrl+/', 'Esta ayuda']]
 if (process.argv.some(a => a === '--help' || a === '-h')) {
-  console.log("uso: argo [--temp] ['url']        sin url abre http://localhost:3000\n  --temp   no usar el perfil persistente de localhost\n" +
+  console.log("uso: argo [--temp] [--fg] ['url']   sin url abre http://localhost:3000\n  --temp   no usar el perfil persistente de localhost\n" +
+    "  --fg     quedarse en primer plano, con los mensajes en la terminal (por defecto se separa de ella)\n" +
     "  --help   mostrar esta ayuda\n\natajos:\n" + KEYS.map(([k, d]) => `  ${k.padEnd(20)}${d}`).join('\n'))
   process.exit(0)
 }
-if (!process.versions.electron) { // lanzado como `argonauta`/`ar` desde bun/node: delega en electron
-  const p = require('child_process').spawn(require('electron'), [__dirname, ...process.argv.slice(2)], { stdio: 'inherit' })
-  for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => p.kill(s))
-  p.on('exit', c => process.exit(c ?? 0))
+if (!process.versions.electron) { // lanzado como `argonauta`/`argo` desde bun/node: delega en electron
+  const fg = process.argv.includes('--fg'), args = [__dirname, ...process.argv.slice(2)]
+  const p = require('child_process').spawn(require('electron'), args, fg ? { stdio: 'inherit' } : { stdio: 'ignore', detached: true })
+  if (fg) { for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => p.kill(s)); p.on('exit', c => process.exit(c ?? 0)) }
+  else p.unref() // separado de la terminal: el prompt vuelve al instante y cerrarla no cierra el navegador
 } else argonauta()
 
 function argonauta() {
@@ -58,6 +60,21 @@ const BAR = 'data:text/html;charset=utf-8,' + encodeURIComponent('<style>body{ma
   'i.oninput = paint; (function f() { m.scrollLeft = i.scrollLeft; requestAnimationFrame(f) })();' +
   'onmousedown = e => { if (!c.contains(e.target)) console.log("arg:bar") }</script>')
 
+// Página de error propia (Electron, a diferencia de Chrome, deja la vista en blanco). Ctrl+R reintenta la URL original.
+const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
+const WHY = { [-105]: 'Ese host no existe. Revisa que esté bien escrito.', [-102]: 'Nadie responde en esa dirección. ¿Está levantado el servidor?',
+  [-106]: 'No hay conexión a internet.', [-118]: 'El servidor tardó demasiado en responder.', [-100]: 'El servidor cerró la conexión.',
+  [-101]: 'Se cortó la conexión.', [-109]: 'No se puede llegar a esa dirección.' }
+const errorPage = (u, code, desc) => 'data:text/html;charset=utf-8,' + encodeURIComponent(`<title>Error · ${esc(u)}</title><style>` +
+  'body{margin:0;height:100vh;display:grid;place-items:center;background:#161618;color:#aaa;font:15px system-ui}main{max-width:640px;padding:24px}' +
+  'h1{margin:0 0 12px;color:#fff;font-size:22px;font-weight:600}.u{font:14px ui-monospace,monospace;color:#8ab4f8;word-break:break-all}' +
+  'code{color:#777;font-size:13px}kbd{font:12px ui-monospace,monospace;color:#ddd;background:#2a2a2e;border:1px solid #3a3a40;' +
+  `border-radius:4px;padding:2px 6px}</style><main><h1>No se pudo abrir la página</h1><p class=u>${esc(u)}</p>` +
+  `<p>${WHY[code] || (code <= -200 && code > -300 ? 'El certificado del sitio no es válido.' : 'Falló la carga.')}</p>` +
+  `<p><code>${esc(desc)} (${code})</code></p><p><kbd>Ctrl+R</kbd> reintentar &nbsp; <kbd>Ctrl+L</kbd> cambiar la URL</p></main>`)
+process.removeAllListeners('warning') // se calla solo "Failed to load URL" (ya se ve la página de error); el resto se muestra
+process.on('warning', w => /Failed to load URL/.test(w.message) || console.warn(`${w.name}: ${w.message}`))
+
 // Localhost: perfil persistente en ~/.config/argonauta/localhost (no hay que loguearse cada vez). --temp lo desactiva.
 // Solo un proceso a la vez lo usa (ventanas de Ctrl+N incluidas); si otro lo tiene, este va en temporal.
 const LOCAL = path.join(app.getPath('appData'), 'argonauta', 'localhost'), LOCK = path.join(LOCAL, 'argonauta.pid')
@@ -81,7 +98,7 @@ function open(url, ask) { // una ventana = una página; Ctrl+N abre otra en blan
   help.setBackgroundColor('#0000'); bar.setBackgroundColor('#0000'); help.setVisible(false); bar.setVisible(false)
   title.webContents.loadURL(TITLE); bar.webContents.loadURL(BAR); help.webContents.loadURL(HELP)
 
-  let border = false, helping = false, page, wc, ses
+  let border = false, helping = false, page, wc, ses, failed = null // failed: URL que no cargó (se muestra la página de error)
   const layout = () => {
     const { width: w, height: h } = win.getContentBounds(), b = border ? 1 : 0
     title.setBounds({ x: b, y: b, width: w - 2 * b, height: G })
@@ -92,13 +109,13 @@ function open(url, ask) { // una ventana = una página; Ctrl+N abre otra en blan
   const toggleHelp = () => { helping = !helping; help.setVisible(helping); (helping ? help.webContents : wc).focus() }
   const showBar = () => {
     bar.setVisible(true); bar.webContents.focus()
-    bar.webContents.executeJavaScript(`i.value=${JSON.stringify(blank() ? '' : wc.getURL())};paint();i.focus();i.select()`)
+    bar.webContents.executeJavaScript(`i.value=${JSON.stringify(failed || (blank() ? '' : wc.getURL()))};paint();i.focus();i.select()`)
   }
   const keys = (e, i) => {
     if (i.type !== 'keyDown') return
     const c = i.control || i.meta, k = i.key.toLowerCase()
     if (i.key === 'F12' || (c && i.shift && k === 'i')) wc.isDevToolsOpened() ? wc.closeDevTools() : wc.openDevTools({ mode: 'detach' })
-    else if (c && k === 'r') i.shift ? wc.reloadIgnoringCache() : wc.reload()
+    else if (c && k === 'r') failed ? nav(failed) : i.shift ? wc.reloadIgnoringCache() : wc.reload()
     else if (c && k === 'b') { border = !border; layout() }
     else if (c && k === 'l') showBar()
     else if (c && k === 'n') open('about:blank', true)
@@ -111,12 +128,16 @@ function open(url, ask) { // una ventana = una página; Ctrl+N abre otra en blan
     ses = sessionFor(u); page = new WebContentsView({ webPreferences: { session: ses } }); wc = page.webContents
     win.contentView.addChildView(page, 1); page.setBackgroundColor(u === 'about:blank' ? '#161618' : '#fff')
     wc.on('before-input-event', keys)
+    wc.on('did-navigate', (e, u) => { if (!u.startsWith('data:')) failed = null })
+    wc.on('did-fail-load', (e, code, desc, u, main) => { // -3 = navegación cancelada (no es un error real)
+      if (main && code !== -3 && !u.startsWith('data:')) { failed = u; wc.loadURL(errorPage(u, code, desc)).catch(() => {}) }
+    })
     wc.setWindowOpenHandler(({ url }) => (nav(url), { action: 'deny' })) // los enlaces nuevos se abren en la misma ventana
     wc.on('page-title-updated', (e, t) => { win.setTitle(t); title.webContents.executeJavaScript(`t.textContent=${JSON.stringify(t)}`) })
     layout()
   }
   const nav = u => { // desde una ventana en blanco, cambia de perfil si la URL lo pide (p. ej. localhost)
-    u = fix(u); if (blank() && sessionFor(u) !== ses) mount(u)
+    u = fix(u); failed = null; if (blank() && sessionFor(u) !== ses) mount(u)
     page.setBackgroundColor('#fff'); wc.loadURL(u).catch(() => {}) // un fallo de carga no es un error fatal
   }
   title.webContents.on('before-input-event', keys)

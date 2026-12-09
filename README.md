@@ -14,6 +14,12 @@ argo localhost:5173          # -> http://localhost:5173
 argo github.com              # -> https://github.com
 ```
 
+`argo` se separa de la terminal: el prompt vuelve al instante y cerrar la terminal no cierra el navegador.
+Con `argo --fg` se queda en primer plano y muestra los mensajes (útil para depurar).
+
+Si una URL no carga (host inexistente, servidor caído), se muestra una página de error con el motivo;
+`Ctrl+R` reintenta y `Ctrl+L` permite corregirla.
+
 `argo --help` muestra el uso y los atajos. Si la URL lleva parámetros, ponla entre comillas:
 `argo 'localhost:8080/app?id=5&debug=true'`.
 
