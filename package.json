@@ -5,7 +5,7 @@
   "main": "main.js",
   "bin": {
     "argonauta": "main.js",
-    "arg": "main.js"
+    "argo": "main.js"
   },
   "scripts": {
     "start": "electron .",

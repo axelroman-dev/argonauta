@@ -8,10 +8,10 @@ Una ventana sin marco con una barra de título mínima (título de la web, minim
 ```sh
 bun install
 bun start example.com
-bun link                     # instala los comandos `argonauta` y `arg` en ~/.bun/bin
-arg                          # abre http://localhost:3000
-arg localhost:5173           # -> http://localhost:5173
-arg github.com               # -> https://github.com
+bun link                     # instala los comandos `argonauta` y `argo` en ~/.bun/bin
+argo                         # abre http://localhost:3000
+argo localhost:5173          # -> http://localhost:5173
+argo github.com              # -> https://github.com
 ```
 
 Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo demás.
