@@ -25,12 +25,13 @@ const fix = u => /^[a-z][\w+.-]*:(\/\/|\D)/i.test(u) ? u
 const go = (wc, u) => wc.loadURL(fix(u)).catch(() => {}) // un fallo de carga no es un error fatal
 const arg = process.argv.slice(app.isPackaged ? 1 : 2).find(a => !a.startsWith('-'))
 // Barra de título: se arrastra para mover; muestra el título de la web y los controles (avisan a main vía console.log).
-const G = 32, TITLE = 'data:text/html,' + encodeURIComponent('<style>body{margin:0;height:100vh;display:flex;align-items:center;' +
+const G = 32, TITLE = 'data:text/html;charset=utf-8,' + encodeURIComponent('<style>body{margin:0;height:100vh;display:flex;align-items:center;' +
   'background:#1b1b1b;color:#bbb;font:13px system-ui;user-select:none;-webkit-app-region:drag}#t{flex:1;padding:0 12px;' +
-  'overflow:hidden;white-space:nowrap;text-overflow:ellipsis}b{-webkit-app-region:no-drag;width:46px;line-height:32px;' +
-  'text-align:center;font-weight:400}b:hover{background:#333}b:last-child:hover{background:#c42b1c;color:#fff}</style>' +
-  '<div id=t>argonauta</div>' + [['min', '–'], ['max', '□'], ['close', '✕']].map(([a, s]) => `<b onclick="console.log('arg:${a}')">${s}</b>`).join(''))
-const BAR = 'data:text/html,' + encodeURIComponent('<style>body{margin:0;background:#111}input{all:unset;box-sizing:border-box;' +
+  'overflow:hidden;white-space:nowrap;text-overflow:ellipsis}b{-webkit-app-region:no-drag;width:46px;height:100%;' +
+  'display:grid;place-items:center}b:hover{background:#333}b:last-child:hover{background:#c42b1c;color:#fff}</style>' +
+  '<div id=t>argonauta</div>' + [['min', 'M1 5h8'], ['max', 'M1.5 1.5h7v7h-7z'], ['close', 'M1 1l8 8M9 1l-8 8']].map(([a, d]) =>
+  `<b onclick="console.log('arg:${a}')"><svg width=10 height=10 fill=none stroke=currentColor><path d="${d}"/></svg></b>`).join(''))
+const BAR = 'data:text/html;charset=utf-8,' + encodeURIComponent('<style>body{margin:0;background:#111}input{all:unset;box-sizing:border-box;' +
   'width:100%;height:36px;padding:0 12px;color:#eee;font:14px monospace}</style><input id=i spellcheck=false>')
 
 app.whenReady().then(() => {
