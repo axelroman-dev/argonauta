@@ -1,0 +1,34 @@
+{
+  "name": "argonauta",
+  "version": "0.1.0",
+  "description": "Navegador minimalista e inerte: una ventana, una página, nada más.",
+  "main": "main.js",
+  "bin": {
+    "argonauta": "main.js",
+    "ar": "main.js"
+  },
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --linux AppImage"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "dev.argonauta",
+    "productName": "argonauta",
+    "files": [
+      "main.js"
+    ],
+    "linux": {
+      "target": "AppImage",
+      "category": "Network",
+      "executableName": "argonauta"
+    }
+  },
+  "trustedDependencies": [
+    "electron"
+  ]
+}
