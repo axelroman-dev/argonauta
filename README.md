@@ -24,7 +24,7 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | `Ctrl+R`         | Recargar                            |
 | `Ctrl+Shift+R`   | Recargar sin caché                  |
 | `Ctrl+B`         | Alternar borde fino                 |
-| `F12`            | DevTools                            |
+| `F12` o `Ctrl+Shift+I` | DevTools (ventana aparte)      |
 
 Para mover la ventana, arrastra la barra de título.
 

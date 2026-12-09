@@ -53,7 +53,7 @@ app.whenReady().then(() => {
   const keys = (e, i) => {
     if (i.type !== 'keyDown') return
     const c = i.control || i.meta, k = i.key.toLowerCase()
-    if (i.key === 'F12') wc.isDevToolsOpened() ? wc.closeDevTools() : wc.openDevTools({ mode: 'detach' })
+    if (i.key === 'F12' || (c && i.shift && k === 'i')) wc.isDevToolsOpened() ? wc.closeDevTools() : wc.openDevTools({ mode: 'detach' })
     else if (c && k === 'r') i.shift ? wc.reloadIgnoringCache() : wc.reload()
     else if (c && k === 'b') { border = !border; layout() }
     else if (c && k === 'l') {
