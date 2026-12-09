@@ -20,10 +20,6 @@ Con `argo --fg` se queda en primer plano y muestra los mensajes (útil para depu
 Si una URL no carga (host inexistente, servidor caído), se muestra una página de error con el motivo;
 `Ctrl+R` reintenta y `Ctrl+L` permite corregirla.
 
-En `localhost`/`127.0.0.1`, si la conexión es rechazada (el servidor de desarrollo aún arranca), se muestra
-«Esperando al servidor…» y se reintenta cada 2 s, hasta 60 veces; al conectar se abre la URL original.
-`Ctrl+L`, navegar a otra URL o cerrar la ventana cancelan la espera.
-
 `argo --help` muestra el uso y los atajos. Si la URL lleva parámetros, ponla entre comillas:
 `argo 'localhost:8080/app?id=5&debug=true'`.
 
