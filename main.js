@@ -65,13 +65,18 @@ const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
 const WHY = { [-105]: 'Ese host no existe. Revisa que esté bien escrito.', [-102]: 'Nadie responde en esa dirección. ¿Está levantado el servidor?',
   [-106]: 'No hay conexión a internet.', [-118]: 'El servidor tardó demasiado en responder.', [-100]: 'El servidor cerró la conexión.',
   [-101]: 'Se cortó la conexión.', [-109]: 'No se puede llegar a esa dirección.' }
-const errorPage = (u, code, desc) => 'data:text/html;charset=utf-8,' + encodeURIComponent(`<title>Error · ${esc(u)}</title><style>` +
+const notice = (u, h1, body, tt = 'Error') => 'data:text/html;charset=utf-8,' + encodeURIComponent(`<title>${tt} · ${esc(u)}</title><style>` +
   'body{margin:0;height:100vh;display:grid;place-items:center;background:#161618;color:#aaa;font:15px system-ui}main{max-width:640px;padding:24px}' +
   'h1{margin:0 0 12px;color:#fff;font-size:22px;font-weight:600}.u{font:14px ui-monospace,monospace;color:#8ab4f8;word-break:break-all}' +
   'code{color:#777;font-size:13px}kbd{font:12px ui-monospace,monospace;color:#ddd;background:#2a2a2e;border:1px solid #3a3a40;' +
-  `border-radius:4px;padding:2px 6px}</style><main><h1>No se pudo abrir la página</h1><p class=u>${esc(u)}</p>` +
+  `border-radius:4px;padding:2px 6px}</style><main><h1>${h1}</h1><p class=u>${esc(u)}</p>${body}</main>`)
+const errorPage = (u, code, desc) => notice(u, 'No se pudo abrir la página',
   `<p>${WHY[code] || (code <= -200 && code > -300 ? 'El certificado del sitio no es válido.' : 'Falló la carga.')}</p>` +
-  `<p><code>${esc(desc)} (${code})</code></p><p><kbd>Ctrl+R</kbd> reintentar &nbsp; <kbd>Ctrl+L</kbd> cambiar la URL</p></main>`)
+  `<p><code>${esc(desc)} (${code})</code></p><p><kbd>Ctrl+R</kbd> reintentar &nbsp; <kbd>Ctrl+L</kbd> cambiar la URL</p>`)
+// localhost con ERR_CONNECTION_REFUSED: el servidor de desarrollo puede estar arrancando; se reintenta cada 2 s, hasta 60 veces.
+const DEV = /^https?:\/\/(localhost|127\.0\.0\.1)([:/?#]|$)/i, TRIES = 60
+const waitPage = (u, n) => notice(u, 'Esperando al servidor…', `<p>Intento ${n} de ${TRIES}; la página se abre sola al conectar.</p>` +
+  '<p><kbd>Ctrl+L</kbd> cambiar la URL</p>', 'Esperando')
 process.removeAllListeners('warning') // se calla solo "Failed to load URL" (ya se ve la página de error); el resto se muestra
 process.on('warning', w => /Failed to load URL/.test(w.message) || console.warn(`${w.name}: ${w.message}`))
 
@@ -99,6 +104,8 @@ function open(url, ask) { // una ventana = una página; Ctrl+N abre otra en blan
   title.webContents.loadURL(TITLE); bar.webContents.loadURL(BAR); help.webContents.loadURL(HELP)
 
   let border = false, helping = false, page, wc, ses, failed = null // failed: URL que no cargó (se muestra la página de error)
+  let retry = null // { u, n, t }: reintento automático en curso (ver DEV)
+  const stopRetry = () => { if (retry) clearTimeout(retry.t); retry = null }
   const layout = () => {
     const { width: w, height: h } = win.getContentBounds(), b = border ? 1 : 0
     title.setBounds({ x: b, y: b, width: w - 2 * b, height: G })
@@ -108,6 +115,7 @@ function open(url, ask) { // una ventana = una página; Ctrl+N abre otra en blan
   const hideBar = () => { bar.setVisible(false); wc.focus() }
   const toggleHelp = () => { helping = !helping; help.setVisible(helping); (helping ? help.webContents : wc).focus() }
   const showBar = () => {
+    if (retry) { stopRetry(); wc.loadURL(errorPage(failed, -102, 'ERR_CONNECTION_REFUSED')).catch(() => {}) } // Ctrl+L cancela la espera
     bar.setVisible(true); bar.webContents.focus()
     bar.webContents.executeJavaScript(`i.value=${JSON.stringify(failed || (blank() ? '' : wc.getURL()))};paint();i.focus();i.select()`)
   }
@@ -128,16 +136,20 @@ function open(url, ask) { // una ventana = una página; Ctrl+N abre otra en blan
     ses = sessionFor(u); page = new WebContentsView({ webPreferences: { session: ses } }); wc = page.webContents
     win.contentView.addChildView(page, 1); page.setBackgroundColor(u === 'about:blank' ? '#161618' : '#fff')
     wc.on('before-input-event', keys)
-    wc.on('did-navigate', (e, u) => { if (!u.startsWith('data:')) failed = null })
+    wc.on('did-navigate', (e, u) => { if (!u.startsWith('data:')) failed = null, stopRetry() })
     wc.on('did-fail-load', (e, code, desc, u, main) => { // -3 = navegación cancelada (no es un error real)
-      if (main && code !== -3 && !u.startsWith('data:')) { failed = u; wc.loadURL(errorPage(u, code, desc)).catch(() => {}) }
+      if (!main || code === -3 || u.startsWith('data:')) return
+      const n = retry?.u === u ? retry.n + 1 : 1, wait = code === -102 && DEV.test(u) && n <= TRIES
+      stopRetry(); failed = u
+      if (wait) retry = { u, n, t: setTimeout(() => wc.loadURL(u).catch(() => {}), 2000) } // retry sigue vivo: cuenta el intento
+      wc.loadURL(wait ? waitPage(u, n) : errorPage(u, code, desc)).catch(() => {})
     })
     wc.setWindowOpenHandler(({ url }) => (nav(url), { action: 'deny' })) // los enlaces nuevos se abren en la misma ventana
     wc.on('page-title-updated', (e, t) => { win.setTitle(t); title.webContents.executeJavaScript(`t.textContent=${JSON.stringify(t)}`) })
     layout()
   }
   const nav = u => { // desde una ventana en blanco, cambia de perfil si la URL lo pide (p. ej. localhost)
-    u = fix(u); failed = null; if (blank() && sessionFor(u) !== ses) mount(u)
+    u = fix(u); failed = null; stopRetry(); if (blank() && sessionFor(u) !== ses) mount(u)
     page.setBackgroundColor('#fff'); wc.loadURL(u).catch(() => {}) // un fallo de carga no es un error fatal
   }
   title.webContents.on('before-input-event', keys)
@@ -153,7 +165,7 @@ function open(url, ask) { // una ventana = una página; Ctrl+N abre otra en blan
     else return keys(e, i)
   })
   win.on('resize', layout)
-  win.on('closed', () => { for (const v of [title, page, help, bar]) v.webContents.close() }) // BaseWindow no cierra sus vistas solo
+  win.on('closed', () => { stopRetry(); for (const v of [title, page, help, bar]) v.webContents.close() }) // BaseWindow no cierra sus vistas solo
   mount(url); url === 'about:blank' ? wc.loadURL(url) : nav(url) // about:blank se carga igual: sin documento no llegan las teclas
   ask ? showBar() : wc.focus()
 }

@@ -35,5 +35,4 @@ las funciones y los atajos se documentan en `README.md`. Se usa sobre todo para 
 - Para buscar procesos no usar `pgrep -f` con la ruta del proyecto: también encuentra al propio shell.
 
 ## Pendiente
-- Que localhost reintente solo cada 2 s mientras el servidor de desarrollo arranca (ofrecido, sin confirmar).
 - El AppImage (`bun run dist`) nunca se probó.
