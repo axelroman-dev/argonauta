@@ -60,7 +60,21 @@ Para mover la ventana, arrastra la barra de título.
 
 ```sh
 bun run dist   # genera dist/argonauta-<versión>.AppImage
+chmod +x dist/argonauta-*.AppImage
+./dist/argonauta-0.1.0.AppImage localhost:5173
 ```
+
+El AppImage lleva el ícono (`build/icon.svg`, renderizado a `build/icon.png`) y un `argonauta.desktop`
+(categorías `Network;WebBrowser;Development`). Para que aparezca en el menú de aplicaciones, intégralo con
+Gear Lever o AppImageLauncher. A diferencia de `argo`, el AppImage no se separa de la terminal.
+
+**Sandbox (Ubuntu 24.04 y otros):** dentro de un AppImage, `chrome-sandbox` no puede ser setuid, así que
+Chromium usa *user namespaces*. Ubuntu 24.04 los restringe con AppArmor
+(`kernel.apparmor_restrict_unprivileged_userns=1`) y Electron se cerraría al arrancar. No hay que hacer
+nada: el `AppRun` del AppImage prueba `unshare -Ur true` y, si falla, arranca con `--no-sandbox`. Donde
+los namespaces funcionan (Fedora, Arch, Debian…), el sandbox queda activo. Para tenerlo también en Ubuntu,
+hay que permitirlos para todo el sistema (`sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0`),
+a sabiendas de que eso reduce el aislamiento de todos los programas.
 
 ## Licencia
 

@@ -19,6 +19,8 @@ las funciones y los atajos se documentan en `README.md`. Se usa sobre todo para 
 - **Sin extensión de KeePassXC:** Electron no implementa *native messaging*. La alternativa es Auto-Type con
   `--ozone-platform=x11`.
 - **Separado de la terminal:** `argo` se separa por defecto; `--fg` lo deja en primer plano con los mensajes.
+- **AppImage:** el `.desktop` no lleva `--no-sandbox` (`appImage.executableArgs: []`); el `AppRun` de electron-builder
+  lo agrega solo si `unshare -Ur true` falla (Ubuntu 24.04). Probado en Fedora: arranca con el sandbox activo.
 - **Errores de carga:** página de error propia; Ctrl+R reintenta la URL original.
 
 ## Arquitectura
@@ -36,4 +38,4 @@ las funciones y los atajos se documentan en `README.md`. Se usa sobre todo para 
 - Para buscar procesos no usar `pgrep -f` con la ruta del proyecto: también encuentra al propio shell.
 
 ## Pendiente
-- El AppImage (`bun run dist`) nunca se probó.
+- `/tmp/argonauta-<pid>` sobrevive al cierre: Chromium escribe `Local State`/`Preferences` después del `exit` de Node (se limpia al arrancar).

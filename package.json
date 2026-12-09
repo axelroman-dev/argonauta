@@ -2,6 +2,8 @@
   "name": "argonauta",
   "version": "0.1.0",
   "description": "Navegador minimalista e inerte: una ventana, una página, nada más.",
+  "author": "axelroman-dev",
+  "desktopName": "argonauta.desktop",
   "main": "main.js",
   "bin": {
     "argonauta": "main.js",
@@ -24,8 +26,21 @@
     ],
     "linux": {
       "target": "AppImage",
-      "category": "Network",
-      "executableName": "argonauta"
+      "category": "Network;WebBrowser;Development",
+      "executableName": "argonauta",
+      "icon": "build/icon.png",
+      "desktop": {
+        "entry": {
+          "Name": "argonauta",
+          "GenericName": "Navegador web",
+          "Keywords": "browser;web;localhost;navegador;"
+        }
+      },
+      "syncDesktopName": true,
+      "description": "Navegador minimalista: una ventana, una página"
+    },
+    "appImage": {
+      "executableArgs": []
     }
   },
   "trustedDependencies": [
