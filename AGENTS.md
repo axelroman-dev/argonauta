@@ -14,7 +14,8 @@ las funciones y los atajos se documentan en `README.md`. Se usa sobre todo para 
 - **Alias `argo`:** se descartó `ar` porque choca con binutils, y se probó `arg`.
 - **Perfiles:** los sitios externos usan un perfil temporal (`/tmp/argonauta-<pid>`, se borra al salir y se limpian
   los restos al arrancar). Localhost usa uno persistente en `~/.config/argonauta/localhost`, que solo un proceso a la vez
-  puede usar. `--temp` lo desactiva.
+  puede usar (pid en `argonauta.pid`, que se valida con `/proc/<pid>/cmdline`). Si una segunda instancia arranca con localhost,
+  le pasa la URL al dueño por el socket `argonauta.sock` y sale. `--temp` lo desactiva.
 - **Sin extensión de KeePassXC:** Electron no implementa *native messaging*. La alternativa es Auto-Type con
   `--ozone-platform=x11`.
 - **Separado de la terminal:** `argo` se separa por defecto; `--fg` lo deja en primer plano con los mensajes.

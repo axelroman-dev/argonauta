@@ -18,7 +18,7 @@ if (!process.versions.electron) { // lanzado como `argonauta`/`argo` desde bun/n
 
 function argonauta() {
 const { app, BaseWindow, WebContentsView, Menu, session } = require('electron')
-const fs = require('fs'), os = require('os'), path = require('path')
+const fs = require('fs'), os = require('os'), path = require('path'), net = require('net')
 
 // Perfil temporal (todo menos localhost): userData en /tmp/argonauta-<pid> (se borra al salir) y partición en memoria (sin "persist:").
 const T = os.tmpdir(), tmp = path.join(T, `argonauta-${process.pid}`)
@@ -81,16 +81,24 @@ process.removeAllListeners('warning') // se calla solo "Failed to load URL" (ya 
 process.on('warning', w => /Failed to load URL/.test(w.message) || console.warn(`${w.name}: ${w.message}`))
 
 // Localhost: perfil persistente en ~/.config/argonauta/localhost (no hay que loguearse cada vez). --temp lo desactiva.
-// Solo un proceso a la vez lo usa (ventanas de Ctrl+N incluidas); si otro lo tiene, este va en temporal.
+// Solo un proceso a la vez lo usa (el dueño, con el pid en LOCK). Escucha en SOCK: otra instancia que arranque con
+// localhost le pasa la URL y sale, y el dueño abre una ventana. Si una ventana en blanco navega a localhost con otro dueño, va en temporal.
 const LOCAL = path.join(app.getPath('appData'), 'argonauta', 'localhost'), LOCK = path.join(LOCAL, 'argonauta.pid')
+const SOCK = path.join(LOCAL, 'argonauta.sock')
+const persist = u => !process.argv.includes('--temp') && /^https?:\/\/(localhost|127\.|0\.0\.0\.0|\[::1\])/i.test(u)
+const ours = pid => { try { return /electron|argonauta/i.test(fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8')) } catch { return false } }
+const holder = () => { let p = 0; try { p = +fs.readFileSync(LOCK, 'utf8') } catch {} return p && p !== process.pid && ours(p) ? p : 0 }
+if (!holder()) { rm(LOCK); rm(SOCK) } // lock huérfano de un cierre brusco (o pid reutilizado por otro programa)
 let owner = null
 const sessionFor = u => {
-  if (process.argv.includes('--temp') || !/^https?:\/\/(localhost|127\.|0\.0\.0\.0|\[::1\])/i.test(u)) return session.fromPartition('argonauta')
+  if (!persist(u)) return session.fromPartition('argonauta')
   if (owner === null) {
-    fs.mkdirSync(LOCAL, { recursive: true }); let p = 0; try { p = +fs.readFileSync(LOCK, 'utf8') } catch {}
-    owner = !(p && p !== process.pid && alive(p))
-    if (owner) { fs.writeFileSync(LOCK, String(process.pid)); process.on('exit', () => rm(LOCK)) }
-    else console.error('argonauta: el perfil de localhost está en uso por otro proceso; esta sesión es temporal')
+    fs.mkdirSync(LOCAL, { recursive: true }); owner = !holder()
+    if (owner) {
+      fs.writeFileSync(LOCK, String(process.pid)); rm(SOCK); process.on('exit', () => { rm(LOCK); rm(SOCK) })
+      net.createServer(c => { let d = ''; c.on('data', b => d += b).on('end', () => (d = d.split('\n')[0].trim()) && open(fix(d))) })
+        .on('error', e => console.error(`argonauta: ${e.message}`)).listen(SOCK)
+    } else console.error('argonauta: el perfil de localhost está en uso por otro proceso; esta sesión es temporal')
   }
   return owner ? session.fromPath(LOCAL) : session.fromPartition('argonauta')
 }
@@ -170,5 +178,10 @@ function open(url, ask) { // una ventana = una página; Ctrl+N abre otra en blan
   ask ? showBar() : wc.focus()
 }
 app.on('window-all-closed', () => app.quit())
-app.whenReady().then(() => open(fix(arg || 'localhost:3000')))
+app.whenReady().then(() => {
+  const u = fix(arg || 'localhost:3000')
+  if (!persist(u) || !holder()) return open(u)
+  const c = net.connect(SOCK, () => c.end(u + '\n')) // el dueño del perfil abre la ventana; si no responde, aquí en temporal
+  c.on('error', () => {}).on('close', err => err ? open(u) : app.quit())
+})
 }

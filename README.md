@@ -51,8 +51,10 @@ Para mover la ventana, arrastra la barra de título.
   que loguearse en tu app cada vez. Se conservan cookies, localStorage e IndexedDB.
   Lo decide la URL con la que se abre la ventana. Si desde ahí navegas a un sitio externo, también queda guardado.
 - `argo --temp localhost:3000` fuerza el modo temporal. Para olvidar todo: `rm -rf ~/.config/argonauta`.
-- Solo un proceso a la vez usa el perfil de localhost. Si ya hay uno abierto, el segundo va en temporal
-  (las ventanas de `Ctrl+N` comparten el del proceso).
+- Solo un proceso a la vez usa el perfil de localhost (las ventanas de `Ctrl+N` comparten el del proceso).
+  Si ya hay uno abierto, `argo localhost:…` le pide que abra una ventana nueva y termina; con `--temp`, o si una
+  ventana en blanco de otro proceso navega a localhost, se usa un perfil temporal.
+- Si un cierre brusco deja el perfil bloqueado, el lock huérfano se limpia al arrancar.
 
 ## Empaquetar
 
