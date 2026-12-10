@@ -256,8 +256,8 @@ se guarda solo, con permisos `600`, en `~/.config/argonauta/usuarios.json`. Tamb
 ```
 
 Al enfocar el campo de usuario o de contraseña de un login de ese host, aparece un desplegable con los usuarios
-(también en SPA, aunque el formulario aparezca sin recargar). Con las flechas y `Enter` se rellena; `Shift+Enter`
-rellena y envía; `Esc` cierra. `Ctrl+U` lo abre a mano. La clave `"localhost:3000"` también puede ser solo
+(también en SPA, aunque el formulario aparezca sin recargar). Con un clic, o con las flechas y `Enter`, se rellena;
+con `Shift` (`Shift+clic`, `Shift+Enter`) además se envía; `Esc` cierra. `Ctrl+U` lo abre a mano. La clave `"localhost:3000"` también puede ser solo
 `"localhost"` para cualquier puerto. El archivo se relee en cada página, así que no hace falta reiniciar.
 
 - Las claves quedan en texto plano: úsalo solo con usuarios de prueba y dale `chmod 600` (si no, el desplegable lo avisa).

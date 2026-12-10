@@ -9,7 +9,7 @@ function picker(list, show, warn) {
     host.style.cssText = 'all:initial;position:fixed;z-index:2147483647;display:none'
     root.innerHTML = '<style>#b{min-width:260px;max-width:440px;background:#1c1c1f;border:1px solid #3a3a40;border-radius:10px;' +
       'box-shadow:0 12px 32px #000a;padding:4px;font:13px system-ui;color:#ddd}.i{padding:7px 10px;border-radius:6px;' +
-      'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default}.i b{color:#fff;font-weight:600}' +
+      'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}.i b{color:#fff;font-weight:600}' +
       '.i span{color:#888;margin-left:8px}.i.s{background:#2b4f80}.i.s span{color:#cde}.m{padding:6px 10px;color:#888;font-size:12px}' +
       '.w{padding:6px 10px;color:#e8a33d;font-size:12px}</style><div id=b></div>'
     const b = root.getElementById('b'), text = e => e instanceof HTMLInputElement && /^(text|email|tel)$/.test(e.type)
@@ -27,12 +27,16 @@ function picker(list, show, warn) {
         : A.list.map((x, i) => {
           const d = div('i' + (i === sel ? ' s' : '')); d.append(Object.assign(document.createElement('b'), { textContent: x.n }))
           if (x.u && x.u !== x.n) d.append(Object.assign(document.createElement('span'), { textContent: x.u }))
-          d.onmousedown = e => { e.preventDefault(); choose(i, e.shiftKey) }; d.onmouseenter = () => { sel = i; render() }
-          return d
-        }).concat(div('m', 'Enter rellena · Shift+Enter rellena y envía · Esc cierra'))
+          d.dataset.i = i; return d
+        }).concat(div('m', 'Clic o Enter rellena · con Shift, también envía · Esc cierra'))
       if (A.warn) items.push(div('w', 'usuarios.json lo pueden leer otros usuarios: chmod 600'))
       b.replaceChildren(...items)
     }
+    // Ratón, en el contenedor: si cada ítem volviera a dibujar la lista al pasar por encima, el nodo bajo el cursor
+    // cambiaría sin parar (mouseenter otra vez) y el clic caería en uno que ya no está. mousedown sin foco: el campo no se cierra
+    const item = e => e.target.closest?.('.i[data-i]')
+    b.onmousedown = e => { e.preventDefault(); const d = item(e); if (d) choose(+d.dataset.i, e.shiftKey) }
+    b.onmouseover = e => { const d = item(e); if (d && +d.dataset.i !== sel) { sel = +d.dataset.i; for (const x of b.children) x.classList.toggle('s', x === d) } }
     const open = (e, msg) => {
       clearTimeout(timer); field = e; sel = 0; A.target = e || A.target
       if (!host.isConnected) document.documentElement.append(host)

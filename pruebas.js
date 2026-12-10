@@ -26,6 +26,8 @@ const routes = {
   '/500': html('Falla'),
   '/larga': html('Larga', '<body style="margin:0"><div style="height:3000px;background:linear-gradient(#f00,#00f)"></div>'),
   '/perfil': html('Perfil', '<script>fetch("/reporte?" + (localStorage.v || "nada")); localStorage.v = "guardado"</script>'),
+  '/login': html('Login', '<form onsubmit="event.preventDefault(); document.title = u.value + \':\' + p.value">' +
+    '<input id=u style="margin:40px"><input id=p type=password><button>Entrar</button></form>'),
   '/editor': html('Editor', '<div id=e contenteditable>texto</div><input id=n>' +
     '<script>window.k = []; addEventListener("keydown", e => e.ctrlKey && k.push(e.key))</script>'),
 }
@@ -333,6 +335,23 @@ web.on('listening', () => tls.on('listening', () => {
       })()`)
       if (r !== JSON.stringify([[{ id: 1 }], 500, 'roto', true, { ok: true }, true])) throw new Error(r)
       fs.rmSync(path.join(dir, 'argonauta', 'mocks.json')); await go(`${L}/`, 'Inicio'); await hasnt('mocks')
+    })
+    await check('credenciales: el desplegable del login se usa con el ratón (clic rellena, Shift+clic envía)', async () => {
+      fs.writeFileSync(path.join(dir, 'argonauta', 'usuarios.json'), JSON.stringify({ [`localhost:${P}`]: [
+        { nombre: 'Ana', usuario: 'ana', clave: 'a1' }, { nombre: 'Beto', usuario: 'beto', clave: 'b2' }] }), { mode: 0o600 })
+      const pick = async (i, modifiers = []) => { // clic en el campo de usuario y luego en el ítem i, pasando por encima como un ratón
+        const r = await js(wc(), 'JSON.stringify(u.getBoundingClientRect())').then(JSON.parse)
+        for (const type of ['mouseDown', 'mouseUp']) wc().sendInputEvent({ type, x: r.x + 5, y: r.y + 5, button: 'left', clickCount: 1 })
+        const it = await until(() => wc().executeJavaScriptInIsolatedWorld(1001, [{ code: // ítems de ~30 px bajo un borde de 4
+          `__arg.box.style.display === 'block' && JSON.stringify((r => ({ x: r.left + 20, y: r.top + 4 + ${i} * 30 + 15 }))(__arg.box.getBoundingClientRect()))` }]), 'desplegable').then(JSON.parse)
+        for (let d = -8; d <= 0; d += 2) { wc().sendInputEvent({ type: 'mouseMove', x: it.x, y: it.y + d, modifiers }); await wait(30) }
+        for (const type of ['mouseDown', 'mouseUp']) wc().sendInputEvent({ type, x: it.x, y: it.y, button: 'left', clickCount: 1, modifiers })
+      }
+      await go(`${L}/login`, 'Login'); await pick(1)
+      await until(async () => await js(wc(), 'u.value + ":" + p.value') === 'beto:b2', 'campos rellenados con Beto')
+      if (wc().getTitle() !== 'Login') throw new Error('se envió sin Shift')
+      await go(`${L}/login`, 'Login'); await pick(0, ['shift']); await titled('ana:a1')
+      fs.rmSync(path.join(dir, 'argonauta', 'usuarios.json'))
     })
     await check('Ctrl+Shift+X desactiva CORS en localhost y se reactiva al salir', async () => {
       const cross = () => js(wc(), `fetch('http://127.0.0.1:${P}/dos').then(r => r.ok, () => false)`)
