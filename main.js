@@ -3,11 +3,11 @@
 // Ayuda: misma lista para `argo --help` y para F1 dentro del navegador.
 const KEYS = [['Ctrl+L', 'Barra de URL (Enter confirma, Esc cierra)'], ['Ctrl+N', 'Ventana nueva en blanco'], ['Ctrl+R', 'Recargar'],
   ['Ctrl+Shift+R', 'Recargar sin caché'], ['Ctrl+B', 'Alternar borde fino'],
-  ['Ctrl+Shift+L', 'URL en la barra de título: nunca → al cambiar → siempre'],
+  ['Ctrl+Shift+L', 'URL junto al título: siempre → al cambiar → nunca'],
   ['Ctrl+U', 'Usuarios de prueba del login (ver usuarios.json)'], ['Ctrl+Shift+U', 'Credenciales de prueba (también la llave)'], ['F12 / Ctrl+Shift+I', 'DevTools'], ['F1 / Ctrl+/', 'Esta ayuda']]
 if (process.argv.some(a => a === '--help' || a === '-h')) {
   console.log("uso: argo [--temp] [--fg] [--url=modo] ['url']   sin url abre http://localhost:3000\n  --temp   no usar el perfil persistente de localhost\n" +
-    "  --url=siempre|cambio|nunca   URL en la barra de título (solo esta vez; el botón de ajustes la recuerda)\n" +
+    "  --url=siempre|cambio|nunca   URL junto al título (solo esta vez; Ctrl+Shift+L la cambia y la recuerda)\n" +
     "  --fg     quedarse en primer plano, con los mensajes en la terminal (por defecto se separa de ella)\n" +
     "  --help   mostrar esta ayuda\n\natajos:\n" + KEYS.map(([k, d]) => `  ${k.padEnd(20)}${d}`).join('\n'))
   process.exit(0)
@@ -38,21 +38,22 @@ const fix = u => /^[a-z][\w+.-]*:(\/\/|\D)/i.test(u) ? u
 const arg = process.argv.slice(app.isPackaged ? 1 : 2).find(a => !a.startsWith('-'))
 // Barra de título: se arrastra para mover; muestra el título de la web y los controles (avisan a main vía console.log).
 const G = 32, TITLE = 'data:text/html;charset=utf-8,' + encodeURIComponent('<style>body{margin:0;height:100vh;display:flex;align-items:center;' +
-  'background:#1b1b1b;color:#bbb;font:13px system-ui;user-select:none;-webkit-app-region:drag}#t{flex:1;padding:0 12px;' +
-  'overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#u{font:12px ui-monospace,"JetBrains Mono",monospace;color:#6b6b75;' +
-  '-webkit-app-region:no-drag;cursor:text;padding:3px 6px;margin-left:-6px;border-radius:5px}#u:hover{background:#262629}' +
-  '#u b{all:unset;color:#fff}[hidden]{display:none!important}b{-webkit-app-region:no-drag;width:46px;height:100%;' +
+  'background:#1b1b1b;color:#bbb;font:13px system-ui;user-select:none;-webkit-app-region:drag}#t{flex:1;min-width:0;display:flex;' +
+  'align-items:center;padding:0 12px;white-space:nowrap}#ti,#u{overflow:hidden;text-overflow:ellipsis}#ti{flex:0 1 auto;max-width:45%}' +
+  '#s{color:#444;margin:0 4px 0 10px}#u{flex:0 1 auto;min-width:0;font:12px ui-monospace,"JetBrains Mono",monospace;color:#6b6b75;' +
+  '-webkit-app-region:no-drag;cursor:text;padding:3px 6px;border-radius:5px}#u:hover{background:#262629}' +
+  '#u b{all:unset;color:#ddd}[hidden]{display:none!important}b{-webkit-app-region:no-drag;width:46px;height:100%;' +
   'display:grid;place-items:center}b:hover{background:#333}b:last-child:hover{background:#c42b1c;color:#fff}</style>' +
-  '<div id=t><span id=ti>argonauta</span><span id=u hidden title="Clic para editar (Ctrl+L)"></span></div>' +
-  [['prefs', 'M1 2.5h8M1 7.5h8M3 1v3M7 6v3', 'Ajustes'], ['creds', 'M1 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M4.4 5.6L9 1M7 3l1.3 1.3M8 2l1 1', 'Credenciales (Ctrl+Shift+U)'],
+  '<div id=t><span id=ti>argonauta</span><span id=s hidden>|</span><span id=u hidden title="Clic para editar (Ctrl+L)"></span></div>' +
+  [['creds', 'M1 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M4.4 5.6L9 1M7 3l1.3 1.3M8 2l1 1', 'Credenciales (Ctrl+Shift+U)'],
   ['min', 'M1 5h8'], ['max', 'M1.5 1.5h7v7h-7z'], ['close', 'M1 1l8 8M9 1l-8 8']].map(([a, d, t = '']) =>
   `<b title="${t}" onclick="console.log('arg:${a}')"><svg width=10 height=10 fill=none stroke=currentColor><path d="${d}"/></svg></b>`).join('') +
-  // state(): título, URL y modo; con "cambio", la URL se ve 3 s cada vez que cambia y luego vuelve el título.
+  // state(): título, URL y modo; "título | url". Con "cambio", la URL se ve 3 s cada vez que cambia.
   '<script>let flash = false, tm; const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);' +
-  'function state(title, url, mode, changed) { ti.textContent = title; t.title = url ? title : "";' +
+  'function state(title, url, mode, changed) { ti.textContent = title; ti.title = title;' +
   ' const [, p = "", h, r] = /^([a-z][\\w+.-]*:\\/\\/)?([^\\/?#]*)([\\s\\S]*)$/i.exec(url); u.innerHTML = esc(p) + "<b>" + esc(h) + "</b>" + esc(r);' +
   ' if (changed && mode === "cambio") { flash = true; clearTimeout(tm); tm = setTimeout(() => { flash = false; state(title, url, mode) }, 3000) }' +
-  ' if (mode !== "cambio") flash = false; const show = !!url && (mode === "siempre" || flash); ti.hidden = show; u.hidden = !show }' +
+  ' if (mode !== "cambio") flash = false; const show = !!url && (mode === "siempre" || flash); s.hidden = u.hidden = !show }' +
   'u.onclick = () => console.log("arg:bar")</script>')
 const HELP = 'data:text/html;charset=utf-8,' + encodeURIComponent('<style>body{margin:0;height:100vh;display:grid;place-items:center;' +
   'background:#000b;color:#ccc;font:14px system-ui}table{background:#1b1b1b;padding:16px 20px;border-radius:8px;border-spacing:18px 8px}' +
@@ -79,7 +80,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
 const WHY = { [-105]: 'Ese host no existe. Revisa que esté bien escrito.', [-102]: 'Nadie responde en esa dirección. ¿Está levantado el servidor?',
   [-106]: 'No hay conexión a internet.', [-118]: 'El servidor tardó demasiado en responder.', [-100]: 'El servidor cerró la conexión.',
   [-101]: 'Se cortó la conexión.', [-109]: 'No se puede llegar a esa dirección.' }
-const errorPage = (u, code, desc) => 'data:text/html;charset=utf-8,' + encodeURIComponent(`<title>Error · ${esc(u)}</title><style>` +
+const errorPage = (u, code, desc) => 'data:text/html;charset=utf-8,' + encodeURIComponent(`<title>No se pudo abrir</title><style>` +
   'body{margin:0;height:100vh;display:grid;place-items:center;background:#161618;color:#aaa;font:15px system-ui}main{max-width:640px;padding:24px}' +
   'h1{margin:0 0 12px;color:#fff;font-size:22px;font-weight:600}.u{font:14px ui-monospace,monospace;color:#8ab4f8;word-break:break-all}' +
   'code{color:#777;font-size:13px}kbd{font:12px ui-monospace,monospace;color:#ddd;background:#2a2a2e;border:1px solid #3a3a40;' +
@@ -99,11 +100,11 @@ const ours = pid => { try { return /electron|argonauta/i.test(fs.readFileSync(`/
 const holder = () => { let p = 0; try { p = +fs.readFileSync(LOCK, 'utf8') } catch {} return p && p !== process.pid && ours(p) ? p : 0 }
 if (!holder()) { rm(LOCK); rm(SOCK) } // lock huérfano de un cierre brusco (o pid reutilizado por otro programa)
 let owner = null
-// Ajustes: ~/.config/argonauta/ajustes.json. Por ahora solo cuándo ver la URL en la barra de título.
-const PREFS = path.join(app.getPath('appData'), 'argonauta', 'ajustes.json'), MODES = ['nunca', 'cambio', 'siempre']
+// Ajustes: ~/.config/argonauta/ajustes.json, sin interfaz (Ctrl+Shift+L). Por ahora solo cuándo ver la URL junto al título.
+const PREFS = path.join(app.getPath('appData'), 'argonauta', 'ajustes.json'), MODES = ['siempre', 'cambio', 'nunca']
 let prefs = {}; try { prefs = JSON.parse(fs.readFileSync(PREFS, 'utf8')) } catch {}
 let urlMode = /^--url=(\w+)$/.exec(process.argv.find(a => a.startsWith('--url=')) || '')?.[1] // --url= vale solo para esta vez
-if (!MODES.includes(urlMode)) urlMode = MODES.includes(prefs.url) ? prefs.url : 'nunca'
+if (!MODES.includes(urlMode)) urlMode = MODES.includes(prefs.url) ? prefs.url : 'siempre'
 const titleBars = new Set() // una función por ventana para repintar su barra de título
 const setUrlMode = m => {
   urlMode = m; prefs.url = m
@@ -280,11 +281,6 @@ function open(url, ask) { // una ventana = una página; Ctrl+N abre otra en blan
     title.webContents.executeJavaScript(`state(${[pageTitle, u, urlMode].map(v => JSON.stringify(v))}, ${changed && !!u})`).catch(() => {})
   }
   titleBars.add(paintTitle)
-  const prefsMenu = () => Menu.buildFromTemplate([{ label: 'URL en la barra de título', enabled: false },
-    ...[['siempre', 'Siempre'], ['cambio', 'Al cambiar (3 s)'], ['nunca', 'Nunca, solo el título']]
-      .map(([m, label]) => ({ label, type: 'radio', checked: urlMode === m, click: () => setUrlMode(m) })),
-    { type: 'separator' }, { label: 'Ctrl+Shift+L alterna', enabled: false }])
-    .popup({ window: win, x: win.getContentBounds().width - 46 * 5, y: G })
   const hideBar = () => { bar.setVisible(false); wc.focus() }
   const toggleHelp = () => { helping = !helping; help.setVisible(helping); (helping ? help.webContents : wc).focus() }
   const toggleCreds = () => { // abre con el host de la página ya elegido
@@ -353,8 +349,8 @@ function open(url, ask) { // una ventana = una página; Ctrl+N abre otra en blan
   })
   help.webContents.on('console-message', (e, ...a) => (e.message ?? a[1]) === 'arg:help' && toggleHelp())
   bar.webContents.on('console-message', (e, ...a) => (e.message ?? a[1]) === 'arg:bar' && hideBar())
-  const ctl = { prefs: prefsMenu, bar: () => showBar(), creds: toggleCreds, min: () => win.minimize(), max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
-  title.webContents.on('console-message', (e, ...a) => { const m = /^arg:(\w+)$/.exec(e.message ?? a[1]); if (m) ctl[m[1]]?.(), /^(creds|bar|prefs)$/.test(m[1]) || wc.focus() })
+  const ctl = { bar: () => showBar(), creds: toggleCreds, min: () => win.minimize(), max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
+  title.webContents.on('console-message', (e, ...a) => { const m = /^arg:(\w+)$/.exec(e.message ?? a[1]); if (m) ctl[m[1]]?.(), /^(creds|bar)$/.test(m[1]) || wc.focus() })
   bar.webContents.on('before-input-event', (e, i) => {
     if (i.type !== 'keyDown') return
     if (i.key === 'Escape') hideBar()
