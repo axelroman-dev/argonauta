@@ -46,7 +46,7 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // iso: true (sesión n
     const { width: w, height: h } = win.getContentBounds(), b = border && !full ? 1 : 0, top = full ? 0 : G
     title.setVisible(!full); title.setBounds({ x: b, y: b, width: w - 2 * b, height: G })
     const r = { x: b, y: b + top, width: w - 2 * b, height: h - 2 * b - top }
-    for (const v of [page, help, auth, bar, pal, ...Object.values(secs).map(s => s.v)]) v.setBounds(r)
+    for (const v of [page, help, auth, bar, pal, ...Object.values(secs).map(s => s.v)]) v?.setBounds(r) // page: aún no, al abrir
     find.setBounds({ x: r.x + Math.max(0, r.width - 380), y: r.y, width: Math.min(380, r.width), height: 58 }) // solo el rincón
   }
   const fullscreen = () => { full = f11 || htmlFull; win.setFullScreen(full); layout() }
@@ -497,7 +497,7 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // iso: true (sesión n
   msg(title, m => { const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(ajustes|bar|errs|mocks|blocks)$/.test(r[2]) || wc.focus() })
 
   // La ventana
-  win.on('resize', () => { layout(); const b = page.getBounds(); note(`${b.width} × ${b.height}${device ? ` · ${device}` : ''}`) }) // de la página
+  win.on('resize', () => { layout(); if (!page) return; const b = page.getBounds(); note(`${b.width} × ${b.height}${device ? ` · ${device}` : ''}`) }) // de la página
   win.on('close', () => { // se recuerdan el tamaño y la posición (no los de móvil/tablet)
     if (!device) ajustes.save({ ventana: { ...(win.isMaximized() || win.isFullScreen() ? win.getNormalBounds() : win.getBounds()), maximized: win.isMaximized() } })
   })
@@ -507,8 +507,8 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // iso: true (sesión n
     wins.delete(me); authCb?.(); authCb = null
     for (const v of [title, page, help, find, auth, bar, pal, ...Object.values(secs).map(s => s.v)]) v.webContents.close()
   })
-  if (v?.maximized) win.maximize()
   mount(url); url === 'about:blank' ? wc.loadURL(url) : nav(url) // about:blank se carga igual: sin documento no llegan las teclas
+  if (v?.maximized) win.maximize() // después de mount: en Windows maximizar emite resize en el acto, y layout() necesita la página
   ask ? showBar() : wc.focus()
 }
 abrir.open = open

@@ -283,6 +283,19 @@ web.on('listening', () => tls.on('listening', () => {
       const w3 = await until(() => BaseWindow.getAllWindows().find(w => w !== win && !(w instanceof BrowserWindow)), 'otra ventana')
       const b = w3.getBounds(); w3.close()
       if (b.width !== 900 || b.height !== 600) throw new Error(`abrió con ${b.width}×${b.height}`)
+      // maximizada: la siguiente abre maximizada (en Windows, maximizar antes de crear la página la rompía).
+      // Sin gestor de ventanas (Xvfb) puede no maximizarse: entonces solo se comprueba que abra
+      const fails0 = fails; key(wc(), 'N', ['control'])
+      const w4 = await until(() => BaseWindow.getAllWindows().find(w => w !== win && !(w instanceof BrowserWindow)), 'ventana a maximizar')
+      w4.maximize(); await wait(500); const maxed = w4.isMaximized(); w4.close(); await until(() => w4.isDestroyed(), 'cerrada')
+      key(wc(), 'N', ['control'])
+      const w5 = await until(() => BaseWindow.getAllWindows().find(w => w !== win && !(w instanceof BrowserWindow)), 'ventana tras una maximizada')
+      await until(() => w5.contentView.children[1]?.webContents, 'con página')
+      if (maxed) await until(() => w5.isMaximized(), 'abre maximizada')
+      await wait(300); w5.close(); await until(() => w5.isDestroyed(), 'cerrada')
+      if (fails !== fails0) throw new Error('excepción al abrir tras una ventana maximizada')
+      const pr2 = JSON.parse(fs.readFileSync(path.join(dir, 'argonauta', 'ajustes.json'), 'utf8')); delete pr2.ventana
+      fs.writeFileSync(path.join(dir, 'argonauta', 'ajustes.json'), JSON.stringify(pr2)); require('./src/ajustes').prefs.ventana = undefined
     })
     await check('errores de consola: se cuentan en la barra y se reinician al navegar', async () => {
       await go(`${L}/errores`, 'Errores'); await has('● 3')
