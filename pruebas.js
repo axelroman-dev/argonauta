@@ -77,7 +77,7 @@ web.on('listening', () => tls.on('listening', () => {
     const pg = () => win.contentView.children[1], wc = () => pg().webContents
     const js = (w, code) => w.executeJavaScript(code, true)
     const titled = (t, w = wc()) => until(() => w.getTitle() === t, `título «${t}» (hay «${w.getTitle()}»)`)
-    const chips = (w = win) => w.contentView.children[0].webContents.executeJavaScript('k.textContent')
+    const chips = (w = win) => w.contentView.children[0].webContents.executeJavaScript('k.textContent + " | " + r2.textContent') // las dos filas
     const has = (t, w) => until(async () => (await chips(w)).includes(t), `chip «${t}»`)
     const hasnt = (t, w) => until(async () => !(await chips(w)).includes(t), `sin el chip «${t}»`)
     const shift = (k, w = wc()) => key(w, k, ['control', 'shift'])
@@ -108,9 +108,12 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('zoom con Ctrl+= y Ctrl+0, con el porcentaje en la barra', async () => {
       key(wc(), '=', ['control']); await until(() => wc().getZoomFactor() > 1.09, 'zoom 110 %')
-      await until(async () => (await chips()).includes('110%'), 'chip 110 %')
+      await until(async () => (await chips()).includes('110 %'), 'chip 110 %')
+      // es un estado: va en la segunda fila, que aparece y baja la página
+      await until(() => title.getBounds().height === 58 && pg().getBounds().y === 58, 'segunda fila visible y la página debajo')
       key(wc(), '0', ['control']); await until(() => wc().getZoomFactor() === 1, 'zoom 100 %')
       await until(async () => !(await chips()).includes('%'), 'chip oculto')
+      await until(() => title.getBounds().height === 32 && pg().getBounds().y === 32, 'sin estados, sin segunda fila')
     })
     await check('paleta de comandos (Ctrl+Shift+P): buscar sin tildes, Enter o clic ejecutan, lo último usado primero', async () => {
       const pal = await until(() => view('paleta'), 'paleta'), ev = c => pal.webContents.executeJavaScript(c)
@@ -181,8 +184,8 @@ web.on('listening', () => tls.on('listening', () => {
       await go(`${L}/reportes`, 'Reportes'); await js(wc(), 'f.submit(), 1'); [w2, wc2] = await page2('ventana del POST')
       await titled('POST x=42', wc2); if (wc().getTitle() !== 'Reportes') throw new Error('navegó la ventana original')
       // la hija lleva el chip «↖ Reportes» (clic: a la madre) y en la paleta de la madre sale con sangría
-      const chipsOf = w => w.contentView.children[0].webContents.executeJavaScript('[...document.querySelectorAll("#k i")].map(e => e.className + ":" + e.textContent).join("|")')
-      await until(async () => (await chipsOf(w2)).includes('op:↖ Reportes'), 'chip «↖ Reportes» en la hija')
+      const chipsOf = w => w.contentView.children[0].webContents.executeJavaScript('[...document.querySelectorAll("#k i, #r2 i")].map(e => e.className + ":" + e.textContent).join("|")')
+      await until(async () => (await chipsOf(w2)).includes('op:↖ Abierta desde «Reportes»'), 'chip «↖ Reportes» en la hija')
       key(wc(), 'P', ['control', 'shift'])
       const pal = await until(() => win.contentView.children.find(v => v.webContents.getURL().endsWith('#paleta') && v.getVisible()), 'paleta')
       await until(async () => JSON.stringify(await pal.webContents.executeJavaScript('all.filter(x => x.i[0] === "w").map(x => [x.n, x.d])')) === '[["Ir a: POST x=42",1]]', 'la hija con sangría en la paleta')
@@ -190,9 +193,9 @@ web.on('listening', () => tls.on('listening', () => {
       // una nieta: si su madre se cierra, el chip pasa a «↖ cerrada»
       await js(wc2, 'window.open("/dos"), 1')
       const w3 = await until(() => BaseWindow.getAllWindows().find(w => w !== win && w !== w2 && !(w instanceof BrowserWindow) && !w.isDestroyed()), 'nieta')
-      await until(async () => (await chipsOf(w3)).includes('op:↖ POST x=42'), 'chip de la nieta')
+      await until(async () => (await chipsOf(w3)).includes('op:↖ Abierta desde «POST x=42»'), 'chip de la nieta')
       key(wc2, 'W', ['control']); await until(() => w2.isDestroyed(), 'cerrada')
-      await until(async () => (await chipsOf(w3)).includes('off:↖ cerrada'), 'chip «↖ cerrada» al cerrarse la madre')
+      await until(async () => (await chipsOf(w3)).includes('off:↖ Abierta desde «POST x=42», ya cerrada'), 'chip «↖ cerrada» al cerrarse la madre')
       w3.close(); await until(() => w3.isDestroyed(), 'nieta cerrada')
       // un PDF (lo que suele devolver Jasper) se ve en la ventana nueva, con el visor de Chromium
       await js(wc(), 'window.open("/reporte.pdf", "reporte"), 1'); [w2, wc2] = await page2('ventana del PDF')
@@ -415,7 +418,7 @@ web.on('listening', () => tls.on('listening', () => {
         const w2 = await until(() => others()[0], what), wc2 = await until(() => w2.contentView.children[1]?.webContents, 'página')
         await titled(t, wc2)
         if (await wc2.executeJavaScript('localStorage.y') !== '2') throw new Error(`${what}: no comparte el perfil`)
-        await wait(300); if ((await w2.contentView.children[0].webContents.executeJavaScript('document.querySelector("#k").textContent')).includes('↖')) throw new Error(`${what}: lleva el chip «↖», y la abrió el usuario`)
+        await wait(300); if ((await w2.contentView.children[0].webContents.executeJavaScript('document.body.textContent')).includes('↖')) throw new Error(`${what}: lleva el chip «↖», y la abrió el usuario`)
         key(wc2, 'W', ['control']); await until(() => w2.isDestroyed(), 'ventana cerrada')
       }
       const r = await js(wc(), 'JSON.stringify(a.getBoundingClientRect())').then(JSON.parse)
@@ -455,13 +458,13 @@ web.on('listening', () => tls.on('listening', () => {
       await go(`${L}/dos`, 'Dos'); const before = win.getContentSize(), ua = () => js(wc(), '[navigator.userAgent, navigator.maxTouchPoints, navigator.userAgentData.mobile]')
       shift('M'); await until(() => pg().getBounds().width === 375, `ancho 375 (hay ${pg().getBounds().width})`)
       await until(async () => /^375 × .* · móvil/.test(await js(title.webContents, 'n.textContent')), 'aviso del tamaño')
-      await has('móvil'); key(wc(), 'R', ['control']); await titled('Dos'); await wait(200)
+      await has('Móvil'); key(wc(), 'R', ['control']); await titled('Dos'); await wait(200)
       let [u, touch, mobile] = await ua()
       if (!/Android.*Mobile/.test(u) || !touch || !mobile) throw new Error(`móvil: ${u} ${touch} ${mobile}`)
-      shift('M'); await has('tablet'); key(wc(), 'R', ['control']); await wait(300); await titled('Dos')
+      shift('M'); await has('Tablet'); key(wc(), 'R', ['control']); await wait(300); await titled('Dos')
       ;[u, touch, mobile] = await ua()
       if (!/Android/.test(u) || /Mobile/.test(u) || !touch || mobile) throw new Error(`tablet: ${u} ${touch} ${mobile}`)
-      shift('M'); await hasnt('tablet'); await until(() => pg().getBounds().width === 1280, 'ancho 1280')
+      shift('M'); await hasnt('Tablet'); await until(() => pg().getBounds().width === 1280, 'ancho 1280')
       key(wc(), 'R', ['control']); await wait(300); await titled('Dos')
       ;[u, touch] = await ua(); if (/Android/.test(u) || touch) throw new Error(`escritorio: ${u} ${touch}`)
       shift('M'); win.setContentSize(...before); await until(() => pg().getBounds().width === before[0], 'tamaño original')
@@ -494,11 +497,11 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('bloqueos.json bloquea las URLs que coinciden, en todos los sitios o en uno', async () => {
       fs.writeFileSync(path.join(dir, 'argonauta', 'bloqueos.json'), JSON.stringify({ '*': ['*/bloqueado*'], [`localhost:${P}`]: ['*/api/caida'] }))
-      await go(`${L}/dos`, 'Dos'); await has('bloqueadas 0')
+      await go(`${L}/dos`, 'Dos'); await has('Bloqueadas: 0')
       const r = await js(wc(), `Promise.all(['/bloqueado.js', '/api/caida', '/dos'].map(u => fetch(u).then(r => r.ok, () => 'bloqueada'))).then(JSON.stringify)`)
       if (r !== '["bloqueada","bloqueada",true]') throw new Error(r)
-      await has('bloqueadas 2')
-      fs.rmSync(path.join(dir, 'argonauta', 'bloqueos.json')); await go(`${L}/dos`, 'Dos'); await hasnt('bloqueadas')
+      await has('Bloqueadas: 2')
+      fs.rmSync(path.join(dir, 'argonauta', 'bloqueos.json')); await go(`${L}/dos`, 'Dos'); await hasnt('Bloqueadas')
     })
     await check('Ctrl+Shift+Alt+S captura la página entera', async () => {
       const d = path.join(dir, 'argonauta'), pngs = () => fs.readdirSync(d).filter(f => f.endsWith('.png')), before = pngs()
@@ -524,14 +527,14 @@ web.on('listening', () => tls.on('listening', () => {
         { ruta: `http://127.0.0.1:${P}/api/otro`, json: { ok: true } },
         { ruta: '/dos', activo: false, texto: 'no debería verse' },
       ] }))
-      await go(`${L}/dos`, 'Dos'); await has('mocks 3')
+      await go(`${L}/dos`, 'Dos'); await has('Mocks: 3')
       const r = await js(wc(), `(async () => {
         const a = await (await fetch('/api/usuarios')).json(), t = performance.now(), f = await fetch('/api/falla/x?y=1')
         const o = await (await fetch('http://127.0.0.1:${P}/api/otro', { headers: { 'X-Prueba': '1' } })).json()
         return JSON.stringify([a, f.status, await f.text(), performance.now() - t >= 290, o, (await (await fetch('/dos')).text()).includes('<title>Dos')])
       })()`)
       if (r !== JSON.stringify([[{ id: 1 }], 500, 'roto', true, { ok: true }, true])) throw new Error(r)
-      fs.rmSync(path.join(dir, 'argonauta', 'mocks.json')); await go(`${L}/`, 'Inicio'); await hasnt('mocks')
+      fs.rmSync(path.join(dir, 'argonauta', 'mocks.json')); await go(`${L}/`, 'Inicio'); await hasnt('Mocks')
     })
     await check('credenciales: el desplegable del login se usa con el ratón (clic rellena, Shift+clic envía)', async () => {
       fs.writeFileSync(path.join(dir, 'argonauta', 'usuarios.json'), JSON.stringify({ [`localhost:${P}`]: [
@@ -553,10 +556,13 @@ web.on('listening', () => tls.on('listening', () => {
     await check('Ctrl+Shift+X desactiva CORS en localhost y se reactiva al salir', async () => {
       const cross = () => js(wc(), `fetch('http://127.0.0.1:${P}/dos').then(r => r.ok, () => false)`)
       await go(`${L}/dos`, 'Dos'); if (await cross()) throw new Error('el fetch entre orígenes pasó con CORS activo')
-      shift('X'); await has('sin CORS'); await titled('Dos'); await until(cross, 'fetch entre orígenes sin CORS')
-      await go(`http://externo.test:${P}/dos`, 'Dos'); await hasnt('sin CORS')
+      shift('X'); await has('CORS desactivado'); await titled('Dos'); await until(cross, 'fetch entre orígenes sin CORS')
+      const lo = () => js(title.webContents, '!lo.hidden')
+      if (!await lo()) throw new Error('sin la marca «localhost» en localhost')
+      await go(`http://externo.test:${P}/dos`, 'Dos'); await hasnt('CORS desactivado')
+      await until(async () => !await lo(), 'sin la marca «localhost» en un sitio externo')
       shift('X'); await until(async () => /solo se permite/.test(await js(title.webContents, 'n.textContent')), 'aviso en un sitio externo')
-      await hasnt('sin CORS')
+      await hasnt('CORS desactivado')
     })
     await check('--perfil=nombre: persistente, de un solo proceso, y la segunda instancia le pasa la URL', async () => {
       const flags = process.argv.filter(a => a.startsWith('--') && !a.startsWith('--perfil'))
@@ -591,16 +597,16 @@ web.on('listening', () => tls.on('listening', () => {
       await until(() => read('mocks.json')[`localhost:${P}`]?.[0]?.json?.desde === 'panel', 'regla en mocks.json')
       await type('mocks', '.r:not(.hd) input:nth-of-type(2)', 'abc'); await until(async () => /inválidos/.test(await ev('mocks', 'st.textContent')), 'aviso de campo inválido')
       await type('mocks', '.r:not(.hd) input:nth-of-type(2)', '201'); await until(() => read('mocks.json')[`localhost:${P}`][0].estado === 201, 'estado 201')
-      await has('mocks 1')
+      await has('Mocks: 1')
       const r = await js(wc(), `fetch('/api/panel').then(async r => r.status + ' ' + await r.text())`)
       if (r !== '201 {"desde":"panel"}') throw new Error(r)
       await ev('mocks', 'document.querySelector("nav [data-s=bloqueos]").click()'); await shown('bloqueos')
       if (await ev('bloqueos', 'host.value') !== '*') throw new Error('bloqueos no abrió en todos los sitios')
       await ev('bloqueos', 'document.querySelector(".add").click()'); await type('bloqueos', '.r input', '*/bloq-panel*')
-      await until(() => read('bloqueos.json')['*']?.[0] === '*/bloq-panel*', 'patrón en bloqueos.json'); await has('bloqueadas')
+      await until(() => read('bloqueos.json')['*']?.[0] === '*/bloq-panel*', 'patrón en bloqueos.json'); await has('Bloqueadas')
       shift('U', view('bloqueos').webContents); await shown('credenciales'); await hidden('bloqueos')
       shift('U', view('credenciales').webContents); await hidden('credenciales')
-      fs.rmSync(path.join(A, 'mocks.json')); fs.rmSync(path.join(A, 'bloqueos.json')); await go(`${L}/dos`, 'Dos'); await hasnt('mocks'); await hasnt('bloqueadas')
+      fs.rmSync(path.join(A, 'mocks.json')); fs.rmSync(path.join(A, 'bloqueos.json')); await go(`${L}/dos`, 'Dos'); await hasnt('Mocks'); await hasnt('Bloqueadas')
     })
     await check('gestor de extensiones: desactivar, activar y quitar en caliente', async () => {
       const exts = () => view('extensiones'), ev = c => exts().webContents.executeJavaScript(c), row = 'document.querySelector(".r")'

@@ -59,8 +59,10 @@ srv.listen(P, () => {
     const shot = async (name, over) => { // barra de título + página (+ la vista de encima), con un borde de 1 px
       await wait(600)
       const [w, h] = win.getContentSize(), t = await png(view('titulo'), 't.png'), p = await png(pg(), 'p.png'), o = over && await png(over, 'o.png')
-      execFileSync('magick', ['-size', `${w}x${h}`, 'xc:#666', t, '-geometry', '+0+0', '-composite', p, '-geometry', '+0+32', '-composite',
-        ...(o ? [o, '-geometry', '+0+32', '-composite'] : []), '-bordercolor', '#3a3a40', '-border', '1', '-strip', path.join(OUT, name + '.png')])
+      // cada imagen a su tamaño lógico: con la pantalla escalada (p. ej. 1,25 en Wayland) capturePage da más píxeles
+      const fit = (f, v) => { const r = v.getBounds(); return ['(', f, '-resize', `${r.width}x${r.height}!`, ')', '-geometry', `+0+${r.y}`, '-composite'] }
+      execFileSync('magick', ['-size', `${w}x${h}`, 'xc:#666', ...fit(t, view('titulo')), ...fit(p, pg()),
+        ...(o ? fit(o, over) : []), '-bordercolor', '#3a3a40', '-border', '1', '-strip', path.join(OUT, name + '.png')])
       console.log(`docs/capturas/${name}.png`)
     }
     await until(() => wc().getTitle() === 'Pedidos · Panel' && view('titulo'), 'página')

@@ -94,7 +94,7 @@ Dentro de un editor de la página (`contenteditable` o un iframe), `Ctrl+B` y `C
   cierra con su ventana. `window.open` sin tamaño y los enlaces o formularios con `target=_blank` abren otra ventana
   de argonauta, con `window.opener`, el nombre de la ventana y, en un formulario, el POST (como los botones de reportes
   de Jasper). Los PDF se ven con el visor de Chromium (con descarga e impresión). Esas ventanas llevan el chip
-  «↖ título» de la que las abrió (clic: se va a ella; «↖ cerrada» si ya no está), y en `Ctrl+Tab` y la paleta van
+  «↖ Abierta desde «título»» (clic: se va a esa ventana; «ya cerrada» si no está), y en `Ctrl+Tab` y la paleta van
   justo después de ella, con sangría en la paleta. Las que abres tú (rueda, `Ctrl`/`Shift`+clic) no lo llevan.
 - **Otra ventana:** el clic con la rueda, `Ctrl`+clic o `Shift`+clic en un enlace, `target=_blank`, y «Abrir enlace
   en otra ventana» del menú contextual, lo abren en otra ventana de argonauta con el mismo perfil (la sesión de localhost, el perfil
@@ -146,8 +146,11 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
 - **Borrar datos del sitio** (`Ctrl+Shift+Supr`): localStorage, IndexedDB, service workers y caché de ese origen
   (`localhost:3000`), y la caché HTTP de la sesión; después recarga. Las cookies son por host: se van las de todos
   los puertos de ese host.
-- **Esquema de color, red simulada, CPU lenta, región, móvil y siempre encima** se ven como chips en la barra; un clic
-  los quita. Todo es de esa ventana, salvo el esquema, que es de todas.
+- **Estados de la ventana** (esquema de color, red simulada, CPU lenta, región, móvil, zoom, siempre encima, mocks,
+  URLs bloqueadas, sin CORS, aislada, quién la abrió): se ven en una segunda fila debajo de la barra de título, que
+  aparece solo si hay alguno; los que llevan ✕ se quitan con un clic. Todo es de esa ventana, salvo el esquema, que es
+  de todas. Los errores de consola (`● 3`) y el estado HTTP (`500`) siguen arriba: llegan solos, y así la página no
+  cambia de tamaño en medio de una prueba. En localhost, una marca verde `localhost` antes del título.
 - **Siempre encima:** en Wayland una aplicación no puede ponerse encima de las demás, así que `Ctrl+Shift+A` solo
   avisa: usa el menú de la ventana de tu escritorio (en GNOME, `Alt+Espacio` → «Siempre encima»; en KDE, `Alt+F3` →
   «Más acciones» → «Mantener por encima»). Para tener el atajo, abre `argo --ozone-platform=x11` (por XWayland).
@@ -160,10 +163,10 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   (hasta 16384 px de alto). Si la página hace scroll dentro de un contenedor y no en el documento, sale solo lo visible.
 - **Tamaños y móvil** (`Ctrl+Shift+M`): en móvil y tablet, además del tamaño, se simulan el toque, el modo
   móvil del viewport (`<meta name=viewport>`) y el user-agent y los client hints de Android; la página ve el
-  user-agent al recargar. El chip `móvil`/`tablet` vuelve a escritorio con un clic. Al cambiar el tamaño de la
+  user-agent al recargar. El chip `Móvil ✕`/`Tablet ✕` vuelve a escritorio con un clic. Al cambiar el tamaño de la
   ventana, la barra muestra unos segundos el de la página.
 
-  <img src="docs/capturas/movil.png" width="260" alt="Modo móvil (Ctrl+Shift+M): la página a 375 × 812, con el chip «móvil» en la barra">
+  <img src="docs/capturas/movil.png" width="260" alt="Modo móvil (Ctrl+Shift+M): la página a 375 × 812, con el chip «Móvil ✕» en la segunda fila">
 
 - **URL de red** (`Ctrl+Shift+E`): copia la URL con la IP local (`http://192.168.1.5:5173/…`) para abrirla en el
   celular, y avisa si el servidor no responde ahí (escucha solo en localhost: `vite --host`, `next dev -H 0.0.0.0`…).
@@ -212,7 +215,7 @@ Para simular respuestas sin tocar el backend, crea reglas en Ajustes › Mocks d
 - Se relee en cada navegación. La barra de título muestra `mocks N` (las reglas activas); el tooltip las lista
   con cuántas respuestas dio y el clic abre los ajustes.
 
-`Ctrl+Shift+X` desactiva la política del mismo origen en esa ventana (chip `sin CORS`), para cuando el backend de
+`Ctrl+Shift+X` desactiva la política del mismo origen en esa ventana (chip `CORS desactivado ✕`), para cuando el backend de
 desarrollo no manda los encabezados. Solo en localhost: si la página navega a otro sitio, se reactiva sola. Vuelve a
 crear la vista, así que se pierde el historial de atrás/adelante de esa ventana.
 

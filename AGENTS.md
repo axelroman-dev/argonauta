@@ -82,8 +82,10 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   inspeccionar). Es la única excepción a «sin menús»: nada de ajustes ni opciones en él.
 - **Para desarrollar (hecho):** historial de localhost en la barra de URL, estado HTTP y errores de consola en la
   barra, ventana aislada, borrar datos del origen, `--reload` y `--cdp`, esquema de color, tamaños fijos con
-  móvil/tablet, captura, red simulada, URL de red, siempre encima y tamaño de ventana recordado. Los estados se ven como chips en la barra de título y los
-  avisos (`note()`) duran 3 s.
+  móvil/tablet, captura, red simulada, URL de red, siempre encima y tamaño de ventana recordado. Los estados se ven como chips y los
+  avisos (`note()`) duran 3 s. **Segunda fila** (diciembre de 2026, la barra se saturaba): la vista de la barra de título
+  crece 26 px (`G2`) cuando hay estados (chips sin fila `'t'`); errores y estado HTTP se quedan arriba porque llegan
+  solos y moverían la página. Marca `localhost` antes del título (`local(u)`).
 - **Sin detección de puertos:** se probó listar los puertos en escucha (de `/proc`) en la barra de URL y se quitó:
   salía más ruido (bases de datos, servicios del sistema, Docker sin nombre) que ayuda. En su lugar, historial.
 - **Historial solo de localhost** y solo con el perfil persistente; los sitios externos siguen sin dejar rastro.

@@ -17,7 +17,7 @@ const { desktopInstalled, installDesktop, removeDesktop } = require('./comandos'
 const { NETS, SIZES, CPUS, REGIONS, active, emulate: cdp, fullShot } = require('./emulacion')
 const { contextMenu } = require('./menu')
 
-const G = 32 // alto de la barra de título
+const G = 32, G2 = 26 // alto de la barra de título y de su segunda fila (los estados, si hay)
 const APP_ICON = path.join(__dirname, '..', 'build', 'icon.png') // para X11; en Wayland el ícono sale del .desktop (argo --escritorio)
 // En Wayland una aplicación no puede ponerse encima de las demás (isAlwaysOnTop() dice que sí, pero no pasa nada)
 const WAYLAND = app.commandLine.getSwitchValue('ozone-platform') === 'wayland'
@@ -49,6 +49,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   // como en Chrome (su menú de lado y su divisor funcionan); la página va encima, en el hueco que el frontend pide con
   // setInspectedPageBounds (se intercepta en su DevToolsAPI). «Undocked» en su menú, o Alt+F12, las pasa a otra ventana
   const SIDES = ['right', 'bottom', 'left', 'detach'], DT = ajustes.prefs.devtools || {}
+  let two = false // la segunda fila de la barra de título (estados) está visible
   let dtv = null, hole = null, area = null // hole: el hueco de la página dentro de las DevTools (relativo a ellas)
   let side = SIDES.includes(DT.lado) ? DT.lado : 'right'
   let docked = ['right', 'bottom', 'left'].includes(DT.acoplado) ? DT.acoplado : side === 'detach' ? 'right' : side // el último lado acoplado
@@ -58,8 +59,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     return { x: r.x + h.x, y: r.y + h.y, width: Math.max(0, Math.min(h.width, r.width - h.x)), height: Math.max(0, Math.min(h.height, r.height - h.y)) }
   }
   const layout = () => {
-    const { width: w, height: h } = win.getContentBounds(), b = border && !full ? 1 : 0, top = full ? 0 : G
-    title.setVisible(!full); title.setBounds({ x: b, y: b, width: w - 2 * b, height: G })
+    const { width: w, height: h } = win.getContentBounds(), b = border && !full ? 1 : 0, top = full ? 0 : G + (two ? G2 : 0)
+    title.setVisible(!full); title.setBounds({ x: b, y: b, width: w - 2 * b, height: G + (two ? G2 : 0) })
     const r = area = { x: b, y: b + top, width: w - 2 * b, height: h - 2 * b - top }, pr = pageRect(r)
     dtv?.setBounds(r); page?.setBounds(pr) // page: aún no, al abrir
     for (const v of [help, auth, bar, pal, ...Object.values(secs).map(s => s.v)]) v.setBounds(r)
@@ -77,38 +78,44 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   let mocks = [], mockBase = '', mockN = 0, noCors = false // reglas de mocks.json para esta página, respuestas falsas dadas; CORS desactivado
   let cpuI = 0, regionI = 0, blocked = [], blockN = 0 // CPU lenta, región; patrones de bloqueos.json para esta página, peticiones bloqueadas
   const sim = () => ({ net: netI, cpu: cpuI, region: regionI, device, mocks, blocked })
-  const chips = () => { // [texto, clase, acción al hacer clic, ayuda]
+  // Chips: [texto, clase, acción al hacer clic, ayuda, fila]. Fila 't': en la barra de título (lo que llega solo en
+  // cualquier momento: errores, estado HTTP; así la página no cambia de tamaño). El resto, estados que se activan a
+  // propósito, van en la segunda fila, que aparece solo si hay alguno; ✕: un clic lo quita
+  const chips = () => {
     const c = [], z = Math.round(wc.getZoomFactor() * 100), t = nativeTheme.themeSource
+    if (status >= 400) c.push([String(status), 'err', '', `El servidor respondió ${status} ${statusText}`.trim(), 't'])
+    if (errors) c.push([`● ${errors}`, 'err', 'errs', `${errors} error${errors > 1 ? 'es' : ''} en la consola; clic abre las DevTools\n${lastErr}`, 't'])
     if (parent) { // la abrió la página de otra ventana (target=_blank, window.open): clic vuelve a ella
-      const t = parent.title() || 'ventana en blanco', s = t.length > 28 ? t.slice(0, 27) + '…' : t
-      c.push(wins.has(parent) ? [`↖ ${s}`, 'op', 'opener', `Abierta desde «${t}»: clic para ir a esa ventana`]
-        : ['↖ cerrada', 'off', '', `Abierta desde «${t}», que ya se cerró`])
+      const p = parent.title() || 'ventana en blanco', s = p.length > 40 ? p.slice(0, 39) + '…' : p
+      c.push(wins.has(parent) ? [`↖ Abierta desde «${s}»`, 'op', 'opener', `Abierta desde «${p}»: clic para ir a esa ventana`]
+        : [`↖ Abierta desde «${s}», ya cerrada`, 'off', '', 'La ventana que abrió esta ya se cerró'])
     }
-    if (iso) c.push(['aislada', 'iso', '', 'Ventana aislada: su propia sesión en memoria (Ctrl+Shift+N)'])
-    if (own) c.push([perfil, 'iso', '', `Perfil persistente «${perfil}» (${home(path.join(PERFILES, perfil))})`])
-    if (noCors) c.push(['sin CORS', 'err', 'cors', 'Política del mismo origen desactivada en esta ventana: clic para activarla (Ctrl+Shift+X)'])
-    if (mocks.length) c.push([`mocks ${mocks.length}`, 'warn', 'mocks', `${mockN} respuesta${mockN === 1 ? '' : 's'} falsa${mockN === 1 ? '' : 's'} en esta página; clic abre los ajustes\n` +
+    if (iso) c.push(['Ventana aislada', 'iso', '', 'Su propia sesión, que se borra al cerrarla (Ctrl+Shift+N)'])
+    if (own) c.push([`Perfil «${perfil}»`, 'iso', '', `Perfil persistente (${home(path.join(PERFILES, perfil))})`])
+    if (noCors) c.push(['CORS desactivado ✕', 'err', 'cors', 'Política del mismo origen desactivada en esta ventana: clic para activarla (Ctrl+Shift+X)'])
+    if (mocks.length) c.push([`Mocks: ${mocks.length} regla${mocks.length === 1 ? '' : 's'} · ${mockN} respuesta${mockN === 1 ? '' : 's'}`, 'warn', 'mocks',
+      `Respuestas falsas en esta página; clic abre los ajustes\n` +
       mocks.map(r => `${r.metodo ? String(r.metodo).toUpperCase() : '*'} ${r.ruta} → ${r.estado || 200}${r.retraso ? ` (${r.retraso} ms)` : ''}`).join('\n')])
-    if (status >= 400) c.push([String(status), 'err', '', `El servidor respondió ${status} ${statusText}`.trim()])
-    if (errors) c.push([`● ${errors}`, 'err', 'errs', `${errors} error${errors > 1 ? 'es' : ''} en la consola; clic abre las DevTools\n${lastErr}`])
-    if (z !== 100) c.push([z + '%', '', 'zoom', 'Zoom: clic para volver al 100 % (Ctrl+0)'])
-    if (device) c.push([device, 'warn', 'device', `Simula ${device === 'móvil' ? 'un móvil' : 'una tablet'}: toque y user-agent de Android ` +
-      '(la página ve el user-agent al recargar). Clic para volver a escritorio'])
-    if (blocked.length) c.push([`bloqueadas ${blockN}`, 'warn', 'blocks', `${blockN} petici${blockN === 1 ? 'ón bloqueada' : 'ones bloqueadas'} en esta página; ` +
+    if (blocked.length) c.push([`Bloqueadas: ${blockN}`, 'warn', 'blocks', `${blockN} petici${blockN === 1 ? 'ón bloqueada' : 'ones bloqueadas'} en esta página; ` +
       `clic abre los ajustes\n${blocked.join('\n')}`])
-    if (netI) c.push([NETS[netI][0], 'warn', 'net', 'Red simulada en esta ventana: clic para quitarla (Ctrl+Shift+O)'])
-    if (cpuI) c.push([`CPU ${CPUS[cpuI]}×`, 'warn', 'cpu', `CPU ${CPUS[cpuI]} veces más lenta en esta ventana: clic para quitarlo (Ctrl+Shift+T)`])
-    if (regionI) c.push([`${REGIONS[regionI][0]} · ${REGIONS[regionI][2]}`, 'warn', 'region', `Idioma ${REGIONS[regionI][0]} y zona horaria ` +
+    if (device) c.push([`${device === 'móvil' ? 'Móvil' : 'Tablet'} ✕`, 'warn', 'device', `Simula ${device === 'móvil' ? 'un móvil' : 'una tablet'}: toque y user-agent de Android ` +
+      '(la página ve el user-agent al recargar). Clic para volver a escritorio (Ctrl+Shift+M)'])
+    if (netI) c.push([`Red: ${NETS[netI][0]} ✕`, 'warn', 'net', 'Red simulada en esta ventana: clic para quitarla (Ctrl+Shift+O)'])
+    if (cpuI) c.push([`CPU ${CPUS[cpuI]}× más lenta ✕`, 'warn', 'cpu', 'CPU simulada en esta ventana: clic para quitarlo (Ctrl+Shift+T)'])
+    if (regionI) c.push([`Región: ${REGIONS[regionI][0]} · ${REGIONS[regionI][2]} ✕`, 'warn', 'region', `Idioma ${REGIONS[regionI][0]} y zona horaria ` +
       `${REGIONS[regionI][1]} en esta ventana (navigator.language se ve al recargar). Clic para volver a los del sistema (Ctrl+Shift+G)`])
-    if (t !== 'system') c.push([t === 'dark' ? 'oscuro' : 'claro', '', 'theme', 'prefers-color-scheme forzado: clic para volver al del sistema (Ctrl+Shift+D)'])
-    if (win.isAlwaysOnTop()) c.push(['encima', '', 'top', 'Siempre encima: clic para quitarlo (Ctrl+Shift+A)'])
+    if (t !== 'system') c.push([`Esquema ${t === 'dark' ? 'oscuro' : 'claro'} ✕`, '', 'theme', 'prefers-color-scheme forzado: clic para volver al del sistema (Ctrl+Shift+D)'])
+    if (z !== 100) c.push([`Zoom ${z} % ✕`, '', 'zoom', 'Clic para volver al 100 % (Ctrl+0)'])
+    if (win.isAlwaysOnTop()) c.push(['Siempre encima ✕', '', 'top', 'Clic para quitarlo (Ctrl+Shift+A)'])
     return c
   }
+  const topH = (c = chips()) => G + (c.some(x => x[4] !== 't') ? G2 : 0)
   const paintTitle = force => { // la URL que se muestra es la original si se ve la página de error
     if (win.isDestroyed() || title.webContents.isDestroyed()) return // un evento que llega con la ventana ya cerrada
     const u = failed || (blank() ? '' : wc.getURL()), changed = force === true || u !== shownUrl; shownUrl = u
     const h = wc.navigationHistory
-    const o = { title: pageTitle, url: u, mode: ajustes.urlMode, changed: changed && !!u, chips: chips(), back: h.canGoBack(), fwd: h.canGoForward() }
+    const c = chips(), t2 = topH(c) > G; if (t2 !== two) { two = t2; layout() }
+    const o = { title: pageTitle, url: u, local: local(u), mode: ajustes.urlMode, changed: changed && !!u, chips: c, back: h.canGoBack(), fwd: h.canGoForward() }
     title.webContents.executeJavaScript(`state(${JSON.stringify(o)})`).catch(() => {})
     for (const w of wins) if (w.parent === me) w.soon() // su chip lleva este título
   }
@@ -262,7 +269,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (full) { f11 = htmlFull = false; fullscreen() }
     if (win.isMaximized()) win.unmaximize()
     const pr = pageRect(area), dw = area.width - pr.width, dh = area.height - pr.height // lo que ocupan las DevTools
-    win.setContentSize(w + b + dw, h + G + b + dh)
+    win.setContentSize(w + b + dw, h + topH() + b + dh)
   }
   const shot = async whole => { // Ctrl+Shift+S: lo visible de la página (con Alt, la página entera), al portapapeles y a ~/Imágenes/argonauta
     let png, cut = false, what = 'Captura'

@@ -1,12 +1,28 @@
 <!--
-  Barra de título (32 px). Se arrastra para mover la ventana. Avisa a main con console.log("arg:…"):
+  Barra de título (32 px) y, debajo, una segunda fila (26 px) con los estados de la ventana, que main muestra
+  agrandando la vista solo si hay alguno. Se arrastra para mover la ventana. Avisa a main con console.log("arg:…"):
   arg:back y arg:fwd (las flechas), arg:bar (clic en la URL), arg:chip:<acción> (clic en un chip), arg:ajustes, arg:min,
-  arg:max, arg:close. main la pinta con state({ title, url, mode, changed, chips, back, fwd }) y muestra avisos de 3 s con note(texto).
+  arg:max, arg:close. main la pinta con state({ title, url, local, mode, changed, chips, back, fwd }); chips: [texto, clase, acción, ayuda, fila ('t': arriba)] y muestra avisos de 3 s con note(texto).
 -->
 <style>
   body {
-    margin: 0; height: 100vh; display: flex; align-items: center;
+    margin: 0; height: 100vh; overflow: hidden; display: flex; flex-direction: column;
     background: #1b1b1b; color: #bbb; font: 13px system-ui; user-select: none; -webkit-app-region: drag;
+  }
+  #r1 { flex: none; height: 32px; display: flex; align-items: center }
+  #r2 {
+    flex: none; height: 26px; box-sizing: border-box; display: flex; align-items: center; gap: 4px; padding: 0 8px;
+    background: #161617; border-top: 1px solid #262628; overflow: hidden
+  }
+  #r2 i {
+    font: normal 12px system-ui; color: #8ab4f8; -webkit-app-region: no-drag; padding: 2px 8px; border-radius: 10px;
+    background: #212124; white-space: nowrap; flex: 0 1 auto; min-width: 3em; overflow: hidden; text-overflow: ellipsis
+  }
+  #r2 i[data-a] { cursor: pointer } #r2 i[data-a]:hover { background: #2c2c30 }
+  #r2 .err { color: #f28b82 } #r2 .iso { color: #c58af9 } #r2 .warn { color: #e3c47d } #r2 .off { color: #77777d }
+  #lo { /* página de localhost */
+    flex: none; margin-right: 8px; padding: 1px 6px; border-radius: 4px; font: 11px ui-monospace, monospace;
+    color: #81c995; background: #1e3325
   }
   .nv {
     -webkit-app-region: no-drag; width: 28px; height: 24px; display: grid; place-items: center; border-radius: 5px; color: #aaa;
@@ -18,7 +34,7 @@
   #ti, #u { overflow: hidden; text-overflow: ellipsis }
   #ti { flex: 0 1 auto; max-width: 45%; min-width: min(5em, 100%) }
   @container (max-width: 260px) { /* ventana angosta (móvil) o con muchos chips: el título primero, sin la URL */
-    #ti { max-width: none } #s, #u { display: none }
+    #ti { max-width: none } #s, #u, #lo { display: none }
   }
   #s { color: #444; margin: 0 4px 0 10px }
   #u {
@@ -44,16 +60,19 @@
   b:hover { background: #333 }
   b:last-of-type:hover { background: #c42b1c; color: #fff }
 </style>
+<div id=r1>
 <span id=nav>
   <span class="nv off" id=atras title="Atrás (Alt+←)" onclick="console.log('arg:back')"><svg width=12 height=12 fill=none stroke=currentColor stroke-width=1.5><path d="M7.5 2.5L4 6l3.5 3.5"/></svg></span>
   <span class="nv off" id=adelante title="Adelante (Alt+→)" onclick="console.log('arg:fwd')"><svg width=12 height=12 fill=none stroke=currentColor stroke-width=1.5><path d="M4.5 2.5L8 6 4.5 9.5"/></svg></span>
 </span>
-<div id=t><span id=ti>argonauta</span><span id=s hidden>|</span><span id=u hidden title="Clic para editar (Ctrl+L)"></span><span id=n hidden></span></div>
+<div id=t><span id=lo hidden title="Página de localhost (perfil persistente de desarrollo)">localhost</span><span id=ti>argonauta</span><span id=s hidden>|</span><span id=u hidden title="Clic para editar (Ctrl+L)"></span><span id=n hidden></span></div>
 <span id=k></span>
 <b title="Ajustes (Ctrl+,)" onclick="console.log('arg:ajustes')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 3h8M1 7h8M3 1.5v3M7 5.5v3"/></svg></b>
 <b onclick="console.log('arg:min')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 5h8"/></svg></b>
 <b onclick="console.log('arg:max')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1.5 1.5h7v7h-7z"/></svg></b>
 <b onclick="console.log('arg:close')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 1l8 8M9 1l-8 8"/></svg></b>
+</div>
+<div id=r2></div>
 <script>
   let flash = false, tm, nt, last
   const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])
@@ -71,11 +90,14 @@
     if (o.mode !== 'cambio') flash = false
     const show = !!o.url && (o.mode === 'siempre' || flash)
     s.hidden = u.hidden = !show
-    k.replaceChildren(...o.chips.map(([t, c, a, tip]) => { // [texto, clase, acción, ayuda]
+    lo.hidden = !o.local
+    const chip = ([t, c, a, tip]) => { // [texto, clase, acción, ayuda]
       const e = document.createElement('i'); e.textContent = t; e.className = c; e.title = tip
       if (a) e.dataset.a = a, e.onclick = () => console.log('arg:chip:' + a)
       return e
-    }))
+    }
+    k.replaceChildren(...o.chips.filter(x => x[4] === 't').map(chip))
+    r2.replaceChildren(...o.chips.filter(x => x[4] !== 't').map(chip))
   }
 
   function note(m) { n.textContent = m; n.hidden = false; clearTimeout(nt); nt = setTimeout(() => n.hidden = true, 3000) }
