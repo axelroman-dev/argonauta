@@ -51,10 +51,15 @@ const until = async (f, what, ms = 5000) => {
 const key = (w, keyCode, modifiers = []) => { for (const type of ['keyDown', 'keyUp']) w.sendInputEvent({ type, keyCode, modifiers }) }
 let fails = 0
 const only = process.env.SOLO && new RegExp(process.env.SOLO, 'i') // SOLO=zoom bun run prueba: solo las que coinciden
-const check = async (name, f) => {
+const check = async (name, f) => { // cada prueba, como mucho 60 s: una trabada no detiene a las demás
   if (only && !only.test(name)) return
-  try { await f(); console.log(`✓ ${name}`) } catch (e) { fails++; console.log(`✗ ${name}: ${e.message}`) }
+  let t; const limit = new Promise((r, no) => t = setTimeout(() => no(new Error('más de 60 s')), 60000))
+  try { await Promise.race([f(), limit]); console.log(`✓ ${name}`) } catch (e) { fails++; console.log(`✗ ${name}: ${e.message}`) }
+  clearTimeout(t)
 }
+// Sin esto, en Windows una excepción del proceso principal abre un cuadro de error que bloquea todo
+process.on('uncaughtException', e => { fails++; console.log(`✗ excepción no capturada: ${e.stack}`) })
+process.on('unhandledRejection', e => console.log(`(promesa rechazada sin capturar: ${e?.stack || e})`))
 
 web.on('listening', () => tls.on('listening', () => {
   const P = web.address().port, S = tls.address().port, L = `http://localhost:${P}`
