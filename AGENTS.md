@@ -17,7 +17,9 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   la rueda, Ctrl+clic y Shift+clic en un enlace (`background-tab` o `new-window` sin tamaño) abren otra ventana con el
   mismo perfil. `target=_blank` y `window.open` sin tamaño también (antes iban a la misma ventana; se cambió por los
   reportes de Jasper de un proyecto Java, que abren un POST con `target=_blank`): la ventana nueva adopta la página
-  que creó Chromium (`createWindow` → `open(…, { adopt })`), así conserva el POST, `window.opener` y el nombre. Los usuarios pidieron pestañas (diciembre de 2026, sobre
+  que creó Chromium (`createWindow` → `open(…, { adopt })`), así conserva el POST, `window.opener` y el nombre.
+  Las que decidió la página (`disposition: 'foreground-tab'`) reciben `parent` (el `me` de la madre): chip «↖ título»
+  y orden en árbol (`tree()`) en `Ctrl+Tab` y en la paleta, con sangría. Las del usuario (rueda, Ctrl/Shift+clic) no. Los usuarios pidieron pestañas (diciembre de 2026, sobre
   todo en Windows): primero se probó un selector de ventanas (`Ctrl+Tab`, «Ir a» en la paleta) antes de rehacer la
   ventana para tener pestañas. Una ventana sin página (`idle()`) no cierra la barra de URL, para no dejar un hueco negro.
 - **Alias `argo`:** se descartó `ar` porque choca con binutils, y se probó `arg`.

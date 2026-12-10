@@ -180,7 +180,20 @@ web.on('listening', () => tls.on('listening', () => {
       // formulario POST con target=_blank (como los botones de reportes Jasper): llega con su cuerpo
       await go(`${L}/reportes`, 'Reportes'); await js(wc(), 'f.submit(), 1'); [w2, wc2] = await page2('ventana del POST')
       await titled('POST x=42', wc2); if (wc().getTitle() !== 'Reportes') throw new Error('navegó la ventana original')
+      // la hija lleva el chip «↖ Reportes» (clic: a la madre) y en la paleta de la madre sale con sangría
+      const chipsOf = w => w.contentView.children[0].webContents.executeJavaScript('[...document.querySelectorAll("#k i")].map(e => e.className + ":" + e.textContent).join("|")')
+      await until(async () => (await chipsOf(w2)).includes('op:↖ Reportes'), 'chip «↖ Reportes» en la hija')
+      key(wc(), 'P', ['control', 'shift'])
+      const pal = await until(() => win.contentView.children.find(v => v.webContents.getURL().endsWith('#paleta') && v.getVisible()), 'paleta')
+      await until(async () => JSON.stringify(await pal.webContents.executeJavaScript('all.filter(x => x.i[0] === "w").map(x => [x.n, x.d])')) === '[["Ir a: POST x=42",1]]', 'la hija con sangría en la paleta')
+      key(pal.webContents, 'Escape')
+      // una nieta: si su madre se cierra, el chip pasa a «↖ cerrada»
+      await js(wc2, 'window.open("/dos"), 1')
+      const w3 = await until(() => BaseWindow.getAllWindows().find(w => w !== win && w !== w2 && !(w instanceof BrowserWindow) && !w.isDestroyed()), 'nieta')
+      await until(async () => (await chipsOf(w3)).includes('op:↖ POST x=42'), 'chip de la nieta')
       key(wc2, 'W', ['control']); await until(() => w2.isDestroyed(), 'cerrada')
+      await until(async () => (await chipsOf(w3)).includes('off:↖ cerrada'), 'chip «↖ cerrada» al cerrarse la madre')
+      w3.close(); await until(() => w3.isDestroyed(), 'nieta cerrada')
       // un PDF (lo que suele devolver Jasper) se ve en la ventana nueva, con el visor de Chromium
       await js(wc(), 'window.open("/reporte.pdf", "reporte"), 1'); [w2, wc2] = await page2('ventana del PDF')
       await until(async () => await wc2.executeJavaScript('document.contentType').catch(() => '') === 'application/pdf', 'PDF en el visor')
@@ -196,8 +209,12 @@ web.on('listening', () => tls.on('listening', () => {
       await until(() => ar().width === title.getBounds().width && pb().width < ar().width - 150 && pb().x === ar().x && pb().height === ar().height, 'a la derecha: la página en el hueco de la izquierda')
       if (BaseWindow.getAllWindows().length !== 1 || BrowserWindow.getAllWindows().length) throw new Error('se abrió otra ventana')
       // su atajo para cambiar de lado: la página pasa arriba y se recuerda «abajo»
-      dt.webContents.focus(); await wait(200); key(dt.webContents, 'D', ['control', 'shift']) // como al hacer clic en ellas
-      await until(() => pb().width === ar().width && pb().height < ar().height - 100, 'abajo: la página en el hueco de arriba').catch(e => { throw new Error(e.message + ' página ' + JSON.stringify(pb()) + ' dt ' + JSON.stringify(ar())) })
+      // cuando el frontend ya cargó (si no, el atajo se pierde; en CI tarda más): se repite hasta que cambia de lado
+      await until(() => dt.webContents.executeJavaScript('!!window.DevToolsAPI?.__arg && !!document.querySelector(".tabbed-pane")').catch(() => false), 'DevTools cargadas')
+      await until(async () => {
+        dt.webContents.focus(); key(dt.webContents, 'D', ['control', 'shift'])
+        for (let t = 0; t < 30; t++) { await wait(100); if (pb().width === ar().width && pb().height < ar().height - 100) return true }
+      }, 'abajo: la página en el hueco de arriba', 300).catch(e => { throw new Error(e.message + ' página ' + JSON.stringify(pb()) + ' dt ' + JSON.stringify(ar())) })
       await until(() => lado() === 'bottom', 'lado «abajo» guardado')
       key(page().webContents, 'F12', ['alt']); await until(() => dtView() && pb().x > ar().x + 100, 'Alt+F12: a la izquierda')
       key(page().webContents, 'F12', ['alt']); await until(() => !dtView() && page().webContents.isDevToolsOpened(), 'Alt+F12: en otra ventana')
@@ -398,6 +415,7 @@ web.on('listening', () => tls.on('listening', () => {
         const w2 = await until(() => others()[0], what), wc2 = await until(() => w2.contentView.children[1]?.webContents, 'página')
         await titled(t, wc2)
         if (await wc2.executeJavaScript('localStorage.y') !== '2') throw new Error(`${what}: no comparte el perfil`)
+        await wait(300); if ((await w2.contentView.children[0].webContents.executeJavaScript('document.querySelector("#k").textContent')).includes('↖')) throw new Error(`${what}: lleva el chip «↖», y la abrió el usuario`)
         key(wc2, 'W', ['control']); await until(() => w2.isDestroyed(), 'ventana cerrada')
       }
       const r = await js(wc(), 'JSON.stringify(a.getBoundingClientRect())').then(JSON.parse)

@@ -25,8 +25,9 @@ const ZF = [25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 
 let isolated = 0 // para nombrar la sesión temporal de cada ventana aislada
 
 // iso: true (sesión nueva) o la sesión aislada de otra ventana. adopt y ses: la página que creó Chromium para un
-// window.open o un target=_blank (ya con su navegación, POST incluido, y window.opener) y la sesión de quien la abrió
-function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes } = {}) {
+// window.open o un target=_blank (ya con su navegación, POST incluido, y window.opener) y la sesión de quien la abrió;
+// parent: la ventana (su `me`) cuya página la abrió, para el chip «↖» y el orden en árbol de Ctrl+Tab y la paleta
+function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = null } = {}) {
   const iso = isolate && (isolate === true ? guard(temp(`aislada-${++isolated}`)) : isolate) // en el directorio temporal
   const own = perfil && profileSes(perfil) // --perfil=nombre (null si otro proceso lo tiene: entonces, lo de siempre)
   if (perfil && !own) console.error(`argonauta: el perfil ${perfil} está en uso por otro proceso; esta ventana no lo usa`)
@@ -78,6 +79,11 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes } = {}) {
   const sim = () => ({ net: netI, cpu: cpuI, region: regionI, device, mocks, blocked })
   const chips = () => { // [texto, clase, acción al hacer clic, ayuda]
     const c = [], z = Math.round(wc.getZoomFactor() * 100), t = nativeTheme.themeSource
+    if (parent) { // la abrió la página de otra ventana (target=_blank, window.open): clic vuelve a ella
+      const t = parent.title() || 'ventana en blanco', s = t.length > 28 ? t.slice(0, 27) + '…' : t
+      c.push(wins.has(parent) ? [`↖ ${s}`, 'op', 'opener', `Abierta desde «${t}»: clic para ir a esa ventana`]
+        : ['↖ cerrada', 'off', '', `Abierta desde «${t}», que ya se cerró`])
+    }
     if (iso) c.push(['aislada', 'iso', '', 'Ventana aislada: su propia sesión en memoria (Ctrl+Shift+N)'])
     if (own) c.push([perfil, 'iso', '', `Perfil persistente «${perfil}» (${home(path.join(PERFILES, perfil))})`])
     if (noCors) c.push(['sin CORS', 'err', 'cors', 'Política del mismo origen desactivada en esta ventana: clic para activarla (Ctrl+Shift+X)'])
@@ -104,11 +110,12 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes } = {}) {
     const h = wc.navigationHistory
     const o = { title: pageTitle, url: u, mode: ajustes.urlMode, changed: changed && !!u, chips: chips(), back: h.canGoBack(), fwd: h.canGoForward() }
     title.webContents.executeJavaScript(`state(${JSON.stringify(o)})`).catch(() => {})
+    for (const w of wins) if (w.parent === me) w.soon() // su chip lleva este título
   }
   const paintSoon = () => soon ||= setTimeout(() => { soon = null; paintTitle() }, 150) // agrupa los repintados
   const note = m => title.webContents.isDestroyed() || title.webContents.executeJavaScript(`note(${JSON.stringify(m)})`).catch(() => {})
   const paintAll = () => { for (const w of wins) w.paint() }
-  const me = { paint: paintTitle, title: () => pageTitle, url: () => failed || (blank() ? '' : wc.getURL()),
+  const me = { paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle, url: () => failed || (blank() ? '' : wc.getURL()),
     focus: () => { if (win.isMinimized()) win.restore(); win.show(); win.focus() }, reload: o => { // argo --reload: o es un origen, o '' para todas
     const u = failed || wc.getURL()
     if ((blank() && !failed) || (o && u !== o && !u.startsWith(o + '/'))) return false
@@ -429,7 +436,9 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes } = {}) {
     // página ya creada, así conserva el POST (reportes de Jasper y similares), window.opener y el nombre de la ventana
     wc.setWindowOpenHandler(({ disposition, features }) => {
       if (disposition === 'new-window' && features) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: '#fff' } }
-      return { action: 'allow', createWindow: o => { open('', false, { ...(own ? { perfil } : iso ? { iso } : {}), adopt: o.webContents, ses }); return o.webContents } }
+      // foreground-tab: la decidió la página (target=_blank, window.open); background-tab y new-window: rueda, Ctrl/Shift+clic
+      const from = disposition === 'foreground-tab' ? me : null
+      return { action: 'allow', createWindow: o => { open('', false, { ...(own ? { perfil } : iso ? { iso } : {}), adopt: o.webContents, ses, parent: from }); return o.webContents } }
     })
     wc.on('did-create-window', p => win.once('closed', () => p.isDestroyed() || p.close()))
     wc.on('context-menu', (e, p) => contextMenu(win, wc, p, { hist, reload, twin, devtools: () => openDT() }))
@@ -533,8 +542,14 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes } = {}) {
 
   // Paleta de comandos (Ctrl+Shift+P): [nombre, atajo, acción, otras palabras para encontrarla]. Lo último usado, primero
   // Otras ventanas de argonauta (de este proceso): Ctrl+Tab / Ctrl+Shift+Tab, o «Ir a» en la paleta
+  const tree = () => { // [ventana, profundidad]: cada una seguida de las que abrió su página (si la madre se cerró, va suelta)
+    const l = [...wins], out = []
+    const add = (w, d) => { out.push([w, d]); for (const c of l) if (c.parent === w) add(c, d + 1) }
+    for (const w of l) if (!w.parent || !wins.has(w.parent)) add(w, 0)
+    return out
+  }
   const step = d => {
-    const l = [...wins]; if (l.length < 2) return note('No hay otra ventana')
+    const l = tree().map(([w]) => w); if (l.length < 2) return note('No hay otra ventana')
     l[(l.indexOf(me) + d + l.length) % l.length].focus()
   }
   const devtools = () => toggleDT()
@@ -581,8 +596,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes } = {}) {
   const showPalette = () => {
     bar.setVisible(false); if (shownSec) { secs[shownSec].v.setVisible(false); shownSec = '' }
     const order = [...used, ...CMDS.keys()].filter((x, j, l) => l.indexOf(x) === j)
-    others = [...wins].filter(w => w !== me) // primero, para saltar rápido
-    const go = others.map((w, j) => ({ i: 'w' + j, n: `Ir a: ${w.title() || 'ventana en blanco'}`, k: '', a: `ventana ${w.url()}` }))
+    const t = tree().filter(([w]) => w !== me); others = t.map(([w]) => w) // primero, para saltar rápido; en árbol
+    const go = t.map(([w, d], j) => ({ i: 'w' + j, n: `Ir a: ${w.title() || 'ventana en blanco'}`, k: '', a: `ventana ${w.url()}`, d }))
     pal.setVisible(true); pal.webContents.focus()
     pal.webContents.executeJavaScript(`open(${JSON.stringify([...go, ...order.map(j => ({ i: 'c' + j, n: CMDS[j][0], k: CMDS[j][1], a: CMDS[j][3] }))])})`).catch(() => {})
   }
@@ -603,9 +618,9 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes } = {}) {
   msg(auth, m => { if (m.startsWith('arg:auth:')) try { endAuth(JSON.parse(m.slice(9))) } catch {} })
   const ctl = { back: () => hist(-1), fwd: () => hist(1), bar: () => showBar(), ajustes: () => toggleSettings(), min: () => win.minimize(),
     max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
-  const chip = { cors, mocks: () => openSettings('mocks'), device: () => setDevice(''), errs: () => openDT(),
+  const chip = { opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => openSettings('mocks'), device: () => setDevice(''), errs: () => openDT(),
     zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => openSettings('bloqueos'), theme: () => theme('system'), top }
-  msg(title, m => { const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(ajustes|bar|errs|mocks|blocks)$/.test(r[2]) || wc.focus() })
+  msg(title, m => { const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(ajustes|bar|errs|mocks|blocks|opener)$/.test(r[2]) || wc.focus() })
 
   // La ventana
   win.on('resize', () => { layout(); if (!page) return; const b = page.getBounds(); note(`${b.width} × ${b.height}${device ? ` · ${device}` : ''}`) }) // de la página
@@ -616,6 +631,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes } = {}) {
   win.on('app-command', (e, cmd) => cmd === 'browser-backward' ? hist(-1) : cmd === 'browser-forward' && hist(1)) // botones del ratón
   win.on('closed', () => { // BaseWindow no cierra sus vistas solo
     wins.delete(me); authCb?.(); authCb = null
+    for (const w of wins) if (w.parent === me) w.paint() // su chip pasa a «↖ cerrada»
     for (const v of [title, page, help, find, auth, bar, pal, dtv, ...Object.values(secs).map(s => s.v)])
       if (v?.webContents && !v.webContents.isDestroyed()) v.webContents.close() // la página puede haberse cerrado sola (window.close)
   })

@@ -47,7 +47,7 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | `Ctrl+N`         | Ventana nueva en blanco, con la barra lista (en una ventana sin página, la barra no se cierra: `Esc` la vacía) |
 | `Ctrl+Shift+N`   | Ventana aislada con esta página (sesión propia en memoria) |
 | `Ctrl+Alt+N`     | Otra ventana con esta página, con el mismo perfil (o la misma sesión aislada) |
-| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Siguiente / anterior ventana de argonauta; en la paleta, «Ir a: …» las lista por título |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Siguiente / anterior ventana de argonauta (cada una seguida de las que abrió su página); en la paleta, «Ir a: …» las lista por título, con sangría |
 | Rueda / `Ctrl`+clic | Abrir el enlace en otra ventana (también `Shift`+clic y el menú contextual) |
 | `Ctrl+H`         | Historial de localhost (en los ajustes): buscar, abrir y borrar |
 | `Ctrl+Shift+P`   | Paleta de comandos: busca cualquier acción por su nombre (sin tildes) y la ejecuta, con su atajo al lado |
@@ -93,7 +93,9 @@ Dentro de un editor de la página (`contenteditable` o un iframe), `Ctrl+B` y `C
 - **Popups:** `window.open` con tamaño (los de OAuth, pagos…) abre un popup de verdad, con `window.opener`, que se
   cierra con su ventana. `window.open` sin tamaño y los enlaces o formularios con `target=_blank` abren otra ventana
   de argonauta, con `window.opener`, el nombre de la ventana y, en un formulario, el POST (como los botones de reportes
-  de Jasper). Los PDF se ven con el visor de Chromium (con descarga e impresión).
+  de Jasper). Los PDF se ven con el visor de Chromium (con descarga e impresión). Esas ventanas llevan el chip
+  «↖ título» de la que las abrió (clic: se va a ella; «↖ cerrada» si ya no está), y en `Ctrl+Tab` y la paleta van
+  justo después de ella, con sangría en la paleta. Las que abres tú (rueda, `Ctrl`/`Shift`+clic) no lo llevan.
 - **Otra ventana:** el clic con la rueda, `Ctrl`+clic o `Shift`+clic en un enlace, `target=_blank`, y «Abrir enlace
   en otra ventana» del menú contextual, lo abren en otra ventana de argonauta con el mismo perfil (la sesión de localhost, el perfil
   con nombre o la sesión aislada de esa ventana); `Ctrl+Alt+N` hace lo mismo con la página actual.
