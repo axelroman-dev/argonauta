@@ -9,7 +9,7 @@ Una ventana sin marco con una barra de título mínima (título de la web, minim
 bun install
 bun start example.com
 bun link                     # instala los comandos `argonauta` y `argo` en ~/.bun/bin
-argo                         # abre http://localhost:3000
+argo                         # ventana en blanco con la barra de URL y lo último de localhost
 argo localhost:5173          # -> http://localhost:5173
 argo github.com              # -> https://github.com
 ```
@@ -45,10 +45,11 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | `Ctrl+Shift+U`   | Credenciales de prueba (o la llave de la barra) |
 | `Ctrl+Shift+Supr` | Borrar los datos de este sitio y recargar |
 | `Ctrl+Shift+D`   | `prefers-color-scheme`: sistema → oscuro → claro |
-| `Ctrl+Shift+M`   | Tamaño de la página: 375×812 → 768×1024 → 1280×800 → 1440×900 |
+| `Ctrl+Shift+M`   | Tamaño de la página: móvil 375×812 → tablet 768×1024 → 1280×800 → 1440×900 |
 | `Ctrl+Shift+S`   | Captura de la página (portapapeles y `~/Imágenes/argonauta`) |
 | `Ctrl+Shift+O`   | Red simulada: normal → 3G lento → sin conexión |
 | `Ctrl+Shift+A`   | Siempre encima                      |
+| `Ctrl+Shift+E`   | Copiar la URL de red (IP local en lugar de localhost) |
 | `F12` o `Ctrl+Shift+I` | DevTools (ventana aparte)      |
 | `F1` o `Ctrl+/`  | Ver los atajos (Esc o clic cierra)  |
 
@@ -73,9 +74,13 @@ Dentro de un editor de la página (`contenteditable` o un iframe), `Ctrl+B` y `C
 
 ## Para desarrollar
 
-- **Puertos:** al abrir `Ctrl+L` se listan los puertos en escucha de este equipo (los de localhost o de todas las
-  interfaces, desde el 1024) con el programa que los abrió (`node vite`, `bun next`…). Al escribir se filtran;
-  las flechas ponen uno en la barra y Enter lo abre. Los de Docker o de otros usuarios salen sin nombre.
+- **Historial de localhost:** con el perfil persistente, las URLs de localhost visitadas (con su título) se guardan
+  en `~/.config/argonauta/localhost/historial.json` (las últimas 300). Al escribir en `Ctrl+L` aparecen las que
+  coinciden (en una ventana en blanco, como al abrir `argo` sin URL, aparecen las últimas sin escribir);
+  las flechas ponen una en la barra, Enter la abre y `Shift+Supr` la borra. Los sitios externos y
+  `--temp` no dejan historial.
+- **Estado HTTP:** si el documento responde 4xx o 5xx, la barra de título lo muestra (`500`), aunque la página
+  tenga contenido.
 - **Errores:** la barra de título cuenta los errores de consola de la página (excepciones, `console.error`,
   recursos que no cargaron): `● 3`. Se reinicia al navegar; el clic abre las DevTools y el tooltip muestra el último.
 - **Ventana aislada** (`Ctrl+Shift+N`): la misma página en una sesión propia y en memoria (cookies y storage
@@ -83,10 +88,17 @@ Dentro de un editor de la página (`contenteditable` o un iframe), `Ctrl+B` y `C
 - **Borrar datos del sitio** (`Ctrl+Shift+Supr`): localStorage, IndexedDB, service workers y caché de ese origen
   (`localhost:3000`), y la caché HTTP de la sesión; después recarga. Las cookies son por host: se van las de todos
   los puertos de ese host.
-- **Esquema de color, red simulada y siempre encima** se ven como chips en la barra; un clic los quita. La red
+- **Esquema de color, red simulada, móvil y siempre encima** se ven como chips en la barra; un clic los quita. La red
   simulada es de esa ventana; el esquema, de todas. En Wayland, «siempre encima» depende del compositor y
   puede no tener efecto; con `--ozone-platform=x11` funciona en cualquier gestor de ventanas de X11.
-- **Tamaños:** al cambiar el tamaño de la ventana, la barra muestra unos segundos el de la página.
+- **Tamaños y móvil** (`Ctrl+Shift+M`): en móvil y tablet, además del tamaño, se simulan el toque, el modo
+  móvil del viewport (`<meta name=viewport>`) y el user-agent y los client hints de Android; la página ve el
+  user-agent al recargar. El chip `móvil`/`tablet` vuelve a escritorio con un clic. Al cambiar el tamaño de la
+  ventana, la barra muestra unos segundos el de la página.
+- **URL de red** (`Ctrl+Shift+E`): copia la URL con la IP local (`http://192.168.1.5:5173/…`) para abrirla en el
+  celular, y avisa si el servidor no responde ahí (escucha solo en localhost: `vite --host`, `next dev -H 0.0.0.0`…).
+- **Ventana:** se recuerdan el tamaño y la posición de la última ventana que se cerró (en `ajustes.json`; la
+  posición, solo para la primera ventana y donde el sistema lo permite: en Wayland no).
 
 ### Desde la terminal
 

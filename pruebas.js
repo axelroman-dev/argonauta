@@ -15,13 +15,14 @@ const routes = {
   '/': html('Inicio', 'hola mundo, hola'),
   '/dos': html('Dos', '<a id=a href="/destino" style="display:block;padding:20px">enlace</a>'),
   '/errores': html('Errores', '<script>console.error("a"); console.error("b"); setTimeout(() => { throw new Error("c") })</script>'),
+  '/500': html('Falla'),
   '/editor': html('Editor', '<div id=e contenteditable>texto</div><input id=n>' +
     '<script>window.k = []; addEventListener("keydown", e => e.ctrlKey && k.push(e.key))</script>'),
 }
 const handler = (q, r) => {
   if (q.url === '/auth' && q.headers.authorization !== 'Basic ' + Buffer.from('yo:secreto').toString('base64'))
     return r.writeHead(401, { 'WWW-Authenticate': 'Basic realm="pruebas"' }).end(html('Sin permiso'))
-  r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(q.url === '/auth' ? html('Dentro') : routes[q.url] ?? html('Seguro'))
+  r.writeHead(q.url === '/500' ? 500 : 200, { 'Content-Type': 'text/html; charset=utf-8' }).end(q.url === '/auth' ? html('Dentro') : routes[q.url] ?? html('Seguro'))
 }
 require('child_process').execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=localhost',
   '-keyout', path.join(dir, 'k.pem'), '-out', path.join(dir, 'c.pem')], { stdio: 'ignore' })
@@ -55,7 +56,10 @@ web.on('listening', () => tls.on('listening', () => {
     const hasnt = (t, w) => until(async () => !(await chips(w)).includes(t), `sin el chip «${t}»`)
     const shift = (k, w = wc()) => key(w, k, ['control', 'shift'])
     const node = (args, env = {}) => require('child_process').spawn(process.execPath, args, { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', ...env } })
-    const go = async (u, t) => { wc().loadURL(u).catch(() => {}); await titled(t) }
+    const go = async (u, t) => { // espera el título y la URL (o una página de error): si no, una página anterior con el mismo título engaña
+      wc().loadURL(u).catch(() => {}); await titled(t)
+      await until(() => [u, 'data:'].some(x => wc().getURL().startsWith(x)), `URL ${u} (hay ${wc().getURL().slice(0, 60)})`)
+    }
     await titled('Inicio'); await wait(300)
 
     await check('atrás y adelante con Alt+← / Alt+→', async () => {
@@ -142,19 +146,49 @@ web.on('listening', () => tls.on('listening', () => {
       if (labels(l) !== 'Cortar, Copiar, Pegar, Seleccionar todo, Inspeccionar') throw new Error(`en el campo: ${labels(l)}`)
       l.at(-1).click(); await until(() => wc().isDevToolsOpened(), 'DevTools abiertas'); wc().closeDevTools()
     })
-    await check('barra de URL: sugiere los puertos en escucha de otros programas', async () => {
-      const p = node(['-e', 'require("http").createServer((q, r) => r.end("<title>Hijo</title>"))' +
-        '.listen(0, "127.0.0.1", function () { console.log(this.address().port) })'])
-      try {
-        const port = await new Promise((ok, no) => { p.stdout.once('data', d => ok(+d)); p.once('exit', no) })
-        const bar = win.contentView.children[6]
-        key(wc(), 'L', ['control']); await until(() => bar.getVisible(), 'barra visible')
-        const urls = await until(async () => { const u = await js(bar.webContents, 'all.map(x => x.url)'); return u.includes(`localhost:${port}`) && u }, 'puerto en la lista')
-        if (urls.includes(`localhost:${P}`)) throw new Error('aparece un puerto del propio argonauta')
-        for (let j = 0; j <= urls.indexOf(`localhost:${port}`); j++) key(bar.webContents, 'Down')
-        await until(async () => await js(bar.webContents, 'i.value') === `localhost:${port}`, 'las flechas ponen el puerto')
-        key(bar.webContents, 'Return'); await titled('Hijo')
-      } finally { p.kill() }
+    await check('historial de localhost en la barra de URL', async () => {
+      await go(`${L}/editor`, 'Editor'); await go(`${L}/dos`, 'Dos')
+      const bar = win.contentView.children[6]
+      key(wc(), 'L', ['control']); await until(() => bar.getVisible(), 'barra visible')
+      bar.webContents.insertText('edit')
+      await until(async () => (await js(bar.webContents, 'shown.map(x => x.u)')).includes(`${L}/editor`), 'sugerencia')
+      key(bar.webContents, 'Down'); await until(async () => await js(bar.webContents, 'i.value') === `${L}/editor`, 'la flecha pone la URL')
+      key(bar.webContents, 'Return'); await titled('Editor')
+      const f = path.join(dir, 'argonauta', 'localhost', 'historial.json')
+      await until(() => fs.existsSync(f) && JSON.parse(fs.readFileSync(f, 'utf8'))[0]?.t === 'Editor', 'historial.json guardado')
+    })
+    await check('sin URL: ventana en blanco con la barra y lo último de localhost', async () => {
+      await go(`${L}/dos`, 'Dos')
+      const sock = require('net').connect(path.join(dir, 'argonauta', 'localhost', 'argonauta.sock'), () => sock.end('about:blank\n'))
+      const w2 = await until(() => BaseWindow.getAllWindows().find(w => w !== win && !(w instanceof BrowserWindow)), 'ventana en blanco')
+      const bar = w2.contentView.children[6]
+      await until(() => bar.getVisible(), 'barra visible')
+      await until(async () => (await bar.webContents.executeJavaScript('shown.map(x => x.u)'))[0] === `${L}/dos`, 'historial sin escribir')
+      w2.close(); await until(() => w2.isDestroyed(), 'cerrada')
+    })
+    await check('estado HTTP 4xx/5xx del documento en la barra', async () => {
+      await go(`${L}/500`, 'Falla'); await has('500')
+      await go(`${L}/dos`, 'Dos'); await hasnt('500')
+    })
+    await check('Ctrl+Shift+E copia la URL de red', async () => {
+      const ip = Object.values(os.networkInterfaces()).flat().find(a => a.family === 'IPv4' && !a.internal)
+      if (!ip) return console.log('  (sin red local: se omite)')
+      const before = await clipboard.readText(); shift('E')
+      await until(async () => /Copiada: http:\/\/[\d.]+:\d+\/dos$/.test(await js(title.webContents, 'n.textContent')), 'aviso sin advertencia')
+      const got = await clipboard.readText(); clipboard.writeText(before)
+      if (!new RegExp(`^http://[\\d.]+:${P}/dos$`).test(got)) throw new Error(`portapapeles: ${got}`)
+    })
+    await check('se recuerda el tamaño de la última ventana cerrada', async () => {
+      key(wc(), 'N', ['control'])
+      const w2 = await until(() => BaseWindow.getAllWindows().find(w => w !== win && !(w instanceof BrowserWindow)), 'ventana nueva')
+      w2.setBounds({ width: 900, height: 600 }); await until(() => w2.getBounds().width === 900, 'redimensionada')
+      key(w2.contentView.children[6].webContents, 'W', ['control']); await until(() => w2.isDestroyed(), 'cerrada')
+      const pr = JSON.parse(fs.readFileSync(path.join(dir, 'argonauta', 'ajustes.json'), 'utf8'))
+      if (pr.ventana?.width !== 900 || pr.ventana?.height !== 600) throw new Error(`ajustes: ${JSON.stringify(pr.ventana)}`)
+      key(wc(), 'N', ['control'])
+      const w3 = await until(() => BaseWindow.getAllWindows().find(w => w !== win && !(w instanceof BrowserWindow)), 'otra ventana')
+      const b = w3.getBounds(); w3.close()
+      if (b.width !== 900 || b.height !== 600) throw new Error(`abrió con ${b.width}×${b.height}`)
     })
     await check('errores de consola: se cuentan en la barra y se reinician al navegar', async () => {
       await go(`${L}/errores`, 'Errores'); await has('● 3')
@@ -169,8 +203,11 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('Ctrl+Shift+Supr borra los datos de este origen y no los de otro', async () => {
       await go(`http://127.0.0.1:${P}/dos`, 'Dos'); await js(wc(), 'localStorage.y = "otro"')
+      await go(`${L}/`, 'Inicio'); await go(`http://127.0.0.1:${P}/dos`, 'Dos') // que quede guardado antes de seguir
+      if (await js(wc(), 'localStorage.y') !== 'otro') throw new Error('localStorage no persistió (antes de borrar)')
       await go(`${L}/dos`, 'Dos'); await js(wc(), 'localStorage.x = "1"; document.cookie = "c=1"')
-      shift('Delete'); await until(async () => await js(wc(), 'localStorage.x ?? "vacío"') === 'vacío', 'localStorage borrado')
+      shift('Delete'); await until(async () => /^Datos de localhost/.test(await js(title.webContents, 'n.textContent')), 'aviso del borrado')
+      await until(async () => await js(wc(), 'localStorage.x ?? "vacío"') === 'vacío', 'localStorage borrado')
       if (await js(wc(), 'document.cookie')) throw new Error('quedó la cookie')
       await go(`http://127.0.0.1:${P}/dos`, 'Dos')
       if (await js(wc(), 'localStorage.y') !== 'otro') throw new Error('borró los datos de otro origen')
@@ -191,11 +228,20 @@ web.on('listening', () => tls.on('listening', () => {
       shift('D'); await until(async () => !(await dark()), 'claro'); await has('claro')
       shift('D'); await hasnt('claro')
     })
-    await check('Ctrl+Shift+M deja la página en 375×812 y avisa el tamaño', async () => {
-      const before = win.getContentSize()
+    await check('Ctrl+Shift+M: móvil y tablet (toque y user-agent) y tamaños de escritorio', async () => {
+      const before = win.getContentSize(), ua = () => js(wc(), '[navigator.userAgent, navigator.maxTouchPoints, navigator.userAgentData.mobile]')
       shift('M'); await until(() => page.getBounds().width === 375, `ancho 375 (hay ${page.getBounds().width})`)
-      await until(async () => /^375 × /.test(await js(title.webContents, 'n.textContent')), 'aviso del tamaño')
-      win.setContentSize(...before); await until(() => page.getBounds().width === before[0], 'tamaño original')
+      await until(async () => /^375 × .* · móvil/.test(await js(title.webContents, 'n.textContent')), 'aviso del tamaño')
+      await has('móvil'); key(wc(), 'R', ['control']); await titled('Dos'); await wait(200)
+      let [u, touch, mobile] = await ua()
+      if (!/Android.*Mobile/.test(u) || !touch || !mobile) throw new Error(`móvil: ${u} ${touch} ${mobile}`)
+      shift('M'); await has('tablet'); key(wc(), 'R', ['control']); await wait(300); await titled('Dos')
+      ;[u, touch, mobile] = await ua()
+      if (!/Android/.test(u) || /Mobile/.test(u) || !touch || mobile) throw new Error(`tablet: ${u} ${touch} ${mobile}`)
+      shift('M'); await hasnt('tablet'); await until(() => page.getBounds().width === 1280, 'ancho 1280')
+      key(wc(), 'R', ['control']); await wait(300); await titled('Dos')
+      ;[u, touch] = await ua(); if (/Android/.test(u) || touch) throw new Error(`escritorio: ${u} ${touch}`)
+      shift('M'); win.setContentSize(...before); await until(() => page.getBounds().width === before[0], 'tamaño original')
     })
     await check('Ctrl+Shift+S guarda una captura', async () => {
       const before = await clipboard.readText(), d = path.join(dir, 'argonauta')

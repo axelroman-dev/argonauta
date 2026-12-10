@@ -9,11 +9,11 @@ const KEYS = [['Ctrl+L', 'Barra de URL (Enter confirma, Esc cierra)'], ['Alt+←
   ['Ctrl+Shift+L', 'URL junto al título: siempre → al cambiar → nunca'],
   ['Ctrl+U', 'Usuarios de prueba del login (ver usuarios.json)'], ['Ctrl+Shift+U', 'Credenciales de prueba (también la llave)'],
   ['Ctrl+Shift+Supr', 'Borrar los datos de este sitio (cookies, storage, service workers, caché)'],
-  ['Ctrl+Shift+D', 'prefers-color-scheme: sistema → oscuro → claro'], ['Ctrl+Shift+M', 'Tamaño: 375×812 → 768×1024 → 1280×800 → 1440×900'],
+  ['Ctrl+Shift+D', 'prefers-color-scheme: sistema → oscuro → claro'], ['Ctrl+Shift+M', 'Tamaño: móvil 375×812 → tablet 768×1024 → 1280×800 → 1440×900'],
   ['Ctrl+Shift+S', 'Captura de la página (portapapeles y ~/Imágenes/argonauta)'], ['Ctrl+Shift+O', 'Red: normal → 3G lento → sin conexión'],
-  ['Ctrl+Shift+A', 'Siempre encima'], ['F12 / Ctrl+Shift+I', 'DevTools'], ['F1 / Ctrl+/', 'Esta ayuda']]
+  ['Ctrl+Shift+A', 'Siempre encima'], ['Ctrl+Shift+E', 'Copiar la URL de red (la IP local en lugar de localhost)'], ['F12 / Ctrl+Shift+I', 'DevTools'], ['F1 / Ctrl+/', 'Esta ayuda']]
 if (process.argv.some(a => a === '--help' || a === '-h')) {
-  console.log("uso: argo [--temp] [--fg] [--url=modo] [--cdp[=puerto]] ['url']   sin url abre http://localhost:3000\n" +
+  console.log("uso: argo [--temp] [--fg] [--url=modo] [--cdp[=puerto]] ['url']   sin url, ventana en blanco con la barra de URL\n" +
     "     argo --reload ['url']\n  --temp   no usar el perfil persistente de localhost\n" +
     "  --url=siempre|cambio|nunca   URL junto al título (solo esta vez; Ctrl+Shift+L la cambia y la recuerda)\n" +
     "  --fg     quedarse en primer plano, con los mensajes en la terminal (por defecto se separa de ella)\n" +
@@ -38,7 +38,7 @@ if (process.argv.includes('--reload')) { // `argo --reload [url]`: se lo pide al
 } else argonauta()
 
 function argonauta() {
-const { app, BaseWindow, WebContentsView, Menu, session, clipboard, ClipboardItem, nativeTheme } = require('electron')
+const { app, BaseWindow, WebContentsView, Menu, session, clipboard, ClipboardItem, nativeTheme, screen } = require('electron')
 const fs = require('fs'), os = require('os'), path = require('path'), net = require('net')
 
 // Perfil temporal (todo menos localhost): userData en /tmp/argonauta-<pid> (se borra al salir) y partición en memoria (sin "persist:").
@@ -97,22 +97,26 @@ const BAR = 'data:text/html;charset=utf-8,' + encodeURIComponent('<style>body{ma
   '#i::selection{background:#5b8def55}#i::placeholder{color:#55555c}#l{box-sizing:border-box;width:min(760px,calc(100% - 48px));' +
   'margin:8px auto 0;padding:4px;background:#1c1c1f;border:1px solid #3a3a40;border-radius:12px;box-shadow:0 16px 40px #000a}' +
   '.h{padding:6px 12px 4px;color:#666;font:12px system-ui}.p{display:flex;gap:14px;padding:7px 12px;border-radius:8px;cursor:default;' +
-  'font:13px ui-monospace,"JetBrains Mono",monospace;color:#fff}.p span{color:#777}.p.s{background:#2b4f80}.p.s span{color:#cde}' +
+  'font:13px ui-monospace,"JetBrains Mono",monospace;color:#fff}.p b{font-weight:400;flex:none}.p span{color:#777;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.p.s{background:#2b4f80}.p.s span{color:#cde}' +
   '[hidden]{display:none!important}</style>' +
   '<div id=c><div id=m></div><input id=i spellcheck=false placeholder="Escribe una URL o un host…"></div><div id=l hidden></div><script>' +
   'const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);' +
   'function paint() { const [, p = "", h, r] = /^([a-z][\\w+.-]*:\\/\\/)?([^\\/?#]*)([\\s\\S]*)$/i.exec(i.value);' +
   ' m.innerHTML = esc(p) + (h ? "<b>" + esc(h) + "</b>" : "") + esc(r) }' +
-  // Puertos en escucha (los manda main): sin escribir se ven todos; al escribir, se filtran; las flechas los ponen en la barra.
+  // Historial de localhost (lo manda main): aparece al escribir (en una ventana en blanco, también antes); las flechas ponen la URL en la barra, Shift+Supr la borra.
   'let all = [], shown = [], sel = -1, typed = false; const el = (t, c, x = "") => Object.assign(document.createElement(t), { className: c, textContent: x });' +
-  'function ports(list) { all = list; typed = false; sel = -1; show() }' +
-  'function show() { const q = i.value.trim().toLowerCase(); shown = typed ? all.filter(x => (x.url + " " + x.name).toLowerCase().includes(q)) : all;' +
-  ' l.hidden = !shown.length; l.replaceChildren(el("div", "h", "En escucha en este equipo"), ...shown.map((x, j) => {' +
-  '  const d = el("div", "p" + (j === sel ? " s" : "")); d.append(el("b", "", x.url), el("span", "", x.name));' +
-  '  d.onmousedown = e => { e.preventDefault(); i.value = x.url; console.log("arg:go") }; return d })) }' +
+  'let start = false; function recent(list, blank) { all = list; start = blank; typed = false; sel = -1; show() }' + // en blanco: lo último, sin escribir
+  'function show() { const q = i.value.trim().toLowerCase();' +
+  ' shown = typed && q ? all.filter(x => (x.u + " " + x.t).toLowerCase().includes(q)).slice(0, 8) : start && !q ? all.slice(0, 8) : [];' +
+  ' l.hidden = !shown.length; l.replaceChildren(el("div", "h", "Historial de localhost · Shift+Supr borra"), ...shown.map((x, j) => {' +
+  '  const d = el("div", "p" + (j === sel ? " s" : "")); d.append(el("b", "", x.u.replace(/^https?:\\/\\//, "")), el("span", "", x.t));' +
+  '  d.onmousedown = e => { e.preventDefault(); i.value = x.u; console.log("arg:go") }; return d })) }' +
   'i.oninput = () => { typed = true; sel = -1; paint(); show() };' +
-  'i.onkeydown = e => { const n = shown.length; if (!n || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return; e.preventDefault();' +
-  ' sel = e.key === "ArrowDown" ? (sel + 1) % n : sel <= 0 ? n - 1 : sel - 1; i.value = shown[sel].url; paint(); show() };' +
+  'i.onkeydown = e => { const n = shown.length; if (!n) return;' +
+  ' if (e.key === "Delete" && e.shiftKey && sel >= 0) { const [x] = shown.splice(sel, 1); all = all.filter(y => y !== x);' +
+  '  console.log("arg:forget:" + JSON.stringify(x.u)); sel = Math.min(sel, shown.length - 1); show() }' +
+  ' else if (e.key === "ArrowDown" || e.key === "ArrowUp") { sel = e.key === "ArrowDown" ? (sel + 1) % n : sel <= 0 ? n - 1 : sel - 1; i.value = shown[sel].u; paint(); show() }' +
+  ' else return; e.preventDefault() };' +
   '(function f() { m.scrollLeft = i.scrollLeft; requestAnimationFrame(f) })();' +
   'onmousedown = e => { if (!c.contains(e.target) && !l.contains(e.target)) console.log("arg:bar") }</script>')
 // Buscar en la página (Ctrl+F): tarjeta arriba a la derecha; la vista ocupa solo ese rincón, así la página sigue usable.
@@ -160,18 +164,32 @@ const persist = u => !process.argv.includes('--temp') && local(u)
 const ours = pid => { try { return /electron|argonauta/i.test(fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8')) } catch { return false } }
 const holder = () => { let p = 0; try { p = +fs.readFileSync(LOCK, 'utf8') } catch {} return p && p !== process.pid && ours(p) ? p : 0 }
 if (!holder()) { rm(LOCK); rm(SOCK) } // lock huérfano de un cierre brusco (o pid reutilizado por otro programa)
-let owner = null
+let owner = null, localSes = null // localSes: la sesión persistente, si este proceso es el dueño
+// Historial de localhost: solo con el perfil persistente, en ~/.config/argonauta/localhost/historial.json ([{ u, t }], lo último primero).
+const HIST = path.join(LOCAL, 'historial.json')
+let seen = null, histT = null
+const visits = () => seen ??= (() => { try { const l = JSON.parse(fs.readFileSync(HIST, 'utf8')); return Array.isArray(l) ? l : [] } catch { return [] } })()
+const saveVisits = () => { clearTimeout(histT); histT = null; try { fs.writeFileSync(HIST + '.tmp', JSON.stringify(seen)); fs.renameSync(HIST + '.tmp', HIST) } catch {} }
+const later = () => { clearTimeout(histT); histT = setTimeout(saveVisits, 1000) }
+process.on('exit', () => histT && saveVisits())
+const remember = (u, t) => { // al navegar y al cambiar el título; sin #hash
+  u = u.replace(/#.*$/, ''); const l = visits(), i = l.findIndex(x => x.u === u), x = i >= 0 ? l.splice(i, 1)[0] : { u, t: '' }
+  if (t) x.t = t
+  l.unshift(x); l.length = Math.min(l.length, 300); later()
+}
+const forget = u => { const l = visits(), i = l.findIndex(x => x.u === u); if (i >= 0) l.splice(i, 1), later() }
 // Ajustes: ~/.config/argonauta/ajustes.json, sin interfaz (Ctrl+Shift+L). Por ahora solo cuándo ver la URL junto al título.
 const PREFS = path.join(app.getPath('appData'), 'argonauta', 'ajustes.json'), MODES = ['siempre', 'cambio', 'nunca']
 let prefs = {}; try { prefs = JSON.parse(fs.readFileSync(PREFS, 'utf8')) } catch {}
 let urlMode = /^--url=(\w+)$/.exec(process.argv.find(a => a.startsWith('--url=')) || '')?.[1] // --url= vale solo para esta vez
 if (!MODES.includes(urlMode)) urlMode = MODES.includes(prefs.url) ? prefs.url : 'siempre'
 const wins = new Set() // una por ventana: { paint() repinta su barra de título, reload(origen) la recarga si coincide }
-const setUrlMode = m => {
-  urlMode = m; prefs.url = m
+const savePrefs = patch => { // relee antes de escribir: otro proceso pudo cambiarlo
+  try { prefs = JSON.parse(fs.readFileSync(PREFS, 'utf8')) } catch {}
+  Object.assign(prefs, patch)
   try { fs.mkdirSync(path.dirname(PREFS), { recursive: true }); fs.writeFileSync(PREFS, JSON.stringify(prefs, null, 2) + '\n') } catch {}
-  for (const w of wins) w.paint(true)
 }
+const setUrlMode = m => { urlMode = m; savePrefs({ url: m }); for (const w of wins) w.paint(true) }
 // Permisos: Electron aprueba todo por defecto. Localhost recibe todos (cámara, micrófono, ubicación, notificaciones…);
 // los sitios externos, solo los inofensivos. Certificados: en localhost se aceptan los propios (mkcert, vite --https).
 const SAFE = new Set(['fullscreen', 'clipboard-sanitized-write', 'pointerLock'])
@@ -192,12 +210,12 @@ const profile = u => {
       net.createServer({ allowHalfOpen: true }, c => { let d = ''; c.on('data', b => d += b).on('end', () => { // una URL, o arg:reload [url]
         d = d.split('\n')[0].trim(); const m = /^arg:reload ?(.*)$/.exec(d)
         if (m) return c.end(String(reloadAll(m[1].trim())))
-        c.end(); if (d) open(fix(d))
+        c.end(); if (d) open(fix(d), d === 'about:blank') // en blanco: con la barra lista
       }) })
         .on('error', e => console.error(`argonauta: ${e.message}`)).listen(SOCK)
     } else console.error('argonauta: el perfil de localhost está en uso por otro proceso; esta sesión es temporal')
   }
-  return owner ? session.fromPath(LOCAL) : session.fromPartition('argonauta')
+  return owner ? (localSes = session.fromPath(LOCAL)) : session.fromPartition('argonauta')
 }
 
 // Usuarios de prueba: ~/.config/argonauta/usuarios.json, { "host:puerto": [{ nombre, usuario, clave }] }, editado a mano.
@@ -341,41 +359,24 @@ const reloadAll = f => { // argo --reload [url]: todas las ventanas, o solo las 
   let n = 0; for (const w of wins) if (w.reload(o)) n++
   return n
 }
-// Puertos TCP en escucha en loopback o en todas las interfaces (>= 1024), con el programa que los abrió si es del usuario.
-const LOOP = /^(0+|.{6}7F|0{24}01000000|0{16}FFFF0000(0{8}|.{6}7F))$/i // /proc/net: 0.0.0.0, 127.x, ::, ::1, ::ffff:127.x
-const listening = () => {
-  const socks = new Map(), found = new Map(), mine = new Set()
-  for (const f of ['tcp', 'tcp6']) {
-    let t = ''; try { t = fs.readFileSync(`/proc/net/${f}`, 'utf8') } catch {}
-    for (const l of t.split('\n').slice(1)) {
-      const c = l.trim().split(/\s+/), [ip, hp] = (c[1] || '').split(':'), port = parseInt(hp, 16)
-      if (c[3] === '0A' && LOOP.test(ip) && port >= 1024) socks.set(c[9], port), found.set(port, '') // 0A = LISTEN
-    }
-  }
-  const prog = pid => { // "vite", "node next"…: el ejecutable y, si es un intérprete, el script
-    const a = fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0'), comm = fs.readFileSync(`/proc/${pid}/comm`, 'utf8').trim()
-    const s = /^(node|bun|deno|python[\d.]*|ruby|php|java)$/.test(comm) && a.slice(1).find(x => x && !x.startsWith('-'))
-    return s ? `${comm} ${path.basename(s).replace(/\.(m?js|cjs|ts|py)$/, '')}` : comm
-  }
-  for (const pid of fs.readdirSync('/proc')) {
-    if (!/^\d+$/.test(pid)) continue
-    let fds; try { fds = fs.readdirSync(`/proc/${pid}/fd`) } catch { continue } // de otro usuario: queda sin nombre
-    for (const fd of fds) {
-      let l; try { l = fs.readlinkSync(`/proc/${pid}/fd/${fd}`) } catch { continue }
-      const port = socks.get(/^socket:\[(\d+)\]$/.exec(l)?.[1])
-      if (port) +pid === process.pid ? mine.add(port) : !found.get(port) && found.set(port, (() => { try { return prog(pid) } catch { return '' } })())
-    }
-  }
-  return [...found].filter(([p]) => !mine.has(p)).sort((a, b) => a[0] - b[0]).map(([p, name]) => ({ url: `localhost:${p}`, name }))
-}
 // Red simulada por CDP (webContents.debugger): session.enableNetworkEmulation no tiene efecto en Electron 45.
 const NETS = [['', {}], ['3G lento', { latency: 400, downloadThroughput: 50000, uploadThroughput: 50000 }], ['sin conexión', { offline: true }]]
-const SIZES = [[375, 812], [768, 1024], [1280, 800], [1440, 900]] // tamaño de la página, no de la ventana
+// Tamaños de la página (no de la ventana); los de móvil y tablet también simulan el toque y el user-agent de Android.
+const SIZES = [[375, 812, 'móvil'], [768, 1024, 'tablet'], [1280, 800], [1440, 900]]
+const DEVICES = { móvil: ['Pixel 8', true], tablet: ['Pixel Tablet', false] } // modelo, mobile (en el user-agent y en los client hints)
+const lanIp = () => { // IPv4 de la red local (se prefieren las privadas; sin Docker, VPN ni puentes)
+  const all = Object.entries(os.networkInterfaces()).filter(([n]) => !/^(lo|docker|br-|veth|virbr|tun|tap|wg)/.test(n))
+    .flatMap(([, l]) => l).filter(a => a.family === 'IPv4' && !a.internal).map(a => a.address)
+  return all.find(a => /^(192\.168|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a)) || all[0]
+}
 let isolated = 0 // para nombrar la partición en memoria de cada ventana aislada
 const ZF = [25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500] // pasos de zoom, como Chrome
 function open(url, ask, isolate) { // una ventana = una página; Ctrl+N abre otra en blanco, Ctrl+Shift+N una aislada
   const iso = isolate && guard(session.fromPartition(`aislada-${++isolated}`)) // sin "persist:": en memoria, solo de esta ventana
-  const win = new BaseWindow({ width: 1280, height: 800, frame: false, backgroundColor: '#666' }), mem = { session: session.fromPartition('argonauta') }
+  const v = prefs.ventana, ok = n => Number.isFinite(n) && n >= 200 // tamaño (y posición, en la primera ventana) de la última que se cerró
+  const at = v && !wins.size && screen.getAllDisplays().some(({ workArea: a }) => v.x >= a.x && v.y >= a.y && v.x < a.x + a.width - 50 && v.y < a.y + a.height - 50)
+  const win = new BaseWindow({ width: 1280, height: 800, ...(ok(v?.width) && ok(v?.height) && { width: v.width, height: v.height }),
+    ...(at && { x: v.x, y: v.y }), frame: false, backgroundColor: '#666' }), mem = { session: session.fromPartition('argonauta') }
   const [title, help, creds, find, auth, bar] = [TITLE, HELP, CREDS, FIND, AUTH, BAR].map(u => {
     const v = new WebContentsView({ webPreferences: mem }); win.contentView.addChildView(v); v.webContents.loadURL(u)
     if (u !== TITLE) v.setBackgroundColor('#0000'), v.setVisible(false)
@@ -394,12 +395,15 @@ function open(url, ask, isolate) { // una ventana = una página; Ctrl+N abre otr
   const fullscreen = () => { full = f11 || htmlFull; win.setFullScreen(full); layout() }
   const blank = () => /^(about:blank)?$/.test(wc.getURL())
   let pageTitle = 'argonauta', shownUrl = ''
-  let errors = 0, lastErr = '', soon = null, netI = 0 // errores de consola de la página actual; red simulada (índice en NETS)
+  let errors = 0, lastErr = '', soon = null, netI = 0, device = '', status = 0, statusText = '' // device: '', 'móvil' o 'tablet'
   const chips = () => { // [texto, clase, acción al hacer clic, ayuda]
     const c = [], z = Math.round(wc.getZoomFactor() * 100), t = nativeTheme.themeSource
     if (iso) c.push(['aislada', 'iso', '', 'Ventana aislada: su propia sesión en memoria (Ctrl+Shift+N)'])
+    if (status >= 400) c.push([String(status), 'err', '', `El servidor respondió ${status} ${statusText}`.trim()])
     if (errors) c.push([`● ${errors}`, 'err', 'errs', `${errors} error${errors > 1 ? 'es' : ''} en la consola; clic abre las DevTools\n${lastErr}`])
     if (z !== 100) c.push([z + '%', '', 'zoom', 'Zoom: clic para volver al 100 % (Ctrl+0)'])
+    if (device) c.push([device, 'warn', 'device', `Simula ${device === 'móvil' ? 'un móvil' : 'una tablet'}: toque y user-agent de Android ` +
+      '(la página ve el user-agent al recargar). Clic para volver a escritorio'])
     if (netI) c.push([NETS[netI][0], 'warn', 'net', 'Red simulada en esta ventana: clic para quitarla (Ctrl+Shift+O)'])
     if (t !== 'system') c.push([t === 'dark' ? 'oscuro' : 'claro', '', 'theme', 'prefers-color-scheme forzado: clic para volver al del sistema (Ctrl+Shift+D)'])
     if (win.isAlwaysOnTop()) c.push(['encima', '', 'top', 'Siempre encima: clic para quitarlo (Ctrl+Shift+A)'])
@@ -441,10 +445,10 @@ function open(url, ask, isolate) { // una ventana = una página; Ctrl+N abre otr
     creds.webContents.executeJavaScript(`load(${[all, h, short, why].map(v => JSON.stringify(v))})`)
     creds.webContents.focus()
   }
-  const showBar = () => { // los puertos se buscan después de mostrarla: recorrer /proc tarda unos milisegundos
+  const showBar = () => { // historial de localhost para sugerir (con el perfil persistente o en una ventana en blanco)
     bar.setVisible(true); bar.webContents.focus()
-    bar.webContents.executeJavaScript(`i.value=${JSON.stringify(failed || (blank() ? '' : wc.getURL()))};paint();i.focus();i.select();ports([])`)
-    setImmediate(() => bar.webContents.executeJavaScript(`ports(${JSON.stringify(listening())})`).catch(() => {}))
+    bar.webContents.executeJavaScript(`i.value=${JSON.stringify(failed || (blank() ? '' : wc.getURL()))};paint();i.focus();i.select();` +
+      `recent(${JSON.stringify(ses === localSes || blank() ? visits() : [])}, ${blank() && !failed})`).catch(() => {})
   }
   const go = () => bar.webContents.executeJavaScript('i.value.trim()').then(u => { if (u) nav(u); hideBar() })
   let finding = false, findText = ''
@@ -475,7 +479,8 @@ function open(url, ask, isolate) { // una ventana = una página; Ctrl+N abre otr
   }
   let sizeI = -1
   const nextSize = () => { // la página queda del tamaño elegido; el aviso del tamaño lo da el evento resize
-    sizeI = (sizeI + 1) % SIZES.length; const [w, h] = SIZES[sizeI], b = border ? 2 : 0
+    sizeI = (sizeI + 1) % SIZES.length; const [w, h, d = ''] = SIZES[sizeI], b = border ? 2 : 0
+    if (d !== device) setDevice(d)
     if (full) { f11 = htmlFull = false; fullscreen() }
     if (win.isMaximized()) win.unmaximize()
     win.setContentSize(w + b, h + G + b)
@@ -487,18 +492,37 @@ function open(url, ask, isolate) { // una ventana = una página; Ctrl+N abre otr
     try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, png); note(`Captura copiada y guardada en ${f.replace(os.homedir(), '~')}`) }
     catch (e) { note(`Captura copiada; no se pudo guardar: ${e.message}`) }
   }
-  const emulate = async () => { // aplica NETS[netI] a la página (también a la vista nueva que crea mount)
-    const d = wc.debugger
+  const emulate = async () => { // red simulada y móvil/tablet por CDP, en la página (también en la vista nueva que crea mount)
+    const d = wc.debugger, on = netI || device, send = (c, p) => d.sendCommand(c, p)
     try {
-      if (!netI && !d.isAttached()) return
+      if (!on) return d.isAttached() && d.detach() // al soltar el debugger, Chromium quita todas las simulaciones
       if (!d.isAttached()) d.attach('1.3')
-      await d.sendCommand('Network.enable')
-      await d.sendCommand('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1, ...NETS[netI][1] })
-      if (!netI) d.detach()
-    } catch (e) { note(`No se pudo simular la red: ${e.message}`) }
+      await send('Network.enable')
+      await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1, ...NETS[netI][1] })
+      await send('Emulation.setTouchEmulationEnabled', { enabled: !!device, maxTouchPoints: 5 })
+      await send('Emulation.setEmitTouchEventsForMouse', { enabled: !!device, configuration: 'mobile' })
+      if (!device) return await send('Emulation.clearDeviceMetricsOverride'), await send('Emulation.setUserAgentOverride', { userAgent: '' })
+      const [model, mobile] = DEVICES[device], v = process.versions.chrome
+      await send('Emulation.setDeviceMetricsOverride', { width: 0, height: 0, deviceScaleFactor: 0, mobile: true }) // 0: el tamaño real
+      await send('Emulation.setUserAgentOverride', {
+        userAgent: `Mozilla/5.0 (Linux; Android 14; ${model}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${v} ${mobile ? 'Mobile ' : ''}Safari/537.36`,
+        userAgentMetadata: { brands: [{ brand: 'Chromium', version: v.split('.')[0] }], fullVersion: v, platform: 'Android',
+          platformVersion: '14', architecture: '', model, mobile } })
+    } catch (e) { note(`No se pudo simular: ${e.message}`) }
   }
+  const setDevice = d => { device = d; emulate(); paintTitle() }
   const network = (n = (netI + 1) % NETS.length) => { // Ctrl+Shift+O: normal → 3G lento → sin conexión
     netI = n; emulate(); paintTitle(); note(n ? `Red simulada: ${NETS[n][0]}` : 'Red normal')
+  }
+  const lan = () => { // Ctrl+Shift+E: la URL de localhost con la IP de la red local, para abrirla en otro dispositivo
+    const u = failed || wc.getURL(), ip = lanIp()
+    if (!local(u)) return note('La URL de red es para páginas de localhost')
+    if (!ip) return note('No hay una red local')
+    const x = new URL(u); x.hostname = ip; clipboard.writeText(x.href).catch(() => {})
+    let done = false; const c = net.connect({ host: ip, port: +x.port || (x.protocol === 'https:' ? 443 : 80), timeout: 500 })
+    const say = up => { if (done) return; done = true; c.destroy()
+      note(`Copiada: ${x.href}${up ? '' : ' · no responde en la red: ¿escucha solo en localhost? (p. ej. vite --host)'}`) }
+    c.once('connect', () => say(true)).once('timeout', () => say(false)).once('error', () => say(false))
   }
   const top = () => { win.setAlwaysOnTop(!win.isAlwaysOnTop()); paintTitle(); note(win.isAlwaysOnTop() ? 'Siempre encima' : 'Ya no está siempre encima') }
   let pass = '' // Ctrl+B o Ctrl+U reenviado a un editor de la página: esa vez no es un atajo
@@ -515,6 +539,7 @@ function open(url, ask, isolate) { // una ventana = una página; Ctrl+N abre otr
     else if (c && i.shift && k === 's') shot()
     else if (c && i.shift && k === 'o') network()
     else if (c && i.shift && k === 'a') top()
+    else if (c && i.shift && k === 'e') lan()
     else if (i.alt && !c && (i.key === 'ArrowLeft' || i.key === 'ArrowRight')) hist(i.key === 'ArrowLeft' ? -1 : 1)
     else if (c && k === 'r') failed ? nav(failed) : i.shift ? wc.reloadIgnoringCache() : wc.reload()
     else if (c && !i.shift && (k === 'b' || k === 'u')) { // en un editor (contenteditable o iframe) son negrita y subrayado
@@ -548,8 +573,14 @@ function open(url, ask, isolate) { // una ventana = una página; Ctrl+N abre otr
     ses = iso || sessionFor(u); page = new WebContentsView({ webPreferences: { session: ses } }); const w = wc = page.webContents
     win.contentView.addChildView(page, 1); page.setBackgroundColor(u === 'about:blank' ? '#161618' : '#fff')
     wc.on('before-input-event', (e, i) => keys(e, i, true)); if (netI) emulate()
-    wc.on('did-navigate', (e, u) => { failed = u.startsWith('data:') ? errs.get(u) ?? failed : null; errors = 0; paintTitle() })
-    wc.on('did-navigate-in-page', (e, u, main) => main && paintTitle()) // rutas de SPA (pushState) y #hash
+    const keep = u => { // historial de localhost; sin <title>, Chromium da la URL como título
+      const t = wc.getTitle(); if (ses === localSes && local(u)) remember(u, /^(https?:\/\/)?(localhost|127\.|0\.0\.0\.0|\[::1\])/i.test(t) ? '' : t)
+    }
+    wc.on('did-navigate', (e, u, code, text) => {
+      const data = u.startsWith('data:'); failed = data ? errs.get(u) ?? failed : null; errors = 0
+      status = data ? 0 : code; statusText = text || ''; keep(u); paintTitle()
+    })
+    wc.on('did-navigate-in-page', (e, u, main) => main && (keep(u), paintTitle())) // rutas de SPA (pushState) y #hash
     wc.on('did-fail-load', (e, code, desc, u, main) => { // -3 = navegación cancelada (no es un error real)
       if (main && code !== -3 && !u.startsWith('data:')) showError(u, 'No se pudo abrir la página', why(code), `${desc} (${code})`)
     })
@@ -577,7 +608,7 @@ function open(url, ask, isolate) { // una ventana = una página; Ctrl+N abre otr
       ? { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: '#fff' } } : (nav(url), { action: 'deny' }))
     wc.on('did-create-window', p => win.once('closed', () => p.isDestroyed() || p.close()))
     wc.on('context-menu', (e, p) => menu(p))
-    wc.on('page-title-updated', (e, t) => { win.setTitle(t); pageTitle = t; paintTitle() })
+    wc.on('page-title-updated', (e, t) => { win.setTitle(t); pageTitle = t; keep(wc.getURL()); paintTitle() })
     layout()
   }
   const menu = p => { // menú contextual mínimo: lo justo para editar, copiar e inspeccionar
@@ -619,12 +650,12 @@ function open(url, ask, isolate) { // una ventana = una página; Ctrl+N abre otr
     catch (err) { console.error(`argonauta: no se pudo guardar ${USERS}: ${err.message}`) }
   })
   msg(help, m => m === 'arg:help' && toggleHelp())
-  msg(bar, m => m === 'arg:bar' ? hideBar() : m === 'arg:go' && go())
+  msg(bar, m => m === 'arg:bar' ? hideBar() : m === 'arg:go' ? go() : m.startsWith('arg:forget:') && forget(JSON.parse(m.slice(11))))
   msg(find, m => m.startsWith('arg:find:') && search(JSON.parse(m.slice(9))))
   msg(auth, m => { if (m.startsWith('arg:auth:')) try { endAuth(JSON.parse(m.slice(9))) } catch {} })
   const ctl = { bar: () => showBar(), creds: toggleCreds, min: () => win.minimize(),
     max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
-  const chip = { errs: () => wc.isDevToolsOpened() || wc.openDevTools({ mode: 'detach' }), zoom: () => zoom(0), net: () => network(0),
+  const chip = { device: () => setDevice(''), errs: () => wc.isDevToolsOpened() || wc.openDevTools({ mode: 'detach' }), zoom: () => zoom(0), net: () => network(0),
     theme: () => theme('system'), top }
   msg(title, m => { const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(creds|bar|errs)$/.test(r[2]) || wc.focus() })
   bar.webContents.on('before-input-event', (e, i) => {
@@ -633,21 +664,26 @@ function open(url, ask, isolate) { // una ventana = una página; Ctrl+N abre otr
     else if (i.key === 'Enter') go()
     else return keys(e, i)
   })
-  win.on('resize', () => { layout(); const b = page.getBounds(); note(`${b.width} × ${b.height}`) }) // tamaño de la página
+  win.on('resize', () => { layout(); const b = page.getBounds(); note(`${b.width} × ${b.height}${device ? ` · ${device}` : ''}`) }) // de la página
+  win.on('close', () => { // se recuerdan el tamaño y la posición (no los de móvil/tablet)
+    if (!device) savePrefs({ ventana: { ...(win.isMaximized() || win.isFullScreen() ? win.getNormalBounds() : win.getBounds()), maximized: win.isMaximized() } })
+  })
   win.on('leave-full-screen', () => { if (full) { f11 = htmlFull = full = false; layout() } }) // salió por el gestor de ventanas
   win.on('app-command', (e, cmd) => cmd === 'browser-backward' ? hist(-1) : cmd === 'browser-forward' && hist(1)) // botones del ratón
   win.on('closed', () => { // BaseWindow no cierra sus vistas solo
     wins.delete(me); authCb?.(); authCb = null
     for (const v of [title, page, help, creds, find, auth, bar]) v.webContents.close()
   })
+  if (v?.maximized) win.maximize()
   mount(url); url === 'about:blank' ? wc.loadURL(url) : nav(url) // about:blank se carga igual: sin documento no llegan las teclas
   ask ? showBar() : wc.focus()
 }
 app.on('window-all-closed', () => app.quit())
-app.whenReady().then(() => {
-  const u = fix(arg || 'localhost:3000')
-  if (!persist(u) || !holder()) return open(u)
-  const c = net.connect(SOCK, () => c.end(u + '\n')) // el dueño del perfil abre la ventana; si no responde, aquí en temporal
-  c.on('error', () => {}).on('close', err => err ? open(u) : app.quit())
+app.whenReady().then(() => { // sin URL: ventana en blanco con la barra lista (y el historial de localhost)
+  const u = arg ? fix(arg) : 'about:blank', mine = () => open(u, !arg)
+  // Al dueño del perfil de localhost: las URLs de localhost y las ventanas en blanco (para que, al navegar, usen ese perfil)
+  if (!(arg ? persist(u) : !process.argv.includes('--temp')) || !holder()) return mine()
+  const c = net.connect(SOCK, () => c.end(u + '\n')) // si el dueño no responde, se abre aquí
+  c.on('error', () => {}).on('close', err => err ? mine() : app.quit())
 })
 }

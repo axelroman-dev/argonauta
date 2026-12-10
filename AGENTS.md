@@ -10,6 +10,9 @@ las funciones y los atajos se documentan en `README.md`. Se usa sobre todo para 
 - Mantener un solo `main.js` y ninguna dependencia además de Electron.
 
 ## Decisiones tomadas (no volver a discutir)
+- **Inicio sin URL:** `argo` abre una ventana en blanco con la barra de URL y lo último del historial de localhost
+  (antes abría `localhost:3000`). Si hay un dueño del perfil de localhost, la ventana se abre en ese proceso, para
+  que al navegar a localhost use el perfil persistente.
 - **Sin pestañas:** Ctrl+N abre otra ventana en blanco y el gestor de ventanas hace el resto.
 - **Alias `argo`:** se descartó `ar` porque choca con binutils, y se probó `arg`.
 - **Perfiles:** los sitios externos usan un perfil temporal (`/tmp/argonauta-<pid>`, se borra al salir y se limpian
@@ -23,17 +26,21 @@ las funciones y los atajos se documentan en `README.md`. Se usa sobre todo para 
   lo agrega solo si `unshare -Ur true` falla (Ubuntu 24.04). Probado en Fedora: arranca con el sandbox activo.
 - **Credenciales de prueba:** `usuarios.json` por host; desplegable en los login (mundo aislado 1001) y manejador con
   la llave de la barra. Es un editor de datos, no una pantalla de ajustes: la regla de no tener ajustes con GUI sigue en pie.
-- **Ajustes:** sin botón ni menú (se probó un botón de ajustes y se quitó). Atajo + `ajustes.json`; hoy solo el modo de la
-  URL junto al título (`siempre`/`cambio`/`nunca`, con `Ctrl+Shift+L` o `--url=`).
+- **Ajustes:** sin botón ni menú (se probó un botón de ajustes y se quitó). Atajo + `ajustes.json`: el modo de la
+  URL junto al título (`siempre`/`cambio`/`nunca`, con `Ctrl+Shift+L` o `--url=`) y la última ventana (`ventana`,
+  se guarda al cerrar). `savePrefs` relee el archivo antes de escribir, por si otro proceso lo cambió.
 - **Permisos y popups:** localhost recibe todos los permisos y acepta certificados propios; los sitios externos solo
   los inofensivos. Solo `window.open` con tamaño (`disposition: 'new-window'`) abre un popup real, para OAuth.
 - **Menú contextual:** sí, uno mínimo y nativo (copiar, pegar, copiar enlace o imagen, atrás/adelante/recargar,
   inspeccionar). Es la única excepción a «sin menús»: nada de ajustes ni opciones en él.
-- **Para desarrollar (hecho):** puertos en escucha en la barra de URL (de `/proc`, sin los del propio proceso),
-  errores de consola en la barra, ventana aislada, borrar datos del origen, `--reload` y `--cdp`, esquema de color,
-  tamaños fijos, captura, red simulada y siempre encima. Los estados se ven como chips en la barra de título y los
+- **Para desarrollar (hecho):** historial de localhost en la barra de URL, estado HTTP y errores de consola en la
+  barra, ventana aislada, borrar datos del origen, `--reload` y `--cdp`, esquema de color, tamaños fijos con
+  móvil/tablet, captura, red simulada, URL de red, siempre encima y tamaño de ventana recordado. Los estados se ven como chips en la barra de título y los
   avisos (`note()`) duran 3 s.
-- **Red simulada por CDP** (`webContents.debugger`, por ventana): `session.enableNetworkEmulation` no tiene efecto en
+- **Sin detección de puertos:** se probó listar los puertos en escucha (de `/proc`) en la barra de URL y se quitó:
+  salía más ruido (bases de datos, servicios del sistema, Docker sin nombre) que ayuda. En su lugar, historial.
+- **Historial solo de localhost** y solo con el perfil persistente; los sitios externos siguen sin dejar rastro.
+- **Red simulada y móvil/tablet por CDP** (`webContents.debugger`, por ventana): `session.enableNetworkEmulation` no tiene efecto en
   Electron 45 (probado: ni `offline` ni la latencia). El debugger convive con las DevTools abiertas.
 - **Portapapeles:** en Electron 45 es asíncrono (`readText`/`writeText` devuelven promesas; imágenes con `ClipboardItem`).
 - **Errores de carga:** página de error propia; Ctrl+R reintenta la URL original. Sin reintento automático: se probó
