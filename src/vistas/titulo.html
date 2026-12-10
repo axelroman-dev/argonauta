@@ -8,9 +8,12 @@
     margin: 0; height: 100vh; display: flex; align-items: center;
     background: #1b1b1b; color: #bbb; font: 13px system-ui; user-select: none; -webkit-app-region: drag;
   }
-  #t { flex: 1; min-width: 0; display: flex; align-items: center; padding: 0 12px; white-space: nowrap }
+  #t { flex: 1; min-width: 0; display: flex; align-items: center; padding: 0 12px; white-space: nowrap; container-type: inline-size }
   #ti, #u { overflow: hidden; text-overflow: ellipsis }
-  #ti { flex: 0 1 auto; max-width: 45% }
+  #ti { flex: 0 1 auto; max-width: 45%; min-width: min(5em, 100%) }
+  @container (max-width: 260px) { /* ventana angosta (móvil) o con muchos chips: el título primero, sin la URL */
+    #ti { max-width: none } #s, #u { display: none }
+  }
   #s { color: #444; margin: 0 4px 0 10px }
   #u {
     flex: 0 1 auto; min-width: 0; font: 12px ui-monospace, "JetBrains Mono", monospace; color: #6b6b75;

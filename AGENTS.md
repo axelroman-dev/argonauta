@@ -98,6 +98,9 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 - Para buscar procesos no usar `pgrep -f` con la ruta del proyecto: también encuentra al propio shell.
 - `go()` en `pruebas.js` espera el evento de navegación, además del título y la URL: navegar a la misma URL que ya
   está abierta no cambia ninguno de los dos, y la prueba seguía con la página vieja.
+- Capturas del README: `capturas.js` (`bun run capturas`, mismos flags en el sandbox) arma cada una juntando la barra
+  de título, la página y la vista de encima (`capturePage` conserva la transparencia), con una app de ejemplo en
+  `localhost:5173` servida por mocks y un `HOME` temporal (las rutas salen como `~/.config/argonauta`).
 - CI: `.github/workflows/pruebas.yml` corre `pruebas.js` en Ubuntu 24.04 con Xvfb (X11, no Wayland) en cada push.
 - `pruebas.js` (`bun run prueba`, `SOLO=<regex>` para filtrar) aplica ese método con un servidor http/https local;
   `externo.test` apunta a 127.0.0.1 (`host-resolver-rules`) para probar lo que se trata distinto fuera de localhost.

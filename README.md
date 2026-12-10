@@ -3,6 +3,8 @@
 Navegador minimalista para Linux hecho con Electron. Como el argón: inerte, sin extras.
 Una ventana sin marco con una barra de título mínima (título de la web, minimizar, maximizar, cerrar) y la página. Nada de pestañas (Ctrl+N abre otra ventana), menús (salvo uno contextual mínimo) ni telemetría; extensiones, solo las que instales.
 
+![argonauta con una app en localhost: título y URL en la barra, y los estados activos (mocks, URLs bloqueadas, CPU lenta) como chips](docs/capturas/principal.png)
+
 ## Uso
 
 ```sh
@@ -87,6 +89,8 @@ Dentro de un editor de la página (`contenteditable` o un iframe), `Ctrl+B` y `C
 
 `Ctrl+,` o el botón de la barra de título abre el panel de ajustes, con una sección para cada cosa:
 
+![Panel de ajustes, sección Mocks de API: reglas por host con método, ruta, estado y retraso, y el cuerpo JSON de una de ellas](docs/capturas/ajustes.png)
+
 - **General:** la URL junto al título, la carpeta de configuración y el menú de aplicaciones (como `argo --escritorio`).
 - **Credenciales** (`Ctrl+Shift+U`), **Extensiones** (`Ctrl+Shift+K`), **Mocks de API** y **URLs bloqueadas**: editores
   por host (viene puesto el de la página; «También en» lleva a los otros que tienen datos).
@@ -104,6 +108,9 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   coinciden (en una ventana en blanco, como al abrir `argo` sin URL, aparecen las últimas sin escribir);
   las flechas ponen una en la barra, Enter la abre y `Shift+Supr` la borra. Los sitios externos y
   `--temp` no dejan historial.
+
+  ![Barra de URL (Ctrl+L) con el historial de localhost filtrado por lo escrito](docs/capturas/barra.png)
+
 - **Estado HTTP:** si el documento responde 4xx o 5xx, la barra de título lo muestra (`500`), aunque la página
   tenga contenido.
 - **Errores:** la barra de título cuenta los errores de consola de la página (excepciones, `console.error`,
@@ -129,6 +136,9 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   móvil del viewport (`<meta name=viewport>`) y el user-agent y los client hints de Android; la página ve el
   user-agent al recargar. El chip `móvil`/`tablet` vuelve a escritorio con un clic. Al cambiar el tamaño de la
   ventana, la barra muestra unos segundos el de la página.
+
+  <img src="docs/capturas/movil.png" width="260" alt="Modo móvil (Ctrl+Shift+M): la página a 375 × 812, con el chip «móvil» en la barra">
+
 - **URL de red** (`Ctrl+Shift+E`): copia la URL con la IP local (`http://192.168.1.5:5173/…`) para abrirla en el
   celular, y avisa si el servidor no responde ahí (escucha solo en localhost: `vite --host`, `next dev -H 0.0.0.0`…).
 - **Ventana:** se recuerdan el tamaño y la posición de la última ventana que se cerró (en `ajustes.json`; la
@@ -277,6 +287,9 @@ SOLO=zoom bun run prueba     # solo las pruebas cuyo nombre coincide
 ```
 
 No toca `~/.config`: usa un directorio temporal y un servidor local propio.
+
+Las capturas de este README salen de `bun run capturas` (`capturas.js`): una app de ejemplo en `localhost:5173`, con
+sus datos en `mocks.json`, y un `HOME` temporal. Se guardan en `docs/capturas/`.
 
 ## Empaquetar
 

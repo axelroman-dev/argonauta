@@ -12,7 +12,8 @@
   "scripts": {
     "start": "electron .",
     "prueba": "electron pruebas.js",
-    "dist": "electron-builder --linux AppImage"
+    "dist": "electron-builder --linux AppImage",
+    "capturas": "electron capturas.js"
   },
   "license": "MIT",
   "devDependencies": {
