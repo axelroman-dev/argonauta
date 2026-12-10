@@ -34,12 +34,24 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | `Ctrl+R`         | Recargar                            |
 | `Ctrl+Shift+R`   | Recargar sin caché                  |
 | `Ctrl+B`         | Alternar borde fino                 |
+| `Ctrl+Shift+L`   | URL en la barra de título: nunca → al cambiar → siempre |
 | `Ctrl+U`         | Usuarios de prueba del login        |
 | `Ctrl+Shift+U`   | Credenciales de prueba (o la llave de la barra) |
 | `F12` o `Ctrl+Shift+I` | DevTools (ventana aparte)      |
 | `F1` o `Ctrl+/`  | Ver los atajos (Esc o clic cierra)  |
 
 Para mover la ventana, arrastra la barra de título.
+
+## URL en la barra de título
+
+La barra de título puede mostrar la URL en lugar del título de la página (con el host resaltado; clic para editarla).
+Se elige en el botón de ajustes de la barra, con `Ctrl+Shift+L` o con `argo --url=<modo>` (este último solo vale para esa vez):
+
+- **nunca** (por defecto): solo el título.
+- **cambio**: cada vez que cambia la URL (también rutas de SPA y `#hash`) se ve 3 s y vuelve el título.
+- **siempre**: la URL siempre; el título queda como tooltip.
+
+El modo elegido se guarda en `~/.config/argonauta/ajustes.json`.
 
 ## Usuarios de prueba
 

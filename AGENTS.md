@@ -23,6 +23,8 @@ las funciones y los atajos se documentan en `README.md`. Se usa sobre todo para 
   lo agrega solo si `unshare -Ur true` falla (Ubuntu 24.04). Probado en Fedora: arranca con el sandbox activo.
 - **Credenciales de prueba:** `usuarios.json` por host; desplegable en los login (mundo aislado 1001) y manejador con
   la llave de la barra. Es un editor de datos, no una pantalla de ajustes: la regla de no tener ajustes con GUI sigue en pie.
+- **Ajustes:** se acepta un menú mínimo (botón de la barra de título, `Menu.popup` nativo) solo para opciones de
+  visualización, guardadas en `ajustes.json`. Hoy: modo de la URL en la barra (`nunca`/`cambio`/`siempre`). Nada de pantallas de ajustes.
 - **Errores de carga:** página de error propia; Ctrl+R reintenta la URL original. Sin reintento automático: se probó
   (cada 2 s en localhost) y se quitó, el usuario prefiere recargar a mano.
 
