@@ -186,28 +186,31 @@ web.on('listening', () => tls.on('listening', () => {
       await until(async () => await wc2.executeJavaScript('document.contentType').catch(() => '') === 'application/pdf', 'PDF en el visor')
       w2.close(); await until(() => w2.isDestroyed(), 'cerrada')
     })
-    await check('DevTools dentro de la ventana: F12, Alt+F12 (derecha, abajo, aparte) y el divisor', async () => {
+    await check('DevTools dentro de la ventana: F12, su propio cambio de lado (Ctrl+Shift+D) y Alt+F12', async () => {
       await go(`${L}/dos`, 'Dos')
       const dtView = () => win.contentView.children.find(v => v.webContents.getURL().startsWith('devtools://'))
-      const full = () => title.getBounds().width // el ancho del área (sin borde)
-      key(wc(), 'F12'); const dt = await until(dtView, 'DevTools a la derecha')
-      await until(() => pg().getBounds().width < full() - 150 && dt.getBounds().x > pg().getBounds().x + pg().getBounds().width - 1, 'la página deja lugar a la derecha')
-      await until(() => js(dt.webContents, '!!document.body').catch(() => false), 'el frontend cargó')
-      // el divisor: arrastrarlo cambia el ancho y se guarda
-      const split = await until(() => view('divisor'), 'divisor'), before = dt.getBounds().width
-      const sb = split.getBounds() // arrastre con el ratón: al empezar, el divisor cubre el área; al soltar, se reacomoda
-      split.webContents.sendInputEvent({ type: 'mouseDown', x: 2, y: 100, button: 'left', clickCount: 1 })
-      await until(() => split.getBounds().width > 100, 'el divisor cubre el área al arrastrar')
-      for (let d = 0; d <= 300; d += 50) { split.webContents.sendInputEvent({ type: 'mouseMove', x: sb.x - d, y: 100, button: 'left', modifiers: ['leftbuttondown'] }); await wait(30) }
-      split.webContents.sendInputEvent({ type: 'mouseUp', x: sb.x - 300, y: 100, button: 'left', clickCount: 1 })
-      await until(() => split.getBounds().width === 5, 'el divisor vuelve a su tamaño')
-      await until(() => Math.abs(dtView().getBounds().width - (before + 300)) < 10, `300 px más ancho (hay ${dtView().getBounds().width}, antes ${before})`)
-      const A = path.join(dir, 'argonauta', 'ajustes.json')
-      await until(() => JSON.parse(fs.readFileSync(A, 'utf8')).devtools?.ancho > 0, 'ancho guardado')
-      key(wc(), 'F12', ['alt']); await until(() => dtView() && dtView().getBounds().y > pg().getBounds().y + pg().getBounds().height - 1 && pg().getBounds().width >= full() - 2, 'abajo')
-      key(wc(), 'F12', ['alt']); await until(() => !dtView() && wc().isDevToolsOpened(), 'en otra ventana')
-      key(wc(), 'F12', ['alt']); await until(() => dtView() && !wc().isDevToolsOpened(), 'otra vez a la derecha')
-      key(wc(), 'F12'); await until(() => !dtView() && pg().getBounds().width >= full() - 2, 'cerradas: la página ocupa todo')
+      const page = () => win.contentView.children.find(v => v !== title && !v.webContents.getURL().startsWith('devtools://')) // con DevTools, no es la 1
+      const ar = () => dtView().getBounds(), pb = () => page().getBounds()
+      const A = path.join(dir, 'argonauta', 'ajustes.json'), lado = () => JSON.parse(fs.readFileSync(A, 'utf8')).devtools?.lado
+      key(wc(), 'F12'); const dt = await until(dtView, 'DevTools dentro')
+      await until(() => ar().width === title.getBounds().width && pb().width < ar().width - 150 && pb().x === ar().x && pb().height === ar().height, 'a la derecha: la página en el hueco de la izquierda')
+      if (BaseWindow.getAllWindows().length !== 1 || BrowserWindow.getAllWindows().length) throw new Error('se abrió otra ventana')
+      // su atajo para cambiar de lado: la página pasa arriba y se recuerda «abajo»
+      dt.webContents.focus(); await wait(200); key(dt.webContents, 'D', ['control', 'shift']) // como al hacer clic en ellas
+      await until(() => pb().width === ar().width && pb().height < ar().height - 100, 'abajo: la página en el hueco de arriba').catch(e => { throw new Error(e.message + ' página ' + JSON.stringify(pb()) + ' dt ' + JSON.stringify(ar())) })
+      await until(() => lado() === 'bottom', 'lado «abajo» guardado')
+      key(page().webContents, 'F12', ['alt']); await until(() => dtView() && pb().x > ar().x + 100, 'Alt+F12: a la izquierda')
+      key(page().webContents, 'F12', ['alt']); await until(() => !dtView() && page().webContents.isDevToolsOpened(), 'Alt+F12: en otra ventana')
+      key(page().webContents, 'F12', ['alt']); await until(() => dtView() && pb().x === ar().x && pb().width < ar().width - 150, 'Alt+F12: otra vez a la derecha')
+      // su menú: «ventana aparte» (setIsDocked false) las pasa a otra ventana; su ✕ (closeWindow) las cierra
+      await until(() => dtView().webContents.executeJavaScript('!!window.DevToolsAPI?.__arg').catch(() => false), 'frontend enganchado')
+      await dtView().webContents.executeJavaScript('DevToolsAPI.sendMessageToEmbedder("setIsDocked", [false], () => {}), 1')
+      await until(() => !dtView() && page().webContents.isDevToolsOpened(), 'su «undock»: en otra ventana')
+      await until(() => lado() === 'detach', 'lado «aparte» guardado')
+      key(page().webContents, 'F12', ['alt']); await until(() => dtView() && pb().width < ar().width - 150, 'Alt+F12: de vuelta a la derecha')
+      await until(() => dtView().webContents.executeJavaScript('!!window.DevToolsAPI?.__arg').catch(() => false), 'frontend enganchado')
+      await dtView().webContents.executeJavaScript('DevToolsAPI.sendMessageToEmbedder("closeWindow", [], () => {}), 1')
+      await until(() => !dtView() && pg().getBounds().width === title.getBounds().width, 'su ✕ las cierra: la página ocupa todo')
     })
     await check('Ctrl+B llega a un editor y fuera de él alterna el borde', async () => {
       await go(`${L}/editor`, 'Editor')

@@ -31,8 +31,8 @@ const KEYS = [
   ['Ctrl+Shift+K', 'Ajustes › extensiones'],
   ['Ctrl+Shift+A', 'Siempre encima (en X11; en Wayland, desde el escritorio)'],
   ['Ctrl+Shift+E', 'Copiar la URL de red (la IP local en lugar de localhost)'],
-  ['F12 / Ctrl+Shift+I', 'DevTools dentro de la ventana (o aparte, según Alt+F12)'],
-  ['Alt+F12', 'DevTools: a la derecha → abajo → en otra ventana (el divisor se arrastra)'],
+  ['F12 / Ctrl+Shift+I', 'DevTools dentro de la ventana (su menú ⋮ y Ctrl+Shift+D cambian el lado; se recuerda)'],
+  ['Alt+F12', 'DevTools: derecha → abajo → izquierda → en otra ventana'],
   ['F1', 'Esta ayuda'],
 ]
 

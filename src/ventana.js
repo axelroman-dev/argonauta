@@ -5,7 +5,7 @@ const { app, BaseWindow, WebContentsView, session, clipboard, ClipboardItem, nat
 const fs = require('fs'), os = require('os'), path = require('path'), net = require('net')
 const { DIR, home, fix, local, lanIp, readJson, wins, abrir } = require('./comun')
 const ajustes = require('./ajustes'), { MODES } = ajustes
-const { TITLE, HELP, BAR, FIND, AUTH, PALETTE, SPLIT, SECTIONS, SECTION, errorPage, why } = require('./vistas')
+const { TITLE, HELP, BAR, FIND, AUTH, PALETTE, SECTIONS, SECTION, errorPage, why } = require('./vistas')
 const { PERFILES, holder, guard, temp, sessionFor, isLocalSes, profileSes } = require('./perfiles')
 const { HIST, visits, remember, forget, clear: clearHist, fresh } = require('./historial')
 const { ready, extList, extOp } = require('./extensiones')
@@ -44,26 +44,22 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes } = {}) {
 
   let border = false, helping = false, page, wc, ses, failed = null // failed: URL que no cargó (se muestra la página de error)
   let f11 = false, htmlFull = false, full = false // pantalla completa (F11 o un video): sin barra de título ni borde
-  // DevTools dentro de la ventana (F12): en una vista propia (setDevToolsWebContents) a la derecha o abajo de la página,
-  // con un divisor que se arrastra; o en otra ventana. Alt+F12 cambia el lado; el lado y los tamaños van a ajustes.json
-  const SIDES = ['right', 'bottom', 'detach'], DT = ajustes.prefs.devtools || {}
-  let dock = '', dtv = null, split = null, dragging = false, area = null // dock: el lado de las abiertas aquí ('' si no)
+  // DevTools dentro de la ventana (F12): una vista propia (setDevToolsWebContents) que ocupa todo el área, acoplada
+  // como en Chrome (su menú de lado y su divisor funcionan); la página va encima, en el hueco que el frontend pide con
+  // setInspectedPageBounds (se intercepta en su DevToolsAPI). «Undocked» en su menú, o Alt+F12, las pasa a otra ventana
+  const SIDES = ['right', 'bottom', 'left', 'detach'], DT = ajustes.prefs.devtools || {}
+  let dtv = null, hole = null, area = null // hole: el hueco de la página dentro de las DevTools (relativo a ellas)
   let side = SIDES.includes(DT.lado) ? DT.lado : 'right'
-  const dtSize = { right: DT.ancho > 0 ? DT.ancho : 520, bottom: DT.alto > 0 ? DT.alto : 320 }
-  const SPLIT_W = 5
+  const pageRect = r => { // dónde va la página: todo el área, o el hueco que dejan las DevTools
+    if (!dtv) return r
+    const h = hole || (side === 'bottom' ? { x: 0, y: 0, width: r.width, height: Math.round(r.height * 0.6) } : { x: 0, y: 0, width: Math.round(r.width * 0.55), height: r.height })
+    return { x: r.x + h.x, y: r.y + h.y, width: Math.max(0, Math.min(h.width, r.width - h.x)), height: Math.max(0, Math.min(h.height, r.height - h.y)) }
+  }
   const layout = () => {
     const { width: w, height: h } = win.getContentBounds(), b = border && !full ? 1 : 0, top = full ? 0 : G
     title.setVisible(!full); title.setBounds({ x: b, y: b, width: w - 2 * b, height: G })
-    const r = area = { x: b, y: b + top, width: w - 2 * b, height: h - 2 * b - top }
-    let pr = r // la página: todo el área, o lo que dejan las DevTools
-    if (dtv) {
-      const R = dock === 'right', all = R ? r.width : r.height, n = Math.max(Math.min(dtSize[dock], all - 160), Math.min(200, all - 40))
-      pr = R ? { ...r, width: r.width - n - SPLIT_W } : { ...r, height: r.height - n - SPLIT_W }
-      const sb = R ? { x: r.x + pr.width, y: r.y, width: SPLIT_W, height: r.height } : { x: r.x, y: r.y + pr.height, width: r.width, height: SPLIT_W }
-      split.setBounds(dragging ? r : sb) // al arrastrar, cubre todo para que el ratón no se le escape
-      dtv.setBounds(R ? { x: sb.x + SPLIT_W, y: r.y, width: n, height: r.height } : { x: r.x, y: sb.y + SPLIT_W, width: r.width, height: n })
-    }
-    page?.setBounds(pr) // page: aún no, al abrir
+    const r = area = { x: b, y: b + top, width: w - 2 * b, height: h - 2 * b - top }, pr = pageRect(r)
+    dtv?.setBounds(r); page?.setBounds(pr) // page: aún no, al abrir
     for (const v of [help, auth, bar, pal, ...Object.values(secs).map(s => s.v)]) v.setBounds(r)
     find.setBounds({ x: pr.x + Math.max(0, pr.width - 380), y: pr.y, width: Math.min(380, pr.width), height: 58 }) // solo el rincón
   }
@@ -257,7 +253,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes } = {}) {
     if (d !== device) setDevice(d)
     if (full) { f11 = htmlFull = false; fullscreen() }
     if (win.isMaximized()) win.unmaximize()
-    const dw = dock === 'right' ? dtSize.right + SPLIT_W : 0, dh = dock === 'bottom' ? dtSize.bottom + SPLIT_W : 0 // las DevTools aparte
+    const pr = pageRect(area), dw = area.width - pr.width, dh = area.height - pr.height // lo que ocupan las DevTools
     win.setContentSize(w + b + dw, h + G + b + dh)
   }
   const shot = async whole => { // Ctrl+Shift+S: lo visible de la página (con Alt, la página entera), al portapapeles y a ~/Imágenes/argonauta
@@ -378,7 +374,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes } = {}) {
 
   // La página: se vuelve a crear al cambiar de perfil (ventana en blanco -> localhost) o al activar/desactivar CORS
   const mount = (u, adopted) => {
-    const had = dock; if (dtv) closeDT() // las DevTools de la página vieja: se vuelven a abrir en la nueva
+    const had = dtv ? side : ''; if (dtv) closeDT() // las DevTools de la página vieja: se vuelven a abrir en la nueva
     if (page) { endAuth(); win.contentView.removeChildView(page); wc.close() }
     if (adopted) { ses = adoptSes; page = new WebContentsView({ webContents: adopted }) }
     else { ses = iso || own || sessionFor(u); page = new WebContentsView({ webPreferences: { session: ses, webSecurity: !noCors } }) }
@@ -467,47 +463,52 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes } = {}) {
   })
   const msg = (v, f) => v.webContents.on('console-message', (e, ...a) => f(e.message ?? a[1]))
 
-  // DevTools (ver layout): abrir, cerrar, cambiar de lado y el divisor
-  const saveDT = () => ajustes.save({ devtools: { lado: side, ancho: Math.round(dtSize.right), alto: Math.round(dtSize.bottom) } })
+  // DevTools (ver layout): abrir, cerrar y cambiar de lado. HOOK envuelve el canal del frontend hacia Electron para
+  // enterarse de dónde quiere la página, de su lado y de su botón de cerrar (con las de una vista propia, Electron no
+  // los aplica: con mode 'undocked' además abría una ventana vacía)
+  const HOOK = `(() => { const api = window.DevToolsAPI; if (!api || api.__arg) return; api.__arg = true
+    const send = api.sendMessageToEmbedder.bind(api)
+    api.sendMessageToEmbedder = (m, a, cb) => {
+      if (m === 'setInspectedPageBounds' || m === 'setIsDocked' || m === 'closeWindow') console.log('arg:dt:' + m + ' ' + JSON.stringify(a))
+      return send(m, a, cb)
+    } })()`
+  const saveDT = () => ajustes.save({ devtools: { lado: side } })
   const dtOpen = () => !!dtv || (!wc.isDestroyed() && wc.isDevToolsOpened()) // las de dentro no cuentan en isDevToolsOpened()
   const openDT = (mode = side) => {
     if (dtOpen()) return
     if (mode === 'detach') return wc.openDevTools({ mode: 'detach' })
-    dtv = new WebContentsView({ webPreferences: { session: ses } }); dtv.setBackgroundColor('#282828') // en la sesión de la página: con los paneles de las extensiones
-    split ||= (() => {
-      const v = new WebContentsView({ webPreferences: mem }); v.setBackgroundColor('#0000'); v.webContents.loadURL(SPLIT)
-      v.webContents.on('did-finish-load', () => v.webContents.executeJavaScript(`orient('${dock || 'right'}')`).catch(() => {}))
-      msg(v, m => {
-        if (m === 'arg:split-start') { dragging = true; layout() }
-        else if (m.startsWith('arg:split-end:')) {
-          const p = m.slice(14), all = dock === 'right' ? area.width : area.height
-          if (p && dock) dtSize[dock] = Math.max(200, Math.min(all - 160, all - +p - SPLIT_W / 2))
-          dragging = false; layout(); saveDT()
-        }
-      })
-      return v
-    })()
-    const at = win.contentView.children.indexOf(page) + 1 // sobre la página, debajo de lo demás
-    win.contentView.addChildView(dtv, at); win.contentView.addChildView(split, at + 1)
-    dock = mode; split.webContents.executeJavaScript(`orient('${mode}')`).catch(() => {})
-    dtv.webContents.on('before-input-event', (e, i) => { // dentro de las DevTools, solo F12 y Ctrl+Shift+I (el resto son suyos)
+    const v = dtv = new WebContentsView({ webPreferences: { session: ses } }); v.setBackgroundColor('#282828') // en la sesión de la página: con los paneles de las extensiones
+    hole = null; win.contentView.addChildView(v, win.contentView.children.indexOf(page)) // debajo de la página
+    v.webContents.on('dom-ready', () => v.webContents.executeJavaScript(HOOK).catch(() => {}))
+    v.webContents.on('console-message', (e, ...a) => {
+      const m = /^arg:dt:(\w+) (.*)$/.exec(e.message ?? a[1]); if (!m || v !== dtv) return
+      let x; try { x = JSON.parse(m[2])[0] } catch { return }
+      if (m[1] === 'setInspectedPageBounds' && x) {
+        hole = x; layout()
+        const now = x.x > 0 ? 'left' : x.height < area.height - 2 ? 'bottom' : 'right' // el lado que eligió (menú o Ctrl+Shift+D)
+        if (x.width > 0 && x.height > 0 && now !== side) { side = now; saveDT() }
+      } else if (m[1] === 'setIsDocked' && x === false) { side = 'detach'; saveDT(); closeDT(); setTimeout(() => openDT('detach'), 50) }
+      else if (m[1] === 'closeWindow') closeDT()
+    })
+    v.webContents.on('before-input-event', (e, i) => { // dentro de las DevTools, solo F12 y Ctrl+Shift+I (el resto son suyos)
       if (i.type === 'keyDown' && (i.key === 'F12' || ((i.control || i.meta) && i.shift && i.key.toLowerCase() === 'i'))) { e.preventDefault(); toggleDT(i.alt) }
     })
-    wc.setDevToolsWebContents(dtv.webContents); wc.openDevTools({ mode: 'undocked', activate: false })
+    side = mode; wc.setDevToolsWebContents(v.webContents); wc.openDevTools({ mode, activate: false })
     layout()
   }
   const closeDT = () => {
     if (dtv) {
-      const v = dtv; dtv = null; dock = ''; dragging = false
+      const v = dtv; dtv = null; hole = null
       if (!wc.isDestroyed()) wc.closeDevTools()
-      win.contentView.removeChildView(v); win.contentView.removeChildView(split); v.webContents.close()
+      win.contentView.removeChildView(v); v.webContents.close()
       layout(); if (!wc.isDestroyed()) wc.focus()
     } else if (!wc.isDestroyed() && wc.isDevToolsOpened()) wc.closeDevTools()
   }
-  const sideDT = () => { // Alt+F12: derecha → abajo → otra ventana, y las deja abiertas ahí
-    side = SIDES[(SIDES.indexOf(dock || (wc.isDevToolsOpened() ? 'detach' : side)) + 1) % SIDES.length]; saveDT()
+  const sideDT = () => { // Alt+F12: derecha → abajo → izquierda → otra ventana, y las deja abiertas ahí
+    const now = dtv ? side : wc.isDevToolsOpened() ? 'detach' : side
+    side = SIDES[(SIDES.indexOf(now) + 1) % SIDES.length]; saveDT()
     closeDT(); setTimeout(() => openDT(side), 50) // closeDevTools de las de otra ventana no es inmediato
-    note({ right: 'DevTools a la derecha', bottom: 'DevTools abajo', detach: 'DevTools en otra ventana' }[side] + ' · Alt+F12 cambia')
+    note({ right: 'DevTools a la derecha', bottom: 'DevTools abajo', left: 'DevTools a la izquierda', detach: 'DevTools en otra ventana' }[side] + ' · Alt+F12 cambia')
   }
   const toggleDT = alt => alt ? sideDT() : dtOpen() ? closeDT() : openDT()
 
@@ -553,7 +554,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes } = {}) {
     ['Siempre encima', 'Ctrl+Shift+A', top, 'fijar'],
     ['Copiar la URL de red', 'Ctrl+Shift+E', lan, 'ip celular otro dispositivo'],
     ['DevTools', 'F12', devtools, 'inspeccionar consola herramientas'],
-    ['DevTools: a la derecha, abajo o en otra ventana', 'Alt+F12', () => sideDT(), 'acoplar lado dock'],
+    ['DevTools: a la derecha, abajo, a la izquierda o en otra ventana', 'Alt+F12', () => sideDT(), 'acoplar lado dock'],
     ['Ayuda: los atajos', 'F1', toggleHelp, 'teclas'],
   ]
   const used = [] // índices de CMDS, lo último usado primero (mientras dure la ventana)
@@ -596,7 +597,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes } = {}) {
   win.on('app-command', (e, cmd) => cmd === 'browser-backward' ? hist(-1) : cmd === 'browser-forward' && hist(1)) // botones del ratón
   win.on('closed', () => { // BaseWindow no cierra sus vistas solo
     wins.delete(me); authCb?.(); authCb = null
-    for (const v of [title, page, help, find, auth, bar, pal, dtv, split, ...Object.values(secs).map(s => s.v)])
+    for (const v of [title, page, help, find, auth, bar, pal, dtv, ...Object.values(secs).map(s => s.v)])
       if (v?.webContents && !v.webContents.isDestroyed()) v.webContents.close() // la página puede haberse cerrado sola (window.close)
   })
   if (adopt) mount('', adopt) // ya viene navegando

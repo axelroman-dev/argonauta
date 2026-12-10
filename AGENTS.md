@@ -65,10 +65,14 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   comandos están en `CMDS` (ventana.js); al agregar un atajo, sumarlo ahí también. Lo último usado va primero.
 - **DevTools dentro de la ventana** (diciembre de 2026; antes, siempre aparte): `setDevToolsWebContents` en una
   `WebContentsView` propia, en la sesión de la página (así aparecen los paneles de React DevTools y otras extensiones,
-  probado), abierta con `mode: 'undocked'` (con `right` el frontend reserva un hueco para la página). `isDevToolsOpened()`
-  da `false` con las de dentro: el estado es `dtv`/`dock`. El divisor (`divisor.html`) no reacomoda mientras se
-  arrastra (cada cambio de tamaño provoca un movimiento falso del ratón con una posición vieja): muestra una guía y
-  aplica al soltar. Alt+F12: derecha → abajo → aparte; lado y tamaños en `ajustes.json` (`devtools`).
+  probado), que ocupa **todo** el área, acoplada (`mode: right/bottom/left`) como en Chrome; la página va encima, en el
+  hueco que el frontend pide con `setInspectedPageBounds`. Con vistas propias Electron no aplica esos mensajes: se
+  interceptan envolviendo `DevToolsAPI.sendMessageToEmbedder` del frontend (`HOOK`): el hueco, `setIsDocked(false)`
+  (su «undock»: se pasan a otra ventana) y `closeWindow` (su ✕). Así su menú de lado, `Ctrl+Shift+D` y su divisor
+  funcionan, y el lado se guarda en `ajustes.json` (`devtools.lado`). Se descartó primero un divisor propio con
+  `mode: 'undocked'`: Electron abría además una ventana vacía y el menú de lado de las DevTools lo rompía.
+  `isDevToolsOpened()` da `false` con las de dentro: el estado es `dtv`. Con las DevTools abiertas la página deja de
+  ser el índice 1 (están debajo de ella).
 - **Menú contextual:** sí, uno mínimo y nativo (copiar, pegar, copiar enlace o imagen, atrás/adelante/recargar,
   inspeccionar). Es la única excepción a «sin menús»: nada de ajustes ni opciones en él.
 - **Para desarrollar (hecho):** historial de localhost en la barra de URL, estado HTTP y errores de consola en la
