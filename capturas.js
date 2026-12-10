@@ -70,7 +70,7 @@ srv.listen(P, () => {
     await shot('principal')
 
     key(wc(), 'L', ['control']); const bar = await until(() => view('barra'), 'barra'); await wait(400)
-    bar.webContents.insertText('localhost'); await shot('barra', bar)
+    await bar.webContents.executeJavaScript('i.select()'); bar.webContents.insertText('localhost'); await shot('barra', bar)
     key(bar.webContents, 'Escape'); key(wc(), 'T', ['control', 'shift']); key(wc(), 'T', ['control', 'shift']); await wait(3500) // CPU normal, sin el aviso
 
     key(wc(), ',', ['control']); await until(() => view('general')?.getVisible(), 'ajustes')

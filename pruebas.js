@@ -174,12 +174,25 @@ web.on('listening', () => tls.on('listening', () => {
       await go(`${L}/editor`, 'Editor'); await go(`${L}/dos`, 'Dos')
       const bar = await until(() => view('barra'), 'barra')
       key(wc(), 'L', ['control']); await until(() => bar.getVisible(), 'barra visible')
-      bar.webContents.insertText('edit')
+      await until(async () => await js(bar.webContents, `i.value === '${L}/dos' && i.selectionStart === i.value.length && i.selectionEnd === i.value.length`), 'al abrir, el cursor al final')
+      const all = () => until(async () => { // Ctrl+A; recién abierta la vista, la primera tecla se puede perder
+        if (await js(bar.webContents, 'i.selectionStart === 0 && i.selectionEnd === i.value.length')) return true
+        key(bar.webContents, 'A', ['control']); await wait(100) }, 'Ctrl+A')
+      await all(); bar.webContents.insertText('edit')
       await until(async () => (await js(bar.webContents, 'shown.map(x => x.u)')).includes(`${L}/editor`), 'sugerencia')
       key(bar.webContents, 'Down'); await until(async () => await js(bar.webContents, 'i.value') === `${L}/editor`, 'la flecha pone la URL')
       key(bar.webContents, 'Return'); await titled('Editor')
       const f = path.join(dir, 'argonauta', 'localhost', 'historial.json')
       await until(() => fs.existsSync(f) && JSON.parse(fs.readFileSync(f, 'utf8'))[0]?.t === 'Editor', 'historial.json guardado')
+      // completar en línea: primero solo el host; con «/», la ruta más reciente; el resto queda seleccionado
+      await go(`${L}/dos`, 'Dos'); key(wc(), 'L', ['control']); await until(() => bar.getVisible(), 'barra visible')
+      const val = () => js(bar.webContents, 'JSON.stringify([i.value, i.selectionStart, i.className])').then(JSON.parse)
+      await all(); bar.webContents.insertText('localh')
+      await until(async () => JSON.stringify(await val()) === JSON.stringify([`localhost:${P}`, 6, 'plano']), 'completa el host')
+      bar.webContents.insertText(`ost:${P}/e`)
+      await until(async () => (await val())[0] === `localhost:${P}/editor`, 'completa la ruta')
+      key(bar.webContents, 'Backspace'); await until(async () => (await val())[0] === `localhost:${P}/e`, 'Retroceso quita lo completado')
+      key(bar.webContents, 'Escape'); await until(() => !bar.getVisible(), 'barra oculta')
     })
     await check('sin URL: ventana en blanco con la barra y lo último de localhost', async () => {
       await go(`${L}/dos`, 'Dos')

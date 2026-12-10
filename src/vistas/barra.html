@@ -1,6 +1,8 @@
 <!--
   Barra de URL flotante (Ctrl+L): tarjeta con el host resaltado. El texto real de la input es transparente y debajo (#m)
-  se pinta una copia coloreada, alineada gracias a la fuente monoespaciada. Debajo, el historial de localhost.
+  se pinta una copia coloreada, alineada gracias a la fuente monoespaciada; al escribir se pasa a texto plano (.plano),
+  que se lee mejor mientras se edita. Debajo, el historial de localhost, que además completa en línea lo que se escribe
+  (el resto queda seleccionado: Enter lo acepta, Supr/Retroceso lo quita, Tab o → lo dejan para seguir escribiendo).
   main la abre poniendo i.value y llamando a recent(lista, enBlanco); Enter y Esc los maneja main.
   Avisa arg:bar (clic fuera: cerrar), arg:go (clic en una sugerencia) y arg:forget:<url JSON> (Shift+Supr).
 -->
@@ -12,7 +14,8 @@
   }
   #i { all: unset; display: block; width: 100%; height: 44px; color: transparent; caret-color: #fff } /* all:unset primero: si no, borra la fuente */
   #m, #i { font: 14px/44px ui-monospace, "JetBrains Mono", monospace; white-space: pre }
-  #m { position: absolute; inset: 0 16px; overflow: hidden; color: #6b6b75; pointer-events: none }
+  #m { position: absolute; inset: 0 16px; overflow: hidden; color: #8b8b96; pointer-events: none }
+  #i.plano { color: #eee }
   #m b { font-weight: 400; color: #fff; background: #2b4f80; border-radius: 3px; box-shadow: 0 0 0 3px #2b4f80 }
   #i::selection { background: #5b8def55 }
   #i::placeholder { color: #55555c }
@@ -37,16 +40,20 @@
   const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])
   const el = (t, c, x = '') => Object.assign(document.createElement(t), { className: c, textContent: x })
 
+  let plain = false // true en cuanto se escribe: sin colores
   function paint() {
+    m.hidden = plain; i.classList.toggle('plano', plain); if (plain) return
     const [, p = '', h, r] = /^([a-z][\w+.-]*:\/\/)?([^\/?#]*)([\s\S]*)$/i.exec(i.value)
     m.innerHTML = esc(p) + (h ? '<b>' + esc(h) + '</b>' : '') + esc(r)
   }
 
   // Historial: aparece al escribir; en una ventana en blanco, también antes (lo último)
   let all = [], shown = [], sel = -1, typed = false, start = false
-  function recent(list, blank) { all = list; start = blank; typed = false; sel = -1; show() }
+  function recent(list, blank) { all = list; start = blank; typed = false; plain = false; sel = -1; paint(); show() }
+  // Lo escrito, sin la parte completada (la selección que llega al final)
+  const own = () => i.selectionEnd === i.value.length && i.selectionStart < i.selectionEnd ? i.value.slice(0, i.selectionStart) : i.value
   function show() {
-    const q = i.value.trim().toLowerCase()
+    const q = own().trim().toLowerCase()
     shown = typed && q ? all.filter(x => (x.u + ' ' + x.t).toLowerCase().includes(q)).slice(0, 8) : start && !q ? all.slice(0, 8) : []
     l.hidden = !shown.length
     l.replaceChildren(el('div', 'h', 'Historial de localhost · Shift+Supr borra'), ...shown.map((x, j) => {
@@ -57,9 +64,22 @@
     }))
   }
 
-  i.oninput = () => { typed = true; sel = -1; paint(); show() }
-  i.onkeydown = e => { // flechas: ponen la sugerencia en la barra; Shift+Supr: la borra del historial
+  // Completar en línea: la URL más reciente que empieza por lo escrito (sin http://). Hasta que se escribe una «/»,
+  // solo el host (loc → localhost:5173); después, la ruta entera. Solo al escribir al final, no al borrar ni al pegar
+  const bare = u => u.replace(/^https?:\/\//i, '')
+  function complete(e) {
+    const v = i.value, q = bare(v)
+    if (e.inputType !== 'insertText' || i.selectionStart !== v.length || !q.trim()) return
+    const hit = all.map(x => bare(x.u)).find(u => u.toLowerCase().startsWith(q.toLowerCase()))
+    const full = hit && (q.includes('/') ? hit : hit.replace(/[\/?#].*$/, ''))
+    if (full && full.length > q.length) { i.value = v + full.slice(q.length); i.setSelectionRange(v.length, i.value.length) }
+  }
+  i.oninput = e => { typed = true; plain = true; sel = -1; complete(e); paint(); show() }
+  i.onkeydown = e => { // flechas: ponen la sugerencia en la barra; Shift+Supr: la borra del historial; Tab acepta lo completado
     const n = shown.length
+    if (e.key === 'Tab' && !e.shiftKey && i.selectionEnd === i.value.length && i.selectionStart < i.selectionEnd) {
+      i.setSelectionRange(i.value.length, i.value.length); show(); return e.preventDefault()
+    }
     if (!n) return
     if (e.key === 'Delete' && e.shiftKey && sel >= 0) {
       const [x] = shown.splice(sel, 1); all = all.filter(y => y !== x)

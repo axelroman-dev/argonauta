@@ -178,7 +178,7 @@ function open(url, ask, { iso: isolate, perfil } = {}) {
   const hideBar = () => { bar.setVisible(false); wc.focus() }
   const showBar = () => { // historial de localhost para sugerir (con el perfil persistente o en una ventana en blanco)
     bar.setVisible(true); bar.webContents.focus()
-    bar.webContents.executeJavaScript(`i.value=${JSON.stringify(failed || (blank() ? '' : wc.getURL()))};paint();i.focus();i.select();` +
+    bar.webContents.executeJavaScript(`i.value=${JSON.stringify(failed || (blank() ? '' : wc.getURL()))};paint();i.focus();i.setSelectionRange(i.value.length,i.value.length);i.scrollLeft=i.scrollWidth;` +
       `recent(${JSON.stringify(isLocalSes(ses) || blank() ? visits() : [])}, ${blank() && !failed})`).catch(() => {})
   }
   const go = () => bar.webContents.executeJavaScript('i.value.trim()').then(u => { if (u) nav(u); hideBar() })

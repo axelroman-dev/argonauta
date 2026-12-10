@@ -106,8 +106,11 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
 - **Historial de localhost:** con el perfil persistente, las URLs de localhost visitadas (con su título) se guardan
   en `~/.config/argonauta/localhost/historial.json` (las últimas 300). Al escribir en `Ctrl+L` aparecen las que
   coinciden (en una ventana en blanco, como al abrir `argo` sin URL, aparecen las últimas sin escribir);
-  las flechas ponen una en la barra, Enter la abre y `Shift+Supr` la borra. Los sitios externos y
-  `--temp` no dejan historial.
+  las flechas ponen una en la barra, Enter la abre y `Shift+Supr` la borra. Además, lo que se escribe se completa
+  en línea con la URL más reciente que empieza igual: primero el host (`loc` → `localhost:5173`) y, después de la
+  `/`, la ruta. Lo completado queda seleccionado: Enter lo acepta, `Supr` o `Retroceso` lo quitan y `Tab` o `→` lo
+  dejan para seguir escribiendo. Al abrirla, el host se resalta y el cursor queda al final (`Ctrl+A` para reemplazarla entera); al editar, el texto pasa a blanco para leerlo bien.
+  Los sitios externos y `--temp` no dejan historial.
 
   ![Barra de URL (Ctrl+L) con el historial de localhost filtrado por lo escrito](docs/capturas/barra.png)
 
