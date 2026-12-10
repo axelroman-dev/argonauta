@@ -86,7 +86,8 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // iso: true (sesión n
   const paintTitle = force => { // la URL que se muestra es la original si se ve la página de error
     if (win.isDestroyed() || title.webContents.isDestroyed()) return // un evento que llega con la ventana ya cerrada
     const u = failed || (blank() ? '' : wc.getURL()), changed = force === true || u !== shownUrl; shownUrl = u
-    const o = { title: pageTitle, url: u, mode: ajustes.urlMode, changed: changed && !!u, chips: chips() }
+    const h = wc.navigationHistory
+    const o = { title: pageTitle, url: u, mode: ajustes.urlMode, changed: changed && !!u, chips: chips(), back: h.canGoBack(), fwd: h.canGoForward() }
     title.webContents.executeJavaScript(`state(${JSON.stringify(o)})`).catch(() => {})
   }
   const paintSoon = () => soon ||= setTimeout(() => { soon = null; paintTitle() }, 150) // agrupa los repintados
@@ -489,7 +490,7 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // iso: true (sesión n
   msg(bar, m => m === 'arg:bar' ? hideBar() : m === 'arg:go' ? go() : m.startsWith('arg:forget:') && forget(JSON.parse(m.slice(11))))
   msg(find, m => m.startsWith('arg:find:') && search(JSON.parse(m.slice(9))))
   msg(auth, m => { if (m.startsWith('arg:auth:')) try { endAuth(JSON.parse(m.slice(9))) } catch {} })
-  const ctl = { bar: () => showBar(), ajustes: () => toggleSettings(), min: () => win.minimize(),
+  const ctl = { back: () => hist(-1), fwd: () => hist(1), bar: () => showBar(), ajustes: () => toggleSettings(), min: () => win.minimize(),
     max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
   const chip = { cors, mocks: () => openSettings('mocks'), device: () => setDevice(''), errs: () => wc.isDevToolsOpened() || wc.openDevTools({ mode: 'detach' }),
     zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => openSettings('bloqueos'), theme: () => theme('system'), top }

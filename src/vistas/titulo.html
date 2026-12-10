@@ -1,14 +1,20 @@
 <!--
   Barra de título (32 px). Se arrastra para mover la ventana. Avisa a main con console.log("arg:…"):
-  arg:bar (clic en la URL), arg:chip:<acción> (clic en un chip), arg:ajustes, arg:min, arg:max, arg:close.
-  main la pinta con state({ title, url, mode, changed, chips }) y muestra avisos de 3 s con note(texto).
+  arg:back y arg:fwd (las flechas), arg:bar (clic en la URL), arg:chip:<acción> (clic en un chip), arg:ajustes, arg:min,
+  arg:max, arg:close. main la pinta con state({ title, url, mode, changed, chips, back, fwd }) y muestra avisos de 3 s con note(texto).
 -->
 <style>
   body {
     margin: 0; height: 100vh; display: flex; align-items: center;
     background: #1b1b1b; color: #bbb; font: 13px system-ui; user-select: none; -webkit-app-region: drag;
   }
-  #t { flex: 1; min-width: 0; display: flex; align-items: center; padding: 0 12px; white-space: nowrap; container-type: inline-size }
+  .nv {
+    -webkit-app-region: no-drag; width: 28px; height: 24px; display: grid; place-items: center; border-radius: 5px; color: #aaa;
+  }
+  .nv:hover { background: #2c2c30; color: #fff }
+  .nv.off { color: #444; pointer-events: none }
+  #nav { display: flex; gap: 2px; padding-left: 6px }
+  #t { flex: 1; min-width: 0; display: flex; align-items: center; padding: 0 12px 0 8px; white-space: nowrap; container-type: inline-size }
   #ti, #u { overflow: hidden; text-overflow: ellipsis }
   #ti { flex: 0 1 auto; max-width: 45%; min-width: min(5em, 100%) }
   @container (max-width: 260px) { /* ventana angosta (móvil) o con muchos chips: el título primero, sin la URL */
@@ -37,6 +43,10 @@
   b:hover { background: #333 }
   b:last-of-type:hover { background: #c42b1c; color: #fff }
 </style>
+<span id=nav>
+  <span class="nv off" id=atras title="Atrás (Alt+←)" onclick="console.log('arg:back')"><svg width=12 height=12 fill=none stroke=currentColor stroke-width=1.5><path d="M7.5 2.5L4 6l3.5 3.5"/></svg></span>
+  <span class="nv off" id=adelante title="Adelante (Alt+→)" onclick="console.log('arg:fwd')"><svg width=12 height=12 fill=none stroke=currentColor stroke-width=1.5><path d="M4.5 2.5L8 6 4.5 9.5"/></svg></span>
+</span>
 <div id=t><span id=ti>argonauta</span><span id=s hidden>|</span><span id=u hidden title="Clic para editar (Ctrl+L)"></span><span id=n hidden></span></div>
 <span id=k></span>
 <b title="Ajustes (Ctrl+,)" onclick="console.log('arg:ajustes')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 3h8M1 7h8M3 1.5v3M7 5.5v3"/></svg></b>
@@ -50,6 +60,7 @@
   // "título | url" con el host resaltado; con el modo "cambio", la URL se ve 3 s cada vez que cambia
   function state(o) {
     last = o; ti.textContent = o.title; ti.title = o.title
+    atras.classList.toggle('off', !o.back); adelante.classList.toggle('off', !o.fwd)
     const [, p = '', h, r] = /^([a-z][\w+.-]*:\/\/)?([^\/?#]*)([\s\S]*)$/i.exec(o.url)
     u.innerHTML = esc(p) + '<b>' + esc(h) + '</b>' + esc(r)
     if (o.changed && o.mode === 'cambio') {

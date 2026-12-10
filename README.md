@@ -51,7 +51,7 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | `Ctrl+H`         | Historial de localhost (en los ajustes): buscar, abrir y borrar |
 | `Ctrl+Shift+P`   | Paleta de comandos: busca cualquier acción por su nombre (sin tildes) y la ejecuta, con su atajo al lado |
 | `Ctrl+L`         | Barra de URL (Enter confirma; Esc o clic fuera cierra) |
-| `Alt+←` / `Alt+→` | Atrás / adelante (también los botones laterales del ratón) |
+| `Alt+←` / `Alt+→` | Atrás / adelante (también las flechas de la barra de título y los botones laterales del ratón) |
 | `Ctrl+W`         | Cerrar la ventana                   |
 | `Ctrl+R`         | Recargar                            |
 | `Ctrl+Shift+R`   | Recargar sin caché                  |

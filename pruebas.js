@@ -95,6 +95,12 @@ web.on('listening', () => tls.on('listening', () => {
       await go(`${L}/dos`, 'Dos')
       key(wc(), 'Left', ['alt']); await titled('Inicio')
       key(wc(), 'Right', ['alt']); await titled('Dos')
+      // las flechas de la barra de título: activas según el historial, y un clic navega
+      const arrows = () => js(title.webContents, 'JSON.stringify([atras.className, adelante.className])').then(JSON.parse)
+      await until(async () => JSON.stringify(await arrows()) === '["nv","nv off"]', 'atrás activa, adelante no')
+      await js(title.webContents, 'atras.click()'); await titled('Inicio')
+      await until(async () => (await arrows())[1] === 'nv', 'adelante activa')
+      await js(title.webContents, 'adelante.click()'); await titled('Dos')
     })
     await check('zoom con Ctrl+= y Ctrl+0, con el porcentaje en la barra', async () => {
       key(wc(), '=', ['control']); await until(() => wc().getZoomFactor() > 1.09, 'zoom 110 %')
