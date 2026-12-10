@@ -51,7 +51,8 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   lo agrega solo si `unshare -Ur true` falla (Ubuntu 24.04). Probado en Fedora: arranca con el sandbox activo.
 - **Sesiones guardadas** (`Ctrl+Alt+U`, `sesiones.js`, `sesiones.json` con 600): cookies del origen (con HttpOnly) y
   los dos storages, por `host:puerto`. La interfaz es la paleta en modo `ses` (`open(lista, { nuevo, reemplazar })`):
-  se eligió frente a una vista o una sección de los ajustes nuevas. Sin IndexedDB.
+  se eligió frente a una vista nueva. Administrarlas (renombrar, borrar, usar) va en Ajustes › Sesiones, que recibe un
+  resumen (`summary()`) sin los valores de las cookies. Sin IndexedDB.
 - **Reabrir ventana** (`Ctrl+Shift+T`, como en Chrome; la CPU lenta pasó a `Ctrl+Shift+C`): `closedWins` guarda las
   últimas 10 (URL, perfil, `navigationHistory.getAllEntries()`); se reabren con `navigationHistory.restore`. No las
   aisladas (su sesión se borró) ni las en blanco.
@@ -59,7 +60,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   Ajustes › Credenciales (`Ctrl+Shift+U`).
 - **Ajustes:** al principio, sin interfaz (se probó un botón y se quitó). En diciembre de 2026 el usuario cambió de
   idea: con credenciales, extensiones, mocks y bloqueos, hacía falta un lugar. Panel con `Ctrl+,` o el botón de la
-  barra (dos deslizadores; reemplaza a la llave y a la pieza), con secciones General, Credenciales, Extensiones, Mocks
+  barra (dos deslizadores; reemplaza a la llave y a la pieza), con secciones General, Credenciales, Sesiones, Extensiones, Mocks
   y URLs bloqueadas (después se sumó Historial, `Ctrl+H`). Es una vista superpuesta, no una ventana: cada sección es una `WebContentsView` aparte, creada al
   abrirla (`secView`), con el marco común (`marco.html`) alrededor. Los datos siguen en los JSON de siempre. **No van
   al panel** las simulaciones de cada ventana (red, CPU, región, móvil, CORS, esquema): son estados, con atajo y chip.

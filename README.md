@@ -117,6 +117,8 @@ Dentro de un editor de la página (`contenteditable` o un iframe), `Ctrl+B` y `C
 - **General:** la URL junto al título, la carpeta de configuración y el menú de aplicaciones (como `argo --escritorio`).
 - **Historial** (`Ctrl+H`): el de localhost, lo último primero. Se busca por URL o título, un clic abre la página en
   la ventana y se puede borrar cada entrada o todo. Si otro proceso de argonauta es el dueño del perfil, solo se ve.
+- **Sesiones:** las guardadas con `Ctrl+Alt+U`, por sitio (el de la ventana, primero): renombrar (se edita el nombre),
+  usarla en esta ventana o borrarla. Sin los valores de las cookies.
 - **Credenciales** (`Ctrl+Shift+U`), **Extensiones** (`Ctrl+Shift+K`), **Mocks de API** y **URLs bloqueadas**: editores
   por host (viene puesto el de la página; «También en» lleva a los otros que tienen datos).
 
@@ -287,7 +289,8 @@ se guarda solo, con permisos `600`, en `~/.config/argonauta/usuarios.json`. Tamb
 }
 ```
 
-Al enfocar el campo de usuario o de contraseña de un login de ese host, aparece un desplegable con los usuarios
+Al enfocar el campo de usuario o de contraseña de un login de ese host, aparece un desplegable con los usuarios (el
+usuario en blanco y el nombre, en gris)
 (también en SPA, aunque el formulario aparezca sin recargar). Con un clic, o con las flechas y `Enter`, se rellena;
 con `Shift` (`Shift+clic`, `Shift+Enter`) además se envía; `Esc` cierra. `Ctrl+U` lo abre a mano. La clave `"localhost:3000"` también puede ser solo
 `"localhost"` para cualquier puerto. El archivo se relee en cada página, así que no hace falta reiniciar.
@@ -303,6 +306,7 @@ Para revisar permisos con varios usuarios sin cerrar e iniciar sesión cada vez:
 `Ctrl+Alt+U`, escribe `admin` y `Enter`. Haz lo mismo con «vendedor». Después, `Ctrl+Alt+U` lista las sesiones de ese
 sitio (`host:puerto`): elegir una pone sus cookies (también las HttpOnly) y su `localStorage`/`sessionStorage`, y
 recarga. Escribir un nombre que ya existe ofrece reemplazarla con la sesión actual; `Shift+Supr` borra la elegida.
+Para renombrarlas o borrarlas con calma, **Ajustes › Sesiones**.
 
 Se guardan en `~/.config/argonauta/sesiones.json` con permisos `600`: llevan tokens de sesión, así que úsalo con
 usuarios de prueba. No incluye IndexedDB. Si el backend invalida la sesión (al cerrar sesión o porque caducó), vuelve a

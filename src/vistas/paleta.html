@@ -2,7 +2,7 @@
   Paleta de comandos (Ctrl+Shift+P): buscar una acción por su nombre y ejecutarla, con su atajo al lado para aprenderlo.
   main la abre con open([{ i: índice, n: nombre, k: atajo, a: otras palabras, d: sangría (ventanas abiertas por otra) }]) (lo último usado primero) y la cierra con Esc.
   Avisa arg:cmd:<índice> al elegir (Enter o clic) y arg:paleta al hacer clic fuera.
-  Con opciones, open(lista, { ph: texto guía, nuevo: 'Guardar … «%»', reemplazar, vacio }) sirve para otras listas (las sesiones):
+  Con opciones, open(lista, { ph: texto guía, nuevo: 'Guardar … «%»', reemplazar, vacio, pie: ayuda al final }) sirve para otras listas (las sesiones):
   si lo escrito no es un nombre de la lista, la primera fila es «nuevo» (avisa arg:cmd:n:<texto>); Shift+Supr sobre una
   fila con del: true avisa arg:del:<índice>.
 -->
@@ -20,6 +20,7 @@
   .p.s { background: #2b4f80; color: #fff }
   .p.s kbd { color: #cde; background: #23405f; border-color: #36598a }
   .e { padding: 8px 12px; color: #777 }
+  .pie { font-size: 11.5px; color: #66666e; border-top: 1px solid #2a2a2e; margin-top: 4px }
 </style>
 <div id=c><input id=i spellcheck=false placeholder="Busca una acción: móvil, cpu, captura, historial…"></div>
 <div id=l></div>
@@ -47,7 +48,7 @@
       if (x.d) d.style.paddingLeft = 12 + 18 * x.d + 'px'
       d.append(el('span', '', x.d ? x.n.replace(/^(Ir a: )/, '$1↳ ') : x.n)); if (x.k) d.append(el('kbd', '', x.k))
       return d
-    }) : [el('div', 'e', opt.vacio || 'Ninguna acción coincide')]))
+    }) : [el('div', 'e', opt.vacio || 'Ninguna acción coincide')]).concat(opt.pie ? [el('div', 'e pie', opt.pie)] : []))
     l.querySelector('.s')?.scrollIntoView({ block: 'nearest' })
   }
   const run = j => shown[j] && console.log('arg:cmd:' + shown[j].i)

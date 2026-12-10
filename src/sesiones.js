@@ -46,11 +46,24 @@ const load = async (wc, ses, u, name) => {
   await wc.executeJavaScript(LOAD({ local: s.local || [], session: s.session || [] }))
 }
 
-const remove = (u, name) => {
-  const a = readJson(SESIONES); if (a.err) return
-  const k = key(u); if (!a.all[k]) return
-  delete a.all[k][name]; if (!Object.keys(a.all[k]).length) delete a.all[k]
+// Para Ajustes › Sesiones: por host, cada sesión con su fecha y cuántas cookies tiene (sin los valores: llevan tokens)
+const summary = () => {
+  const { all: a, err } = readJson(SESIONES), out = {}
+  for (const [h, l] of Object.entries(a)) if (l && typeof l === 'object')
+    out[h] = Object.entries(l).map(([n, s]) => ({ n, fecha: s?.fecha || '', cookies: s?.cookies?.length || 0, storage: (s?.local?.length || 0) + (s?.session?.length || 0) }))
+  return { all: out, err }
+}
+const edit = (h, f) => { // cambia las sesiones de un host (h: «host:puerto»): f devuelve las nuevas; un JSON roto no se toca
+  const a = readJson(SESIONES); if (a.err) throw new Error(a.err)
+  if (!a.all[h]) return
+  a.all[h] = f(a.all[h]); if (!Object.keys(a.all[h]).length) delete a.all[h]
   writeJson(SESIONES, a.all, 0o600)
 }
+const remove = (h, name) => edit(h, l => { delete l[name]; return l })
+const rename = (h, from, to) => edit(h, l => { // en el mismo lugar de la lista
+  if (!l[from]) throw new Error(`no hay una sesión «${from}»`)
+  if (from !== to && l[to]) throw new Error(`ya hay una sesión «${to}»`)
+  return Object.fromEntries(Object.entries(l).map(([k, v]) => [k === from ? to : k, v]))
+})
 
-module.exports = { SESIONES, listFor, save, load, remove }
+module.exports = { SESIONES, key, listFor, save, load, remove, rename, summary }

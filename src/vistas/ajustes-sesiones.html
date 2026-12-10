@@ -1,0 +1,66 @@
+<!--
+  Ajustes › Sesiones: las sesiones guardadas con Ctrl+Alt+U (sesiones.json), por sitio; el de esta ventana, primero.
+  main llama a load({ all: { host: [{ n, fecha, cookies, storage }] }, host, file, err, msg }) (sin los valores: llevan tokens).
+  Avisa arg:sesiones:{"op":"rename","h","from","to"} | {"op":"del","h","n"} | {"op":"use","n"} (usarla en esta ventana).
+-->
+<style>
+  #q { width: 220px }
+  .h { margin: 14px 0 4px; color: #888; font: 12px ui-monospace, monospace }
+  .h:first-child { margin-top: 0 }
+  .h b { color: #81c995; font-weight: 400 }
+  .r { display: grid; grid-template-columns: minmax(120px, 240px) minmax(0, 1fr) auto 30px; gap: 8px; align-items: center; padding: 3px 0 }
+  .r input { width: 100% }
+  .i { color: #777; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+</style>
+<header>
+  <h1>Sesiones guardadas</h1>
+  <input id=q placeholder="Buscar sesión o sitio" spellcheck=false>
+</header>
+<div id=rows></div>
+<footer><span id=st></span></footer>
+<script>
+  let all = {}, here = '', ro = false, file = ''
+  const send = o => console.log('arg:sesiones:' + JSON.stringify(o))
+  const ago = f => { // «hace 3 días», «hoy 10:42»
+    const d = new Date(f); if (isNaN(d)) return ''
+    const days = Math.floor((Date.now() - d) / 864e5), hm = d.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })
+    return days < 1 ? `hoy ${hm}` : days < 2 ? `ayer ${hm}` : days < 30 ? `hace ${days} días` : d.toLocaleDateString('es')
+  }
+
+  function load({ all: a, host, file: f, err, msg }) {
+    all = a; here = host; file = f; ro = !!err
+    const n = Object.values(a).reduce((t, l) => t + l.length, 0)
+    status(err || msg || `${n} sesi${n === 1 ? 'ón' : 'ones'} · ${f} (permisos 600) · Ctrl+Alt+U las usa y guarda`, !!err || /^No /.test(msg || ''))
+    render(); if (document.activeElement === document.body) q.focus()
+  }
+
+  function render() {
+    const s = q.value.trim().toLowerCase()
+    const hosts = Object.keys(all).sort((a, b) => (b === here) - (a === here) || a.localeCompare(b))
+    const out = []
+    for (const h of hosts) {
+      const l = all[h].filter(x => !s || (h + ' ' + x.n).toLowerCase().includes(s)); if (!l.length) continue
+      out.push(el('div', { className: 'h', innerHTML: `<b>${h.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</b>${h === here ? ' · esta ventana' : ''}` }))
+      for (const x of l) out.push(row(h, x))
+    }
+    rows.replaceChildren(...(out.length ? out : [el('div', { className: 'e', textContent: s ? 'Nada coincide'
+      : 'No hay sesiones guardadas. En un sitio, Ctrl+Alt+U y escribe un nombre (p. ej. admin) para guardar la sesión actual' })]))
+  }
+
+  function row(h, x) {
+    const r = el('div', { className: 'r' })
+    const name = el('input', { value: x.n, spellcheck: false, disabled: ro, title: 'Renombrar: escribe y Enter (o sal del campo)' })
+    const commit = () => { const to = name.value.trim(); if (!to) name.value = x.n; else if (to !== x.n) send({ op: 'rename', h, from: x.n, to }) }
+    name.onkeydown = e => { if (e.key === 'Enter') name.blur(); else if (e.key === 'Escape') { name.value = x.n; name.blur(); e.stopPropagation() } }
+    name.onchange = commit
+    const info = el('span', { className: 'i', textContent: [ago(x.fecha), `${x.cookies} cookie${x.cookies === 1 ? '' : 's'}`, x.storage ? `${x.storage} en storage` : ''].filter(Boolean).join(' · ') })
+    const use = el('button', { className: 'pri', textContent: 'Usar', disabled: h !== here,
+      title: h === here ? 'Cambiar a esta sesión en esta ventana (recarga la página)' : `Es de ${h}: ábrela desde una ventana de ese sitio` })
+    use.onclick = () => send({ op: 'use', n: x.n })
+    const del = el('button', { title: 'Borrar', innerHTML: svg(ICON.del), disabled: ro })
+    del.onclick = () => confirmDel(r, `¿Borrar la sesión «${x.n}» de ${h}?`, () => send({ op: 'del', h, n: x.n }), render)
+    r.append(name, info, use, del)
+    return r
+  }
+  q.oninput = render
+</script>

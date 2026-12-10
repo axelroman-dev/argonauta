@@ -25,8 +25,9 @@ function picker(list, show, warn) {
     const render = msg => {
       const items = msg ? [div('m', msg)] : !A.list.length ? [div('m', `No hay usuarios para ${location.host} en usuarios.json`)]
         : A.list.map((x, i) => {
-          const d = div('i' + (i === sel ? ' s' : '')); d.append(Object.assign(document.createElement('b'), { textContent: x.n }))
-          if (x.u && x.u !== x.n) d.append(Object.assign(document.createElement('span'), { textContent: x.u }))
+          // el usuario, que es lo que se escribe, en blanco; el nombre (la descripción: «admin», «sin permisos»), en gris
+          const d = div('i' + (i === sel ? ' s' : '')); d.append(Object.assign(document.createElement('b'), { textContent: x.u || x.n }))
+          if (x.u && x.n && x.u !== x.n) d.append(Object.assign(document.createElement('span'), { textContent: x.n }))
           d.dataset.i = i; return d
         }).concat(div('m', 'Clic o Enter rellena · con Shift, también envía · Esc cierra'))
       if (A.warn) items.push(div('w', 'usuarios.json lo pueden leer otros usuarios: chmod 600'))

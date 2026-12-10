@@ -174,6 +174,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     mocks: () => fileLoad(name, readJson(MOCKS), MOCKS),
     bloqueos: () => fileLoad(name, readJson(BLOCKS), BLOCKS),
     historial: () => run(name, `load(${JSON.stringify({ list: fresh(), file: home(HIST), other: holder() })})`),
+    sesiones: () => { const { all, err } = sesiones.summary(), f = home(sesiones.SESIONES)
+      return run(name, `load(${JSON.stringify({ all, host: hostOf(), file: f, err: err && `${err.replace(sesiones.SESIONES, f)}. Corrígelo a mano: así no se sobrescribe`, msg: text })})`) },
   })[name]()
   const openSettings = async name => { // muestra la nueva antes de ocultar la anterior: sin parpadeo
     const prev = shownSec && shownSec !== name && secs[shownSec]; shownSec = lastSec = name
@@ -215,6 +217,15 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     else if (name === 'mocks' && j[1] === 'mocks') saveIf(o, saveMocks, MOCKS) && rules(here) // en esta página, ya
     else if (name === 'bloqueos' && j[1] === 'bloqueos') saveIf(o, saveBlocks, BLOCKS) && rules(here)
     else if (name === 'general' && j[1] === 'general') general(o)
+    else if (name === 'sesiones' && j[1] === 'sesiones') { // renombrar, borrar o usarla en esta ventana
+      if (o.op === 'use' && typeof o.n === 'string') { closeSettings(); sesUrl = failed || wc.getURL(); return loadSession(o.n) }
+      let text = ''
+      try {
+        if (o.op === 'rename' && typeof o.to === 'string' && o.to.trim()) { sesiones.rename(o.h, o.from, o.to.trim()); text = `«${o.from}» ahora es «${o.to.trim()}»` }
+        else if (o.op === 'del') { sesiones.remove(o.h, o.n); text = `Sesión «${o.n}» borrada` }
+      } catch (e) { text = `No se pudo: ${e.message}` }
+      fill('sesiones', text)
+    }
     else if (name === 'historial' && j[1] === 'historial') { // abrir una entrada, borrarla o vaciarlo (si no lo usa otro proceso)
       if (o.op === 'go' && typeof o.u === 'string') return closeSettings(), nav(o.u)
       if (holder()) return
@@ -594,6 +605,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     ['Ajustes › General', '', () => openSettings('general'), 'configuracion escritorio carpeta'],
     ['Ajustes › Historial', 'Ctrl+H', () => openSettings('historial'), 'visitas'],
     ['Ajustes › Credenciales', 'Ctrl+Shift+U', () => openSettings('credenciales'), 'usuarios claves login'],
+    ['Ajustes › Sesiones guardadas: renombrar o borrar', '', () => openSettings('sesiones'), 'usuarios cookies login administrar'],
     ['Ajustes › Extensiones', 'Ctrl+Shift+K', () => openSettings('extensiones'), 'react vue redux devtools'],
     ['Ajustes › Mocks de API', '', () => openSettings('mocks'), 'respuestas falsas fetch'],
     ['Ajustes › URLs bloqueadas', '', () => openSettings('bloqueos'), 'bloquear peticiones'],
@@ -635,7 +647,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     pal.webContents.executeJavaScript(`open(${JSON.stringify(items)}, ${JSON.stringify({
       ph: `Sesiones de ${host}: elige una, o escribe un nombre para guardar la actual`,
       nuevo: 'Guardar la sesión actual como «%»', reemplazar: 'Reemplazar «%» con la sesión actual',
-      vacio: 'Escribe un nombre (p. ej. admin) para guardar la sesión actual · Shift+Supr borra una',
+      vacio: 'Escribe un nombre (p. ej. admin) para guardar la sesión actual',
+      pie: 'Enter usa o guarda · Shift+Supr borra · Ajustes › Sesiones para renombrar',
     })})`).catch(() => {})
   }
   const saveSession = name => sesiones.save(wc, ses, sesUrl, name)
@@ -666,7 +679,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (m === 'arg:paleta') hidePalette()
     else if (m.startsWith('arg:cmd:')) runCmd(m.slice(8))
     else if (m.startsWith('arg:del:') && palMode === 'ses') { // Shift+Supr: borrar una sesión guardada
-      const n = sesList[+m.slice(9)]; if (n) { sesiones.remove(sesUrl, n); note(`Sesión «${n}» borrada`); showSessions() }
+      const n = sesList[+m.slice(9)]; if (n) { try { sesiones.remove(sesiones.key(sesUrl), n); note(`Sesión «${n}» borrada`) } catch (e) { note(e.message) } showSessions() }
     }
   })
   msg(help, m => m === 'arg:help' && toggleHelp())

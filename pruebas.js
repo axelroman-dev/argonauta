@@ -507,6 +507,33 @@ web.on('listening', () => tls.on('listening', () => {
       key(wc(), 'U', ['control', 'alt']); await type('adm'); key(pal().webContents, 'Delete', ['shift'])
       await until(() => !Object.values(saved()).some(h => h.admin), 'sesión borrada'); key(pal().webContents, 'Escape')
     })
+    await check('Ajustes › Sesiones: renombrar, usar en esta ventana y borrar', async () => {
+      const F = path.join(dir, 'argonauta', 'sesiones.json'), saved = () => JSON.parse(fs.readFileSync(F, 'utf8'))
+      await go(`${L}/entrar?u=zoe`, 'Entró'); await go(`${L}/quien`, 'Usuario zoe'); const h = new URL(L).host
+      const ck = v => ({ name: 'u', value: v, domain: new URL(L).hostname, hostOnly: true, path: '/', secure: false, httpOnly: true, session: true })
+      fs.writeFileSync(F, JSON.stringify({ [h]: { a: { cookies: [ck('ana')], local: [], session: [], fecha: new Date().toISOString() }, b: { cookies: [ck('beto')], local: [], session: [] } }, 'otro:1': { c: { cookies: [] } } }), { mode: 0o600 })
+      key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|historial|credenciales|sesiones|extensiones|mocks|bloqueos)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
+      await js(any.webContents, 'document.querySelector("nav [data-s=sesiones]")?.click(), 1')
+      const sec = await until(() => win.contentView.children.find(v => v.webContents.getURL().endsWith('#sesiones') && v.getVisible()), 'sección Sesiones')
+      await until(async () => (await js(sec.webContents, 'rows.textContent')).includes('esta ventana'), 'con el sitio de esta ventana')
+      if (!(await js(sec.webContents, 'document.querySelector(".h").textContent')).startsWith(h)) throw new Error('el sitio de esta ventana no va primero')
+      // renombrar «a» a «admin»; a un nombre que ya existe, no
+      await js(sec.webContents, '{ const n = document.querySelector(".r input"); n.value = "admin"; n.dispatchEvent(new Event("change")) } 1')
+      await until(() => saved()[h].admin && !saved()[h].a, 'renombrada en sesiones.json')
+      await until(async () => (await js(sec.webContents, '[...document.querySelectorAll(".r input")].map(i => i.value).join()')) === 'admin,b,c', 'renombrada en la lista')
+      await js(sec.webContents, '{ const n = document.querySelectorAll(".r input")[1]; n.value = "admin"; n.dispatchEvent(new Event("change")) } 1')
+      await until(async () => /ya hay una sesión «admin»/.test(await js(sec.webContents, 'st.textContent')), 'no pisa otra con el mismo nombre')
+      if (!saved()[h].b) throw new Error('se perdió la sesión «b»')
+      // borrar «b», con confirmación
+      await js(sec.webContents, 'document.querySelectorAll(".r")[1].querySelector("button[title=Borrar]").click(), 1')
+      await js(sec.webContents, 'document.querySelector(".cf .rm").click(), 1')
+      await until(() => !saved()[h].b, 'borrada'); if (!saved()['otro:1']) throw new Error('borró la de otro sitio')
+      // «Usar»: solo en las de este sitio; carga la cookie y recarga
+      if (!await js(sec.webContents, 'document.querySelectorAll(".r")[1].querySelector(".pri").disabled')) throw new Error('«Usar» activo en una sesión de otro sitio')
+      await js(sec.webContents, 'document.querySelector(".r .pri").click(), 1'); await titled('Usuario ana')
+      if (sec.getVisible()) throw new Error('los ajustes siguen abiertos')
+      fs.rmSync(F)
+    })
     await check('Ctrl+Shift+T reabre la última ventana cerrada, con su historial', async () => {
       key(wc(), 'N', ['control', 'alt']) // otra ventana con esta página; navega dos veces y se cierra
       const w2 = await until(() => BaseWindow.getAllWindows().find(w => w !== win && !(w instanceof BrowserWindow)), 'otra ventana')
@@ -628,7 +655,9 @@ web.on('listening', () => tls.on('listening', () => {
       const ev = (n, c) => view(n).webContents.executeJavaScript(c), A = path.join(dir, 'argonauta'), read = f => JSON.parse(fs.readFileSync(path.join(A, f), 'utf8'))
       const shown = n => until(() => view(n)?.getVisible(), `sección ${n} visible`), hidden = n => until(() => !view(n)?.getVisible(), `sección ${n} oculta`)
       const type = (n, sel, v) => ev(n, `{ const e = [...document.querySelectorAll(${JSON.stringify(sel)})].at(-1); e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('input')) }`)
-      await go(`${L}/dos`, 'Dos'); key(wc(), ',', ['control']); await shown('general')
+      await go(`${L}/dos`, 'Dos'); key(wc(), ',', ['control']) // abre la última sección usada: de ahí, a General
+      const last = await until(() => win.contentView.children.find(v => /#(general|historial|credenciales|sesiones|extensiones|mocks|bloqueos)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
+      await last.webContents.executeJavaScript('document.querySelector("nav [data-s=general]")?.click(), 1'); await shown('general')
       await ev('general', 'document.querySelector("[data-v=nunca]").click()'); await until(() => read('ajustes.json').url === 'nunca', 'nunca en ajustes.json')
       await ev('general', 'document.querySelector("[data-v=siempre]").click()'); await until(() => read('ajustes.json').url === 'siempre', 'siempre')
       await ev('general', 'document.querySelector("nav [data-s=mocks]").click()'); await shown('mocks'); await hidden('general')
