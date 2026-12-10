@@ -320,7 +320,7 @@ sus datos en `mocks.json`, y un `HOME` temporal. Se guardan en `docs/capturas/`.
 ```sh
 bun run dist   # genera dist/argonauta-<versión>.AppImage
 chmod +x dist/argonauta-*.AppImage
-./dist/argonauta-0.4.1.AppImage localhost:5173
+./dist/argonauta-0.4.2.AppImage localhost:5173
 ```
 
 El AppImage lleva el ícono (`build/icon.svg`, renderizado a `build/icon.png` con `magick -background none -density 384
