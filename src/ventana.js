@@ -2,16 +2,17 @@
 // extensiones, buscar, autenticación y barra de URL flotante. Ctrl+N abre otra en blanco, Ctrl+Shift+N una aislada.
 const { app, BaseWindow, WebContentsView, session, clipboard, ClipboardItem, nativeTheme, screen, shell } = require('electron')
 const fs = require('fs'), os = require('os'), path = require('path'), net = require('net')
-const { home, fix, local, lanIp, wins, abrir } = require('./comun')
+const { DIR, home, fix, local, lanIp, readJson, wins, abrir } = require('./comun')
 const ajustes = require('./ajustes'), { MODES } = ajustes
-const { TITLE, HELP, BAR, FIND, AUTH, CREDS, EXTV, errorPage, why } = require('./vistas')
+const { TITLE, HELP, BAR, FIND, AUTH, SECTIONS, SECTION, errorPage, why } = require('./vistas')
 const { PERFILES, guard, temp, sessionFor, isLocalSes, profileSes } = require('./perfiles')
 const { visits, remember, forget } = require('./historial')
 const { ready, extList, extOp } = require('./extensiones')
-const { MOCKS, mocksFor, mockHit, fulfill } = require('./mocks')
+const { MOCKS, mocksFor, mockHit, fulfill, saveMocks } = require('./mocks')
 const { USERS, readUsers, usersFor, saveUsers, loose } = require('./usuarios')
 const { picker } = require('./selector')
-const { BLOCKS, blocksFor } = require('./bloqueos')
+const { BLOCKS, blocksFor, saveBlocks } = require('./bloqueos')
+const { desktopInstalled, installDesktop, removeDesktop } = require('./comandos')
 const { NETS, SIZES, CPUS, REGIONS, active, emulate: cdp, fullShot } = require('./emulacion')
 const { contextMenu } = require('./menu')
 
@@ -32,19 +33,19 @@ function open(url, ask, { iso: isolate, perfil } = {}) {
   const win = new BaseWindow({ width: 1280, height: 800, ...(ok(v?.width) && ok(v?.height) && { width: v.width, height: v.height }),
     ...(at && { x: v.x, y: v.y }), icon: APP_ICON, frame: false, backgroundColor: '#666' })
   const mem = { session: session.fromPartition('vistas') } // las vistas internas, en memoria
-  const [title, help, creds, exts, find, auth, bar] = [TITLE, HELP, CREDS, EXTV, FIND, AUTH, BAR].map(u => {
+  const [title, help, find, auth, bar] = [TITLE, HELP, FIND, AUTH, BAR].map(u => {
     const v = new WebContentsView({ webPreferences: mem }); win.contentView.addChildView(v); v.webContents.loadURL(u)
     if (u !== TITLE) v.setBackgroundColor('#0000'), v.setVisible(false)
     return v
-  }) // la página se agrega después, en el índice 1 (mount)
+  }) // la página se agrega después, en el índice 1 (mount); las secciones de los ajustes, al abrirlas (secView)
 
-  let border = false, helping = false, crediting = false, page, wc, ses, failed = null // failed: URL que no cargó (se muestra la página de error)
+  let border = false, helping = false, page, wc, ses, failed = null // failed: URL que no cargó (se muestra la página de error)
   let f11 = false, htmlFull = false, full = false // pantalla completa (F11 o un video): sin barra de título ni borde
   const layout = () => {
     const { width: w, height: h } = win.getContentBounds(), b = border && !full ? 1 : 0, top = full ? 0 : G
     title.setVisible(!full); title.setBounds({ x: b, y: b, width: w - 2 * b, height: G })
     const r = { x: b, y: b + top, width: w - 2 * b, height: h - 2 * b - top }
-    for (const v of [page, help, creds, exts, auth, bar]) v.setBounds(r)
+    for (const v of [page, help, auth, bar, ...Object.values(secs).map(s => s.v)]) v.setBounds(r)
     find.setBounds({ x: r.x + Math.max(0, r.width - 380), y: r.y, width: Math.min(380, r.width), height: 58 }) // solo el rincón
   }
   const fullscreen = () => { full = f11 || htmlFull; win.setFullScreen(full); layout() }
@@ -61,7 +62,7 @@ function open(url, ask, { iso: isolate, perfil } = {}) {
     if (iso) c.push(['aislada', 'iso', '', 'Ventana aislada: su propia sesión en memoria (Ctrl+Shift+N)'])
     if (own) c.push([perfil, 'iso', '', `Perfil persistente «${perfil}» (${home(path.join(PERFILES, perfil))})`])
     if (noCors) c.push(['sin CORS', 'err', 'cors', 'Política del mismo origen desactivada en esta ventana: clic para activarla (Ctrl+Shift+X)'])
-    if (mocks.length) c.push([`mocks ${mocks.length}`, 'warn', 'mocks', `${mockN} respuesta${mockN === 1 ? '' : 's'} falsa${mockN === 1 ? '' : 's'} en esta página; clic abre mocks.json\n` +
+    if (mocks.length) c.push([`mocks ${mocks.length}`, 'warn', 'mocks', `${mockN} respuesta${mockN === 1 ? '' : 's'} falsa${mockN === 1 ? '' : 's'} en esta página; clic abre los ajustes\n` +
       mocks.map(r => `${r.metodo ? String(r.metodo).toUpperCase() : '*'} ${r.ruta} → ${r.estado || 200}${r.retraso ? ` (${r.retraso} ms)` : ''}`).join('\n')])
     if (status >= 400) c.push([String(status), 'err', '', `El servidor respondió ${status} ${statusText}`.trim()])
     if (errors) c.push([`● ${errors}`, 'err', 'errs', `${errors} error${errors > 1 ? 'es' : ''} en la consola; clic abre las DevTools\n${lastErr}`])
@@ -69,7 +70,7 @@ function open(url, ask, { iso: isolate, perfil } = {}) {
     if (device) c.push([device, 'warn', 'device', `Simula ${device === 'móvil' ? 'un móvil' : 'una tablet'}: toque y user-agent de Android ` +
       '(la página ve el user-agent al recargar). Clic para volver a escritorio'])
     if (blocked.length) c.push([`bloqueadas ${blockN}`, 'warn', 'blocks', `${blockN} petici${blockN === 1 ? 'ón bloqueada' : 'ones bloqueadas'} en esta página; ` +
-      `clic abre bloqueos.json\n${blocked.join('\n')}`])
+      `clic abre los ajustes\n${blocked.join('\n')}`])
     if (netI) c.push([NETS[netI][0], 'warn', 'net', 'Red simulada en esta ventana: clic para quitarla (Ctrl+Shift+O)'])
     if (cpuI) c.push([`CPU ${CPUS[cpuI]}×`, 'warn', 'cpu', `CPU ${CPUS[cpuI]} veces más lenta en esta ventana: clic para quitarlo (Ctrl+Shift+T)`])
     if (regionI) c.push([`${REGIONS[regionI][0]} · ${REGIONS[regionI][2]}`, 'warn', 'region', `Idioma ${REGIONS[regionI][0]} y zona horaria ` +
@@ -110,21 +111,69 @@ function open(url, ask, { iso: isolate, perfil } = {}) {
 
   // Vistas superpuestas: ayuda, credenciales, extensiones, barra de URL, buscar y autenticación
   const toggleHelp = () => { helping = !helping; help.setVisible(helping); (helping ? help.webContents : wc).focus() }
-  const toggleCreds = () => { // abre con el host de la página ya elegido
-    crediting = !crediting; creds.setVisible(crediting)
-    if (!crediting) return wc.focus()
-    const { all, err } = readUsers(), u = wc.getURL(), h = /^https?:/.test(u) ? new URL(u).host : ''
-    const short = home(USERS), why = err ? `${err.replace(USERS, short)}. Corrígelo a mano: así no se sobrescribe` : ''
-    creds.webContents.executeJavaScript(`load(${[all, h, short, why].map(v => JSON.stringify(v))})`)
-    creds.webContents.focus()
+  // Panel de ajustes (Ctrl+, o el botón de la barra): una vista por sección, creada al abrirla por primera vez
+  const secs = {} // sección -> { v, ready }
+  let shownSec = '', lastSec = 'general'
+  const secView = name => secs[name] ||= (() => {
+    const v = new WebContentsView({ webPreferences: mem }); v.setBackgroundColor('#0000'); v.setVisible(false)
+    win.contentView.addChildView(v, win.contentView.children.indexOf(help)) // sobre la página; debajo de la ayuda, buscar, auth y la barra
+    const ready = new Promise(r => v.webContents.once('did-finish-load', r))
+    v.webContents.loadURL(SECTION[name]); onEsc(v, closeSettings); msg(v, m => onSection(name, m))
+    secs[name] = { v, ready }; layout()
+    return secs[name]
+  })()
+  const run = (name, code) => secs[name]?.v.webContents.executeJavaScript(code).catch(() => {})
+  const hostOf = () => { const u = failed || wc.getURL(); return /^https?:/.test(u) ? new URL(u).host : '' } // la sección abre con este host
+  const fileLoad = (name, { all, err }, file) => { // credenciales, mocks y bloqueos: load(datos, host, archivo, error)
+    const short = home(file), why = err ? `${err.replace(file, short)}. Corrígelo a mano: así no se sobrescribe` : ''
+    return run(name, `load(${[all, hostOf(), short, why].map(v => JSON.stringify(v))})`)
   }
-  let exting = false
-  const showExts = (msg = '', bad = false, busy = false) =>
-    exts.webContents.executeJavaScript(`render(${JSON.stringify(extList())}, ${JSON.stringify(msg)}, ${bad}, ${busy})`).catch(() => {})
-  const toggleExts = () => { exting = !exting; exts.setVisible(exting); if (!exting) return wc.focus(); showExts(); exts.webContents.focus() }
-  const extDo = async o => { // una operación del gestor; mientras tanto, los botones quedan desactivados
-    const name = o.dir; showExts({ install: `Instalando ${name}…`, update: `Actualizando ${name}…` }[o.op] || '', false, true)
-    try { showExts(await extOp(o)) } catch (e) { showExts(`${name}: ${e.message}`, true) }
+  const fill = (name, text = '', bad = false, busy = false) => ({ // le pasa a la sección sus datos (y un mensaje para el pie)
+    general: () => run(name, `load(${JSON.stringify({ url: ajustes.urlMode, dir: home(DIR), desk: desktopInstalled(), msg: text, bad })})`),
+    credenciales: () => fileLoad(name, readUsers(), USERS),
+    extensiones: () => run(name, `render(${JSON.stringify(extList())}, ${JSON.stringify(text)}, ${bad}, ${busy})`),
+    mocks: () => fileLoad(name, readJson(MOCKS), MOCKS),
+    bloqueos: () => fileLoad(name, readJson(BLOCKS), BLOCKS),
+  })[name]()
+  const openSettings = async name => { // muestra la nueva antes de ocultar la anterior: sin parpadeo
+    const prev = shownSec && shownSec !== name && secs[shownSec]; shownSec = lastSec = name
+    const s = secView(name); await s.ready
+    if (shownSec !== name) return
+    await fill(name); s.v.setVisible(true); s.v.webContents.focus()
+    if (prev) prev.v.setVisible(false)
+  }
+  const closeSettings = () => { if (!shownSec) return; secs[shownSec].v.setVisible(false); shownSec = ''; wc.focus() }
+  // Ctrl+, abre la última sección; Ctrl+Shift+U y Ctrl+Shift+K, la suya. Con el panel abierto en esa sección (o con Ctrl+,), lo cierran
+  const toggleSettings = name => shownSec && (!name || name === shownSec) ? closeSettings() : openSettings(name || lastSec)
+  const saveIf = (o, save, file) => { // { host: [...] } desde una sección
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return false
+    try { save(o); return true } catch (e) { console.error(`argonauta: no se pudo guardar ${file}: ${e.message}`); return false }
+  }
+  const extDo = async o => { // una operación del gestor de extensiones; mientras tanto, los botones quedan desactivados
+    const name = o.dir; fill('extensiones', { install: `Instalando ${name}…`, update: `Actualizando ${name}…` }[o.op] || '', false, true)
+    try { fill('extensiones', await extOp(o)) } catch (e) { fill('extensiones', `${name}: ${e.message}`, true) }
+  }
+  const general = async o => {
+    let text = '', bad = false
+    try {
+      if (o.op === 'url' && MODES.includes(o.v)) ajustes.setUrlMode(o.v)
+      else if (o.op === 'carpeta') { fs.mkdirSync(DIR, { recursive: true }); text = await shell.openPath(DIR); bad = !!text }
+      else if (o.op === 'escritorio') text = o.on ? installDesktop(app.isPackaged) : removeDesktop()
+    } catch (e) { text = e.message; bad = true }
+    fill('general', text && text[0].toUpperCase() + text.slice(1), bad)
+  }
+  const onSection = (name, m) => {
+    if (m === 'arg:ajustes-close') return closeSettings()
+    const s = /^arg:ajustes:(\w+)$/.exec(m)
+    if (s) return SECTIONS.includes(s[1]) && openSettings(s[1])
+    const j = /^arg:(\w+):([\s\S]*)$/.exec(m); if (!j) return
+    let o; try { o = JSON.parse(j[2]) } catch { return }
+    const here = failed || wc.getURL()
+    if (name === 'credenciales' && j[1] === 'creds') saveIf(o, saveUsers, USERS) && users(false)
+    else if (name === 'extensiones' && j[1] === 'ext') extDo(o)
+    else if (name === 'mocks' && j[1] === 'mocks') saveIf(o, saveMocks, MOCKS) && rules(here) // en esta página, ya
+    else if (name === 'bloqueos' && j[1] === 'bloqueos') saveIf(o, saveBlocks, BLOCKS) && rules(here)
+    else if (name === 'general' && j[1] === 'general') general(o)
   }
   const hideBar = () => { bar.setVisible(false); wc.focus() }
   const showBar = () => { // historial de localhost para sugerir (con el perfil persistente o en una ventana en blanco)
@@ -251,7 +300,8 @@ function open(url, ask, { iso: isolate, perfil } = {}) {
     else if (c && i.shift && k === 'a') top()
     else if (c && i.shift && k === 'e') lan()
     else if (c && i.shift && k === 'x') cors()
-    else if (c && i.shift && k === 'k') toggleExts()
+    else if (c && i.shift && k === 'k') toggleSettings('extensiones')
+    else if (c && k === ',') toggleSettings()
     else if (i.alt && !c && (i.key === 'ArrowLeft' || i.key === 'ArrowRight')) hist(i.key === 'ArrowLeft' ? -1 : 1)
     else if (c && k === 'r') failed ? nav(failed) : i.shift ? wc.reloadIgnoringCache() : wc.reload()
     else if (c && !i.shift && (k === 'b' || k === 'u')) { // en un editor (contenteditable o iframe) son negrita y subrayado
@@ -268,7 +318,7 @@ function open(url, ask, { iso: isolate, perfil } = {}) {
     else if (c && k === 'f') showFind()
     else if (c && k === 'n') open('about:blank', true)
     else if (c && k === 'w') win.close()
-    else if (c && k === 'u') toggleCreds() // Ctrl+Shift+U
+    else if (c && k === 'u') toggleSettings('credenciales') // Ctrl+Shift+U
     else if (c && (k === '=' || k === '+' || k === '-' || k === '0')) zoom(k === '0' ? 0 : k === '-' ? -1 : 1)
     else if (i.key === 'F11') { f11 = !f11; fullscreen() }
     else if (i.key === 'F1' || (c && i.key === '/')) toggleHelp()
@@ -346,7 +396,7 @@ function open(url, ask, { iso: isolate, perfil } = {}) {
   // Mensajes y teclas de las vistas internas
   const onEsc = (v, close) => v.webContents.on('before-input-event', (e, i) => i.type === 'keyDown' && i.key === 'Escape' ? close() : keys(e, i))
   title.webContents.on('before-input-event', keys)
-  onEsc(help, toggleHelp); onEsc(creds, toggleCreds); onEsc(exts, toggleExts); onEsc(auth, () => endAuth())
+  onEsc(help, toggleHelp); onEsc(auth, () => endAuth())
   find.webContents.on('before-input-event', (e, i) => {
     if (i.type !== 'keyDown') return
     if (i.key === 'Escape') hideFind()
@@ -361,22 +411,15 @@ function open(url, ask, { iso: isolate, perfil } = {}) {
     else return keys(e, i)
   })
   const msg = (v, f) => v.webContents.on('console-message', (e, ...a) => f(e.message ?? a[1]))
-  msg(creds, m => {
-    if (m === 'arg:creds-close') return toggleCreds()
-    if (!m.startsWith('arg:creds:')) return
-    try { const all = JSON.parse(m.slice(10)); if (all && typeof all === 'object' && !Array.isArray(all)) saveUsers(all), users(false) }
-    catch (err) { console.error(`argonauta: no se pudo guardar ${USERS}: ${err.message}`) }
-  })
   msg(help, m => m === 'arg:help' && toggleHelp())
-  msg(exts, m => { if (m === 'arg:ext-close') return toggleExts(); if (m.startsWith('arg:ext:')) try { extDo(JSON.parse(m.slice(8))) } catch {} })
   msg(bar, m => m === 'arg:bar' ? hideBar() : m === 'arg:go' ? go() : m.startsWith('arg:forget:') && forget(JSON.parse(m.slice(11))))
   msg(find, m => m.startsWith('arg:find:') && search(JSON.parse(m.slice(9))))
   msg(auth, m => { if (m.startsWith('arg:auth:')) try { endAuth(JSON.parse(m.slice(9))) } catch {} })
-  const ctl = { bar: () => showBar(), creds: toggleCreds, exts: toggleExts, min: () => win.minimize(),
+  const ctl = { bar: () => showBar(), ajustes: () => toggleSettings(), min: () => win.minimize(),
     max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
-  const chip = { cors, mocks: () => shell.openPath(MOCKS), device: () => setDevice(''), errs: () => wc.isDevToolsOpened() || wc.openDevTools({ mode: 'detach' }),
-    zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => shell.openPath(BLOCKS), theme: () => theme('system'), top }
-  msg(title, m => { const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(creds|exts|bar|errs)$/.test(r[2]) || wc.focus() })
+  const chip = { cors, mocks: () => openSettings('mocks'), device: () => setDevice(''), errs: () => wc.isDevToolsOpened() || wc.openDevTools({ mode: 'detach' }),
+    zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => openSettings('bloqueos'), theme: () => theme('system'), top }
+  msg(title, m => { const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(ajustes|bar|errs|mocks|blocks)$/.test(r[2]) || wc.focus() })
 
   // La ventana
   win.on('resize', () => { layout(); const b = page.getBounds(); note(`${b.width} × ${b.height}${device ? ` · ${device}` : ''}`) }) // de la página
@@ -387,7 +430,7 @@ function open(url, ask, { iso: isolate, perfil } = {}) {
   win.on('app-command', (e, cmd) => cmd === 'browser-backward' ? hist(-1) : cmd === 'browser-forward' && hist(1)) // botones del ratón
   win.on('closed', () => { // BaseWindow no cierra sus vistas solo
     wins.delete(me); authCb?.(); authCb = null
-    for (const v of [title, page, help, creds, exts, find, auth, bar]) v.webContents.close()
+    for (const v of [title, page, help, find, auth, bar, ...Object.values(secs).map(s => s.v)]) v.webContents.close()
   })
   if (v?.maximized) win.maximize()
   mount(url); url === 'about:blank' ? wc.loadURL(url) : nav(url) // about:blank se carga igual: sin documento no llegan las teclas

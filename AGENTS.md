@@ -26,9 +26,8 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 - **Extensiones:** antes no había; ahora `argo --instalar react|vue|redux|<id>` las descarga de la Web Store (CRX
   desempaquetado a mano, sin dependencias) en `~/.config/argonauta/extensiones/`, y se cargan en todas las sesiones.
   Sus service workers arrancan con la primera navegación: `loadInto` hace una de calentamiento y las páginas esperan
-  (`ready()`), para que el hook de React DevTools esté desde la primera carga. Gestor con `Ctrl+Shift+K` o la pieza de
-  la barra (pedido explícitamente, como la llave de credenciales: es un editor de datos, no una pantalla de ajustes);
-  aplica los cambios en caliente y guarda las desactivadas en `ajustes.json`. Sin botones de cada extensión ni popups.
+  (`ready()`), para que el hook de React DevTools esté desde la primera carga. Gestor en Ajustes › Extensiones
+  (`Ctrl+Shift+K`); aplica los cambios en caliente y guarda las desactivadas en `ajustes.json`. Sin botones de cada extensión ni popups.
 - **Ícono:** la vela del Argo (`build/icon.svg`, elegida entre tres propuestas; antes una órbita). `argo --escritorio`
   instala el `.desktop` y el ícono en `~/.local/share`: en Wayland el ícono de la ventana sale del `.desktop`
   (app_id `argonauta`), no de la opción `icon` de la ventana, que solo usa X11.
@@ -39,11 +38,16 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 - **Separado de la terminal:** `argo` se separa por defecto; `--fg` lo deja en primer plano con los mensajes.
 - **AppImage:** el `.desktop` no lleva `--no-sandbox` (`appImage.executableArgs: []`); el `AppRun` de electron-builder
   lo agrega solo si `unshare -Ur true` falla (Ubuntu 24.04). Probado en Fedora: arranca con el sandbox activo.
-- **Credenciales de prueba:** `usuarios.json` por host; desplegable en los login (mundo aislado 1001) y manejador con
-  la llave de la barra. Es un editor de datos, no una pantalla de ajustes: la regla de no tener ajustes con GUI sigue en pie.
-- **Ajustes:** sin botón ni menú (se probó un botón de ajustes y se quitó). Atajo + `ajustes.json`: el modo de la
-  URL junto al título (`siempre`/`cambio`/`nunca`, con `Ctrl+Shift+L` o `--url=`) y la última ventana (`ventana`,
-  se guarda al cerrar). `savePrefs` relee el archivo antes de escribir, por si otro proceso lo cambió.
+- **Credenciales de prueba:** `usuarios.json` por host; desplegable en los login (mundo aislado 1001) y editor en
+  Ajustes › Credenciales (`Ctrl+Shift+U`).
+- **Ajustes:** al principio, sin interfaz (se probó un botón y se quitó). En diciembre de 2026 el usuario cambió de
+  idea: con credenciales, extensiones, mocks y bloqueos, hacía falta un lugar. Panel con `Ctrl+,` o el botón de la
+  barra (dos deslizadores; reemplaza a la llave y a la pieza), con secciones General, Credenciales, Extensiones, Mocks
+  y URLs bloqueadas. Es una vista superpuesta, no una ventana: cada sección es una `WebContentsView` aparte, creada al
+  abrirla (`secView`), con el marco común (`marco.html`) alrededor. Los datos siguen en los JSON de siempre. **No van
+  al panel** las simulaciones de cada ventana (red, CPU, región, móvil, CORS, esquema): son estados, con atajo y chip.
+  `ajustes.json`: el modo de la URL (`siempre`/`cambio`/`nunca`, también `Ctrl+Shift+L` o `--url=`), la última ventana
+  (`ventana`, al cerrar) y las extensiones desactivadas. `ajustes.save()` relee el archivo antes de escribir.
 - **Permisos y popups:** localhost recibe todos los permisos y acepta certificados propios; los sitios externos solo
   los inofensivos. Solo `window.open` con tamaño (`disposition: 'new-window'`) abre un popup real, para OAuth.
 - **Menú contextual:** sí, uno mínimo y nativo (copiar, pegar, copiar enlace o imagen, atrás/adelante/recargar,
@@ -78,9 +82,11 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   - Datos: `perfiles.js` (dueño único, socket, sesiones, permisos), `extensiones.js`, `mocks.js`, `usuarios.js`,
     `historial.js`, `ajustes.js` (se lee `ajustes.prefs`: `save()` lo reemplaza). `emulacion.js` (CDP), `menu.js`,
     `selector.js` (el desplegable de usuarios: corre en la página, serializado), `teclas.js` (atajos y `--help`).
-  - `src/vistas/*.html`: las vistas internas. `vistas.js` las lee y las convierte en `data:` URLs (con `charset=utf-8`).
-- `BaseWindow` con varias `WebContentsView`: barra de título (32 px), página (índice 1), ayuda (F1), credenciales,
-  extensiones, buscar, autenticación y barra de URL flotante.
+  - `src/vistas/*.html`: las vistas internas. `vistas.js` las lee y las convierte en `data:` URLs (con `charset=utf-8`
+    y el nombre en el fragmento, `#barra`, para reconocerlas). Las secciones de los ajustes (`ajustes-*.html`) van dentro
+    de `marco.html`, que trae los estilos y utilidades comunes (`el`, `svg`, `confirmDel`, `others`).
+- `BaseWindow` con varias `WebContentsView`: barra de título (32 px), página (índice 1), ayuda (F1), buscar,
+  autenticación y barra de URL flotante; las secciones de los ajustes se agregan al abrirlas, sobre la página.
 - Las vistas internas avisan a main con `console.log('arg:…')`: no hay preload ni IPC.
 - Si una ventana en blanco navega a localhost, `mount()` vuelve a crear la vista de la página con el perfil persistente.
 - Hay que cerrar a mano las vistas de una `BaseWindow` en `closed`, porque no se cierran solas.

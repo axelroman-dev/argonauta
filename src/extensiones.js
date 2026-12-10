@@ -1,4 +1,4 @@
-// Extensiones (argo --instalar react, o el gestor): las de ~/.config/argonauta/extensiones, en todas las sesiones.
+// Extensiones (argo --instalar react, o Ajustes › Extensiones): las de ~/.config/argonauta/extensiones, en todas las sesiones.
 // Las páginas esperan a que carguen (ready), para que el hook de React DevTools esté desde la primera carga.
 const { WebContentsView } = require('electron')
 const fs = require('fs'), path = require('path')
@@ -43,7 +43,7 @@ const unload = (s, d) => {
   for (const e of s.extensions.getAllExtensions()) if (path.resolve(e.path) === path.join(EXTS, d)) s.extensions.removeExtension(e.id)
 }
 
-// Gestor (Ctrl+Shift+K o la pieza de la barra): lista y operaciones, aplicadas en caliente.
+// Gestor (Ajustes › Extensiones, Ctrl+Shift+K): lista y operaciones, aplicadas en caliente.
 const extInfo = d => { // nombre y versión del manifest (con __MSG_x__ resueltos desde _locales)
   const dir = path.join(EXTS, d), m = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'))
   let msgs = {}

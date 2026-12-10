@@ -1,0 +1,56 @@
+<!--
+  Ajustes › URLs bloqueadas: edita bloqueos.json ({ "*": [patrones], "host:puerto": [patrones] }) y se guarda solo.
+  Va dentro de marco.html. main llama a load(datos, hostActual, rutaDelArchivo, error); avisa arg:bloqueos:<datos JSON>.
+-->
+<style>
+  #host { width: 240px }
+  .r { display: grid; grid-template-columns: 1fr 30px; gap: 6px; margin: 5px 0 }
+  .ayuda { color: #777; font-size: 12px; margin: 2px 0 10px; line-height: 1.5 }
+  .ayuda code { font: 12px ui-monospace, monospace; color: #aaa }
+</style>
+<header>
+  <h1>URLs bloqueadas</h1>
+  <input id=host list=hl placeholder="host:puerto o *" spellcheck=false><datalist id=hl></datalist>
+</header>
+<div id=rows></div>
+<footer><span id=st></span></footer>
+<script>
+  let all = {}, locked = false, file = '', t
+
+  function load(data, cur, path, err) { // err: bloqueos.json no es JSON válido; entonces no se edita
+    all = data; locked = !!err; file = path
+    host.value = cur && Array.isArray(all[cur]) && all[cur].length ? cur : '*'
+    status(err || path, !!err)
+    hl.replaceChildren(...['*', ...Object.keys(all).filter(h => h !== '*')].map(h => el('option', { value: h, label: h === '*' ? 'todos los sitios' : '' })))
+    render()
+  }
+  const save = () => {
+    if (locked) return
+    clearTimeout(t)
+    t = setTimeout(() => {
+      const out = {}
+      for (const h in all) { const l = all[h].map(p => p.trim()).filter(Boolean); if (l.length) out[h] = l }
+      console.log('arg:bloqueos:' + JSON.stringify(out)); status('Guardado en ' + file + ' · se aplica al navegar')
+    }, 300)
+  }
+
+  function render() {
+    const h = host.value.trim(), list = Array.isArray(all[h]) ? all[h] : []
+    const help = el('div', { className: 'ayuda', innerHTML: (h === '*' ? 'En <b>todos los sitios</b>. ' : h ? 'Solo en <b></b>. ' : '') +
+      '<code>*</code> vale cualquier cosa: <code>*google-analytics.com*</code>, <code>*/api/notificaciones*</code>. ' +
+      'La página ve esas peticiones fallar como un error de red.' })
+    if (h && h !== '*') help.querySelector('b').textContent = h
+    const add = el('button', { className: 'add', textContent: '+ Agregar patrón', disabled: !h || locked, onclick() {
+      (all[h] = list).push(''); render(); rows.querySelector('.r:last-of-type input').focus()
+    } })
+    rows.replaceChildren(help, ...list.map((p, i) => {
+      const r = el('div', { className: 'r' })
+      r.append(el('input', { value: p, placeholder: '*ejemplo.com/script.js*', spellcheck: false, disabled: locked,
+        oninput() { list[i] = this.value; save() } }),
+      el('button', { title: 'Borrar', innerHTML: svg(ICON.del), onclick() { if (!locked) list.splice(i, 1), save(), render() } }))
+      return r
+    }), add, ...others(all, h, x => { host.value = x; render() }, x => x === '*' ? 'todos los sitios' : x))
+  }
+
+  host.oninput = render
+</script>

@@ -1,0 +1,62 @@
+<!--
+  Ajustes › Credenciales (Ctrl+Shift+U): edita usuarios.json y se guarda solo. Va dentro de marco.html.
+  main llama a load(datos, hostActual, rutaDelArchivo, error); avisa arg:creds:<datos JSON> al guardar.
+-->
+<style>
+  #host { width: 240px }
+  .r { display: grid; grid-template-columns: 1fr 1.4fr 1.2fr 30px 30px; gap: 6px; margin: 5px 0 }
+  .hd { color: #777; font-size: 12px; margin: 0 0 2px }
+  .hd span { padding-left: 9px }
+</style>
+<header>
+  <h1>Credenciales de prueba</h1>
+  <input id=host list=hl placeholder="host:puerto" spellcheck=false><datalist id=hl></datalist>
+</header>
+<div id=rows></div>
+<footer><span id=st></span><span>Texto plano: solo para pruebas</span></footer>
+<script>
+  let all = {}, locked = false, file = '', t
+
+  function load(data, cur, path, err) { // err: usuarios.json no es JSON válido; entonces no se edita (no se sobrescribe)
+    all = data; locked = !!err; file = path; host.value = cur || Object.keys(all)[0] || ''
+    status(err || path, !!err)
+    hl.replaceChildren(...Object.keys(all).map(h => el('option', { value: h })))
+    render()
+  }
+  const save = () => {
+    if (locked) return
+    clearTimeout(t)
+    t = setTimeout(() => {
+      for (const h in all) if (!all[h].length) delete all[h]
+      console.log('arg:creds:' + JSON.stringify(all)); status('Guardado en ' + file)
+    }, 300)
+  }
+
+  function render() {
+    const h = host.value.trim(), list = Array.isArray(all[h]) ? all[h] : []
+    const hd = el('div', { className: 'r hd', innerHTML: '<span>Nombre</span><span>Usuario</span><span>Clave</span>' })
+    const add = el('button', { className: 'add', textContent: '+ Agregar usuario', disabled: !h || locked, onclick() {
+      (all[h] = list).push({ nombre: '', usuario: '', clave: '' }); render(); rows.querySelector('.r:last-of-type input').focus()
+    } })
+    rows.replaceChildren(hd, ...(list.length ? list.map(row) : [el('div', { className: 'e', textContent: h ? 'Sin usuarios para ' + h : 'Escribe un host' })]), add, ...others(all, h, x => { host.value = x; render() }))
+  }
+
+  function row(u, i, list) {
+    const r = el('div', { className: 'r' })
+    const f = (k, ph, type = 'text') => el('input', { value: u[k] ?? '', placeholder: ph, type, spellcheck: false, disabled: locked,
+      oninput() { u[k] = this.value; save() } })
+    const pw = f('clave', 'clave', 'password'), eye = el('button', { title: 'Ver la clave', innerHTML: svg(ICON.eye),
+      onclick() { pw.type = pw.type === 'password' ? 'text' : 'password'; this.classList.toggle('on') } })
+    const drop = () => { list.splice(i, 1); save(); render() }
+    const del = el('button', { title: 'Borrar', innerHTML: svg(ICON.del), onclick() { // pide confirmación salvo si la fila está vacía
+      if (locked) return
+      if (!u.nombre && !u.usuario && !u.clave) return drop()
+      const who = u.nombre || u.usuario || 'este usuario'
+      confirmDel(r, '¿Borrar a ' + who + (u.usuario && u.usuario !== who ? ' (' + u.usuario + ')' : '') + '?', drop, render)
+    } })
+    r.append(f('nombre', 'Admin'), f('usuario', 'admin@test.com'), pw, eye, del)
+    return r
+  }
+
+  host.oninput = render
+</script>

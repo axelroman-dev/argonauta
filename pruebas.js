@@ -60,7 +60,10 @@ web.on('listening', () => tls.on('listening', () => {
   require('./main.js')
   app.whenReady().then(async () => {
     const win = await until(() => BaseWindow.getAllWindows()[0], 'ventana')
-    const [title, , , , exts, find, auth] = win.contentView.children, pg = () => win.contentView.children[1], wc = () => pg().webContents
+    // Las vistas internas, por el nombre en el fragmento de su URL (data:…#barra); la página es la 1
+    const view = (name, w = win) => w.contentView.children.find(v => v.webContents.getURL().endsWith('#' + name))
+    let title, find, auth // se buscan cuando ya cargaron (antes, su URL está vacía)
+    const pg = () => win.contentView.children[1], wc = () => pg().webContents
     const js = (w, code) => w.executeJavaScript(code, true)
     const titled = (t, w = wc()) => until(() => w.getTitle() === t, `título «${t}» (hay «${w.getTitle()}»)`)
     const chips = (w = win) => w.contentView.children[0].webContents.executeJavaScript('k.textContent')
@@ -74,6 +77,7 @@ web.on('listening', () => tls.on('listening', () => {
       await until(() => [u, 'data:'].some(x => wc().getURL().startsWith(x)), `URL ${u} (hay ${wc().getURL().slice(0, 60)})`)
     }
     await titled('Inicio'); await wait(300)
+    ;[title, find, auth] = await until(() => { const l = ['titulo', 'buscar', 'auth'].map(n => view(n)); return l.every(Boolean) && l }, 'vistas internas')
 
     await check('extensiones: scripts estático y del service worker desde la primera página', async () => {
       const d = await js(wc(), 'JSON.stringify(document.documentElement.dataset)')
@@ -166,7 +170,7 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('historial de localhost en la barra de URL', async () => {
       await go(`${L}/editor`, 'Editor'); await go(`${L}/dos`, 'Dos')
-      const bar = win.contentView.children[7]
+      const bar = await until(() => view('barra'), 'barra')
       key(wc(), 'L', ['control']); await until(() => bar.getVisible(), 'barra visible')
       bar.webContents.insertText('edit')
       await until(async () => (await js(bar.webContents, 'shown.map(x => x.u)')).includes(`${L}/editor`), 'sugerencia')
@@ -179,7 +183,7 @@ web.on('listening', () => tls.on('listening', () => {
       await go(`${L}/dos`, 'Dos')
       const sock = require('net').connect(path.join(dir, 'argonauta', 'localhost', 'argonauta.sock'), () => sock.end('about:blank\n'))
       const w2 = await until(() => BaseWindow.getAllWindows().find(w => w !== win && !(w instanceof BrowserWindow)), 'ventana en blanco')
-      const bar = w2.contentView.children[7]
+      const bar = await until(() => view('barra', w2), 'barra de la ventana nueva')
       await until(() => bar.getVisible(), 'barra visible')
       await until(async () => (await bar.webContents.executeJavaScript('shown.map(x => x.u)'))[0] === `${L}/dos`, 'historial sin escribir')
       w2.close(); await until(() => w2.isDestroyed(), 'cerrada')
@@ -200,7 +204,7 @@ web.on('listening', () => tls.on('listening', () => {
       key(wc(), 'N', ['control'])
       const w2 = await until(() => BaseWindow.getAllWindows().find(w => w !== win && !(w instanceof BrowserWindow)), 'ventana nueva')
       w2.setBounds({ width: 900, height: 600 }); await until(() => w2.getBounds().width === 900, 'redimensionada')
-      key(w2.contentView.children[7].webContents, 'W', ['control']); await until(() => w2.isDestroyed(), 'cerrada')
+      key((await until(() => view('barra', w2), 'barra')).webContents, 'W', ['control']); await until(() => w2.isDestroyed(), 'cerrada')
       const pr = JSON.parse(fs.readFileSync(path.join(dir, 'argonauta', 'ajustes.json'), 'utf8'))
       if (pr.ventana?.width !== 900 || pr.ventana?.height !== 600) throw new Error(`ajustes: ${JSON.stringify(pr.ventana)}`)
       key(wc(), 'N', ['control'])
@@ -354,10 +358,34 @@ web.on('listening', () => tls.on('listening', () => {
       p.kill('SIGTERM'); await new Promise(ok => p.on('exit', ok))
       if (reports[2] !== 'guardado') throw new Error(`tras reiniciar: ${reports[2]}`)
     })
+    await check('ajustes (Ctrl+,): modo de la URL, mocks y bloqueos desde el panel, y Ctrl+Shift+U', async () => {
+      const ev = (n, c) => view(n).webContents.executeJavaScript(c), A = path.join(dir, 'argonauta'), read = f => JSON.parse(fs.readFileSync(path.join(A, f), 'utf8'))
+      const shown = n => until(() => view(n)?.getVisible(), `sección ${n} visible`), hidden = n => until(() => !view(n)?.getVisible(), `sección ${n} oculta`)
+      const type = (n, sel, v) => ev(n, `{ const e = [...document.querySelectorAll(${JSON.stringify(sel)})].at(-1); e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('input')) }`)
+      await go(`${L}/dos`, 'Dos'); key(wc(), ',', ['control']); await shown('general')
+      await ev('general', 'document.querySelector("[data-v=nunca]").click()'); await until(() => read('ajustes.json').url === 'nunca', 'nunca en ajustes.json')
+      await ev('general', 'document.querySelector("[data-v=siempre]").click()'); await until(() => read('ajustes.json').url === 'siempre', 'siempre')
+      await ev('general', 'document.querySelector("nav [data-s=mocks]").click()'); await shown('mocks'); await hidden('general')
+      if (await ev('mocks', 'host.value') !== `localhost:${P}`) throw new Error('no abrió con el host de la página')
+      await ev('mocks', 'document.querySelector(".add").click()'); await type('mocks', '.ruta', '/api/panel'); await type('mocks', '.det textarea:not(.h)', '{"desde":"panel"}')
+      await until(() => read('mocks.json')[`localhost:${P}`]?.[0]?.json?.desde === 'panel', 'regla en mocks.json')
+      await type('mocks', '.r:not(.hd) input:nth-of-type(2)', 'abc'); await until(async () => /inválidos/.test(await ev('mocks', 'st.textContent')), 'aviso de campo inválido')
+      await type('mocks', '.r:not(.hd) input:nth-of-type(2)', '201'); await until(() => read('mocks.json')[`localhost:${P}`][0].estado === 201, 'estado 201')
+      await has('mocks 1')
+      const r = await js(wc(), `fetch('/api/panel').then(async r => r.status + ' ' + await r.text())`)
+      if (r !== '201 {"desde":"panel"}') throw new Error(r)
+      await ev('mocks', 'document.querySelector("nav [data-s=bloqueos]").click()'); await shown('bloqueos')
+      if (await ev('bloqueos', 'host.value') !== '*') throw new Error('bloqueos no abrió en todos los sitios')
+      await ev('bloqueos', 'document.querySelector(".add").click()'); await type('bloqueos', '.r input', '*/bloq-panel*')
+      await until(() => read('bloqueos.json')['*']?.[0] === '*/bloq-panel*', 'patrón en bloqueos.json'); await has('bloqueadas')
+      shift('U', view('bloqueos').webContents); await shown('credenciales'); await hidden('bloqueos')
+      shift('U', view('credenciales').webContents); await hidden('credenciales')
+      fs.rmSync(path.join(A, 'mocks.json')); fs.rmSync(path.join(A, 'bloqueos.json')); await go(`${L}/dos`, 'Dos'); await hasnt('mocks'); await hasnt('bloqueadas')
+    })
     await check('gestor de extensiones: desactivar, activar y quitar en caliente', async () => {
-      const ev = c => exts.webContents.executeJavaScript(c), row = 'document.querySelector(".r")'
+      const exts = () => view('extensiones'), ev = c => exts().webContents.executeJavaScript(c), row = 'document.querySelector(".r")'
       const ext = async () => { key(wc(), 'R', ['control']); await wait(400); await titled('Dos'); return js(wc(), 'document.documentElement.dataset.ext') }
-      await go(`${L}/dos`, 'Dos'); shift('K'); await until(() => exts.getVisible(), 'gestor visible')
+      await go(`${L}/dos`, 'Dos'); shift('K'); await until(() => exts()?.getVisible(), 'gestor visible')
       await until(async () => (await ev('rows.textContent')).includes('prueba'), 'la extensión en la lista')
       await ev(`${row}.querySelector(".sw").click()`); await until(async () => /desactivada/.test(await ev('st.textContent')), 'desactivada')
       if ((await ev(`${row}.className`)) !== 'r off') throw new Error('la fila no se ve desactivada')
@@ -370,7 +398,7 @@ web.on('listening', () => tls.on('listening', () => {
       await ev(`[...${row}.querySelectorAll("button")].find(b => b.textContent === "Quitar").click()`)
       await ev(`document.querySelector(".rm").click()`); await until(async () => /quitada/.test(await ev('st.textContent')), 'quitada')
       if (fs.existsSync(path.join(dir, 'argonauta', 'extensiones', 'prueba'))) throw new Error('el directorio sigue')
-      key(exts.webContents, 'Escape'); await until(() => !exts.getVisible(), 'gestor cerrado')
+      key(exts().webContents, 'Escape'); await until(() => !exts().getVisible(), 'gestor cerrado')
       if (await ext() !== undefined) throw new Error('sigue inyectando después de quitarla')
     })
     await check('argo --escritorio instala el .desktop y el ícono', async () => {

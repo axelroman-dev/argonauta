@@ -1,7 +1,7 @@
 // Mocks de API: ~/.config/argonauta/mocks.json, { "host:puerto": [{ ruta, metodo, estado, json | texto, encabezados, retraso, activo }] }.
 // Se relee en cada navegación; las peticiones que coinciden se responden por CDP (Fetch) sin llegar al servidor.
 const fs = require('fs'), path = require('path')
-const { DIR } = require('./comun')
+const { DIR, readJson, writeJson } = require('./comun')
 
 const MOCKS = path.join(DIR, 'mocks.json')
 
@@ -34,4 +34,6 @@ const fulfill = (r, q, base) => {
   }
 }
 
-module.exports = { MOCKS, mocksFor, mockHit, mockPattern, fulfill }
+const saveMocks = all => writeJson(MOCKS, all)
+
+module.exports = { MOCKS, mocksFor, mockHit, mockPattern, fulfill, saveMocks }

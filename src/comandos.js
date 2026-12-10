@@ -37,17 +37,15 @@ async function extensiones(op, names) {
   process.exit(bad ? 1 : 0)
 }
 
-// argo --escritorio [quitar]: .desktop e ícono en ~/.local/share, para el menú y la barra de tareas
-function escritorio(quitar, packaged) {
+// .desktop e ícono en ~/.local/share, para el menú y la barra de tareas: argo --escritorio [quitar], y Ajustes › General
+const desktop = () => {
   const data = process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share')
   const desk = path.join(data, 'applications', 'argonauta.desktop'), icons = path.join(data, 'icons', 'hicolor')
-  const png = path.join(icons, '512x512', 'apps', 'argonauta.png'), svg = path.join(icons, 'scalable', 'apps', 'argonauta.svg')
-  if (quitar) {
-    for (const f of [desk, png, svg]) fs.rmSync(f, { force: true })
-    console.log('argo: quitados el .desktop y el ícono')
-    process.exit(0)
-  }
-  const q = s => `"${s}"`
+  return { desk, icons, png: path.join(icons, '512x512', 'apps', 'argonauta.png'), svg: path.join(icons, 'scalable', 'apps', 'argonauta.svg') }
+}
+const desktopInstalled = () => fs.existsSync(desktop().desk)
+const installDesktop = packaged => { // packaged: dentro del AppImage o de Electron empaquetado; devuelve el mensaje
+  const { desk, icons, png, svg } = desktop(), q = s => `"${s}"`
   const exec = process.env.APPIMAGE ? q(process.env.APPIMAGE) : packaged ? q(process.execPath) : `${q(process.execPath)} ${q(path.join(RAIZ, 'main.js'))}`
   for (const f of [desk, png, svg]) fs.mkdirSync(path.dirname(f), { recursive: true })
   fs.copyFileSync(path.join(RAIZ, 'build', 'icon.png'), png)
@@ -56,7 +54,15 @@ function escritorio(quitar, packaged) {
     `Exec=${exec} %u\nIcon=argonauta\nTerminal=false\nCategories=Development;\nKeywords=browser;web;localhost;navegador;\nStartupWMClass=argonauta\n`)
   for (const [c, ...a] of [['update-desktop-database', path.dirname(desk)], ['gtk-update-icon-cache', '-q', '-t', icons]])
     try { require('child_process').execFileSync(c, a, { stdio: 'ignore' }) } catch {} // si no están, no pasa nada
-  console.log(`argo: instalados ${desk.replace(os.homedir(), '~')} y el ícono: argonauta aparece en el menú de aplicaciones`)
+  return `instalados ${desk.replace(os.homedir(), '~')} y el ícono: argonauta aparece en el menú de aplicaciones`
+}
+const removeDesktop = () => {
+  const { desk, png, svg } = desktop()
+  for (const f of [desk, png, svg]) fs.rmSync(f, { force: true })
+  return 'quitados el .desktop y el ícono'
+}
+function escritorio(quitar, packaged) {
+  console.log('argo: ' + (quitar ? removeDesktop() : installDesktop(packaged)))
   process.exit(0)
 }
 
@@ -83,4 +89,4 @@ function lanzar() {
   } else p.unref() // separado de la terminal: el prompt vuelve al instante y cerrarla no cierra el navegador
 }
 
-module.exports = { extensiones, escritorio, recargar, lanzar }
+module.exports = { extensiones, escritorio, recargar, lanzar, desktopInstalled, installDesktop, removeDesktop }

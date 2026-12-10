@@ -23,9 +23,20 @@ const lanIp = () => { // IPv4 de la red local (se prefieren las privadas; sin Do
   return all.find(a => /^(192\.168|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a)) || all[0]
 }
 
+// Archivos JSON de configuración (mocks.json, bloqueos.json): { all } o { all: {}, err } si no es un objeto JSON válido
+// (entonces no se sobrescribe); la escritura es atómica.
+const readJson = f => {
+  try { const all = JSON.parse(fs.readFileSync(f, 'utf8')); return all && typeof all === 'object' && !Array.isArray(all) ? { all } : { all: {}, err: `${f}: no es un objeto` } }
+  catch (e) { return e.code === 'ENOENT' ? { all: {} } : { all: {}, err: `${f}: ${e.message}` } }
+}
+const writeJson = (f, data, mode = 0o644) => {
+  fs.mkdirSync(path.dirname(f), { recursive: true })
+  fs.writeFileSync(f + '.tmp', JSON.stringify(data, null, 2) + '\n', { mode }); fs.chmodSync(f + '.tmp', mode); fs.renameSync(f + '.tmp', f)
+}
+
 // Las ventanas abiertas (una entrada por ventana: { paint(force), reload(origen) }) y open(), que define ventana.js:
 // los perfiles la necesitan para abrir las URLs que llegan por el socket, sin depender de ventana.js.
 const wins = new Set()
 const abrir = { open: null }
 
-module.exports = { DIR, TMP, rm, wait, home, esc, fix, local, persist, lanIp, wins, abrir }
+module.exports = { DIR, TMP, rm, wait, home, esc, fix, local, persist, lanIp, readJson, writeJson, wins, abrir }

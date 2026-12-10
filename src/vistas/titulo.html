@@ -1,6 +1,6 @@
 <!--
   Barra de título (32 px). Se arrastra para mover la ventana. Avisa a main con console.log("arg:…"):
-  arg:bar (clic en la URL), arg:chip:<acción> (clic en un chip), arg:exts, arg:creds, arg:min, arg:max, arg:close.
+  arg:bar (clic en la URL), arg:chip:<acción> (clic en un chip), arg:ajustes, arg:min, arg:max, arg:close.
   main la pinta con state({ title, url, mode, changed, chips }) y muestra avisos de 3 s con note(texto).
 -->
 <style>
@@ -36,8 +36,7 @@
 </style>
 <div id=t><span id=ti>argonauta</span><span id=s hidden>|</span><span id=u hidden title="Clic para editar (Ctrl+L)"></span><span id=n hidden></span></div>
 <span id=k></span>
-<b title="Extensiones (Ctrl+Shift+K)" onclick="console.log('arg:exts')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 2.5h2.5v-.3a1.2 1.2 0 0 1 2.4 0v.3H8.5V5h.3a1.2 1.2 0 0 1 0 2.4h-.3v2.1H1z"/></svg></b>
-<b title="Credenciales (Ctrl+Shift+U)" onclick="console.log('arg:creds')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M4.4 5.6L9 1M7 3l1.3 1.3M8 2l1 1"/></svg></b>
+<b title="Ajustes (Ctrl+,)" onclick="console.log('arg:ajustes')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 3h8M1 7h8M3 1.5v3M7 5.5v3"/></svg></b>
 <b onclick="console.log('arg:min')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 5h8"/></svg></b>
 <b onclick="console.log('arg:max')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1.5 1.5h7v7h-7z"/></svg></b>
 <b onclick="console.log('arg:close')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 1l8 8M9 1l-8 8"/></svg></b>

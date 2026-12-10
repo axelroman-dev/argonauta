@@ -1,0 +1,51 @@
+<!--
+  Ajustes › General. Va dentro de marco.html. main llama a load({ url, dir, desk, msg, bad }); avisa arg:general:{ op, … }:
+  { op: 'url', v } (siempre, cambio o nunca), { op: 'carpeta' } y { op: 'escritorio', on }.
+-->
+<style>
+  .f { display: grid; grid-template-columns: 220px 1fr; gap: 6px 20px; align-items: center; padding: 14px 0; border-bottom: 1px solid #242428 }
+  .f:last-child { border-bottom: 0 }
+  .f b { color: #eee; font-weight: 500 }
+  .f p { grid-column: 2; margin: 0; color: #777; font-size: 12px }
+  .seg { display: flex; gap: 2px; background: #141416; border: 1px solid #2f2f35; border-radius: 7px; padding: 2px; justify-self: start }
+  .seg button { height: 26px; padding: 0 12px; color: #aaa }
+  .seg button.on { background: #2b4f80; color: #fff }
+  .v { display: flex; align-items: center; gap: 10px }
+  code { font: 12px ui-monospace, monospace; color: #bbb }
+  .v button { padding: 0 10px; height: 28px }
+</style>
+<header><h1>General</h1></header>
+<div id=rows>
+  <div class=f>
+    <b>URL junto al título</b>
+    <div class=seg id=url><button data-v=siempre>Siempre</button><button data-v=cambio>Al cambiar</button><button data-v=nunca>Nunca</button></div>
+    <p>«Al cambiar» la muestra unos segundos cada vez que cambia. También con Ctrl+Shift+L.</p>
+  </div>
+  <div class=f>
+    <b>Carpeta de configuración</b>
+    <div class=v><code id=dir></code><button class=pri id=abrir>Abrir</button></div>
+    <p>Perfiles, extensiones y los archivos que editan estos ajustes (usuarios.json, mocks.json, bloqueos.json, ajustes.json).</p>
+  </div>
+  <div class=f>
+    <b>Menú de aplicaciones</b>
+    <div class=v><span id=desk></span><button class=pri id=deskb></button></div>
+    <p>El .desktop y el ícono en ~/.local/share (lo mismo que argo --escritorio). En Wayland, el ícono de la ventana sale de ahí.</p>
+  </div>
+</div>
+<footer><span id=st></span></footer>
+<script>
+  const ask = o => console.log('arg:general:' + JSON.stringify(o))
+  let desk = false
+
+  function load(o) {
+    for (const b of url.children) b.className = b.dataset.v === o.url ? 'on' : ''
+    dir.textContent = o.dir; desk = o.desk
+    document.getElementById('desk').textContent = desk ? 'Instalado' : 'No instalado'
+    deskb.textContent = desk ? 'Quitar' : 'Instalar'
+    status(o.msg || '', o.bad)
+  }
+
+  for (const b of url.children) b.onclick = () => ask({ op: 'url', v: b.dataset.v })
+  abrir.onclick = () => ask({ op: 'carpeta' })
+  deskb.onclick = () => ask({ op: 'escritorio', on: !desk })
+</script>

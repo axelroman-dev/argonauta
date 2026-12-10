@@ -1,0 +1,54 @@
+<!--
+  Ajustes › Extensiones (Ctrl+Shift+K): lista con activar/desactivar, actualizar y quitar; arriba, instalar. Va dentro de marco.html.
+  main llama a render(lista, mensaje, esError, ocupado); avisa arg:ext:{ op, dir, on }.
+-->
+<style>
+  #rows { padding: 6px 8px }
+  .r { display: flex; align-items: center; gap: 12px; padding: 9px 8px; border-radius: 8px }
+  .r:hover { background: #222226 }
+  .r.off .t { opacity: .45 }
+  .r button:not(.sw) { padding: 0 10px; height: 28px; color: #aaa }
+  .r .cf { flex: 1 }
+  .t { flex: 1; min-width: 0 }
+  .n { color: #fff }
+  .n small { color: #777; margin-left: 8px; font: 12px ui-monospace, monospace }
+  .d { color: #888; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px }
+  .e { padding: 14px 8px }
+  #n { width: 220px }
+</style>
+<header>
+  <h1>Extensiones</h1>
+  <input id=n list=k placeholder="react, vue, redux o id" spellcheck=false>
+  <datalist id=k><option value=react><option value=vue><option value=redux></datalist>
+  <button id=i class=pri>Instalar</button>
+</header>
+<div id=rows></div>
+<footer><span id=st></span></footer>
+<script>
+  const ask = o => console.log('arg:ext:' + JSON.stringify(o))
+  let busy = false
+
+  function render(list, msg, bad, b) { // b: hay una operación en curso (botones desactivados)
+    busy = b; i.disabled = busy
+    status(msg || 'Se guardan en ~/.config/argonauta/extensiones', bad)
+    rows.replaceChildren(...(list.length ? list.map(row) : [el('div', { className: 'e',
+      textContent: 'No hay extensiones. Instala React, Vue o Redux DevTools escribiendo su nombre arriba.' })]))
+  }
+
+  function row(x) {
+    const r = el('div', { className: 'r' + (x.on ? '' : ' off') }), t = el('div', { className: 't' })
+    t.append(el('div', { className: 'n', textContent: x.name }), el('div', { className: 'd', textContent: x.desc }))
+    t.firstChild.append(el('small', { textContent: x.version + ' · ' + x.dir }))
+    const sw = el('button', { className: 'sw' + (x.on ? ' on' : ''), title: x.on ? 'Desactivar' : 'Activar', disabled: busy,
+      onclick: () => ask({ op: 'toggle', dir: x.dir, on: !x.on }) })
+    const up = el('button', { textContent: 'Actualizar', disabled: busy, hidden: !x.store, onclick: () => ask({ op: 'update', dir: x.dir }) })
+    const rm = el('button', { textContent: 'Quitar', disabled: busy,
+      onclick: () => confirmDel(r, '¿Quitar ' + x.name + '?', () => ask({ op: 'remove', dir: x.dir }), () => r.replaceWith(row(x)), 'Quitar') })
+    r.append(t, up, rm, sw)
+    return r
+  }
+
+  const install = () => { const v = n.value.trim().toLowerCase(); if (v && !busy) ask({ op: 'install', dir: v }), n.value = '' }
+  i.onclick = install
+  n.onkeydown = e => e.key === 'Enter' && install()
+</script>

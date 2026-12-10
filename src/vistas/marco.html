@@ -1,0 +1,114 @@
+<!--
+  Marco del panel de ajustes (Ctrl+,): la tarjeta, la barra lateral y lo común a las secciones (estilos, el() y svg()).
+  vistas.js lo junta con cada sección (src/vistas/ajustes-*.html) en lugar del comentario «seccion»; cada sección es una
+  vista aparte, del mismo tamaño y en el mismo lugar, así que cambiar de sección es mostrar otra. Avisa arg:ajustes:<sección>
+  al elegir otra en la barra lateral y arg:ajustes-close al cerrar (Esc lo maneja main).
+-->
+<style>
+  :root { color-scheme: dark } /* barras de scroll y menús de los select, oscuros */
+  body { margin: 0; height: 100vh; display: grid; place-items: center; background: #000b; color: #ccc; font: 13px system-ui }
+  #marco {
+    position: relative; display: flex; width: min(980px, calc(100% - 48px)); height: min(640px, calc(100% - 48px));
+    background: #1c1c1f; border: 1px solid #3a3a40; border-radius: 12px; box-shadow: 0 16px 40px #000a; overflow: hidden;
+  }
+  nav { flex: none; width: 170px; display: flex; flex-direction: column; gap: 2px; padding: 14px 8px; background: #18181b; border-right: 1px solid #2a2a2e }
+  nav h2 { margin: 0 10px 12px; color: #fff; font-size: 15px; font-weight: 600 }
+  nav a { padding: 7px 10px; border-radius: 6px; color: #aaa; cursor: pointer; user-select: none }
+  nav a:hover { background: #242428; color: #fff }
+  nav a.on { background: #2b4f80; color: #fff }
+  nav kbd { font: 11px ui-monospace, monospace; color: #666; float: right; margin-top: 2px }
+  nav small { margin-top: auto; padding: 0 10px; color: #555; font-size: 11px; line-height: 1.5 }
+  #cerrar { position: absolute; top: 10px; right: 10px; z-index: 1 }
+  #c { flex: 1; min-width: 0; display: flex; flex-direction: column }
+
+  /* Común a las secciones */
+  header, footer { display: flex; align-items: center; gap: 10px; padding: 12px 16px }
+  header { border-bottom: 1px solid #2a2a2e; padding-right: 54px; min-height: 30px }
+  footer { border-top: 1px solid #2a2a2e; color: #777; font-size: 12px; min-height: 16px }
+  footer #st { flex: 1 }
+  h1 { margin: 0; flex: 1; font-size: 15px; font-weight: 600; color: #fff }
+  #rows { flex: 1; overflow: auto; padding: 10px 16px 14px }
+  input, select, textarea {
+    all: unset; box-sizing: border-box; min-width: 0; background: #141416; border: 1px solid #2f2f35; border-radius: 6px;
+    padding: 6px 8px; color: #eee; font: 13px ui-monospace, monospace;
+  }
+  select {
+    cursor: pointer; padding-right: 22px; background: #141416 no-repeat right 7px center / 10px
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 4l3 3 3-3' fill='none' stroke='%23888'/%3E%3C/svg%3E");
+  }
+  .otros { color: #666; font-size: 12px; margin: 10px 0 0 }
+  .otros a { color: #8ab4f8; cursor: pointer }
+  .otros a:hover { text-decoration: underline }
+  textarea { white-space: pre-wrap; overflow: auto; resize: vertical }
+  input:focus, select:focus, textarea:focus { border-color: #5b8def }
+  input::placeholder, textarea::placeholder { color: #555 }
+  input:disabled, select:disabled, textarea:disabled { opacity: .5 }
+  .bad, .bad:focus { border-color: #e8a33d }
+  button { all: unset; cursor: pointer; color: #999; border-radius: 6px; display: grid; place-items: center; height: 30px; min-width: 30px; padding: 0 2px }
+  button:hover { background: #2a2a2e; color: #fff }
+  button:disabled { opacity: .4; pointer-events: none }
+  button.on { color: #8ab4f8 }
+  .pri { color: #8ab4f8; padding: 0 10px }
+  .add { color: #8ab4f8; padding: 0 10px; margin-top: 6px; height: 28px; justify-self: start }
+  .sw { position: relative; width: 34px; min-width: 34px; height: 20px; padding: 0; border-radius: 10px; background: #3a3a40 }
+  .sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #bbb; transition: left .12s }
+  .sw.on { background: #2b4f80 }
+  .sw.on::after { left: 17px; background: #fff }
+  .sw:hover { background: #4a4a52 }
+  .sw.on:hover { background: #355f99 }
+  .e { color: #777; padding: 10px 0 }
+  .err { color: #e8a33d }
+  .cf { /* confirmación de borrado, en el lugar de la fila */
+    grid-column: 1/-1; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 4px 0 12px;
+    background: #2a1b1b; border: 1px solid #5a2c2c; border-radius: 6px;
+  }
+  .cf span { flex: 1; color: #eee }
+  .cf button { padding: 0 12px; height: 26px }
+  .rm { background: #c42b1c; color: #fff }
+  .rm:hover { background: #d8402f }
+</style>
+<script>
+  const el = (k, p) => Object.assign(document.createElement(k), p)
+  const ICON = {
+    eye: 'M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5zM8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+    del: 'M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4',
+    more: 'M4 6l4 4 4-4',
+  }
+  const svg = d => '<svg width=14 height=14 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4><path d="' + d + '"/></svg>'
+  const status = (m, bad) => { st.textContent = m; st.className = bad ? 'err' : '' }
+  // «También en: a (2) · b (1)»: los otros hosts con datos; al elegir uno, pick(host). name: cómo llamar al host «*»
+  const others = (all, h, pick, name = x => x) => {
+    const l = Object.keys(all).filter(x => x !== h && Array.isArray(all[x]) && all[x].length)
+    if (!l.length) return []
+    const d = el('div', { className: 'otros', textContent: 'También en: ' })
+    l.forEach((x, i) => d.append(i ? ' · ' : '', el('a', { textContent: name(x), onclick: () => pick(x) }), ` (${all[x].length})`))
+    return [d]
+  }
+  // Reemplaza la fila r por «¿texto?  [Borrar] [Cancelar]»; Cancelar llama a back (que la vuelve a pintar)
+  const confirmDel = (r, text, yes, back, label = 'Borrar') => {
+    const no = el('button', { textContent: 'Cancelar', onclick: back })
+    r.replaceChildren(el('div', { className: 'cf' }))
+    r.firstChild.append(el('span', { textContent: text }), el('button', { className: 'rm', textContent: label, onclick: yes }), no)
+    no.focus()
+  }
+</script>
+<div id=marco>
+  <nav>
+    <h2>Ajustes</h2>
+    <a data-s=general>General</a>
+    <a data-s=credenciales>Credenciales <kbd>⇧U</kbd></a>
+    <a data-s=extensiones>Extensiones <kbd>⇧K</kbd></a>
+    <a data-s=mocks>Mocks de API</a>
+    <a data-s=bloqueos>URLs bloqueadas</a>
+    <small>Se guarda solo.<br>Esc o Ctrl+, cierra.</small>
+  </nav>
+  <button id=cerrar title="Cerrar (Esc)"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 1l8 8M9 1l-8 8"/></svg></button>
+  <div id=c><!--seccion--></div>
+</div>
+<script>
+  for (const a of document.querySelectorAll('nav a')) {
+    if (a.dataset.s === '{{seccion}}') a.className = 'on'
+    else a.onclick = () => console.log('arg:ajustes:' + a.dataset.s)
+  }
+  cerrar.onclick = () => console.log('arg:ajustes-close')
+</script>

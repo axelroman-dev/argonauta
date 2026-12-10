@@ -47,7 +47,8 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | `Ctrl+B`         | Alternar borde fino                 |
 | `Ctrl+Shift+L`   | URL junto al título: siempre → al cambiar → nunca |
 | `Ctrl+U`         | Usuarios de prueba del login        |
-| `Ctrl+Shift+U`   | Credenciales de prueba (o la llave de la barra) |
+| `Ctrl+,`         | Ajustes (o el botón de la barra de título) |
+| `Ctrl+Shift+U`   | Ajustes › credenciales de prueba |
 | `Ctrl+Shift+Supr` | Borrar los datos de este sitio y recargar |
 | `Ctrl+Shift+D`   | `prefers-color-scheme`: sistema → oscuro → claro |
 | `Ctrl+Shift+M`   | Tamaño de la página: móvil 375×812 → tablet 768×1024 → 1280×800 → 1440×900 |
@@ -57,7 +58,7 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | `Ctrl+Shift+T`   | CPU más lenta: normal → 4× → 6× |
 | `Ctrl+Shift+G`   | Región (idioma y zona horaria): sistema → Nueva York → Madrid → UTC → Tokio → Calcuta → El Cairo |
 | `Ctrl+Shift+X`   | Desactivar o activar CORS en esta ventana (solo localhost) |
-| `Ctrl+Shift+K`   | Extensiones (o la pieza de la barra de título) |
+| `Ctrl+Shift+K`   | Ajustes › extensiones |
 | `Ctrl+Shift+A`   | Siempre encima (solo X11; ver abajo) |
 | `Ctrl+Shift+E`   | Copiar la URL de red (IP local en lugar de localhost) |
 | `F12` o `Ctrl+Shift+I` | DevTools (ventana aparte)      |
@@ -81,6 +82,20 @@ Dentro de un editor de la página (`contenteditable` o un iframe), `Ctrl+B` y `C
   inválido muestra la página de error.
 - **Autenticación HTTP** (usuario y clave del servidor, o de un proxy): se piden en un diálogo; Esc cancela.
 - Si el proceso de la página se cae (por ejemplo, sin memoria), se muestra una página de error; `Ctrl+R` la recarga.
+
+## Ajustes
+
+`Ctrl+,` o el botón de la barra de título abre el panel de ajustes, con una sección para cada cosa:
+
+- **General:** la URL junto al título, la carpeta de configuración y el menú de aplicaciones (como `argo --escritorio`).
+- **Credenciales** (`Ctrl+Shift+U`), **Extensiones** (`Ctrl+Shift+K`), **Mocks de API** y **URLs bloqueadas**: editores
+  por host (viene puesto el de la página; «También en» lleva a los otros que tienen datos).
+
+Todo se guarda solo, en los mismos archivos de `~/.config/argonauta` (que se pueden seguir editando a mano). Un campo
+inválido se marca en naranja y no se guarda hasta corregirlo; si el archivo tiene un error de JSON, la sección lo
+muestra y no lo toca. Los mocks y los bloqueos se aplican al guardar en la página abierta, y en las demás al navegar.
+Las simulaciones de cada ventana (red, CPU, región, móvil, CORS, esquema de color) no son ajustes: siguen con sus
+atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
 
 ## Para desarrollar
 
@@ -128,7 +143,7 @@ argo --instalar <id>              # cualquier otra, por su id de la Chrome Web S
 argo --quitar vue
 ```
 
-También se manejan desde el gestor (`Ctrl+Shift+K` o la pieza de la barra de título): instalar por nombre o id,
+También se manejan desde Ajustes › Extensiones (`Ctrl+Shift+K`): instalar por nombre o id,
 activar y desactivar, actualizar y quitar, sin reiniciar; los cambios se ven al recargar la página y, los paneles,
 al reabrir las DevTools. Las desactivadas se recuerdan en `ajustes.json`.
 
@@ -139,7 +154,8 @@ extensiones: las de DevTools funcionan; otras pueden no hacerlo. No hay botones 
 
 ### Mocks de API y CORS
 
-Para simular respuestas sin tocar el backend, escribe reglas por host en `~/.config/argonauta/mocks.json`:
+Para simular respuestas sin tocar el backend, crea reglas en Ajustes › Mocks de API, o escríbelas por host en
+`~/.config/argonauta/mocks.json`:
 
 ```json
 {
@@ -158,7 +174,7 @@ Para simular respuestas sin tocar el backend, escribe reglas por host en `~/.con
 - Las respuestas falsas llevan los encabezados de CORS y responden el *preflight*, así que funcionan también contra
   otro origen. Las demás peticiones van al servidor como siempre.
 - Se relee en cada navegación. La barra de título muestra `mocks N` (las reglas activas); el tooltip las lista
-  con cuántas respuestas dio y el clic abre el archivo.
+  con cuántas respuestas dio y el clic abre los ajustes.
 
 `Ctrl+Shift+X` desactiva la política del mismo origen en esa ventana (chip `sin CORS`), para cuando el backend de
 desarrollo no manda los encabezados. Solo en localhost: si la página navega a otro sitio, se reactiva sola. Vuelve a
@@ -166,8 +182,8 @@ crear la vista, así que se pierde el historial de atrás/adelante de esa ventan
 
 ### URLs bloqueadas
 
-Para probar sin analytics, sin scripts de terceros o con un servicio caído, escribe patrones en
-`~/.config/argonauta/bloqueos.json`; `"*"` vale para todos los sitios:
+Para probar sin analytics, sin scripts de terceros o con un servicio caído, agrega patrones en Ajustes › URLs
+bloqueadas, o escríbelos en `~/.config/argonauta/bloqueos.json`; `"*"` vale para todos los sitios:
 
 ```json
 {
@@ -178,7 +194,7 @@ Para probar sin analytics, sin scripts de terceros o con un servicio caído, esc
 
 `*` vale cualquier cosa. La página ve esas peticiones fallar como un error de red. Se relee en cada navegación; la
 barra de título muestra `bloqueadas N` (las peticiones bloqueadas en esta página), el tooltip lista los patrones y
-el clic abre el archivo.
+el clic abre los ajustes.
 
 ### Perfiles con nombre
 
@@ -208,7 +224,7 @@ uno con el perfil de localhost, la URL va a ese y `--cdp` no hace nada.
 ## URL en la barra de título
 
 La barra de título muestra `Título de la página | URL`, con el host resaltado; clic en la URL para editarla.
-`Ctrl+Shift+L` cambia el modo, que se guarda en `~/.config/argonauta/ajustes.json`; `argo --url=<modo>` lo fija solo esa vez:
+`Ctrl+Shift+L` (o Ajustes › General) cambia el modo, que se guarda en `~/.config/argonauta/ajustes.json`; `argo --url=<modo>` lo fija solo esa vez:
 
 - **siempre** (por defecto): título y URL.
 - **cambio**: solo el título; cada vez que cambia la URL (también rutas de SPA y `#hash`) se ve `| URL` durante 3 s.
@@ -216,8 +232,8 @@ La barra de título muestra `Título de la página | URL`, con el host resaltado
 
 ## Usuarios de prueba
 
-Para no escribir credenciales de prueba a cada rato, guárdalas por host. La llave de la barra de título
-(o `Ctrl+Shift+U`) abre el manejador: elige el host (viene puesto el de la página), agrega, edita o borra usuarios;
+Para no escribir credenciales de prueba a cada rato, guárdalas por host. Ajustes › Credenciales
+(`Ctrl+Shift+U`): elige el host (viene puesto el de la página), agrega, edita o borra usuarios;
 se guarda solo, con permisos `600`, en `~/.config/argonauta/usuarios.json`. También puedes editar ese archivo a mano:
 
 ```json
@@ -267,7 +283,7 @@ No toca `~/.config`: usa un directorio temporal y un servidor local propio.
 ```sh
 bun run dist   # genera dist/argonauta-<versión>.AppImage
 chmod +x dist/argonauta-*.AppImage
-./dist/argonauta-0.2.0.AppImage localhost:5173
+./dist/argonauta-0.3.0.AppImage localhost:5173
 ```
 
 El AppImage lleva el ícono (`build/icon.svg`, renderizado a `build/icon.png` con `magick -background none -density 384
