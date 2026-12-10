@@ -29,8 +29,10 @@
     display: flex; gap: 14px; padding: 7px 12px; border-radius: 8px; cursor: default;
     font: 13px ui-monospace, "JetBrains Mono", monospace; color: #fff;
   }
-  .p b { font-weight: 400; flex: none }
-  .p span { color: #777; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .p { min-width: 0; overflow: hidden }
+  /* URLs largas: se recortan con «…» (el título primero cede su lugar); al pasar el ratón se ve entera */
+  .p b { font-weight: 400; flex: 0 1 auto; min-width: 0; max-width: 75%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .p span { flex: 1 1 0; min-width: 0; color: #777; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   .p.s { background: #2b4f80 }
   .p.s span { color: #cde }
   [hidden] { display: none !important }
@@ -67,7 +69,7 @@
     l.hidden = !shown.length
     l.replaceChildren(el('div', 'h', 'Historial de localhost · Shift+Supr borra · Ctrl+H, todo'), ...shown.map((x, j) => {
       const d = el('div', 'p' + (j === sel ? ' s' : ''))
-      d.append(el('b', '', x.u.replace(/^https?:\/\//, '')), el('span', '', x.t))
+      d.append(el('b', '', x.u.replace(/^https?:\/\//, '')), el('span', '', x.t)); d.title = x.u + (x.t ? '\n' + x.t : '')
       d.onmousedown = e => { e.preventDefault(); i.value = x.u; console.log('arg:go') }
       return d
     }))
