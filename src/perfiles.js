@@ -41,13 +41,18 @@ const claim = (d, onUrl) => { // se adueña del perfil si nadie lo tiene (un loc
   const lock = path.join(d, 'argonauta.pid'), sock = sockPath(d)
   fs.writeFileSync(lock, String(process.pid)); if (!WIN) rm(sock) // un named pipe desaparece solo con el proceso
   process.on('exit', () => { rm(lock); if (!WIN) rm(sock) })
-  net.createServer({ allowHalfOpen: true }, c => {
-    let m = ''
-    c.on('data', b => m += b).on('end', () => { // una URL, o arg:reload [url]
-      m = m.split('\n')[0].trim()
-      const r = /^arg:reload ?(.*)$/.exec(m)
+  // Una línea: una URL, arg:reload [url] (responde cuántas ventanas recargó) o arg:quit. Se responde al llegar el salto
+  // de línea, sin esperar a que el otro cierre su lado: los named pipes de Windows no admiten cerrar solo uno
+  net.createServer(c => {
+    let m = '', done = false
+    c.on('error', () => {}).on('data', b => {
+      if (done) return
+      m += b; const i = m.indexOf('\n'); if (i < 0) return
+      done = true; const line = m.slice(0, i).trim(), r = /^arg:reload ?(.*)$/.exec(line)
       if (r) return c.end(String(reloadAll(r[1].trim())))
-      c.end(); if (m) onUrl(fix(m))
+      c.end()
+      if (line === 'arg:quit') app.quit() // cerrar ordenado (las pruebas en Windows, donde kill no deja guardar nada)
+      else if (line) onUrl(fix(line))
     })
   }).on('error', e => console.error(`argonauta: ${e.message}`)).listen(sock)
   return true

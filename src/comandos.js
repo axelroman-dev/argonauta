@@ -71,7 +71,7 @@ function escritorio(quitar, packaged) {
 
 // argo --reload [url]: se lo pide al argonauta dueño del perfil de localhost, por su socket
 function recargar(u = '') {
-  const r = [], c = require('net').connect(sockPath(path.join(CFG(), 'localhost')), () => c.end(`arg:reload ${u}\n`))
+  const r = [], c = require('net').connect(sockPath(path.join(CFG(), 'localhost')), () => c.write(`arg:reload ${u}\n`))
   c.on('data', b => r.push(b))
     .on('error', () => { console.error('argo: no hay un argonauta abierto con el perfil de localhost'); process.exit(1) })
     .on('close', err => {

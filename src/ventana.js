@@ -84,12 +84,13 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // iso: true (sesión n
     return c
   }
   const paintTitle = force => { // la URL que se muestra es la original si se ve la página de error
+    if (win.isDestroyed() || title.webContents.isDestroyed()) return // un evento que llega con la ventana ya cerrada
     const u = failed || (blank() ? '' : wc.getURL()), changed = force === true || u !== shownUrl; shownUrl = u
     const o = { title: pageTitle, url: u, mode: ajustes.urlMode, changed: changed && !!u, chips: chips() }
     title.webContents.executeJavaScript(`state(${JSON.stringify(o)})`).catch(() => {})
   }
   const paintSoon = () => soon ||= setTimeout(() => { soon = null; paintTitle() }, 150) // agrupa los repintados
-  const note = m => title.webContents.executeJavaScript(`note(${JSON.stringify(m)})`).catch(() => {})
+  const note = m => title.webContents.isDestroyed() || title.webContents.executeJavaScript(`note(${JSON.stringify(m)})`).catch(() => {})
   const paintAll = () => { for (const w of wins) w.paint() }
   const me = { paint: paintTitle, reload: o => { // argo --reload: o es un origen, o '' para todas
     const u = failed || wc.getURL()

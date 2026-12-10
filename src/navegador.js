@@ -27,6 +27,6 @@ app.whenReady().then(() => { // sin URL: ventana en blanco con la barra lista (y
   const u = arg ? fix(arg) : 'about:blank', mine = () => open(u, !arg, perfil ? { perfil } : {}), d = perfil ? path.join(PERFILES, perfil) : LOCAL
   // Al dueño del perfil: las del perfil con nombre, y las URLs de localhost y las ventanas en blanco (para que, al navegar, usen ese perfil)
   if (!(perfil || (arg ? persist(u) : !process.argv.includes('--temp'))) || !holder(d)) return mine()
-  const c = net.connect(sockPath(d), () => c.end(u + '\n')) // si el dueño no responde, se abre aquí
+  const c = net.connect(sockPath(d), () => c.write(u + '\n')) // si el dueño no responde, se abre aquí
   c.on('error', () => {}).on('close', err => err ? mine() : app.quit())
 })

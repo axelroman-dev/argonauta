@@ -228,7 +228,7 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('sin URL: ventana en blanco con la barra y lo último de localhost', async () => {
       await go(`${L}/dos`, 'Dos')
-      const sock = require('net').connect(require('./src/rutas').sockPath(path.join(dir, 'argonauta', 'localhost')), () => sock.end('about:blank\n'))
+      const sock = require('net').connect(require('./src/rutas').sockPath(path.join(dir, 'argonauta', 'localhost')), () => sock.write('about:blank\n'))
       const w2 = await until(() => BaseWindow.getAllWindows().find(w => w !== win && !(w instanceof BrowserWindow)), 'ventana en blanco')
       const bar = await until(() => view('barra', w2), 'barra de la ventana nueva')
       await until(() => bar.getVisible(), 'barra visible')
@@ -451,9 +451,13 @@ web.on('listening', () => tls.on('listening', () => {
       const second = run(); await new Promise(ok => second.on('exit', ok))
       await until(() => reports.length === 2, 'reporte de la ventana que abrió el dueño', 15000)
       if (reports[1] !== 'guardado') throw new Error(`segunda ventana: ${reports[1]}`)
-      p.kill('SIGTERM'); await new Promise(ok => p.on('exit', ok))
-      p = run(); await until(() => reports.length === 3, 'reporte tras reiniciar', 15000)
-      p.kill('SIGTERM'); await new Promise(ok => p.on('exit', ok))
+      const quit = async () => { // en Windows kill lo mata de golpe (sin guardar el localStorage): se le pide que cierre
+        if (process.platform !== 'win32') p.kill('SIGTERM')
+        else require('net').connect(require('./src/rutas').sockPath(path.dirname(lock)), function () { this.write('arg:quit\n') }).on('error', () => {})
+        await new Promise(ok => p.on('exit', ok))
+      }
+      await quit(); p = run(); await until(() => reports.length === 3, 'reporte tras reiniciar', 15000)
+      await quit()
       if (reports[2] !== 'guardado') throw new Error(`tras reiniciar: ${reports[2]}`)
     })
     await check('ajustes (Ctrl+,): modo de la URL, mocks y bloqueos desde el panel, y Ctrl+Shift+U', async () => {
@@ -520,6 +524,7 @@ web.on('listening', () => tls.on('listening', () => {
       key(wc(), 'W', ['control']); await until(() => win.isDestroyed(), 'ventana cerrada')
     })
     console.log(fails ? `\n${fails} prueba(s) fallaron` : '\ntodo bien')
-    fs.rmSync(dir, { recursive: true, force: true }); app.exit(fails ? 1 : 0) // app.exit no emite el exit de Node
+    try { fs.rmSync(dir, { recursive: true, force: true }) } catch {} // en Windows puede seguir abierto algún archivo
+    app.exit(fails ? 1 : 0) // app.exit no emite el exit de Node
   })
 }))
