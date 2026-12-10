@@ -23,5 +23,8 @@ const remember = (u, t) => { // al navegar y al cambiar el título; sin #hash
   l.unshift(x); l.length = Math.min(l.length, 300); later()
 }
 const forget = u => { const l = visits(), i = l.findIndex(x => x.u === u); if (i >= 0) l.splice(i, 1), later() }
+const clear = () => { visits().length = 0; save() }
+// Para mostrarlo (Ajustes › Historial): se relee del disco si no hay nada pendiente de escribir, por si lo cambió otro proceso
+const fresh = () => { if (!timer) seen = null; return visits() }
 
-module.exports = { visits, remember, forget }
+module.exports = { HIST, visits, remember, forget, clear, fresh }

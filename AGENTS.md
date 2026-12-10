@@ -13,7 +13,9 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 - **Inicio sin URL:** `argo` abre una ventana en blanco con la barra de URL y lo último del historial de localhost
   (antes abría `localhost:3000`). Si hay un dueño del perfil de localhost, la ventana se abre en ese proceso, para
   que al navegar a localhost use el perfil persistente.
-- **Sin pestañas:** Ctrl+N abre otra ventana en blanco y el gestor de ventanas hace el resto.
+- **Sin pestañas:** Ctrl+N abre otra ventana en blanco y el gestor de ventanas hace el resto. Ctrl+Alt+N, el clic con
+  la rueda, Ctrl+clic y Shift+clic en un enlace (`background-tab` o `new-window` sin tamaño) abren otra ventana con el
+  mismo perfil (`twin()`); `target=_blank` sigue en la misma.
 - **Alias `argo`:** se descartó `ar` porque choca con binutils, y se probó `arg`.
 - **Perfiles:** los sitios externos usan un perfil temporal (`/tmp/argonauta-<pid>`, se borra al salir y se limpian
   los restos al arrancar). Localhost usa uno persistente en `~/.config/argonauta/localhost`, que solo un proceso a la vez
@@ -46,7 +48,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 - **Ajustes:** al principio, sin interfaz (se probó un botón y se quitó). En diciembre de 2026 el usuario cambió de
   idea: con credenciales, extensiones, mocks y bloqueos, hacía falta un lugar. Panel con `Ctrl+,` o el botón de la
   barra (dos deslizadores; reemplaza a la llave y a la pieza), con secciones General, Credenciales, Extensiones, Mocks
-  y URLs bloqueadas. Es una vista superpuesta, no una ventana: cada sección es una `WebContentsView` aparte, creada al
+  y URLs bloqueadas (después se sumó Historial, `Ctrl+H`). Es una vista superpuesta, no una ventana: cada sección es una `WebContentsView` aparte, creada al
   abrirla (`secView`), con el marco común (`marco.html`) alrededor. Los datos siguen en los JSON de siempre. **No van
   al panel** las simulaciones de cada ventana (red, CPU, región, móvil, CORS, esquema): son estados, con atajo y chip.
   `ajustes.json`: el modo de la URL (`siempre`/`cambio`/`nunca`, también `Ctrl+Shift+L` o `--url=`), la última ventana

@@ -56,7 +56,7 @@
     const q = own().trim().toLowerCase()
     shown = typed && q ? all.filter(x => (x.u + ' ' + x.t).toLowerCase().includes(q)).slice(0, 8) : start && !q ? all.slice(0, 8) : []
     l.hidden = !shown.length
-    l.replaceChildren(el('div', 'h', 'Historial de localhost · Shift+Supr borra'), ...shown.map((x, j) => {
+    l.replaceChildren(el('div', 'h', 'Historial de localhost · Shift+Supr borra · Ctrl+H, todo'), ...shown.map((x, j) => {
       const d = el('div', 'p' + (j === sel ? ' s' : ''))
       d.append(el('b', '', x.u.replace(/^https?:\/\//, '')), el('span', '', x.t))
       d.onmousedown = e => { e.preventDefault(); i.value = x.u; console.log('arg:go') }

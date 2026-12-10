@@ -38,6 +38,9 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | ---------------- | ----------------------------------- |
 | `Ctrl+N`         | Ventana nueva en blanco, con la barra lista |
 | `Ctrl+Shift+N`   | Ventana aislada con esta página (sesión propia en memoria) |
+| `Ctrl+Alt+N`     | Otra ventana con esta página, con el mismo perfil (o la misma sesión aislada) |
+| Rueda / `Ctrl`+clic | Abrir el enlace en otra ventana (también `Shift`+clic y el menú contextual) |
+| `Ctrl+H`         | Historial de localhost (en los ajustes): buscar, abrir y borrar |
 | `Ctrl+L`         | Barra de URL (Enter confirma; Esc o clic fuera cierra) |
 | `Alt+←` / `Alt+→` | Atrás / adelante (también los botones laterales del ratón) |
 | `Ctrl+W`         | Cerrar la ventana                   |
@@ -78,6 +81,9 @@ Dentro de un editor de la página (`contenteditable` o un iframe), `Ctrl+B` y `C
 
 - **Popups:** `window.open` con tamaño (los de OAuth, pagos…) abre un popup de verdad, con `window.opener`, que se
   cierra con su ventana. Los enlaces con `target=_blank` y `window.open` sin tamaño se abren en la misma ventana.
+- **Otra ventana:** el clic con la rueda, `Ctrl`+clic o `Shift`+clic en un enlace, y «Abrir enlace en otra ventana»
+  del menú contextual, lo abren en otra ventana de argonauta con el mismo perfil (la sesión de localhost, el perfil
+  con nombre o la sesión aislada de esa ventana); `Ctrl+Alt+N` hace lo mismo con la página actual.
 - **Permisos:** localhost recibe los que pida (cámara, micrófono, ubicación, notificaciones…). Los sitios externos
   solo los inofensivos (pantalla completa, escribir en el portapapeles, bloquear el puntero); el resto se rechaza.
 - **HTTPS en localhost:** se aceptan certificados propios (mkcert, `vite --https`). En otros hosts, un certificado
@@ -92,6 +98,8 @@ Dentro de un editor de la página (`contenteditable` o un iframe), `Ctrl+B` y `C
 ![Panel de ajustes, sección Mocks de API: reglas por host con método, ruta, estado y retraso, y el cuerpo JSON de una de ellas](docs/capturas/ajustes.png)
 
 - **General:** la URL junto al título, la carpeta de configuración y el menú de aplicaciones (como `argo --escritorio`).
+- **Historial** (`Ctrl+H`): el de localhost, lo último primero. Se busca por URL o título, un clic abre la página en
+  la ventana y se puede borrar cada entrada o todo. Si otro proceso de argonauta es el dueño del perfil, solo se ve.
 - **Credenciales** (`Ctrl+Shift+U`), **Extensiones** (`Ctrl+Shift+K`), **Mocks de API** y **URLs bloqueadas**: editores
   por host (viene puesto el de la página; «También en» lleva a los otros que tienen datos).
 

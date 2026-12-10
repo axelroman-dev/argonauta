@@ -1,12 +1,13 @@
 // Una ventana = una página. BaseWindow con varias WebContentsView: barra de título (32 px), página, ayuda (F1), credenciales,
-// extensiones, buscar, autenticación y barra de URL flotante. Ctrl+N abre otra en blanco, Ctrl+Shift+N una aislada.
+// extensiones, buscar, autenticación y barra de URL flotante. Ctrl+N abre otra en blanco, Ctrl+Shift+N una aislada y
+// Ctrl+Alt+N otra con la misma página (como el clic con la rueda en un enlace), con el mismo perfil o sesión aislada.
 const { app, BaseWindow, WebContentsView, session, clipboard, ClipboardItem, nativeTheme, screen, shell } = require('electron')
 const fs = require('fs'), os = require('os'), path = require('path'), net = require('net')
 const { DIR, home, fix, local, lanIp, readJson, wins, abrir } = require('./comun')
 const ajustes = require('./ajustes'), { MODES } = ajustes
 const { TITLE, HELP, BAR, FIND, AUTH, SECTIONS, SECTION, errorPage, why } = require('./vistas')
-const { PERFILES, guard, temp, sessionFor, isLocalSes, profileSes } = require('./perfiles')
-const { visits, remember, forget } = require('./historial')
+const { PERFILES, holder, guard, temp, sessionFor, isLocalSes, profileSes } = require('./perfiles')
+const { HIST, visits, remember, forget, clear: clearHist, fresh } = require('./historial')
 const { ready, extList, extOp } = require('./extensiones')
 const { MOCKS, mocksFor, mockHit, fulfill, saveMocks } = require('./mocks')
 const { USERS, readUsers, usersFor, saveUsers, loose } = require('./usuarios')
@@ -23,8 +24,8 @@ const WAYLAND = app.commandLine.getSwitchValue('ozone-platform') === 'wayland'
 const ZF = [25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500] // pasos de zoom, como Chrome
 let isolated = 0 // para nombrar la sesión temporal de cada ventana aislada
 
-function open(url, ask, { iso: isolate, perfil } = {}) {
-  const iso = isolate && guard(temp(`aislada-${++isolated}`)) // propia de esta ventana, en el directorio temporal
+function open(url, ask, { iso: isolate, perfil } = {}) { // iso: true (sesión nueva) o la sesión aislada de otra ventana
+  const iso = isolate && (isolate === true ? guard(temp(`aislada-${++isolated}`)) : isolate) // en el directorio temporal
   const own = perfil && profileSes(perfil) // --perfil=nombre (null si otro proceso lo tiene: entonces, lo de siempre)
   if (perfil && !own) console.error(`argonauta: el perfil ${perfil} está en uso por otro proceso; esta ventana no lo usa`)
   // Tamaño (y posición, en la primera ventana) de la última que se cerró
@@ -50,6 +51,9 @@ function open(url, ask, { iso: isolate, perfil } = {}) {
   }
   const fullscreen = () => { full = f11 || htmlFull; win.setFullScreen(full); layout() }
   const blank = () => /^(about:blank)?$/.test(wc.getURL())
+  // Otra ventana con el mismo perfil (o la misma sesión aislada): Ctrl+Alt+N, clic con la rueda, Ctrl+clic, el menú contextual
+  const twin = u => open(u, u === 'about:blank', own ? { perfil } : iso ? { iso } : {})
+  const dup = () => twin(failed || (blank() ? 'about:blank' : wc.getURL()))
 
   // Barra de título: título, URL y chips de estado
   let pageTitle = 'argonauta', shownUrl = ''
@@ -134,11 +138,13 @@ function open(url, ask, { iso: isolate, perfil } = {}) {
     extensiones: () => run(name, `render(${JSON.stringify(extList())}, ${JSON.stringify(text)}, ${bad}, ${busy})`),
     mocks: () => fileLoad(name, readJson(MOCKS), MOCKS),
     bloqueos: () => fileLoad(name, readJson(BLOCKS), BLOCKS),
+    historial: () => run(name, `load(${JSON.stringify({ list: fresh(), file: home(HIST), other: holder() })})`),
   })[name]()
   const openSettings = async name => { // muestra la nueva antes de ocultar la anterior: sin parpadeo
     const prev = shownSec && shownSec !== name && secs[shownSec]; shownSec = lastSec = name
     const s = secView(name); await s.ready
     if (shownSec !== name) return
+    bar.setVisible(false) // desde la barra de URL (Ctrl+H): la barra queda encima de las secciones
     await fill(name); s.v.setVisible(true); s.v.webContents.focus()
     if (prev) prev.v.setVisible(false)
   }
@@ -174,6 +180,13 @@ function open(url, ask, { iso: isolate, perfil } = {}) {
     else if (name === 'mocks' && j[1] === 'mocks') saveIf(o, saveMocks, MOCKS) && rules(here) // en esta página, ya
     else if (name === 'bloqueos' && j[1] === 'bloqueos') saveIf(o, saveBlocks, BLOCKS) && rules(here)
     else if (name === 'general' && j[1] === 'general') general(o)
+    else if (name === 'historial' && j[1] === 'historial') { // abrir una entrada, borrarla o vaciarlo (si no lo usa otro proceso)
+      if (o.op === 'go' && typeof o.u === 'string') return closeSettings(), nav(o.u)
+      if (holder()) return
+      if (o.op === 'del' && typeof o.u === 'string') forget(o.u)
+      else if (o.op === 'clear') clearHist()
+      fill('historial')
+    }
   }
   const hideBar = () => { bar.setVisible(false); wc.focus() }
   const showBar = () => { // historial de localhost para sugerir (con el perfil persistente o en una ventana en blanco)
@@ -289,6 +302,7 @@ function open(url, ask, { iso: isolate, perfil } = {}) {
     const c = i.control || i.meta, k = i.key.toLowerCase()
     if (inPage && c && k === pass) { pass = ''; return }
     if (i.key === 'F12' || (c && i.shift && k === 'i')) wc.isDevToolsOpened() ? wc.closeDevTools() : wc.openDevTools({ mode: 'detach' })
+    else if (c && i.alt && k === 'n') dup()
     else if (c && i.shift && k === 'n') blank() && !failed ? open('about:blank', true, { iso: true }) : open(failed || wc.getURL(), false, { iso: true })
     else if (c && i.shift && i.key === 'Delete') wipe()
     else if (c && i.shift && k === 'd') theme()
@@ -302,6 +316,7 @@ function open(url, ask, { iso: isolate, perfil } = {}) {
     else if (c && i.shift && k === 'x') cors()
     else if (c && i.shift && k === 'k') toggleSettings('extensiones')
     else if (c && k === ',') toggleSettings()
+    else if (c && !i.shift && k === 'h') toggleSettings('historial')
     else if (i.alt && !c && (i.key === 'ArrowLeft' || i.key === 'ArrowRight')) hist(i.key === 'ArrowLeft' ? -1 : 1)
     else if (c && k === 'r') failed ? nav(failed) : i.shift ? wc.reloadIgnoringCache() : wc.reload()
     else if (c && !i.shift && (k === 'b' || k === 'u')) { // en un editor (contenteditable o iframe) son negrita y subrayado
@@ -377,11 +392,15 @@ function open(url, ask, { iso: isolate, perfil } = {}) {
       const m = /^arg:login:(\d+)(:s)?$/.exec(e.message ?? a[1]), x = m && usersFor(wc.getURL())[m[1]]
       if (x) world(`__arg.fill(${JSON.stringify(String(x.usuario ?? ''))}, ${JSON.stringify(String(x.clave ?? ''))}, ${!!m[2]})`)
     })
-    // window.open con tamaño (popup de OAuth, pagos…) abre un popup de verdad, con window.opener; lo demás, en esta ventana
-    wc.setWindowOpenHandler(({ url, disposition }) => disposition === 'new-window'
-      ? { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: '#fff' } } : (nav(url), { action: 'deny' }))
+    // window.open con tamaño (popup de OAuth, pagos…) abre un popup de verdad, con window.opener. El clic con la rueda o
+    // Ctrl+clic (background-tab) y Shift+clic (new-window sin tamaño), otra ventana de argonauta; lo demás (target=_blank), en esta
+    wc.setWindowOpenHandler(({ url, disposition, features }) => {
+      if (disposition === 'new-window' && features) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: '#fff' } }
+      if (disposition === 'background-tab' || disposition === 'new-window') twin(url); else nav(url)
+      return { action: 'deny' }
+    })
     wc.on('did-create-window', p => win.once('closed', () => p.isDestroyed() || p.close()))
-    wc.on('context-menu', (e, p) => contextMenu(win, wc, p, { hist, reload }))
+    wc.on('context-menu', (e, p) => contextMenu(win, wc, p, { hist, reload, twin }))
     wc.on('page-title-updated', (e, t) => { win.setTitle(t); pageTitle = t; keep(wc.getURL()); paintTitle() })
     layout()
   }

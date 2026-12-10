@@ -1,0 +1,55 @@
+<!--
+  Ajustes › Historial (Ctrl+H): el historial de localhost (historial.json, lo último primero). Va dentro de marco.html.
+  main llama a load({ list: [{ u, t }], file, other }); other: pid de otro proceso dueño del perfil (entonces, solo lectura).
+  Avisa arg:historial:{"op":"go"|"del","u":…} o {"op":"clear"}. Clic en una entrada: la abre en esta ventana.
+-->
+<style>
+  #q { width: 260px }
+  .r { display: grid; grid-template-columns: minmax(0, 1fr) 30px; gap: 6px; align-items: center; border-radius: 6px }
+  .r:hover { background: #242428 }
+  .v { display: flex; gap: 14px; padding: 7px 10px; cursor: pointer; overflow: hidden; white-space: nowrap }
+  .v b { font: 400 13px ui-monospace, monospace; color: #eee; flex: none; max-width: 65%; overflow: hidden; text-overflow: ellipsis }
+  .v span { color: #777; overflow: hidden; text-overflow: ellipsis }
+  .r button { visibility: hidden }
+  .r:hover button, .r button:focus { visibility: visible }
+  #vaciar { color: #e88; padding: 0 10px; height: 26px }
+  #vaciar:hover { background: #3a2222 }
+</style>
+<header>
+  <h1>Historial de localhost</h1>
+  <input id=q placeholder="Buscar en URL o título" spellcheck=false>
+</header>
+<div id=rows></div>
+<footer><span id=st></span><button id=vaciar>Borrar todo</button></footer>
+<script>
+  let list = [], ro = false
+  const send = o => console.log('arg:historial:' + JSON.stringify(o))
+
+  function load({ list: l, file, other }) {
+    list = l; ro = !!other
+    status(ro ? `Lo usa otro proceso de argonauta (pid ${other}): bórralo desde una de sus ventanas` : `${l.length} de 300 · ${file}`, ro)
+    vaciar.disabled = ro || !l.length
+    render(); if (document.activeElement === document.body) q.focus()
+  }
+
+  function render() {
+    const s = q.value.trim().toLowerCase()
+    const shown = s ? list.filter(x => (x.u + ' ' + x.t).toLowerCase().includes(s)) : list
+    rows.replaceChildren(...(shown.length ? shown.map(row) : [el('div', { className: 'e',
+      textContent: s ? 'Nada coincide' : 'Vacío. Se guardan las páginas de localhost que se abren con el perfil persistente' })]))
+  }
+
+  function row(x) {
+    const r = el('div', { className: 'r' }), v = el('div', { className: 'v', title: x.u, onclick: () => send({ op: 'go', u: x.u }) })
+    v.append(el('b', { textContent: x.u.replace(/^https?:\/\//, '') }), el('span', { textContent: x.t }))
+    r.append(v, el('button', { title: 'Borrar del historial', innerHTML: svg(ICON.del), disabled: ro, onclick: () => send({ op: 'del', u: x.u }) }))
+    return r
+  }
+
+  vaciar.onclick = () => {
+    const back = () => render()
+    rows.replaceChildren(el('div', { className: 'r' }))
+    confirmDel(rows.firstChild, `¿Borrar las ${list.length} entradas del historial?`, () => send({ op: 'clear' }), back, 'Borrar todo')
+  }
+  q.oninput = render
+</script>

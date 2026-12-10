@@ -158,9 +158,9 @@ web.on('listening', () => tls.on('listening', () => {
       await go(`${L}/dos`, 'Dos')
       const r = await js(wc(), '(b => [b.x + 5, b.y + 5])(a.getBoundingClientRect())')
       let l = await right(...r)
-      if (labels(l) !== 'Copiar enlace, Inspeccionar') throw new Error(`en el enlace: ${labels(l)}`)
+      if (labels(l) !== 'Abrir enlace en otra ventana, Copiar enlace, Inspeccionar') throw new Error(`en el enlace: ${labels(l)}`)
       const before = await clipboard.readText() // el tuyo: se restaura después
-      l[0].click(); const got = await clipboard.readText(); clipboard.writeText(before)
+      l[1].click(); const got = await clipboard.readText(); clipboard.writeText(before)
       if (got !== `${L}/destino`) throw new Error(`portapapeles: ${got}`)
       l = await right(300, 300)
       if (labels(l) !== 'Atrás, Adelante, Recargar, Inspeccionar') throw new Error(`en la página: ${labels(l)}`)
@@ -214,6 +214,25 @@ web.on('listening', () => tls.on('listening', () => {
       await until(async () => (await bar.webContents.executeJavaScript('shown.map(x => x.u)'))[0] === `${L}/dos`, 'historial sin escribir')
       w2.close(); await until(() => w2.isDestroyed(), 'cerrada')
     })
+    await check('Ctrl+H: historial en los ajustes (buscar, borrar una, abrir, borrar todo)', async () => {
+      const f = path.join(dir, 'argonauta', 'localhost', 'historial.json'), file = () => JSON.parse(fs.readFileSync(f, 'utf8')).map(x => x.u)
+      const ev = c => view('historial').webContents.executeJavaScript(c)
+      const urls = () => ev('JSON.stringify([...document.querySelectorAll(".v")].map(e => e.title))').then(JSON.parse)
+      await go(`${L}/`, 'Inicio'); await go(`${L}/editor`, 'Editor'); await go(`${L}/dos`, 'Dos')
+      key(wc(), 'H', ['control']); await until(() => view('historial')?.getVisible(), 'historial visible')
+      await until(async () => (await urls()).slice(0, 3).join() === [`${L}/dos`, `${L}/editor`, `${L}/`].join(), 'lo último primero')
+      await ev('q.value = "edit"; q.oninput()'); if ((await urls()).join() !== `${L}/editor`) throw new Error('la búsqueda no filtra')
+      await ev('document.querySelector(".r button").click()')
+      await until(async () => !(await urls()).length, 'borrada de la lista')
+      await until(() => !file().includes(`${L}/editor`), 'borrada de historial.json')
+      await ev(`q.value = ""; q.oninput(); document.querySelector('.v[title="${L}/"]').click()`)
+      await titled('Inicio'); await until(() => !view('historial').getVisible(), 'el panel se cierra al abrir una')
+      key(wc(), 'H', ['control']); await until(() => view('historial').getVisible(), 'historial visible otra vez')
+      await ev('vaciar.click(); document.querySelector(".rm").click()')
+      await until(async () => !(await urls()).length && !file().length, 'historial vacío')
+      await ev('document.querySelector("nav [data-s=general]").click()'); await until(() => view('general')?.getVisible(), 'general') // Ctrl+, abre la última
+      key(view('general').webContents, 'Escape'); await until(() => !view('general').getVisible(), 'cerrado con Esc')
+    })
     await check('estado HTTP 4xx/5xx del documento en la barra', async () => {
       await go(`${L}/500`, 'Falla'); await has('500')
       await go(`${L}/dos`, 'Dos'); await hasnt('500')
@@ -250,6 +269,21 @@ web.on('listening', () => tls.on('listening', () => {
       const e = await wc2.executeJavaScript('document.documentElement.dataset.din') // sesión temporal: también con extensiones
       if (e !== 'dinamico') throw new Error(`sin la extensión en la sesión temporal: ${e}`)
       await has('aislada', w2); key(wc2, 'W', ['control']); await until(() => w2.isDestroyed(), 'ventana cerrada')
+    })
+    await check('otra ventana con el mismo perfil: clic con la rueda en un enlace y Ctrl+Alt+N', async () => {
+      await go(`${L}/dos`, 'Dos'); await js(wc(), 'localStorage.y = "2"')
+      const others = () => BaseWindow.getAllWindows().filter(w => w !== win && !(w instanceof BrowserWindow))
+      const opened = async (t, what) => {
+        const w2 = await until(() => others()[0], what), wc2 = await until(() => w2.contentView.children[1]?.webContents, 'página')
+        await titled(t, wc2)
+        if (await wc2.executeJavaScript('localStorage.y') !== '2') throw new Error(`${what}: no comparte el perfil`)
+        key(wc2, 'W', ['control']); await until(() => w2.isDestroyed(), 'ventana cerrada')
+      }
+      const r = await js(wc(), 'JSON.stringify(a.getBoundingClientRect())').then(JSON.parse)
+      for (const type of ['mouseDown', 'mouseUp']) wc().sendInputEvent({ type, x: r.x + 10, y: r.y + 10, button: 'middle', clickCount: 1 })
+      await opened('Seguro', 'ventana del clic con la rueda')
+      if (wc().getTitle() !== 'Dos') throw new Error('la ventana original navegó')
+      key(wc(), 'N', ['control', 'alt']); await opened('Dos', 'ventana de Ctrl+Alt+N')
     })
     await check('Ctrl+Shift+Supr borra los datos de este origen y no los de otro', async () => {
       await go(`http://127.0.0.1:${P}/dos`, 'Dos'); await js(wc(), 'localStorage.y = "otro"')
