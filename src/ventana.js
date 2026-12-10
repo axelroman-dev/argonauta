@@ -5,7 +5,7 @@ const { app, BaseWindow, WebContentsView, session, clipboard, ClipboardItem, nat
 const fs = require('fs'), os = require('os'), path = require('path'), net = require('net')
 const { DIR, home, fix, local, lanIp, readJson, wins, abrir } = require('./comun')
 const ajustes = require('./ajustes'), { MODES } = ajustes
-const { TITLE, HELP, BAR, FIND, AUTH, SECTIONS, SECTION, errorPage, why } = require('./vistas')
+const { TITLE, HELP, BAR, FIND, AUTH, PALETTE, SECTIONS, SECTION, errorPage, why } = require('./vistas')
 const { PERFILES, holder, guard, temp, sessionFor, isLocalSes, profileSes } = require('./perfiles')
 const { HIST, visits, remember, forget, clear: clearHist, fresh } = require('./historial')
 const { ready, extList, extOp } = require('./extensiones')
@@ -34,7 +34,7 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // iso: true (sesión n
   const win = new BaseWindow({ width: 1280, height: 800, ...(ok(v?.width) && ok(v?.height) && { width: v.width, height: v.height }),
     ...(at && { x: v.x, y: v.y }), icon: APP_ICON, frame: false, backgroundColor: '#666' })
   const mem = { session: session.fromPartition('vistas') } // las vistas internas, en memoria
-  const [title, help, find, auth, bar] = [TITLE, HELP, FIND, AUTH, BAR].map(u => {
+  const [title, help, find, auth, bar, pal] = [TITLE, HELP, FIND, AUTH, BAR, PALETTE].map(u => {
     const v = new WebContentsView({ webPreferences: mem }); win.contentView.addChildView(v); v.webContents.loadURL(u)
     if (u !== TITLE) v.setBackgroundColor('#0000'), v.setVisible(false)
     return v
@@ -46,7 +46,7 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // iso: true (sesión n
     const { width: w, height: h } = win.getContentBounds(), b = border && !full ? 1 : 0, top = full ? 0 : G
     title.setVisible(!full); title.setBounds({ x: b, y: b, width: w - 2 * b, height: G })
     const r = { x: b, y: b + top, width: w - 2 * b, height: h - 2 * b - top }
-    for (const v of [page, help, auth, bar, ...Object.values(secs).map(s => s.v)]) v.setBounds(r)
+    for (const v of [page, help, auth, bar, pal, ...Object.values(secs).map(s => s.v)]) v.setBounds(r)
     find.setBounds({ x: r.x + Math.max(0, r.width - 380), y: r.y, width: Math.min(380, r.width), height: 58 }) // solo el rincón
   }
   const fullscreen = () => { full = f11 || htmlFull; win.setFullScreen(full); layout() }
@@ -144,7 +144,7 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // iso: true (sesión n
     const prev = shownSec && shownSec !== name && secs[shownSec]; shownSec = lastSec = name
     const s = secView(name); await s.ready
     if (shownSec !== name) return
-    bar.setVisible(false) // desde la barra de URL (Ctrl+H): la barra queda encima de las secciones
+    bar.setVisible(false); pal.setVisible(false) // desde la barra de URL o la paleta: quedan encima de las secciones
     await fill(name); s.v.setVisible(true); s.v.webContents.focus()
     if (prev) prev.v.setVisible(false)
   }
@@ -303,6 +303,7 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // iso: true (sesión n
     if (inPage && c && k === pass) { pass = ''; return }
     if (i.key === 'F12' || (c && i.shift && k === 'i')) wc.isDevToolsOpened() ? wc.closeDevTools() : wc.openDevTools({ mode: 'detach' })
     else if (c && i.alt && k === 'n') dup()
+    else if (c && i.shift && k === 'p') pal.getVisible() ? hidePalette() : showPalette()
     else if (c && i.shift && k === 'n') blank() && !failed ? open('about:blank', true, { iso: true }) : open(failed || wc.getURL(), false, { iso: true })
     else if (c && i.shift && i.key === 'Delete') wipe()
     else if (c && i.shift && k === 'd') theme()
@@ -430,6 +431,59 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // iso: true (sesión n
     else return keys(e, i)
   })
   const msg = (v, f) => v.webContents.on('console-message', (e, ...a) => f(e.message ?? a[1]))
+
+  // Paleta de comandos (Ctrl+Shift+P): [nombre, atajo, acción, otras palabras para encontrarla]. Lo último usado, primero
+  const devtools = () => wc.isDevToolsOpened() ? wc.closeDevTools() : wc.openDevTools({ mode: 'detach' })
+  const isoWin = () => blank() && !failed ? open('about:blank', true, { iso: true }) : open(failed || wc.getURL(), false, { iso: true })
+  const CMDS = [
+    ['Abrir una URL', 'Ctrl+L', showBar, 'barra direccion ir navegar'],
+    ['Atrás', 'Alt+←', () => hist(-1), 'volver'], ['Adelante', 'Alt+→', () => hist(1), ''],
+    ['Recargar', 'Ctrl+R', reload, 'refrescar'], ['Recargar sin caché', 'Ctrl+Shift+R', () => failed ? nav(failed) : wc.reloadIgnoringCache(), 'refrescar forzar'],
+    ['Buscar en la página', 'Ctrl+F', showFind, 'texto encontrar'],
+    ['Ventana nueva en blanco', 'Ctrl+N', () => open('about:blank', true), ''],
+    ['Ventana aislada con esta página', 'Ctrl+Shift+N', isoWin, 'incognito privada sesion'],
+    ['Otra ventana con esta página', 'Ctrl+Alt+N', dup, 'duplicar copia'],
+    ['Cerrar la ventana', 'Ctrl+W', () => win.close(), 'salir'],
+    ['Acercar', 'Ctrl+=', () => zoom(1), 'zoom'], ['Alejar', 'Ctrl+-', () => zoom(-1), 'zoom'], ['Zoom al 100 %', 'Ctrl+0', () => zoom(0), 'restablecer'],
+    ['Pantalla completa', 'F11', () => { f11 = !f11; fullscreen() }, ''],
+    ['Borde fino', 'Ctrl+B', () => { border = !border; layout() }, 'marco'],
+    ['URL junto al título: siempre, al cambiar o nunca', 'Ctrl+Shift+L', () => ajustes.setUrlMode(MODES[(MODES.indexOf(ajustes.urlMode) + 1) % 3]), 'barra titulo'],
+    ['Usuarios de prueba del login', 'Ctrl+U', () => users(true), 'credenciales rellenar entrar'],
+    ['Ajustes', 'Ctrl+,', () => openSettings(lastSec), 'configuracion preferencias'],
+    ['Ajustes › General', '', () => openSettings('general'), 'configuracion escritorio carpeta'],
+    ['Ajustes › Historial', 'Ctrl+H', () => openSettings('historial'), 'visitas'],
+    ['Ajustes › Credenciales', 'Ctrl+Shift+U', () => openSettings('credenciales'), 'usuarios claves login'],
+    ['Ajustes › Extensiones', 'Ctrl+Shift+K', () => openSettings('extensiones'), 'react vue redux devtools'],
+    ['Ajustes › Mocks de API', '', () => openSettings('mocks'), 'respuestas falsas fetch'],
+    ['Ajustes › URLs bloqueadas', '', () => openSettings('bloqueos'), 'bloquear peticiones'],
+    ['Borrar los datos de este sitio', 'Ctrl+Shift+Supr', wipe, 'cookies storage cache limpiar'],
+    ['Esquema de color: sistema, oscuro o claro', 'Ctrl+Shift+D', () => theme(), 'dark light modo prefers-color-scheme'],
+    ['Tamaño: móvil, tablet o escritorio', 'Ctrl+Shift+M', nextSize, 'movil celular responsive dispositivo'],
+    ['Captura de lo visible', 'Ctrl+Shift+S', () => shot(false), 'screenshot pantallazo imagen'],
+    ['Captura de la página entera', 'Ctrl+Shift+Alt+S', () => shot(true), 'screenshot pantallazo imagen completa'],
+    ['Red: normal, 3G lento o sin conexión', 'Ctrl+Shift+O', () => network(), 'offline lenta conexion'],
+    ['CPU lenta: normal, 4× o 6×', 'Ctrl+Shift+T', () => cpu(), 'procesador rendimiento'],
+    ['Región: idioma y zona horaria', 'Ctrl+Shift+G', () => region(), 'locale hora pais'],
+    ['Activar o desactivar CORS', 'Ctrl+Shift+X', cors, 'seguridad'],
+    ['Siempre encima', 'Ctrl+Shift+A', top, 'fijar'],
+    ['Copiar la URL de red', 'Ctrl+Shift+E', lan, 'ip celular otro dispositivo'],
+    ['DevTools', 'F12', devtools, 'inspeccionar consola herramientas'],
+    ['Ayuda: los atajos', 'F1', toggleHelp, 'teclas'],
+  ]
+  const used = [] // índices de CMDS, lo último usado primero (mientras dure la ventana)
+  const showPalette = () => {
+    hideBar(); if (shownSec) closeSettings()
+    const order = [...used, ...CMDS.keys()].filter((x, j, l) => l.indexOf(x) === j)
+    pal.setVisible(true); pal.webContents.focus()
+    pal.webContents.executeJavaScript(`open(${JSON.stringify(order.map(j => ({ i: j, n: CMDS[j][0], k: CMDS[j][1], a: CMDS[j][3] })))})`).catch(() => {})
+  }
+  const hidePalette = () => { pal.setVisible(false); wc.focus() }
+  const runCmd = j => { if (!CMDS[j]) return; hidePalette(); used.splice(0, used.length, j, ...used.filter(x => x !== j)); CMDS[j][2]() }
+  pal.webContents.on('before-input-event', (e, i) => {
+    if (i.type !== 'keyDown') return
+    if (i.key === 'Escape') { hidePalette(); e.preventDefault() } else keys(e, i)
+  })
+  msg(pal, m => m === 'arg:paleta' ? hidePalette() : m.startsWith('arg:cmd:') && runCmd(+m.slice(8)))
   msg(help, m => m === 'arg:help' && toggleHelp())
   msg(bar, m => m === 'arg:bar' ? hideBar() : m === 'arg:go' ? go() : m.startsWith('arg:forget:') && forget(JSON.parse(m.slice(11))))
   msg(find, m => m.startsWith('arg:find:') && search(JSON.parse(m.slice(9))))
@@ -449,7 +503,7 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // iso: true (sesión n
   win.on('app-command', (e, cmd) => cmd === 'browser-backward' ? hist(-1) : cmd === 'browser-forward' && hist(1)) // botones del ratón
   win.on('closed', () => { // BaseWindow no cierra sus vistas solo
     wins.delete(me); authCb?.(); authCb = null
-    for (const v of [title, page, help, find, auth, bar, ...Object.values(secs).map(s => s.v)]) v.webContents.close()
+    for (const v of [title, page, help, find, auth, bar, pal, ...Object.values(secs).map(s => s.v)]) v.webContents.close()
   })
   if (v?.maximized) win.maximize()
   mount(url); url === 'about:blank' ? wc.loadURL(url) : nav(url) // about:blank se carga igual: sin documento no llegan las teclas

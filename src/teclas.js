@@ -15,6 +15,7 @@ const KEYS = [
   ['Ctrl+B', 'Alternar borde fino'],
   ['Ctrl+Shift+L', 'URL junto al título: siempre → al cambiar → nunca'],
   ['Ctrl+U', 'Usuarios de prueba del login (ver usuarios.json)'],
+  ['Ctrl+Shift+P', 'Paleta de comandos: busca cualquier acción por su nombre'],
   ['Ctrl+,', 'Ajustes (también el botón de la barra)'],
   ['Ctrl+H', 'Ajustes › historial de localhost (buscar, abrir, borrar)'],
   ['Ctrl+Shift+U', 'Ajustes › credenciales de prueba'],

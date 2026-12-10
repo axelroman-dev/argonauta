@@ -55,6 +55,9 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   (`ventana`, al cerrar) y las extensiones desactivadas. `ajustes.save()` relee el archivo antes de escribir.
 - **Permisos y popups:** localhost recibe todos los permisos y acepta certificados propios; los sitios externos solo
   los inofensivos. Solo `window.open` con tamaño (`disposition: 'new-window'`) abre un popup real, para OAuth.
+- **Paleta de comandos** (`Ctrl+Shift+P`, `paleta.html`): para no tener que recordar ~35 atajos. Se eligió frente a
+  mover la ayuda de F1 a los ajustes con un buscador: la paleta ejecuta, y muestra el atajo para aprenderlo. Los
+  comandos están en `CMDS` (ventana.js); al agregar un atajo, sumarlo ahí también. Lo último usado va primero.
 - **Menú contextual:** sí, uno mínimo y nativo (copiar, pegar, copiar enlace o imagen, atrás/adelante/recargar,
   inspeccionar). Es la única excepción a «sin menús»: nada de ajustes ni opciones en él.
 - **Para desarrollar (hecho):** historial de localhost en la barra de URL, estado HTTP y errores de consola en la

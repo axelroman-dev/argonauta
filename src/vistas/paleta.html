@@ -1,0 +1,58 @@
+<!--
+  Paleta de comandos (Ctrl+Shift+P): buscar una acción por su nombre y ejecutarla, con su atajo al lado para aprenderlo.
+  main la abre con open([{ i: índice, n: nombre, k: atajo, a: otras palabras }]) (lo último usado primero) y la cierra con Esc.
+  Avisa arg:cmd:<índice> al elegir (Enter o clic) y arg:paleta al hacer clic fuera.
+-->
+<style>
+  body { margin: 0; height: 100vh; overflow: hidden; background: #0005; font: 13px system-ui }
+  #c, #l { box-sizing: border-box; width: min(620px, calc(100% - 48px)); margin: 16px auto 0;
+    background: #1c1c1f; border: 1px solid #3a3a40; border-radius: 12px; box-shadow: 0 16px 40px #000a }
+  #c { height: 46px; padding: 0 16px; box-shadow: 0 16px 40px #000a, 0 0 0 4px #0003 }
+  #i { all: unset; display: block; width: 100%; height: 44px; color: #eee; font: 14px/44px system-ui }
+  #i::placeholder { color: #55555c }
+  #l { margin-top: 8px; padding: 4px; max-height: calc(100vh - 110px); overflow: auto }
+  .p { display: flex; align-items: center; gap: 14px; padding: 7px 12px; border-radius: 8px; color: #ddd; cursor: pointer }
+  .p span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .p kbd { flex: none; font: 11px ui-monospace, monospace; color: #888; background: #26262a; border: 1px solid #333; border-radius: 4px; padding: 1px 6px }
+  .p.s { background: #2b4f80; color: #fff }
+  .p.s kbd { color: #cde; background: #23405f; border-color: #36598a }
+  .e { padding: 8px 12px; color: #777 }
+</style>
+<div id=c><input id=i spellcheck=false placeholder="Busca una acción: móvil, cpu, captura, historial…"></div>
+<div id=l></div>
+<script>
+  let all = [], shown = [], sel = 0
+  const el = (t, c, x = '') => Object.assign(document.createElement(t), { className: c, textContent: x })
+  const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase() // sin tildes: «movil» encuentra «móvil»
+
+  function open(list) { all = list; i.value = ''; sel = 0; show(); i.focus() }
+  function show() { // todas las palabras deben estar en el nombre, el atajo o las otras palabras; primero las que empiezan igual
+    const q = norm(i.value).split(/\s+/).filter(Boolean)
+    const hay = x => norm(`${x.n} ${x.k} ${x.a}`)
+    shown = all.filter(x => q.every(w => hay(x).includes(w)))
+    if (q.length) shown.sort((a, b) => !norm(a.n).startsWith(q[0]) - !norm(b.n).startsWith(q[0]))
+    sel = Math.min(sel, Math.max(0, shown.length - 1))
+    l.replaceChildren(...(shown.length ? shown.map((x, j) => {
+      const d = el('div', 'p' + (j === sel ? ' s' : '')); d.dataset.j = j
+      d.append(el('span', '', x.n)); if (x.k) d.append(el('kbd', '', x.k))
+      return d
+    }) : [el('div', 'e', 'Ninguna acción coincide')]))
+    l.querySelector('.s')?.scrollIntoView({ block: 'nearest' })
+  }
+  const run = j => shown[j] && console.log('arg:cmd:' + shown[j].i)
+  const mark = j => { sel = j; for (const d of l.children) d.classList.toggle('s', +d.dataset.j === j); l.children[j]?.scrollIntoView({ block: 'nearest' }) }
+
+  i.oninput = () => { sel = 0; show() }
+  i.onkeydown = e => {
+    const n = shown.length
+    if (e.key === 'Enter') run(sel)
+    else if (n && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) mark(e.key === 'ArrowDown' ? (sel + 1) % n : (sel + n - 1) % n)
+    else return
+    e.preventDefault()
+  }
+  // Ratón en el contenedor, sin volver a dibujar la lista al pasar por encima (si no, el clic cae en un nodo que ya no está)
+  const item = e => e.target.closest?.('.p[data-j]')
+  l.onmousedown = e => { e.preventDefault(); const d = item(e); if (d) run(+d.dataset.j) }
+  l.onmouseover = e => { const d = item(e); if (d && +d.dataset.j !== sel) mark(+d.dataset.j) }
+  onmousedown = e => { if (!c.contains(e.target) && !l.contains(e.target)) console.log('arg:paleta') }
+</script>

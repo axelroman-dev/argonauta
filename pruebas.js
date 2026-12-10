@@ -97,6 +97,22 @@ web.on('listening', () => tls.on('listening', () => {
       key(wc(), '0', ['control']); await until(() => wc().getZoomFactor() === 1, 'zoom 100 %')
       await until(async () => !(await chips()).includes('%'), 'chip oculto')
     })
+    await check('paleta de comandos (Ctrl+Shift+P): buscar sin tildes, Enter o clic ejecutan, lo último usado primero', async () => {
+      const pal = await until(() => view('paleta'), 'paleta'), ev = c => pal.webContents.executeJavaScript(c)
+      const openPal = async () => { shift('P'); await until(() => pal.getVisible(), 'paleta visible')
+        await until(() => ev('document.activeElement === i && i.value === "" && shown.length > 10'), 'paleta lista') }
+      await openPal(); pal.webContents.insertText('acerc')
+      await until(async () => await ev('shown[0]?.n') === 'Acercar', 'encuentra «Acercar»')
+      key(pal.webContents, 'Return'); await until(() => !pal.getVisible(), 'se cierra al ejecutar')
+      await until(() => wc().getZoomFactor() > 1.09, 'zoom 110 %')
+      await openPal(); if (await ev('shown[0].n') !== 'Acercar') throw new Error('lo último usado no va primero')
+      pal.webContents.insertText('movil'); await until(async () => /móvil/.test(await ev('shown[0]?.n')), 'sin tildes: «movil» encuentra «móvil»')
+      await ev('i.value = "zoom 100"; i.oninput()'); await until(async () => await ev('shown.length') === 1, 'una sola: Zoom al 100 %')
+      const r = await ev('JSON.stringify(l.firstChild.getBoundingClientRect())').then(JSON.parse)
+      for (const type of ['mouseDown', 'mouseUp']) pal.webContents.sendInputEvent({ type, x: r.x + 20, y: r.y + 10, button: 'left', clickCount: 1 })
+      await until(() => wc().getZoomFactor() === 1, 'el clic ejecuta: zoom 100 %'); if (pal.getVisible()) throw new Error('sigue visible')
+      await openPal(); key(pal.webContents, 'Escape'); await until(() => !pal.getVisible(), 'Esc cierra')
+    })
     await check('buscar en la página con Ctrl+F', async () => {
       await go(`${L}/`, 'Inicio')
       key(wc(), 'F', ['control']); await until(() => find.getVisible(), 'barra de búsqueda visible')
