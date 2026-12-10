@@ -21,6 +21,9 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   le pasa la URL al dueño por el socket `argonauta.sock` y sale. `--temp` lo desactiva.
   Las sesiones temporales (sitios externos, ventanas aisladas) están en disco dentro de `/tmp/argonauta-<pid>` y no en
   memoria: Electron no carga extensiones en sesiones en memoria. Las vistas internas usan la partición en memoria `vistas`.
+- **Cookies de sesión de localhost:** Chromium las borra al cerrar (y con ellas el login de muchos backends). Al salir
+  (`before-quit`, retenido hasta 2 s) `keepSessionCookies` las vuelve a guardar con 30 días de caducidad. Solo en el
+  perfil de localhost: el usuario pidió que los perfiles con nombre sigan como Chrome.
 - **Perfiles con nombre** (`--perfil=nombre`, en `~/.config/argonauta/perfiles/`): excepción a «lo externo es temporal»,
   para staging o paneles. Mismo mecanismo de dueño único y socket que localhost (`claim()`).
 - **Extensiones:** antes no había; ahora `argo --instalar react|vue|redux|<id>` las descarga de la Web Store (CRX

@@ -70,10 +70,29 @@ const profile = u => {
   return mine ? (localSes = session.fromPath(LOCAL)) : temp()
 }
 const sessionFor = u => guard(profile(u))
+
+// Cookies de sesión (sin Expires ni Max-Age) de localhost: Chromium las borra al cerrar, y con ellas el login de muchos
+// backends (express-session, PHPSESSID). Al salir se vuelven a guardar con 30 días de caducidad, para que queden en disco.
+// Solo localhost: los perfiles con nombre siguen como Chrome (y --temp o la ventana aislada empiezan sin nada).
+const keepSessionCookies = async s => {
+  const until = Date.now() / 1000 + 30 * 86400
+  for (const c of await s.cookies.get({ session: true })) await s.cookies.set({
+    url: `http${c.secure ? 's' : ''}://${c.domain.replace(/^\./, '')}${c.path || '/'}`, name: c.name, value: c.value,
+    ...(c.hostOnly ? {} : { domain: c.domain }), path: c.path, secure: c.secure, httpOnly: c.httpOnly, sameSite: c.sameSite,
+    expirationDate: until,
+  }).catch(() => {})
+  await s.cookies.flushStore()
+}
+let kept = false
+app.on('before-quit', e => { // se retiene la salida hasta guardarlas (como mucho 2 s)
+  if (kept || !localSes) return
+  e.preventDefault(); kept = true
+  Promise.race([keepSessionCookies(localSes), new Promise(r => setTimeout(r, 2000))]).catch(() => {}).finally(() => app.quit())
+})
 const isLocalSes = s => !!s && s === localSes
 const profileSes = name => { // --perfil=nombre: null si otro proceso es el dueño
   const d = path.join(PERFILES, name)
   return claim(d, u => abrir.open(u, u === 'about:blank', { perfil: name })) ? guard(session.fromPath(d)) : null
 }
 
-module.exports = { LOCAL, PERFILES, holder, guard, temp, sessionFor, isLocalSes, profileSes }
+module.exports = { LOCAL, PERFILES, holder, guard, temp, sessionFor, isLocalSes, profileSes, keepSessionCookies }

@@ -194,6 +194,17 @@ web.on('listening', () => tls.on('listening', () => {
       key(bar.webContents, 'Backspace'); await until(async () => (await val())[0] === `localhost:${P}/e`, 'Retroceso quita lo completado')
       key(bar.webContents, 'Escape'); await until(() => !bar.getVisible(), 'barra oculta')
     })
+    await check('cookies de sesión de localhost: al salir se guardan con caducidad, sin cambiar el resto', async () => {
+      await go(`${L}/dos`, 'Dos'); const s = wc().session
+      await s.cookies.set({ url: `${L}/`, name: 'sesion', value: 'abc', httpOnly: true, sameSite: 'lax' })
+      await s.cookies.set({ url: `${L}/`, name: 'larga', value: 'xyz', expirationDate: Date.now() / 1000 + 3600 })
+      await require('./src/perfiles').keepSessionCookies(s)
+      const [c] = await s.cookies.get({ name: 'sesion' }), [l] = await s.cookies.get({ name: 'larga' })
+      const days = (c.expirationDate - Date.now() / 1000) / 86400
+      if (c.session || days < 29 || days > 31 || c.value !== 'abc' || !c.httpOnly || !c.hostOnly || c.sameSite !== 'lax') throw new Error(JSON.stringify(c))
+      if (l.expirationDate - Date.now() / 1000 > 3700) throw new Error('cambió una cookie que ya tenía caducidad')
+      await s.cookies.remove(`${L}/`, 'sesion'); await s.cookies.remove(`${L}/`, 'larga')
+    })
     await check('sin URL: ventana en blanco con la barra y lo último de localhost', async () => {
       await go(`${L}/dos`, 'Dos')
       const sock = require('net').connect(path.join(dir, 'argonauta', 'localhost', 'argonauta.sock'), () => sock.end('about:blank\n'))

@@ -274,7 +274,10 @@ con `Shift` (`Shift+clic`, `Shift+Enter`) además se envía; `Esc` cierra. `Ctrl
 - **Sitios externos:** perfil temporal. El directorio de datos y la sesión viven en `/tmp/argonauta-<pid>` y se
   borran al salir. No queda historial, cookies ni caché entre ejecuciones (salvo con `--perfil=`).
 - **localhost / 127.0.0.1:** perfil persistente en `~/.config/argonauta/localhost`, para no tener
-  que loguearse en tu app cada vez. Se conservan cookies, localStorage e IndexedDB.
+  que loguearse en tu app cada vez. Se conservan cookies, localStorage e IndexedDB. También las cookies de sesión
+  (sin `Expires` ni `Max-Age`, como las de `express-session` o `PHPSESSID`), que Chrome borra al cerrar: al salir se
+  guardan con 30 días de caducidad. Para probar que la sesión se cierra con el navegador, `--temp` o `Ctrl+Shift+N`.
+  En los perfiles con nombre no se hace: ahí se borran al cerrar, como en Chrome.
   Lo decide la URL con la que se abre la ventana. Si desde ahí navegas a un sitio externo, también queda guardado.
 - `argo --temp localhost:3000` fuerza el modo temporal. Para olvidar todo: `rm -rf ~/.config/argonauta`.
 - Solo un proceso a la vez usa el perfil de localhost (las ventanas de `Ctrl+N` comparten el del proceso).
