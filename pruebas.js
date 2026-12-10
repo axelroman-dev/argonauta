@@ -260,6 +260,35 @@ web.on('listening', () => tls.on('listening', () => {
       await ev('document.querySelector("nav [data-s=general]").click()'); await until(() => view('general')?.getVisible(), 'general') // Ctrl+, abre la última
       key(view('general').webContents, 'Escape'); await until(() => !view('general').getVisible(), 'cerrado con Esc')
     })
+    await check('ventana en blanco: la barra no se cierra (Esc la vacía) y vuelve tras los ajustes; Ctrl+Tab cambia de ventana', async () => {
+      await go(`${L}/dos`, 'Dos'); key(wc(), 'N', ['control'])
+      const w2 = await until(() => BaseWindow.getAllWindows().find(w => w !== win && !(w instanceof BrowserWindow)), 'ventana en blanco')
+      const bar = await until(() => view('barra', w2), 'barra'), bj = c => bar.webContents.executeJavaScript(c)
+      await until(() => bar.getVisible(), 'barra visible')
+      await until(() => bj('document.body.classList.contains("inicio")'), 'modo inicio')
+      bar.webContents.insertText('algo'); await until(async () => await bj('i.value') === 'algo', 'escrito')
+      key(bar.webContents, 'Escape'); await until(async () => await bj('i.value') === '', 'Esc la vacía')
+      await bj('console.log("arg:bar")'); await wait(300) // clic fuera
+      if (!bar.getVisible()) throw new Error('Esc o el clic fuera cerraron la barra')
+      key(bar.webContents, ',', ['control']); await until(() => view('general', w2)?.getVisible() || [...w2.contentView.children].some(v => v.getVisible() && /#(general|historial|credenciales|extensiones|mocks|bloqueos)$/.test(v.webContents.getURL())), 'ajustes')
+      if (bar.getVisible()) throw new Error('la barra quedó encima de los ajustes')
+      const sec = [...w2.contentView.children].find(v => v.getVisible() && /#(general|historial|credenciales|extensiones|mocks|bloqueos)$/.test(v.webContents.getURL()))
+      key(sec.webContents, 'Escape'); await until(() => bar.getVisible(), 'la barra vuelve al cerrar los ajustes')
+      // la paleta ofrece ir a la otra ventana, y al cerrarla vuelve la barra
+      key(bar.webContents, 'P', ['control', 'shift']); const pal = await until(() => view('paleta', w2)?.getVisible() && view('paleta', w2), 'paleta')
+      await until(async () => await pal.webContents.executeJavaScript('shown[0]?.n') === 'Ir a: Dos', '«Ir a: Dos» primero')
+      key(pal.webContents, 'Escape'); await until(() => !pal.getVisible() && bar.getVisible(), 'la barra vuelve al cerrar la paleta')
+      // Ctrl+Tab: a la otra ventana (si el entorno da el foco; sin gestor de ventanas puede no hacerlo)
+      key(bar.webContents, 'Tab', ['control']); await wait(300)
+      const focused = BaseWindow.getFocusedWindow?.()
+      if (focused && focused !== win && focused !== w2) throw new Error('el foco fue a otra ventana')
+      bar.webContents.insertText(`${L}/`); await until(async () => (await bj('i.value')).startsWith(`${L}/`), 'escrita')
+      await wait(100); key(bar.webContents, 'Delete') // sin lo que completó el historial
+      await until(async () => await bj('i.value') === `${L}/`, 'sin completar'); key(bar.webContents, 'Return')
+      const wc2 = await until(() => w2.contentView.children[1]?.webContents?.getTitle() === 'Inicio' && w2.contentView.children[1].webContents, 'navegó')
+      await until(() => !bar.getVisible(), 'al navegar, la barra se va')
+      key(wc2, 'W', ['control']); await until(() => w2.isDestroyed(), 'cerrada')
+    })
     await check('estado HTTP 4xx/5xx del documento en la barra', async () => {
       await go(`${L}/500`, 'Falla'); await has('500')
       await go(`${L}/dos`, 'Dos'); await hasnt('500')

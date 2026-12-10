@@ -44,9 +44,10 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 
 | Tecla            | Acción                              |
 | ---------------- | ----------------------------------- |
-| `Ctrl+N`         | Ventana nueva en blanco, con la barra lista |
+| `Ctrl+N`         | Ventana nueva en blanco, con la barra lista (en una ventana sin página, la barra no se cierra: `Esc` la vacía) |
 | `Ctrl+Shift+N`   | Ventana aislada con esta página (sesión propia en memoria) |
 | `Ctrl+Alt+N`     | Otra ventana con esta página, con el mismo perfil (o la misma sesión aislada) |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Siguiente / anterior ventana de argonauta; en la paleta, «Ir a: …» las lista por título |
 | Rueda / `Ctrl`+clic | Abrir el enlace en otra ventana (también `Shift`+clic y el menú contextual) |
 | `Ctrl+H`         | Historial de localhost (en los ajustes): buscar, abrir y borrar |
 | `Ctrl+Shift+P`   | Paleta de comandos: busca cualquier acción por su nombre (sin tildes) y la ejecuta, con su atajo al lado |

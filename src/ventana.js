@@ -93,7 +93,8 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // iso: true (sesión n
   const paintSoon = () => soon ||= setTimeout(() => { soon = null; paintTitle() }, 150) // agrupa los repintados
   const note = m => title.webContents.isDestroyed() || title.webContents.executeJavaScript(`note(${JSON.stringify(m)})`).catch(() => {})
   const paintAll = () => { for (const w of wins) w.paint() }
-  const me = { paint: paintTitle, reload: o => { // argo --reload: o es un origen, o '' para todas
+  const me = { paint: paintTitle, title: () => pageTitle, url: () => failed || (blank() ? '' : wc.getURL()),
+    focus: () => { if (win.isMinimized()) win.restore(); win.show(); win.focus() }, reload: o => { // argo --reload: o es un origen, o '' para todas
     const u = failed || wc.getURL()
     if ((blank() && !failed) || (o && u !== o && !u.startsWith(o + '/'))) return false
     failed ? nav(failed) : wc.reload(); return true
@@ -116,7 +117,7 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // iso: true (sesión n
   const showError = (u, h1, why, detail) => { const d = errorPage(u, h1, why, detail); failed = u; errs.set(d, u); wc.loadURL(d).catch(() => {}) }
 
   // Vistas superpuestas: ayuda, credenciales, extensiones, barra de URL, buscar y autenticación
-  const toggleHelp = () => { helping = !helping; help.setVisible(helping); (helping ? help.webContents : wc).focus() }
+  const toggleHelp = () => { helping = !helping; help.setVisible(helping); helping ? help.webContents.focus() : rest() }
   // Panel de ajustes (Ctrl+, o el botón de la barra): una vista por sección, creada al abrirla por primera vez
   const secs = {} // sección -> { v, ready }
   let shownSec = '', lastSec = 'general'
@@ -150,7 +151,7 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // iso: true (sesión n
     await fill(name); s.v.setVisible(true); s.v.webContents.focus()
     if (prev) prev.v.setVisible(false)
   }
-  const closeSettings = () => { if (!shownSec) return; secs[shownSec].v.setVisible(false); shownSec = ''; wc.focus() }
+  const closeSettings = () => { if (!shownSec) return; secs[shownSec].v.setVisible(false); shownSec = ''; rest() }
   // Ctrl+, abre la última sección; Ctrl+Shift+U y Ctrl+Shift+K, la suya. Con el panel abierto en esa sección (o con Ctrl+,), lo cierran
   const toggleSettings = name => shownSec && (!name || name === shownSec) ? closeSettings() : openSettings(name || lastSec)
   const saveIf = (o, save, file) => { // { host: [...] } desde una sección
@@ -190,13 +191,20 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // iso: true (sesión n
       fill('historial')
     }
   }
-  const hideBar = () => { bar.setVisible(false); wc.focus() }
+  // Ventana en blanco (sin página ni error): la barra no se cierra, para que no quede un hueco negro. Al cerrar algo
+  // encima (ajustes, paleta, ayuda) se vuelve a ella; navegar sí la quita (nav)
+  const idle = () => blank() && !failed
+  const rest = () => idle() ? showBar() : wc.focus()
+  const hideBar = force => {
+    if (!force && idle()) return bar.webContents.executeJavaScript('i.value = ""; paint(); show(); i.focus()').catch(() => {}) // Esc: solo borra
+    bar.setVisible(false); wc.focus()
+  }
   const showBar = () => { // historial de localhost para sugerir (con el perfil persistente o en una ventana en blanco)
     bar.setVisible(true); bar.webContents.focus()
     bar.webContents.executeJavaScript(`i.value=${JSON.stringify(failed || (blank() ? '' : wc.getURL()))};paint();i.focus();i.setSelectionRange(i.value.length,i.value.length);i.scrollLeft=i.scrollWidth;` +
-      `recent(${JSON.stringify(isLocalSes(ses) || blank() ? visits() : [])}, ${blank() && !failed})`).catch(() => {})
+      `recent(${JSON.stringify(isLocalSes(ses) || blank() ? visits() : [])}, ${idle()}, ${idle()})`).catch(() => {})
   }
-  const go = () => bar.webContents.executeJavaScript('i.value.trim()').then(u => { if (u) nav(u); hideBar() })
+  const go = () => bar.webContents.executeJavaScript('i.value.trim()').then(u => { if (u) nav(u), hideBar(true) })
   let finding = false, findText = ''
   const showFind = () => { finding = true; find.setVisible(true); find.webContents.focus(); find.webContents.executeJavaScript('i.focus(); i.select()') }
   const hideFind = () => { finding = false; find.setVisible(false); wc.stopFindInPage('keepSelection'); wc.focus() }
@@ -305,6 +313,7 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // iso: true (sesión n
     if (inPage && c && k === pass) { pass = ''; return }
     if (i.key === 'F12' || (c && i.shift && k === 'i')) wc.isDevToolsOpened() ? wc.closeDevTools() : wc.openDevTools({ mode: 'detach' })
     else if (c && i.alt && k === 'n') dup()
+    else if (c && i.key === 'Tab') step(i.shift ? -1 : 1)
     else if (c && i.shift && k === 'p') pal.getVisible() ? hidePalette() : showPalette()
     else if (c && i.shift && k === 'n') blank() && !failed ? open('about:blank', true, { iso: true }) : open(failed || wc.getURL(), false, { iso: true })
     else if (c && i.shift && i.key === 'Delete') wipe()
@@ -412,6 +421,7 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // iso: true (sesión n
     if (noCors && !local(u)) { noCors = false; mount(u); note('CORS activado de nuevo: la página salió de localhost') }
     else if (!iso && !own && blank() && sessionFor(u) !== ses) mount(u)
     const w = wc; page.setBackgroundColor('#fff')
+    if (bar.getVisible()) { bar.setVisible(false); wc.focus() } // la barra fija de la ventana en blanco
     ready(ses).then(() => w.isDestroyed() || w.loadURL(u).catch(() => {})) // espera a las extensiones; un fallo de carga no es fatal
   }
 
@@ -435,6 +445,11 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // iso: true (sesión n
   const msg = (v, f) => v.webContents.on('console-message', (e, ...a) => f(e.message ?? a[1]))
 
   // Paleta de comandos (Ctrl+Shift+P): [nombre, atajo, acción, otras palabras para encontrarla]. Lo último usado, primero
+  // Otras ventanas de argonauta (de este proceso): Ctrl+Tab / Ctrl+Shift+Tab, o «Ir a» en la paleta
+  const step = d => {
+    const l = [...wins]; if (l.length < 2) return note('No hay otra ventana')
+    l[(l.indexOf(me) + d + l.length) % l.length].focus()
+  }
   const devtools = () => wc.isDevToolsOpened() ? wc.closeDevTools() : wc.openDevTools({ mode: 'detach' })
   const isoWin = () => blank() && !failed ? open('about:blank', true, { iso: true }) : open(failed || wc.getURL(), false, { iso: true })
   const CMDS = [
@@ -446,6 +461,7 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // iso: true (sesión n
     ['Ventana aislada con esta página', 'Ctrl+Shift+N', isoWin, 'incognito privada sesion'],
     ['Otra ventana con esta página', 'Ctrl+Alt+N', dup, 'duplicar copia'],
     ['Cerrar la ventana', 'Ctrl+W', () => win.close(), 'salir'],
+    ['Siguiente ventana', 'Ctrl+Tab', () => step(1), 'cambiar alternar'], ['Ventana anterior', 'Ctrl+Shift+Tab', () => step(-1), 'cambiar alternar'],
     ['Acercar', 'Ctrl+=', () => zoom(1), 'zoom'], ['Alejar', 'Ctrl+-', () => zoom(-1), 'zoom'], ['Zoom al 100 %', 'Ctrl+0', () => zoom(0), 'restablecer'],
     ['Pantalla completa', 'F11', () => { f11 = !f11; fullscreen() }, ''],
     ['Borde fino', 'Ctrl+B', () => { border = !border; layout() }, 'marco'],
@@ -473,21 +489,28 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // iso: true (sesión n
     ['Ayuda: los atajos', 'F1', toggleHelp, 'teclas'],
   ]
   const used = [] // índices de CMDS, lo último usado primero (mientras dure la ventana)
+  let others = [] // las ventanas que se ofrecen en la paleta, en el orden en que se mostraron
   const showPalette = () => {
-    hideBar(); if (shownSec) closeSettings()
+    bar.setVisible(false); if (shownSec) { secs[shownSec].v.setVisible(false); shownSec = '' }
     const order = [...used, ...CMDS.keys()].filter((x, j, l) => l.indexOf(x) === j)
+    others = [...wins].filter(w => w !== me) // primero, para saltar rápido
+    const go = others.map((w, j) => ({ i: 'w' + j, n: `Ir a: ${w.title() || 'ventana en blanco'}`, k: '', a: `ventana ${w.url()}` }))
     pal.setVisible(true); pal.webContents.focus()
-    pal.webContents.executeJavaScript(`open(${JSON.stringify(order.map(j => ({ i: j, n: CMDS[j][0], k: CMDS[j][1], a: CMDS[j][3] })))})`).catch(() => {})
+    pal.webContents.executeJavaScript(`open(${JSON.stringify([...go, ...order.map(j => ({ i: 'c' + j, n: CMDS[j][0], k: CMDS[j][1], a: CMDS[j][3] }))])})`).catch(() => {})
   }
-  const hidePalette = () => { pal.setVisible(false); wc.focus() }
-  const runCmd = j => { if (!CMDS[j]) return; hidePalette(); used.splice(0, used.length, j, ...used.filter(x => x !== j)); CMDS[j][2]() }
+  const hidePalette = () => { pal.setVisible(false); rest() }
+  const runCmd = id => {
+    const j = +id.slice(1)
+    if (id[0] === 'w') { const w = others[j]; pal.setVisible(false); rest(); return w && wins.has(w) && w.focus() }
+    if (!CMDS[j]) return; hidePalette(); used.splice(0, used.length, j, ...used.filter(x => x !== j)); CMDS[j][2]()
+  }
   pal.webContents.on('before-input-event', (e, i) => {
     if (i.type !== 'keyDown') return
     if (i.key === 'Escape') { hidePalette(); e.preventDefault() } else keys(e, i)
   })
-  msg(pal, m => m === 'arg:paleta' ? hidePalette() : m.startsWith('arg:cmd:') && runCmd(+m.slice(8)))
+  msg(pal, m => m === 'arg:paleta' ? hidePalette() : m.startsWith('arg:cmd:') && runCmd(m.slice(8)))
   msg(help, m => m === 'arg:help' && toggleHelp())
-  msg(bar, m => m === 'arg:bar' ? hideBar() : m === 'arg:go' ? go() : m.startsWith('arg:forget:') && forget(JSON.parse(m.slice(11))))
+  msg(bar, m => m === 'arg:bar' ? idle() || hideBar() : m === 'arg:go' ? go() : m.startsWith('arg:forget:') && forget(JSON.parse(m.slice(11))))
   msg(find, m => m.startsWith('arg:find:') && search(JSON.parse(m.slice(9))))
   msg(auth, m => { if (m.startsWith('arg:auth:')) try { endAuth(JSON.parse(m.slice(9))) } catch {} })
   const ctl = { back: () => hist(-1), fwd: () => hist(1), bar: () => showBar(), ajustes: () => toggleSettings(), min: () => win.minimize(),
