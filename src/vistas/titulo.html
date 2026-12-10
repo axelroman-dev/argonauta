@@ -43,6 +43,7 @@
   }
   #u:hover { background: #262629 }
   #u b { all: unset; color: #ddd }
+  #u.ruta { color: #a0a0a8 } /* localhost: solo la ruta (host y puerto van en la marca) */
   #n { margin-left: 10px; color: #e3c47d; font-size: 12px; overflow: hidden; text-overflow: ellipsis }
   #k { display: flex; gap: 2px; margin-right: 4px }
   #k i {
@@ -65,7 +66,7 @@
   <span class="nv off" id=atras title="Atrás (Alt+←)" onclick="console.log('arg:back')"><svg width=12 height=12 fill=none stroke=currentColor stroke-width=1.5><path d="M7.5 2.5L4 6l3.5 3.5"/></svg></span>
   <span class="nv off" id=adelante title="Adelante (Alt+→)" onclick="console.log('arg:fwd')"><svg width=12 height=12 fill=none stroke=currentColor stroke-width=1.5><path d="M4.5 2.5L8 6 4.5 9.5"/></svg></span>
 </span>
-<div id=t><span id=lo hidden title="Página de localhost (perfil persistente de desarrollo)">localhost</span><span id=ti>argonauta</span><span id=s hidden>|</span><span id=u hidden title="Clic para editar (Ctrl+L)"></span><span id=n hidden></span></div>
+<div id=t><span id=lo hidden title="Página de localhost (perfil persistente de desarrollo)"></span><span id=ti>argonauta</span><span id=s hidden>|</span><span id=u hidden title="Clic para editar (Ctrl+L)"></span><span id=n hidden></span></div>
 <span id=k></span>
 <b title="Ajustes (Ctrl+,)" onclick="console.log('arg:ajustes')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 3h8M1 7h8M3 1.5v3M7 5.5v3"/></svg></b>
 <b onclick="console.log('arg:min')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 5h8"/></svg></b>
@@ -82,7 +83,11 @@
     last = o; ti.textContent = o.title; ti.title = o.title
     atras.classList.toggle('off', !o.back); adelante.classList.toggle('off', !o.fwd)
     const [, p = '', h, r] = /^([a-z][\w+.-]*:\/\/)?([^\/?#]*)([\s\S]*)$/i.exec(o.url)
-    u.innerHTML = esc(p) + '<b>' + esc(h) + '</b>' + esc(r)
+    // localhost: el host y el puerto van en la marca verde (https también); en la URL, solo la ruta
+    lo.textContent = (p === 'https://' ? 'https · ' : '') + h
+    u.innerHTML = o.local ? esc(r || '/') : esc(p) + '<b>' + esc(h) + '</b>' + esc(r)
+    u.classList.toggle('ruta', !!o.local)
+    u.title = (o.local ? o.url + '\n' : '') + 'Clic para editar (Ctrl+L)'
     if (o.changed && o.mode === 'cambio') {
       flash = true; clearTimeout(tm)
       tm = setTimeout(() => { flash = false; state({ ...last, changed: false }) }, 3000)

@@ -559,6 +559,8 @@ web.on('listening', () => tls.on('listening', () => {
       shift('X'); await has('CORS desactivado'); await titled('Dos'); await until(cross, 'fetch entre orígenes sin CORS')
       const lo = () => js(title.webContents, '!lo.hidden')
       if (!await lo()) throw new Error('sin la marca «localhost» en localhost')
+      const mark = await js(title.webContents, 'lo.textContent + " " + u.textContent')
+      if (!/^(localhost|127\.0\.0\.1):\d+ \/dos$/.test(mark)) throw new Error(`marca y URL en localhost: «${mark}» (se esperaba «localhost:puerto /dos»)`)
       await go(`http://externo.test:${P}/dos`, 'Dos'); await hasnt('CORS desactivado')
       await until(async () => !await lo(), 'sin la marca «localhost» en un sitio externo')
       shift('X'); await until(async () => /solo se permite/.test(await js(title.webContents, 'n.textContent')), 'aviso en un sitio externo')

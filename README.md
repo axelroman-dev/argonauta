@@ -150,7 +150,8 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   URLs bloqueadas, sin CORS, aislada, quién la abrió): se ven en una segunda fila debajo de la barra de título, que
   aparece solo si hay alguno; los que llevan ✕ se quitan con un clic. Todo es de esa ventana, salvo el esquema, que es
   de todas. Los errores de consola (`● 3`) y el estado HTTP (`500`) siguen arriba: llegan solos, y así la página no
-  cambia de tamaño en medio de una prueba. En localhost, una marca verde `localhost` antes del título.
+  cambia de tamaño en medio de una prueba. En localhost, una marca verde con el host y el puerto
+  (`localhost:5173`, `https · …` si es https) antes del título, y la URL muestra solo la ruta.
 - **Siempre encima:** en Wayland una aplicación no puede ponerse encima de las demás, así que `Ctrl+Shift+A` solo
   avisa: usa el menú de la ventana de tu escritorio (en GNOME, `Alt+Espacio` → «Siempre encima»; en KDE, `Alt+F3` →
   «Más acciones» → «Mantener por encima»). Para tener el atajo, abre `argo --ozone-platform=x11` (por XWayland).
