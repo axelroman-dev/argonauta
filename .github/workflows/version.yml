@@ -1,0 +1,43 @@
+# Al subir una etiqueta v* (git tag v0.4.0 && git push origin v0.4.0): genera el AppImage y el instalador de Windows
+# y los sube a la versión de GitHub de esa etiqueta (la crea si no existe).
+name: version
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  paquete:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: --linux AppImage
+          - os: windows-latest
+            target: --win nsis
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: node node_modules/electron/install.js
+      - name: electron-builder
+        run: bunx electron-builder ${{ matrix.target }} --publish never
+      - name: subir a la versión
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "argonauta ${GITHUB_REF_NAME#v}" --generate-notes || true
+          gh release upload "$GITHUB_REF_NAME" $(ls dist/*.AppImage dist/*-setup.exe 2>/dev/null) --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: argonauta-${{ matrix.os }}
+          path: |
+            dist/*.AppImage
+            dist/*-setup.exe

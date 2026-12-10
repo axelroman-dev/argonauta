@@ -8,7 +8,7 @@ let loose = false // usuarios.json legible por otros usuarios del sistema
 
 const readUsers = () => { // { all } o { all: {}, err } si el archivo no es JSON válido (entonces no se sobrescribe)
   const r = readJson(USERS)
-  try { loose = !!(fs.statSync(USERS).mode & 0o077) } catch {}
+  try { loose = process.platform !== 'win32' && !!(fs.statSync(USERS).mode & 0o077) } catch {} // Windows no tiene esos permisos
   return r
 }
 const usersFor = u => {

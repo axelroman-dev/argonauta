@@ -1,8 +1,8 @@
 // Extensiones de la Chrome Web Store, sin dependencias. Corre también fuera de Electron (argo --instalar desde bun).
 const fs = require('fs'), path = require('path'), os = require('os'), zlib = require('zlib')
 
-// ~/.config/argonauta, el mismo que app.getPath('appData')/argonauta dentro de Electron
-const CFG = () => path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'argonauta')
+// ~/.config/argonauta (%APPDATA%\argonauta en Windows), el mismo que app.getPath('appData')/argonauta dentro de Electron
+const { CFG } = require('./rutas')
 const STORE = { react: 'fmkadmapgofadopljbjfkapdkoienihi', vue: 'nhdogjmejiglipccpnnnanhbledajbpd', redux: 'lmhkpmbekcpmknklioeibfkpmmfibljd' }
 const storeId = n => STORE[n] || (/^[a-p]{32}$/.test(n) ? n : '') // nombre conocido o id de 32 letras
 

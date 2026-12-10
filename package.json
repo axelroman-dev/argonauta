@@ -13,7 +13,8 @@
     "start": "electron .",
     "prueba": "electron pruebas.js",
     "dist": "electron-builder --linux AppImage",
-    "capturas": "electron capturas.js"
+    "capturas": "electron capturas.js",
+    "dist:win": "electron-builder --win nsis"
   },
   "license": "MIT",
   "devDependencies": {
@@ -46,6 +47,17 @@
     },
     "appImage": {
       "executableArgs": []
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png",
+      "executableName": "argonauta"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "argonauta-${version}-setup.${ext}",
+      "shortcutName": "argonauta"
     }
   },
   "trustedDependencies": [

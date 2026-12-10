@@ -223,7 +223,7 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('sin URL: ventana en blanco con la barra y lo último de localhost', async () => {
       await go(`${L}/dos`, 'Dos')
-      const sock = require('net').connect(path.join(dir, 'argonauta', 'localhost', 'argonauta.sock'), () => sock.end('about:blank\n'))
+      const sock = require('net').connect(require('./src/rutas').sockPath(path.join(dir, 'argonauta', 'localhost')), () => sock.end('about:blank\n'))
       const w2 = await until(() => BaseWindow.getAllWindows().find(w => w !== win && !(w instanceof BrowserWindow)), 'ventana en blanco')
       const bar = await until(() => view('barra', w2), 'barra de la ventana nueva')
       await until(() => bar.getVisible(), 'barra visible')
@@ -314,7 +314,7 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('argo --reload recarga las ventanas de ese origen', async () => {
       await go(`${L}/dos`, 'Dos'); await js(wc(), 'window.marca = 1')
-      const run = u => new Promise(ok => { const p = node([path.join(__dirname, 'main.js'), '--reload', u], { XDG_CONFIG_HOME: dir }); let out = ''
+      const run = u => new Promise(ok => { const p = node([path.join(__dirname, 'main.js'), '--reload', u], { ARGONAUTA_APPDATA: dir }); let out = ''
         p.stdout.on('data', d => out += d); p.stderr.on('data', d => out += d); p.on('exit', c => ok([c, out.trim()])) })
       let [c, out] = await run('localhost:1')
       if (c !== 1 || !/ninguna/.test(out)) throw new Error(`con otro origen: ${c} «${out}»`)
@@ -438,7 +438,7 @@ web.on('listening', () => tls.on('listening', () => {
     await check('--perfil=nombre: persistente, de un solo proceso, y la segunda instancia le pasa la URL', async () => {
       const flags = process.argv.filter(a => a.startsWith('--') && !a.startsWith('--perfil'))
       const run = () => require('child_process').spawn(process.execPath, [path.join(__dirname, 'main.js'), ...flags, '--perfil=prueba', `${L}/perfil`],
-        { env: { ...process.env, XDG_CONFIG_HOME: dir }, stdio: 'ignore' })
+        { env: { ...process.env, ARGONAUTA_APPDATA: dir }, stdio: 'ignore' })
       const lock = path.join(dir, 'argonauta', 'perfiles', 'prueba', 'argonauta.pid')
       reports.length = 0; let p = run()
       await until(() => reports.length === 1, 'primer reporte', 15000); if (reports[0] !== 'nada') throw new Error(`primera vez: ${reports[0]}`)
@@ -495,6 +495,10 @@ web.on('listening', () => tls.on('listening', () => {
       if (await ext() !== undefined) throw new Error('sigue inyectando después de quitarla')
     })
     await check('argo --escritorio instala el .desktop y el ícono', async () => {
+      if (process.platform === 'win32') { // en Windows no aplica: lo hace el instalador
+        const out = require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'main.js'), '--escritorio'], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } }).toString()
+        if (!/instalador/.test(out)) throw new Error(out); return
+      }
       const data = path.join(dir, 'data'), out = require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'main.js'), '--escritorio'],
         { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', XDG_DATA_HOME: data } }).toString()
       const desk = fs.readFileSync(path.join(data, 'applications', 'argonauta.desktop'), 'utf8')

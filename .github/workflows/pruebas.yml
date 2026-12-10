@@ -1,12 +1,13 @@
-# Corre pruebas.js en cada push y pull request: Electron de verdad, sobre una pantalla virtual (Xvfb).
-# Ubuntu 24.04 restringe los user namespaces, así que sin el sandbox de Chromium (como en el sandbox de Claude).
+# Corre pruebas.js en cada push y pull request, en Linux y en Windows: Electron de verdad.
+# Linux: sobre una pantalla virtual (Xvfb) y sin el sandbox de Chromium, porque Ubuntu 24.04 restringe los user
+# namespaces (como en el sandbox de Claude). Windows: el escritorio del runner, con el sandbox.
 name: pruebas
 on:
   push:
   pull_request:
   workflow_dispatch:
 jobs:
-  pruebas:
+  linux:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -18,3 +19,16 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y xvfb
       - name: pruebas.js
         run: xvfb-run -a -s "-screen 0 1920x1080x24" node_modules/electron/dist/electron pruebas.js --no-sandbox --no-zygote --disable-gpu --in-process-gpu
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: node node_modules/electron/install.js && test -f node_modules/electron/dist/electron.exe
+      - name: pruebas.js
+        run: node_modules/electron/dist/electron.exe pruebas.js

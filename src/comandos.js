@@ -1,6 +1,7 @@
 // Comandos que no abren ventanas: corren igual con bun/node o dentro de Electron (p. ej. en el AppImage).
 const fs = require('fs'), path = require('path'), os = require('os')
 const { CFG, STORE, storeId, crx } = require('./crx')
+const { WIN, sockPath } = require('./rutas')
 
 const RAIZ = path.join(__dirname, '..')
 
@@ -43,8 +44,9 @@ const desktop = () => {
   const desk = path.join(data, 'applications', 'argonauta.desktop'), icons = path.join(data, 'icons', 'hicolor')
   return { desk, icons, png: path.join(icons, '512x512', 'apps', 'argonauta.png'), svg: path.join(icons, 'scalable', 'apps', 'argonauta.svg') }
 }
-const desktopInstalled = () => fs.existsSync(desktop().desk)
+const desktopInstalled = () => WIN ? null : fs.existsSync(desktop().desk) // null: no aplica (Windows)
 const installDesktop = packaged => { // packaged: dentro del AppImage o de Electron empaquetado; devuelve el mensaje
+  if (WIN) return 'en Windows el acceso directo lo crea el instalador'
   const { desk, icons, png, svg } = desktop(), q = s => `"${s}"`
   const exec = process.env.APPIMAGE ? q(process.env.APPIMAGE) : packaged ? q(process.execPath) : `${q(process.execPath)} ${q(path.join(RAIZ, 'main.js'))}`
   for (const f of [desk, png, svg]) fs.mkdirSync(path.dirname(f), { recursive: true })
@@ -62,13 +64,14 @@ const removeDesktop = () => {
   return 'quitados el .desktop y el ícono'
 }
 function escritorio(quitar, packaged) {
+  if (WIN) { console.log('argo: en Windows el acceso directo lo crea el instalador'); process.exit(0) }
   console.log('argo: ' + (quitar ? removeDesktop() : installDesktop(packaged)))
   process.exit(0)
 }
 
 // argo --reload [url]: se lo pide al argonauta dueño del perfil de localhost, por su socket
 function recargar(u = '') {
-  const r = [], c = require('net').connect(path.join(CFG(), 'localhost', 'argonauta.sock'), () => c.end(`arg:reload ${u}\n`))
+  const r = [], c = require('net').connect(sockPath(path.join(CFG(), 'localhost')), () => c.end(`arg:reload ${u}\n`))
   c.on('data', b => r.push(b))
     .on('error', () => { console.error('argo: no hay un argonauta abierto con el perfil de localhost'); process.exit(1) })
     .on('close', err => {
@@ -82,7 +85,7 @@ function recargar(u = '') {
 // Lanzado como `argonauta`/`argo` desde bun/node: delega en electron
 function lanzar() {
   const fg = process.argv.includes('--fg'), args = [RAIZ, ...process.argv.slice(2)]
-  const p = require('child_process').spawn(require('electron'), args, fg ? { stdio: 'inherit' } : { stdio: 'ignore', detached: true })
+  const p = require('child_process').spawn(require('electron'), args, fg ? { stdio: 'inherit' } : { stdio: 'ignore', detached: true, windowsHide: true })
   if (fg) {
     for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => p.kill(s))
     p.on('exit', c => process.exit(c ?? 0))

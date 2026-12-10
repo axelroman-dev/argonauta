@@ -2,6 +2,8 @@
 const { app } = require('electron')
 const fs = require('fs'), os = require('os'), path = require('path')
 
+// ARGONAUTA_APPDATA: otra carpeta de configuración (para las pruebas; en Windows Electron no mira XDG_CONFIG_HOME ni APPDATA)
+if (process.env.ARGONAUTA_APPDATA) app.setPath('appData', process.env.ARGONAUTA_APPDATA)
 const DIR = path.join(app.getPath('appData'), 'argonauta') // ~/.config/argonauta
 // Perfil temporal (todo menos localhost): userData y las sesiones de las páginas, en /tmp/argonauta-<pid> (se borra al salir)
 const TMP = path.join(os.tmpdir(), `argonauta-${process.pid}`)

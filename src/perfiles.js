@@ -7,11 +7,17 @@
 //   y no en memoria porque Electron no carga extensiones en sesiones en memoria.
 const { app, session } = require('electron')
 const fs = require('fs'), path = require('path'), net = require('net')
-const { DIR, TMP, rm, fix, local, persist, wins, abrir } = require('./comun'), { loadExts } = require('./extensiones')
+const { DIR, TMP, rm, fix, local, persist, wins, abrir } = require('./comun'), { WIN, sockPath } = require('./rutas'), { loadExts } = require('./extensiones')
 
 const LOCAL = path.join(DIR, 'localhost'), PERFILES = path.join(DIR, 'perfiles')
 
-const ours = pid => { try { return /electron|argonauta/i.test(fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8')) } catch { return false } }
+const ours = pid => { // ¿ese pid es un argonauta? (un pid reutilizado por otro programa no cuenta)
+  try {
+    if (!WIN) return /electron|argonauta/i.test(fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8'))
+    const out = require('child_process').execFileSync('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], { encoding: 'utf8', windowsHide: true })
+    return /^"(electron|argonauta)[^"]*\.exe","\d+"/im.test(out) // sin /proc: el nombre del ejecutable
+  } catch { return false }
+}
 const holder = (d = LOCAL) => { // pid del dueño del perfil, si es otro proceso y sigue vivo (un pid reutilizado no cuenta)
   let p = 0
   try { p = +fs.readFileSync(path.join(d, 'argonauta.pid'), 'utf8') } catch {}
@@ -32,9 +38,9 @@ const claim = (d, onUrl) => { // se adueña del perfil si nadie lo tiene (un loc
   fs.mkdirSync(d, { recursive: true })
   const mine = !holder(d); owned.set(d, mine)
   if (!mine) return false
-  const lock = path.join(d, 'argonauta.pid'), sock = path.join(d, 'argonauta.sock')
-  fs.writeFileSync(lock, String(process.pid)); rm(sock)
-  process.on('exit', () => { rm(lock); rm(sock) })
+  const lock = path.join(d, 'argonauta.pid'), sock = sockPath(d)
+  fs.writeFileSync(lock, String(process.pid)); if (!WIN) rm(sock) // un named pipe desaparece solo con el proceso
+  process.on('exit', () => { rm(lock); if (!WIN) rm(sock) })
   net.createServer({ allowHalfOpen: true }, c => {
     let m = ''
     c.on('data', b => m += b).on('end', () => { // una URL, o arg:reload [url]
