@@ -445,7 +445,14 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       if (disposition === 'new-window' && features) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: '#fff' } }
       // foreground-tab: la decidió la página (target=_blank, window.open); background-tab y new-window: rueda, Ctrl/Shift+clic
       const from = disposition === 'foreground-tab' ? me : null
-      return { action: 'allow', createWindow: o => { open('', false, { ...(own ? { perfil } : iso ? { iso } : {}), adopt: o.webContents, ses, parent: from }); return o.webContents } }
+      return { action: 'allow', createWindow: o => {
+        open('', false, { ...(own ? { perfil } : iso ? { iso } : {}), adopt: o.webContents, ses, parent: from })
+        // Electron cierra la hija cuando la página madre se destruye (current-render-view-deleted): al cerrar la pantalla
+        // del sistema se cerraba su reporte de Jasper. Se quita ese oyente, que agrega justo después de createWindow
+        const keep = wc.listeners('current-render-view-deleted')
+        setTimeout(() => { if (!wc.isDestroyed()) for (const l of wc.listeners('current-render-view-deleted')) if (!keep.includes(l)) wc.removeListener('current-render-view-deleted', l) })
+        return o.webContents
+      } }
     })
     wc.on('did-create-window', p => win.once('closed', () => p.isDestroyed() || p.close()))
     wc.on('context-menu', (e, p) => contextMenu(win, wc, p, { hist, reload, twin, devtools: () => openDT() }))

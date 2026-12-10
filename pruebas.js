@@ -58,7 +58,7 @@ const only = process.env.SOLO && new RegExp(process.env.SOLO, 'i') // SOLO=zoom 
 const check = async (name, f) => { // cada prueba, como mucho 60 s: una trabada no detiene a las demás
   if (only && !only.test(name)) return
   let t; const limit = new Promise((r, no) => t = setTimeout(() => no(new Error('más de 60 s')), 60000))
-  try { await Promise.race([f(), limit]); console.log(`✓ ${name}`) } catch (e) { fails++; console.log(`✗ ${name}: ${e.message}`) }
+  try { await Promise.race([f(), limit]); console.log(`✓ ${name}`) } catch (e) { fails++; console.log(`✗ ${name}: ${e.message}`); if (process.env.PILA) console.log(e.stack) }
   clearTimeout(t)
 }
 // Sin esto, en Windows una excepción del proceso principal abre un cuadro de error que bloquea todo
@@ -196,6 +196,7 @@ web.on('listening', () => tls.on('listening', () => {
       await until(async () => (await chipsOf(w3)).includes('op:↖ Abierta desde «POST x=42»'), 'chip de la nieta')
       key(wc2, 'W', ['control']); await until(() => w2.isDestroyed(), 'cerrada')
       await until(async () => (await chipsOf(w3)).includes('off:↖ Abierta desde «POST x=42», ya cerrada'), 'chip «↖ cerrada» al cerrarse la madre')
+      await wait(1500); if (w3.isDestroyed()) throw new Error('la nieta se cerró al cerrarse su madre')
       w3.close(); await until(() => w3.isDestroyed(), 'nieta cerrada')
       // un PDF (lo que suele devolver Jasper) se ve en la ventana nueva, con el visor de Chromium
       await js(wc(), 'window.open("/reporte.pdf", "reporte"), 1'); [w2, wc2] = await page2('ventana del PDF')
