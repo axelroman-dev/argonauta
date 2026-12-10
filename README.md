@@ -9,10 +9,15 @@ Una ventana sin marco con una barra de título mínima (título de la web, minim
 bun install
 bun start example.com
 bun link                     # instala los comandos `argonauta` y `argo` en ~/.bun/bin
+argo --escritorio            # lo agrega al menú de aplicaciones, con su ícono (opcional)
 argo                         # ventana en blanco con la barra de URL y lo último de localhost
 argo localhost:5173          # -> http://localhost:5173
 argo github.com              # -> https://github.com
 ```
+
+`argo --escritorio` instala `argonauta.desktop` y el ícono (la vela) en `~/.local/share`, para que argonauta aparezca
+en el menú de aplicaciones y su ventana tenga ícono en la barra de tareas (en Wayland lo toma de ahí). Si mueves el
+proyecto, vuelve a correrlo. `argo --escritorio quitar` los quita.
 
 `argo` se separa de la terminal: el prompt vuelve al instante y cerrar la terminal no cierra el navegador.
 Con `argo --fg` se queda en primer plano y muestra los mensajes (útil para depurar).
@@ -49,6 +54,7 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | `Ctrl+Shift+S`   | Captura de la página (portapapeles y `~/Imágenes/argonauta`) |
 | `Ctrl+Shift+O`   | Red simulada: normal → 3G lento → sin conexión |
 | `Ctrl+Shift+X`   | Desactivar o activar CORS en esta ventana (solo localhost) |
+| `Ctrl+Shift+K`   | Extensiones (o la pieza de la barra de título) |
 | `Ctrl+Shift+A`   | Siempre encima                      |
 | `Ctrl+Shift+E`   | Copiar la URL de red (IP local en lugar de localhost) |
 | `F12` o `Ctrl+Shift+I` | DevTools (ventana aparte)      |
@@ -110,10 +116,14 @@ argo --instalar <id>              # cualquier otra, por su id de la Chrome Web S
 argo --quitar vue
 ```
 
+También se manejan desde el gestor (`Ctrl+Shift+K` o la pieza de la barra de título): instalar por nombre o id,
+activar y desactivar, actualizar y quitar, sin reiniciar; los cambios se ven al recargar la página y, los paneles,
+al reabrir las DevTools. Las desactivadas se recuerdan en `ajustes.json`.
+
 Quedan en `~/.config/argonauta/extensiones/<nombre>` (también puedes poner ahí una extensión desempaquetada) y se
-cargan en todas las ventanas al arrancar: hay que reiniciar argonauta después de instalar. Sus paneles aparecen en las
+cargan en todas las ventanas al arrancar; lo instalado desde la terminal se aplica al reiniciar argonauta. Sus paneles aparecen en las
 DevTools (`F12`): Components y Profiler de React, Vue, Redux. Electron implementa solo una parte de la API de
-extensiones: las de DevTools funcionan; otras pueden no hacerlo. No hay botones de extensiones ni popups.
+extensiones: las de DevTools funcionan; otras pueden no hacerlo. No hay botones de cada extensión ni popups.
 
 ### Mocks de API y CORS
 
@@ -232,8 +242,9 @@ chmod +x dist/argonauta-*.AppImage
 ./dist/argonauta-0.1.0.AppImage localhost:5173
 ```
 
-El AppImage lleva el ícono (`build/icon.svg`, renderizado a `build/icon.png`) y un `argonauta.desktop`
-(categorías `Network;WebBrowser;Development`). Para que aparezca en el menú de aplicaciones, intégralo con
+El AppImage lleva el ícono (`build/icon.svg`, renderizado a `build/icon.png` con `magick -background none -density 384
+build/icon.svg -resize 512x512 build/icon.png`) y un `argonauta.desktop`
+(categoría `Development`). Para que aparezca en el menú de aplicaciones, intégralo con
 Gear Lever o AppImageLauncher. A diferencia de `argo`, el AppImage no se separa de la terminal.
 
 **Sandbox (Ubuntu 24.04 y otros):** dentro de un AppImage, `chrome-sandbox` no puede ser setuid, así que

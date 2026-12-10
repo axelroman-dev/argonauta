@@ -23,11 +23,13 @@
     "appId": "dev.argonauta",
     "productName": "argonauta",
     "files": [
-      "main.js"
+      "main.js",
+      "build/icon.png",
+      "build/icon.svg"
     ],
     "linux": {
       "target": "AppImage",
-      "category": "Network;WebBrowser;Development",
+      "category": "Development",
       "executableName": "argonauta",
       "icon": "build/icon.png",
       "desktop": {

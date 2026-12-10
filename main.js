@@ -11,10 +11,10 @@ const KEYS = [['Ctrl+L', 'Barra de URL (Enter confirma, Esc cierra)'], ['Alt+←
   ['Ctrl+Shift+Supr', 'Borrar los datos de este sitio (cookies, storage, service workers, caché)'],
   ['Ctrl+Shift+D', 'prefers-color-scheme: sistema → oscuro → claro'], ['Ctrl+Shift+M', 'Tamaño: móvil 375×812 → tablet 768×1024 → 1280×800 → 1440×900'],
   ['Ctrl+Shift+S', 'Captura de la página (portapapeles y ~/Imágenes/argonauta)'], ['Ctrl+Shift+O', 'Red: normal → 3G lento → sin conexión'],
-  ['Ctrl+Shift+X', 'Desactivar/activar CORS en esta ventana (solo localhost)'], ['Ctrl+Shift+A', 'Siempre encima'], ['Ctrl+Shift+E', 'Copiar la URL de red (la IP local en lugar de localhost)'], ['F12 / Ctrl+Shift+I', 'DevTools'], ['F1 / Ctrl+/', 'Esta ayuda']]
+  ['Ctrl+Shift+X', 'Desactivar/activar CORS en esta ventana (solo localhost)'], ['Ctrl+Shift+K', 'Extensiones (también la pieza de la barra)'], ['Ctrl+Shift+A', 'Siempre encima'], ['Ctrl+Shift+E', 'Copiar la URL de red (la IP local en lugar de localhost)'], ['F12 / Ctrl+Shift+I', 'DevTools'], ['F1 / Ctrl+/', 'Esta ayuda']]
 if (process.argv.some(a => a === '--help' || a === '-h')) {
   console.log("uso: argo [--temp] [--fg] [--url=modo] [--cdp[=puerto]] ['url']   sin url, ventana en blanco con la barra de URL\n" +
-    "     argo --reload ['url']  |  argo --instalar [react|vue|redux|<id>…]  |  argo --quitar <nombre>…\n" +
+    "     argo --reload ['url']  |  argo --instalar [react|vue|redux|<id>…]  |  argo --quitar <nombre>…  |  argo --escritorio [quitar]\n" +
     "  --temp   no usar el perfil persistente de localhost\n" +
     "  --perfil=nombre  perfil persistente con nombre (~/.config/argonauta/perfiles/nombre), p. ej. para staging\n" +
     "  --url=siempre|cambio|nunca   URL junto al título (solo esta vez; Ctrl+Shift+L la cambia y la recuerda)\n" +
@@ -23,6 +23,7 @@ if (process.argv.some(a => a === '--help' || a === '-h')) {
     "  --reload ['url'] recargar las ventanas abiertas (solo las de ese origen, si se da); no abre ninguna\n" +
     "  --instalar …     instalar o actualizar extensiones de la Chrome Web Store; sin nombres, lista las instaladas\n" +
     "  --quitar …       quitar extensiones instaladas\n" +
+    "  --escritorio     instalar el .desktop y el ícono (menú de aplicaciones y barra de tareas); `quitar` los quita\n" +
     "  --help   mostrar esta ayuda\n\natajos:\n" + KEYS.map(([k, d]) => `  ${k.padEnd(26)}${d}`).join('\n'))
   process.exit(0)
 }
@@ -75,6 +76,23 @@ if (inst) (async () => { // argo --instalar react vue | argo --quitar react | ar
   if (cli.length && bad < cli.length) console.log('Reinicia argonauta para que se apliquen los cambios.')
   process.exit(bad ? 1 : 0)
 })()
+else if (process.argv.includes('--escritorio')) { // .desktop e ícono en ~/.local/share, para el menú y la barra de tareas
+  const fs = require('fs'), path = require('path'), os = require('os'), data = process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share')
+  const desk = path.join(data, 'applications', 'argonauta.desktop'), icons = path.join(data, 'icons', 'hicolor')
+  const png = path.join(icons, '512x512', 'apps', 'argonauta.png'), svg = path.join(icons, 'scalable', 'apps', 'argonauta.svg')
+  if (cli[0] === 'quitar') { for (const f of [desk, png, svg]) fs.rmSync(f, { force: true }); console.log('argo: quitados el .desktop y el ícono') }
+  else {
+    const q = s => `"${s}"`, exec = process.env.APPIMAGE ? q(process.env.APPIMAGE) : packaged ? q(process.execPath) : `${q(process.execPath)} ${q(__filename)}`
+    for (const f of [desk, png, svg]) fs.mkdirSync(path.dirname(f), { recursive: true })
+    fs.copyFileSync(path.join(__dirname, 'build', 'icon.png'), png); fs.copyFileSync(path.join(__dirname, 'build', 'icon.svg'), svg)
+    fs.writeFileSync(desk, '[Desktop Entry]\nType=Application\nName=argonauta\nGenericName=Navegador web\nComment=Navegador minimalista para desarrollo\n' +
+      `Exec=${exec} %u\nIcon=argonauta\nTerminal=false\nCategories=Development;\nKeywords=browser;web;localhost;navegador;\nStartupWMClass=argonauta\n`)
+    for (const [c, ...a] of [['update-desktop-database', path.dirname(desk)], ['gtk-update-icon-cache', '-q', '-t', icons]])
+      try { require('child_process').execFileSync(c, a, { stdio: 'ignore' }) } catch {} // si no están, no pasa nada
+    console.log(`argo: instalados ${desk.replace(os.homedir(), '~')} y el ícono: argonauta aparece en el menú de aplicaciones`)
+  }
+  process.exit(0)
+}
 else if (process.argv.includes('--reload')) { // `argo --reload [url]`: se lo pide al argonauta dueño del perfil de localhost, por su socket
   const path = require('path'), u = cli[0] || '', r = []
   const c = require('net').connect(path.join(CFG(), 'localhost', 'argonauta.sock'), () => c.end(`arg:reload ${u}\n`))
@@ -119,7 +137,8 @@ const G = 32, TITLE = 'data:text/html;charset=utf-8,' + encodeURIComponent('<sty
   '#k .err{color:#f28b82}#k .iso{color:#c58af9}#k .warn{color:#e3c47d}[hidden]{display:none!important}b{-webkit-app-region:no-drag;width:46px;height:100%;' +
   'display:grid;place-items:center}b:hover{background:#333}b:last-child:hover{background:#c42b1c;color:#fff}</style>' +
   '<div id=t><span id=ti>argonauta</span><span id=s hidden>|</span><span id=u hidden title="Clic para editar (Ctrl+L)"></span><span id=n hidden></span></div><span id=k></span>' +
-  [['creds', 'M1 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M4.4 5.6L9 1M7 3l1.3 1.3M8 2l1 1', 'Credenciales (Ctrl+Shift+U)'],
+  [['exts', 'M1 2.5h2.5v-.3a1.2 1.2 0 0 1 2.4 0v.3H8.5V5h.3a1.2 1.2 0 0 1 0 2.4h-.3v2.1H1z', 'Extensiones (Ctrl+Shift+K)'],
+  ['creds', 'M1 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M4.4 5.6L9 1M7 3l1.3 1.3M8 2l1 1', 'Credenciales (Ctrl+Shift+U)'],
   ['min', 'M1 5h8'], ['max', 'M1.5 1.5h7v7h-7z'], ['close', 'M1 1l8 8M9 1l-8 8']].map(([a, d, t = '']) =>
   `<b title="${t}" onclick="console.log('arg:${a}')"><svg width=10 height=10 fill=none stroke=currentColor><path d="${d}"/></svg></b>`).join('') +
   // state(): título, URL, modo y chips [texto, clase, acción, ayuda]; "título | url". Con "cambio", la URL se ve 3 s cada vez que cambia.
@@ -266,16 +285,20 @@ const guarded = new WeakSet(), guard = s => { // permisos y extensiones, una vez
   return s
 }
 // Extensiones (argo --instalar react): las de ~/.config/argonauta/extensiones, en todas las sesiones. Las páginas esperan a que carguen.
-const EXTS = path.join(app.getPath('appData'), 'argonauta', 'extensiones'), loading = new WeakMap()
+const APP_ICON = path.join(__dirname, 'build', 'icon.png') // para X11; en Wayland el ícono sale del .desktop (argo --escritorio)
+const EXTS = path.join(app.getPath('appData'), 'argonauta', 'extensiones'), loading = new WeakMap(), sessions = new Set()
 const ready = s => loading.get(s) || Promise.resolve()
 const wait = ms => new Promise(r => setTimeout(r, ms))
-const loadExts = s => {
-  let dirs = []; try { dirs = fs.readdirSync(EXTS).map(d => path.join(EXTS, d)).filter(d => fs.existsSync(path.join(d, 'manifest.json'))) } catch {}
-  if (dirs.length) loading.set(s, (async () => {
-    for (const d of dirs) await s.extensions.loadExtension(d, { allowFileAccess: true }).catch(e => console.error(`argonauta: extensión ${path.basename(d)}: ${e.message}`))
+const off = () => new Set(prefs.extensiones?.desactivadas || []) // en ajustes.json, desde el gestor (Ctrl+Shift+K)
+const extDirs = () => { try { return fs.readdirSync(EXTS).filter(d => fs.existsSync(path.join(EXTS, d, 'manifest.json'))) } catch { return [] } }
+const loadExts = s => { sessions.add(s); const o = off(), names = extDirs().filter(d => !o.has(d)); if (names.length) loading.set(s, loadInto(s, names)) }
+const loadInto = (s, names) => (async () => { // carga y espera a sus service workers (ver abajo)
+    const before = new Set(Object.values(s.serviceWorkers.getAllRunning()).map(w => w.scope))
+    for (const d of names) await s.extensions.loadExtension(path.join(EXTS, d), { allowFileAccess: true }).catch(e => console.error(`argonauta: extensión ${d}: ${e.message}`))
     // Sus service workers arrancan con la primera navegación de la sesión y recién ahí registran sus scripts (el hook de
     // React DevTools): una navegación de calentamiento, para que la primera página ya los tenga.
-    const want = s.extensions.getAllExtensions().filter(e => e.manifest.background?.service_worker).map(e => e.url)
+    const want = s.extensions.getAllExtensions().filter(e => e.manifest.background?.service_worker && names.includes(path.basename(e.path)))
+      .map(e => e.url).filter(u => ![...before].some(x => x.startsWith(u)))
     if (!want.length) return
     const warm = new WebContentsView({ webPreferences: { session: s } }); await warm.webContents.loadURL('about:blank').catch(() => {})
     for (let i = 0; i < 60; i++) {
@@ -284,7 +307,36 @@ const loadExts = s => {
       await wait(50)
     }
     warm.webContents.close(); await wait(100)
-  })())
+  })()
+const unload = (s, d) => { for (const e of s.extensions.getAllExtensions()) if (path.resolve(e.path) === path.join(EXTS, d)) s.extensions.removeExtension(e.id) }
+// Gestor de extensiones (Ctrl+Shift+K o la pieza de la barra): instalar, activar/desactivar, actualizar y quitar, en caliente.
+const extInfo = d => { // nombre y versión del manifest (con __MSG_x__ resueltos desde _locales)
+  const dir = path.join(EXTS, d), m = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'))
+  let msgs = {}; try { msgs = JSON.parse(fs.readFileSync(path.join(dir, '_locales', m.default_locale || 'en', 'messages.json'), 'utf8')) } catch {}
+  const t = v => String(v ?? '').replace(/^__MSG_(\w+)__$/, (x, k) => Object.entries(msgs).find(([n]) => n.toLowerCase() === k.toLowerCase())?.[1].message ?? x)
+  const id = STORE[d] || (/^[a-p]{32}$/.test(d) ? d : '')
+  return { dir: d, name: t(m.name) || d, version: m.version || '', desc: t(m.description), on: !off().has(d), store: !!id }
+}
+const extList = () => extDirs().map(d => { try { return extInfo(d) } catch { return null } }).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name))
+const extOp = async ({ op, dir, on }) => { // devuelve el mensaje para el gestor
+  const all = [...sessions].filter(s => s.isPersistent())
+  if (op === 'toggle') {
+    const o = off(); on ? o.delete(dir) : o.add(dir); savePrefs({ extensiones: { ...prefs.extensiones, desactivadas: [...o] } })
+    for (const s of all) on ? await loadInto(s, [dir]) : unload(s, dir)
+    return `${extInfo(dir).name}: ${on ? 'activada' : 'desactivada'}. Se aplica al recargar la página; sus paneles, al reabrir las DevTools`
+  }
+  if (op === 'remove') {
+    const n = extInfo(dir).name; for (const s of all) unload(s, dir)
+    fs.rmSync(path.join(EXTS, dir), { recursive: true, force: true })
+    const o = off(); if (o.delete(dir)) savePrefs({ extensiones: { ...prefs.extensiones, desactivadas: [...o] } })
+    return `${n}: quitada`
+  }
+  const id = STORE[dir] || (/^[a-p]{32}$/.test(dir) && dir) // install / update
+  if (!id) throw new Error(`no la conozco: usa ${Object.keys(STORE).join(', ')} o el id de la Chrome Web Store (32 letras)`)
+  for (const s of all) unload(s, dir)
+  fs.mkdirSync(EXTS, { recursive: true }); const m = await crx(id, path.join(EXTS, dir)), x = extInfo(dir)
+  if (x.on) for (const s of all) await loadInto(s, [dir])
+  return `${x.name} ${m.version}: ${op === 'update' ? 'actualizada' : 'instalada'}. Recarga la página y reabre las DevTools para verla`
 }
 const profileSes = name => { // --perfil=nombre: null si otro proceso es el dueño
   const d = path.join(PERFILES, name)
@@ -379,6 +431,43 @@ const CREDS = 'data:text/html;charset=utf-8,' + encodeURIComponent('<style>body{
   ' r.append(f("nombre", "Admin"), f("usuario", "admin@test.com"), pw, eye, del); return r }' +
   'host.oninput = render; x.onclick = () => console.log("arg:creds-close")</script>')
 
+// Gestor de extensiones: lista con activar/desactivar, actualizar y quitar; arriba, instalar por nombre o id.
+const EXTV = 'data:text/html;charset=utf-8,' + encodeURIComponent('<style>body{margin:0;height:100vh;display:grid;place-items:center;' +
+  `background:#000b;color:#ccc;font:13px system-ui}#c{width:min(720px,calc(100% - 48px));max-height:calc(100% - 48px);display:flex;flex-direction:column;${CARD}}` +
+  'header,footer{display:flex;align-items:center;gap:10px;padding:12px 16px}header{border-bottom:1px solid #2a2a2e}' +
+  'footer{border-top:1px solid #2a2a2e;color:#777;font-size:12px;min-height:16px}h1{margin:0;flex:1;font-size:15px;font-weight:600;color:#fff}' +
+  '#rows{overflow:auto;padding:6px 8px}.r{display:flex;align-items:center;gap:12px;padding:9px 8px;border-radius:8px}.r:hover{background:#222226}' +
+  '.r.off .t{opacity:.45}.t{flex:1;min-width:0}.n{color:#fff}.n small{color:#777;margin-left:8px;font:12px ui-monospace,monospace}' +
+  '.d{color:#888;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}' +
+  'input{all:unset;box-sizing:border-box;width:220px;background:#141416;border:1px solid #2f2f35;border-radius:6px;padding:6px 8px;' +
+  'color:#eee;font:13px ui-monospace,monospace}input:focus{border-color:#5b8def}input::placeholder{color:#555}' +
+  'button{all:unset;cursor:pointer;color:#aaa;border-radius:6px;padding:0 10px;height:28px;display:grid;place-items:center}' +
+  'button:hover{background:#2a2a2e;color:#fff}button:disabled{opacity:.4;pointer-events:none}.pri{color:#8ab4f8}#x{padding:0;width:30px}' +
+  '.sw{position:relative;width:34px;height:20px;padding:0;border-radius:10px;background:#3a3a40}.sw::after{content:"";position:absolute;' +
+  'left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#bbb;transition:left .12s}.sw.on{background:#2b4f80}' +
+  '.sw.on::after{left:17px;background:#fff}.sw:hover{background:#4a4a52}.sw.on:hover{background:#355f99}' +
+  '.rm{background:#c42b1c;color:#fff}.rm:hover{background:#d8402f}.e{color:#777;padding:14px 8px}.err{color:#e8a33d}</style>' +
+  '<div id=c><header><h1>Extensiones</h1><input id=n list=k placeholder="react, vue, redux o id" spellcheck=false>' +
+  '<datalist id=k><option value=react><option value=vue><option value=redux></datalist><button id=i class=pri>Instalar</button>' +
+  '<button id=x title="Cerrar (Esc)"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 1l8 8M9 1l-8 8"/></svg></button>' +
+  '</header><div id=rows></div><footer><span id=st></span></footer></div><script>' +
+  'const el = (k, p) => Object.assign(document.createElement(k), p), ask = o => console.log("arg:ext:" + JSON.stringify(o));' +
+  'let busy = false;' +
+  'function render(list, msg, bad, b) { busy = b; i.disabled = busy; st.textContent = msg || "Se guardan en ~/.config/argonauta/extensiones";' +
+  ' st.className = bad ? "err" : ""; rows.replaceChildren(...(list.length ? list.map(row) : [el("div", { className: "e",' +
+  '  textContent: "No hay extensiones. Instala React, Vue o Redux DevTools escribiendo su nombre arriba." })])) }' +
+  'function row(x) { const r = el("div", { className: "r" + (x.on ? "" : " off") }), t = el("div", { className: "t" });' +
+  ' t.append(el("div", { className: "n", textContent: x.name }), el("div", { className: "d", textContent: x.desc }));' +
+  ' t.firstChild.append(el("small", { textContent: x.version + " · " + x.dir }));' +
+  ' const sw = el("button", { className: "sw" + (x.on ? " on" : ""), title: x.on ? "Desactivar" : "Activar", disabled: busy,' +
+  '  onclick: () => ask({ op: "toggle", dir: x.dir, on: !x.on }) });' +
+  ' const up = el("button", { textContent: "Actualizar", disabled: busy, hidden: !x.store, onclick: () => ask({ op: "update", dir: x.dir }) });' +
+  ' const rm = el("button", { textContent: "Quitar", disabled: busy, onclick() { const no = el("button", { textContent: "Cancelar", onclick: () => r.replaceWith(row(x)) });' +
+  '  r.replaceChildren(el("div", { className: "t", textContent: "¿Quitar " + x.name + "?" }), el("button", { className: "rm", textContent: "Quitar",' +
+  '   onclick: () => ask({ op: "remove", dir: x.dir }) }), no); no.focus() } });' +
+  ' r.append(t, up, rm, sw); return r }' +
+  'const install = () => { const v = n.value.trim().toLowerCase(); if (v && !busy) ask({ op: "install", dir: v }), n.value = "" };' +
+  'i.onclick = install; n.onkeydown = e => e.key === "Enter" && install(); x.onclick = () => console.log("arg:ext-close")</script>')
 function picker(list, show, warn) { // se ejecuta en la página, en un mundo aislado (comparte el DOM, no las variables)
   const A = window.__arg ||= {}; A.list = list; A.warn = warn
   if (!A.box) {
@@ -476,8 +565,8 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // una ventana = una p�
   const v = prefs.ventana, ok = n => Number.isFinite(n) && n >= 200 // tamaño (y posición, en la primera ventana) de la última que se cerró
   const at = v && !wins.size && screen.getAllDisplays().some(({ workArea: a }) => v.x >= a.x && v.y >= a.y && v.x < a.x + a.width - 50 && v.y < a.y + a.height - 50)
   const win = new BaseWindow({ width: 1280, height: 800, ...(ok(v?.width) && ok(v?.height) && { width: v.width, height: v.height }),
-    ...(at && { x: v.x, y: v.y }), frame: false, backgroundColor: '#666' }), mem = { session: session.fromPartition('vistas') } // las vistas internas, en memoria
-  const [title, help, creds, find, auth, bar] = [TITLE, HELP, CREDS, FIND, AUTH, BAR].map(u => {
+    ...(at && { x: v.x, y: v.y }), icon: APP_ICON, frame: false, backgroundColor: '#666' }), mem = { session: session.fromPartition('vistas') } // las vistas internas, en memoria
+  const [title, help, creds, exts, find, auth, bar] = [TITLE, HELP, CREDS, EXTV, FIND, AUTH, BAR].map(u => {
     const v = new WebContentsView({ webPreferences: mem }); win.contentView.addChildView(v); v.webContents.loadURL(u)
     if (u !== TITLE) v.setBackgroundColor('#0000'), v.setVisible(false)
     return v
@@ -489,7 +578,7 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // una ventana = una p�
     const { width: w, height: h } = win.getContentBounds(), b = border && !full ? 1 : 0, top = full ? 0 : G
     title.setVisible(!full); title.setBounds({ x: b, y: b, width: w - 2 * b, height: G })
     const r = { x: b, y: b + top, width: w - 2 * b, height: h - 2 * b - top }
-    for (const v of [page, help, creds, auth, bar]) v.setBounds(r)
+    for (const v of [page, help, creds, exts, auth, bar]) v.setBounds(r)
     find.setBounds({ x: r.x + Math.max(0, r.width - 380), y: r.y, width: Math.min(380, r.width), height: 58 }) // solo el rincón
   }
   const fullscreen = () => { full = f11 || htmlFull; win.setFullScreen(full); layout() }
@@ -549,6 +638,14 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // una ventana = una p�
     const short = USERS.replace(os.homedir(), '~'), why = err ? `${err.replace(USERS, short)}. Corrígelo a mano: así no se sobrescribe` : ''
     creds.webContents.executeJavaScript(`load(${[all, h, short, why].map(v => JSON.stringify(v))})`)
     creds.webContents.focus()
+  }
+  let exting = false
+  const showExts = (msg = '', bad = false, busy = false) =>
+    exts.webContents.executeJavaScript(`render(${JSON.stringify(extList())}, ${JSON.stringify(msg)}, ${bad}, ${busy})`).catch(() => {})
+  const toggleExts = () => { exting = !exting; exts.setVisible(exting); if (!exting) return wc.focus(); showExts(); exts.webContents.focus() }
+  const extDo = async o => { // una operación del gestor; mientras tanto, los botones quedan desactivados
+    const name = o.dir; showExts({ install: `Instalando ${name}…`, update: `Actualizando ${name}…` }[o.op] || '', false, true)
+    try { showExts(await extOp(o)) } catch (e) { showExts(`${name}: ${e.message}`, true) }
   }
   const showBar = () => { // historial de localhost para sugerir (con el perfil persistente o en una ventana en blanco)
     bar.setVisible(true); bar.webContents.focus()
@@ -671,6 +768,7 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // una ventana = una p�
     else if (c && i.shift && k === 'a') top()
     else if (c && i.shift && k === 'e') lan()
     else if (c && i.shift && k === 'x') cors()
+    else if (c && i.shift && k === 'k') toggleExts()
     else if (i.alt && !c && (i.key === 'ArrowLeft' || i.key === 'ArrowRight')) hist(i.key === 'ArrowLeft' ? -1 : 1)
     else if (c && k === 'r') failed ? nav(failed) : i.shift ? wc.reloadIgnoringCache() : wc.reload()
     else if (c && !i.shift && (k === 'b' || k === 'u')) { // en un editor (contenteditable o iframe) son negrita y subrayado
@@ -778,7 +876,7 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // una ventana = una p�
   }
   const onEsc = (v, close) => v.webContents.on('before-input-event', (e, i) => i.type === 'keyDown' && i.key === 'Escape' ? close() : keys(e, i))
   title.webContents.on('before-input-event', keys)
-  onEsc(help, toggleHelp); onEsc(creds, toggleCreds); onEsc(auth, () => endAuth())
+  onEsc(help, toggleHelp); onEsc(creds, toggleCreds); onEsc(exts, toggleExts); onEsc(auth, () => endAuth())
   find.webContents.on('before-input-event', (e, i) => {
     if (i.type !== 'keyDown') return
     if (i.key === 'Escape') hideFind()
@@ -794,14 +892,15 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // una ventana = una p�
     catch (err) { console.error(`argonauta: no se pudo guardar ${USERS}: ${err.message}`) }
   })
   msg(help, m => m === 'arg:help' && toggleHelp())
+  msg(exts, m => { if (m === 'arg:ext-close') return toggleExts(); if (m.startsWith('arg:ext:')) try { extDo(JSON.parse(m.slice(8))) } catch {} })
   msg(bar, m => m === 'arg:bar' ? hideBar() : m === 'arg:go' ? go() : m.startsWith('arg:forget:') && forget(JSON.parse(m.slice(11))))
   msg(find, m => m.startsWith('arg:find:') && search(JSON.parse(m.slice(9))))
   msg(auth, m => { if (m.startsWith('arg:auth:')) try { endAuth(JSON.parse(m.slice(9))) } catch {} })
-  const ctl = { bar: () => showBar(), creds: toggleCreds, min: () => win.minimize(),
+  const ctl = { bar: () => showBar(), creds: toggleCreds, exts: toggleExts, min: () => win.minimize(),
     max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
   const chip = { cors, mocks: () => shell.openPath(MOCKS), device: () => setDevice(''), errs: () => wc.isDevToolsOpened() || wc.openDevTools({ mode: 'detach' }), zoom: () => zoom(0), net: () => network(0),
     theme: () => theme('system'), top }
-  msg(title, m => { const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(creds|bar|errs)$/.test(r[2]) || wc.focus() })
+  msg(title, m => { const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(creds|exts|bar|errs)$/.test(r[2]) || wc.focus() })
   bar.webContents.on('before-input-event', (e, i) => {
     if (i.type !== 'keyDown') return
     if (i.key === 'Escape') hideBar()
@@ -816,7 +915,7 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // una ventana = una p�
   win.on('app-command', (e, cmd) => cmd === 'browser-backward' ? hist(-1) : cmd === 'browser-forward' && hist(1)) // botones del ratón
   win.on('closed', () => { // BaseWindow no cierra sus vistas solo
     wins.delete(me); authCb?.(); authCb = null
-    for (const v of [title, page, help, creds, find, auth, bar]) v.webContents.close()
+    for (const v of [title, page, help, creds, exts, find, auth, bar]) v.webContents.close()
   })
   if (v?.maximized) win.maximize()
   mount(url); url === 'about:blank' ? wc.loadURL(url) : nav(url) // about:blank se carga igual: sin documento no llegan las teclas
