@@ -56,6 +56,12 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 - **Reabrir ventana** (`Ctrl+Shift+T`, como en Chrome; la CPU lenta pasó a `Ctrl+Shift+C`): `closedWins` guarda las
   últimas 10 (URL, perfil, `navigationHistory.getAllEntries()`); se reabren con `navigationHistory.restore`. No las
   aisladas (su sesión se borró) ni las en blanco.
+- **Nombre por puerto** (clic en la marca verde): `ajustes.json` → `nombres: { "localhost:5173": "Panel" }`; la paleta en
+  modo `nombre` para escribirlo.
+- **Ventanas de la última vez** (`ventanas.js`, `ventanas.json` con 600): las guarda solo el dueño del perfil de
+  localhost (`ownsLocal()`), en `before-quit` todas o, si se cierran de a una, la última (`quitting` evita que la última
+  pise a todas). Se ofrecen en la ventana en blanco si es la única del proceso; `Ctrl+Shift+T` sin ventanas cerradas
+  también las restaura.
 - **Credenciales de prueba:** `usuarios.json` por host; desplegable en los login (mundo aislado 1001) y editor en
   Ajustes › Credenciales (`Ctrl+Shift+U`).
 - **Ajustes:** al principio, sin interfaz (se probó un botón y se quitó). En diciembre de 2026 el usuario cambió de

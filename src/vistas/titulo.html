@@ -1,8 +1,8 @@
 <!--
   Barra de título (32 px) y, debajo, una segunda fila (26 px) con los estados de la ventana, que main muestra
   agrandando la vista solo si hay alguno. Se arrastra para mover la ventana. Avisa a main con console.log("arg:…"):
-  arg:back y arg:fwd (las flechas), arg:bar (clic en la URL), arg:chip:<acción> (clic en un chip), arg:ajustes, arg:min,
-  arg:max, arg:close. main la pinta con state({ title, url, local, mode, changed, chips, back, fwd }); chips: [texto, clase, acción, ayuda, fila ('t': arriba)] y muestra avisos de 3 s con note(texto).
+  arg:nombre (clic en la marca de localhost), arg:back y arg:fwd (las flechas), arg:bar (clic en la URL), arg:chip:<acción> (clic en un chip), arg:ajustes, arg:min,
+  arg:max, arg:close. main la pinta con state({ title, url, local, name (del puerto), mode, changed, chips, back, fwd }); chips: [texto, clase, acción, ayuda, fila ('t': arriba)] y muestra avisos de 3 s con note(texto).
 -->
 <style>
   body {
@@ -22,8 +22,9 @@
   #r2 .err { color: #f28b82 } #r2 .iso { color: #c58af9 } #r2 .warn { color: #e3c47d } #r2 .off { color: #77777d }
   #lo { /* página de localhost */
     flex: none; margin-right: 8px; padding: 1px 6px; border-radius: 4px; font: 11px ui-monospace, monospace;
-    color: #81c995; background: #1e3325
+    color: #81c995; background: #1e3325; -webkit-app-region: no-drag; cursor: pointer
   }
+  #lo:hover { background: #26402e }
   .nv {
     -webkit-app-region: no-drag; width: 28px; height: 24px; display: grid; place-items: center; border-radius: 5px; color: #aaa;
   }
@@ -66,7 +67,7 @@
   <span class="nv off" id=atras title="Atrás (Alt+←)" onclick="console.log('arg:back')"><svg width=12 height=12 fill=none stroke=currentColor stroke-width=1.5><path d="M7.5 2.5L4 6l3.5 3.5"/></svg></span>
   <span class="nv off" id=adelante title="Adelante (Alt+→)" onclick="console.log('arg:fwd')"><svg width=12 height=12 fill=none stroke=currentColor stroke-width=1.5><path d="M4.5 2.5L8 6 4.5 9.5"/></svg></span>
 </span>
-<div id=t><span id=lo hidden title="Página de localhost (perfil persistente de desarrollo)"></span><span id=ti>argonauta</span><span id=s hidden>|</span><span id=u hidden title="Clic para editar (Ctrl+L)"></span><span id=n hidden></span></div>
+<div id=t><span id=lo hidden onclick="console.log('arg:nombre')"></span><span id=ti>argonauta</span><span id=s hidden>|</span><span id=u hidden title="Clic para editar (Ctrl+L)"></span><span id=n hidden></span></div>
 <span id=k></span>
 <b title="Ajustes (Ctrl+,)" onclick="console.log('arg:ajustes')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 3h8M1 7h8M3 1.5v3M7 5.5v3"/></svg></b>
 <b onclick="console.log('arg:min')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 5h8"/></svg></b>
@@ -84,7 +85,9 @@
     atras.classList.toggle('off', !o.back); adelante.classList.toggle('off', !o.fwd)
     const [, p = '', h, r] = /^([a-z][\w+.-]*:\/\/)?([^\/?#]*)([\s\S]*)$/i.exec(o.url)
     // localhost: el host y el puerto van en la marca verde (https también); en la URL, solo la ruta
-    lo.textContent = (p === 'https://' ? 'https · ' : '') + h
+    const port = /:(\d+)$/.exec(h)?.[1] // con nombre («Panel»): «Panel · 5173»
+    lo.textContent = (p === 'https://' ? 'https · ' : '') + (o.name ? `${o.name} · ${port || h}` : h)
+    lo.title = `${h} · clic para ${o.name ? 'cambiar su' : 'darle un'} nombre`
     u.innerHTML = o.local ? esc(r || '/') : esc(p) + '<b>' + esc(h) + '</b>' + esc(r)
     u.classList.toggle('ruta', !!o.local)
     u.title = (o.local ? o.url + '\n' : '') + 'Clic para editar (Ctrl+L)'

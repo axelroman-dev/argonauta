@@ -6,7 +6,7 @@ const fs = require('fs'), os = require('os'), path = require('path'), net = requ
 const { DIR, home, fix, local, lanIp, readJson, wins, abrir } = require('./comun')
 const ajustes = require('./ajustes'), { MODES } = ajustes
 const { TITLE, HELP, BAR, FIND, AUTH, PALETTE, SECTIONS, SECTION, errorPage, why } = require('./vistas')
-const { PERFILES, holder, guard, temp, sessionFor, isLocalSes, profileSes } = require('./perfiles')
+const { PERFILES, holder, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes } = require('./perfiles')
 const { HIST, visits, remember, forget, clear: clearHist, fresh } = require('./historial')
 const { ready, extList, extOp } = require('./extensiones')
 const { MOCKS, mocksFor, mockHit, fulfill, saveMocks } = require('./mocks')
@@ -16,7 +16,7 @@ const { BLOCKS, blocksFor, saveBlocks } = require('./bloqueos')
 const { desktopInstalled, installDesktop, removeDesktop } = require('./comandos')
 const { NETS, SIZES, CPUS, REGIONS, active, emulate: cdp, fullShot } = require('./emulacion')
 const { contextMenu } = require('./menu')
-const sesiones = require('./sesiones')
+const sesiones = require('./sesiones'), ventanas = require('./ventanas')
 
 const G = 32, G2 = 26 // alto de la barra de título y de su segunda fila (los estados, si hay)
 const APP_ICON = path.join(__dirname, '..', 'build', 'icon.png') // para X11; en Wayland el ícono sale del .desktop (argo --escritorio)
@@ -25,6 +25,13 @@ const WAYLAND = app.commandLine.getSwitchValue('ozone-platform') === 'wayland'
 const ZF = [25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500] // pasos de zoom, como Chrome
 let isolated = 0 // para nombrar la sesión temporal de cada ventana aislada
 const closedWins = [] // las últimas ventanas cerradas (URL, historial, perfil), para reabrirlas con Ctrl+Shift+T
+// Las ventanas de la última vez (ventanas.js): al salir, todas; si se cierran de a una, la última que quedaba. Solo el
+// dueño del perfil de localhost. quitting: ya se guardaron todas, que no las pise la última al cerrarse
+let quitting = false, restored = false // restored: ya se restauraron (o se ofreció y se eligió otra cosa) en este proceso
+app.on('before-quit', () => {
+  if (quitting) return; quitting = true
+  if (ownsLocal()) try { ventanas.keep([...wins].map(w => w.state()).filter(Boolean)) } catch {}
+})
 
 // iso: true (sesión nueva) o la sesión aislada de otra ventana. adopt y ses: la página que creó Chromium para un
 // window.open o un target=_blank (ya con su navegación, POST incluido, y window.opener) y la sesión de quien la abrió;
@@ -118,14 +125,20 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const u = failed || (blank() ? '' : wc.getURL()), changed = force === true || u !== shownUrl; shownUrl = u
     const h = wc.navigationHistory
     const c = chips(), t2 = topH(c) > G; if (t2 !== two) { two = t2; layout() }
-    const o = { title: pageTitle, url: u, local: local(u), mode: ajustes.urlMode, changed: changed && !!u, chips: c, back: h.canGoBack(), fwd: h.canGoForward() }
+    const o = { title: pageTitle, url: u, local: local(u), name: local(u) ? portName(u) : '', mode: ajustes.urlMode, changed: changed && !!u, chips: c, back: h.canGoBack(), fwd: h.canGoForward() }
     title.webContents.executeJavaScript(`state(${JSON.stringify(o)})`).catch(() => {})
     for (const w of wins) if (w.parent === me) w.soon() // su chip lleva este título
   }
+  const portName = u => { try { return ajustes.prefs.nombres?.[new URL(u).host] || '' } catch { return '' } } // «Panel» para localhost:5173
   const paintSoon = () => soon ||= setTimeout(() => { soon = null; paintTitle() }, 150) // agrupa los repintados
   const note = m => title.webContents.isDestroyed() || title.webContents.executeJavaScript(`note(${JSON.stringify(m)})`).catch(() => {})
   const paintAll = () => { for (const w of wins) w.paint() }
-  const me = { paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle, url: () => failed || (blank() ? '' : wc.getURL()),
+  const me = { paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle,
+    state: () => { // para reabrirla: URL, perfil e historial (no las aisladas: su sesión se borra; ni las en blanco)
+      if (iso || !wc || wc.isDestroyed() || (blank() && !failed)) return null
+      const h = wc.navigationHistory
+      return { url: failed || wc.getURL(), perfil: own ? perfil : '', entries: failed ? null : h.getAllEntries(), index: h.getActiveIndex() }
+    }, url: () => failed || (blank() ? '' : wc.getURL()),
     focus: () => { if (win.isMinimized()) win.restore(); win.show(); win.focus() }, reload: o => { // argo --reload: o es un origen, o '' para todas
     const u = failed || wc.getURL()
     if ((blank() && !failed) || (o && u !== o && !u.startsWith(o + '/'))) return false
@@ -245,7 +258,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const showBar = () => { // historial de localhost para sugerir (con el perfil persistente o en una ventana en blanco)
     bar.setVisible(true); bar.webContents.focus()
     bar.webContents.executeJavaScript(`i.value=${JSON.stringify(failed || (blank() ? '' : wc.getURL()))};paint();i.focus();i.setSelectionRange(i.value.length,i.value.length);i.scrollLeft=i.scrollWidth;` +
-      `recent(${JSON.stringify(isLocalSes(ses) || blank() ? visits() : [])}, ${idle()}, ${idle()})`).catch(() => {})
+      `recent(${JSON.stringify(isLocalSes(ses) || blank() ? visits() : [])}, ${idle()}, ${idle()}, ${JSON.stringify(lastOffer())})`).catch(() => {})
   }
   const go = () => bar.webContents.executeJavaScript('i.value.trim()').then(u => { if (u) nav(u), hideBar(true) })
   let finding = false, findText = ''
@@ -595,6 +608,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     ['Cerrar la ventana', 'Ctrl+W', () => win.close(), 'salir'],
     ['Reabrir la última ventana cerrada', 'Ctrl+Shift+T', () => reopen(), 'deshacer recuperar restaurar'],
     ['Sesiones guardadas de este sitio: cambiar de usuario o guardar la actual', 'Ctrl+Alt+U', () => showSessions(), 'usuario login cuenta cookies rol perfil'],
+    ['Restaurar las ventanas de la última vez', '', () => { restored = false; restoreLast() }, 'sesion anterior recuperar abrir'],
+    ['Nombre de este puerto de localhost (en la marca verde)', '', () => nameIt(), 'alias proyecto etiqueta renombrar'],
     ['Siguiente ventana', 'Ctrl+Tab', () => step(1), 'cambiar alternar'], ['Ventana anterior', 'Ctrl+Shift+Tab', () => step(-1), 'cambiar alternar'],
     ['Acercar', 'Ctrl+=', () => zoom(1), 'zoom'], ['Alejar', 'Ctrl+-', () => zoom(-1), 'zoom'], ['Zoom al 100 %', 'Ctrl+0', () => zoom(0), 'restablecer'],
     ['Pantalla completa', 'F11', () => { f11 = !f11; fullscreen() }, ''],
@@ -657,11 +672,40 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const loadSession = name => { const w = wc
     sesiones.load(w, ses, sesUrl, name).then(() => { if (!w.isDestroyed()) w.reload(); note(`Sesión «${name}»`) })
       .catch(e => note(`No se pudo cambiar de sesión: ${e.message}`)) }
+  const restoreLast = () => { // las ventanas de la última vez; la ventana en blanco desde la que se pidió, se cierra
+    const s = !restored && ventanas.last(); restored = true
+    if (!s) return note('No hay ventanas de la última vez para restaurar')
+    for (const r of s.list) if (typeof r?.url === 'string') open(r.url, false, { ...(r.perfil ? { perfil: r.perfil } : {}), restore: r.entries && r })
+    if (idle()) win.close()
+  }
+  const lastOffer = () => { // en la ventana en blanco, si es la única y aún no se restauró: { n, fecha }
+    if (restored || !idle() || wins.size !== 1) return null
+    const s = ventanas.last(); return s && { n: s.list.length, fecha: s.fecha }
+  }
   const reopen = () => {
+    if (!closedWins.length && lastOffer()) return restoreLast()
     const r = closedWins.pop(); if (!r) return note('No hay ventanas cerradas para reabrir')
     open(r.url, false, { ...(r.perfil ? { perfil: r.perfil } : {}), restore: r.entries && r })
   }
+  // Nombre del puerto (clic en la marca verde, o la paleta): «Panel» → la marca dice «Panel · 5173». En ajustes.json
+  let nameHost = ''
+  const nameIt = () => {
+    const u = failed || (blank() ? '' : wc.getURL())
+    if (!local(u)) return note('El nombre es para los puertos de localhost')
+    nameHost = new URL(u).host; palMode = 'nombre'; const now = portName(u)
+    bar.setVisible(false); if (shownSec) { secs[shownSec].v.setVisible(false); shownSec = '' }
+    pal.setVisible(true); pal.webContents.focus()
+    pal.webContents.executeJavaScript(`open(${JSON.stringify(now ? [{ i: 'q', n: `Quitar el nombre «${now}»`, k: '', a: 'borrar' }] : [])}, ${JSON.stringify({
+      ph: `Nombre para ${nameHost} (p. ej. Panel, API, Facturación)`, nuevo: `Llamar «%» a ${nameHost}`, reemplazar: `Llamar «%» a ${nameHost}`,
+      vacio: 'Escribe un nombre corto: se ve en la marca verde de la barra', pie: 'Se guarda en ajustes.json · vale para todas las ventanas de ese puerto',
+    })})`).catch(() => {})
+  }
+  const setName = name => {
+    const all = { ...ajustes.prefs.nombres }; if (name) all[nameHost] = name.slice(0, 30); else delete all[nameHost]
+    ajustes.save({ nombres: all }); paintAll(); note(name ? `${nameHost} se llama «${name.slice(0, 30)}»` : `${nameHost} ya no tiene nombre`)
+  }
   const runCmd = id => {
+    if (palMode === 'nombre') { hidePalette(); return id.startsWith('n:') ? setName(id.slice(2).trim()) : id === 'q' && setName('') }
     if (palMode === 'ses') {
       hidePalette()
       if (id.startsWith('n:')) return saveSession(id.slice(2))
@@ -683,22 +727,22 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     }
   })
   msg(help, m => m === 'arg:help' && toggleHelp())
-  msg(bar, m => m === 'arg:bar' ? idle() || hideBar() : m === 'arg:go' ? go() : m.startsWith('arg:forget:') && forget(JSON.parse(m.slice(11))))
+  msg(bar, m => m === 'arg:bar' ? idle() || hideBar() : m === 'arg:go' ? go() : m === 'arg:restaurar' ? restoreLast()
+    : m.startsWith('arg:forget:') && forget(JSON.parse(m.slice(11))))
   msg(find, m => m.startsWith('arg:find:') && search(JSON.parse(m.slice(9))))
   msg(auth, m => { if (m.startsWith('arg:auth:')) try { endAuth(JSON.parse(m.slice(9))) } catch {} })
-  const ctl = { back: () => hist(-1), fwd: () => hist(1), bar: () => showBar(), ajustes: () => toggleSettings(), min: () => win.minimize(),
+  const ctl = { nombre: () => nameIt(), back: () => hist(-1), fwd: () => hist(1), bar: () => showBar(), ajustes: () => toggleSettings(), min: () => win.minimize(),
     max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
   const chip = { opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => openSettings('mocks'), device: () => setDevice(''), errs: () => openDT(),
     zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => openSettings('bloqueos'), theme: () => theme('system'), top }
-  msg(title, m => { const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(ajustes|bar|errs|mocks|blocks|opener)$/.test(r[2]) || wc.focus() })
+  msg(title, m => { const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(ajustes|bar|errs|mocks|blocks|opener|nombre)$/.test(r[2]) || wc.focus() })
 
   // La ventana
   win.on('resize', () => { layout(); if (!page) return; const b = page.getBounds(); note(`${b.width} × ${b.height}${device ? ` · ${device}` : ''}`) }) // de la página
-  win.on('close', () => { // para Ctrl+Shift+T: su URL y su historial (no las aisladas: su sesión se borra; ni las en blanco)
-    if (iso || !wc || wc.isDestroyed() || (blank() && !failed)) return
-    const h = wc.navigationHistory
-    closedWins.push({ url: failed || wc.getURL(), perfil: own ? perfil : '', entries: failed ? null : h.getAllEntries(), index: h.getActiveIndex() })
-    if (closedWins.length > 10) closedWins.shift()
+  win.on('close', () => { // para Ctrl+Shift+T; y si es la última, para la próxima vez que se abra argonauta
+    const st = me.state(); if (!st) return
+    closedWins.push(st); if (closedWins.length > 10) closedWins.shift()
+    if (!quitting && wins.size === 1 && ownsLocal()) try { ventanas.keep([st]) } catch {}
   })
   win.on('close', () => { // se recuerdan el tamaño y la posición (no los de móvil/tablet)
     if (!device) ajustes.save({ ventana: { ...(win.isMaximized() || win.isFullScreen() ? win.getNormalBounds() : win.getBounds()), maximized: win.isMaximized() } })

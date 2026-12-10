@@ -54,7 +54,7 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | `Ctrl+L`         | Barra de URL (Enter confirma; Esc o clic fuera cierra) |
 | `Alt+←` / `Alt+→` | Atrás / adelante (también las flechas de la barra de título y los botones laterales del ratón) |
 | `Ctrl+W`         | Cerrar la ventana                   |
-| `Ctrl+Shift+T`   | Reabrir la última ventana cerrada, con su historial (atrás y adelante) |
+| `Ctrl+Shift+T`   | Reabrir la última ventana cerrada, con su historial (atrás y adelante); al empezar, las ventanas de la última vez |
 | `Ctrl+R`         | Recargar                            |
 | `Ctrl+Shift+R`   | Recargar sin caché                  |
 | `Ctrl+F`         | Buscar en la página (Enter siguiente, Shift+Enter anterior, Esc cierra) |
@@ -155,7 +155,11 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   aparece solo si hay alguno; los que llevan ✕ se quitan con un clic. Todo es de esa ventana, salvo el esquema, que es
   de todas. Los errores de consola (`● 3`) y el estado HTTP (`500`) siguen arriba: llegan solos, y así la página no
   cambia de tamaño en medio de una prueba. En localhost, una marca verde con el host y el puerto
-  (`localhost:5173`, `https · …` si es https) antes del título, y la URL muestra solo la ruta.
+  (`localhost:5173`, `https · …` si es https) antes del título, y la URL muestra solo la ruta. Un clic en la marca le
+  da un nombre al puerto («Panel» → `Panel · 5173`), que se guarda en `ajustes.json` para todas sus ventanas.
+- **Ventanas de la última vez:** al salir se guardan las ventanas abiertas con su historial (si se cierran de a una, la
+  última); al abrir `argo` sin URL, la ventana en blanco ofrece restaurarlas (también `Ctrl+Shift+T`, o «Restaurar las
+  ventanas» en la paleta). Las guarda el proceso dueño del perfil de localhost, en `ventanas.json` (permisos `600`).
 - **Siempre encima:** en Wayland una aplicación no puede ponerse encima de las demás, así que `Ctrl+Shift+A` solo
   avisa: usa el menú de la ventana de tu escritorio (en GNOME, `Alt+Espacio` → «Siempre encima»; en KDE, `Alt+F3` →
   «Más acciones» → «Mantener por encima»). Para tener el atajo, abre `argo --ozone-platform=x11` (por XWayland).

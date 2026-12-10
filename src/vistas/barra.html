@@ -3,7 +3,8 @@
   se pinta una copia coloreada, alineada gracias a la fuente monoespaciada; al escribir se pasa a texto plano (.plano),
   que se lee mejor mientras se edita. Debajo, el historial de localhost, que además completa en línea lo que se escribe
   (el resto queda seleccionado: Enter lo acepta, Supr/Retroceso lo quita, Tab o → lo dejan para seguir escribiendo).
-  main la abre poniendo i.value y llamando a recent(lista, enBlanco, inicio); Enter y Esc los maneja main. inicio: la
+  main la abre poniendo i.value y llamando a recent(lista, enBlanco, inicio, { n, fecha } | null: ofrecer restaurar las
+  ventanas de la última vez, que avisa arg:restaurar); Enter y Esc los maneja main. inicio: la
   ventana no tiene página, así que la barra va más abajo, sin oscurecer el fondo, y no se cierra (Esc solo la vacía).
   Avisa arg:bar (clic fuera: cerrar), arg:go (clic en una sugerencia) y arg:forget:<url JSON> (Shift+Supr).
 -->
@@ -40,10 +41,16 @@
   body.inicio #c { margin-top: 18vh }
   #ay { display: none; width: min(760px, calc(100% - 48px)); margin: 14px auto 0; text-align: center; color: #55555c; font: 12px system-ui }
   body.inicio #ay { display: block }
-  #ay kbd { font: 11px ui-monospace, monospace; color: #888; background: #222226; border: 1px solid #333; border-radius: 4px; padding: 1px 5px }
+  #rs { display: none; width: max-content; margin: 18px auto 0; padding: 8px 14px; border-radius: 8px; cursor: pointer;
+    color: #8ab4f8; background: #1c1c1f; border: 1px solid #3a3a40; font: 13px system-ui }
+  #rs:hover { background: #24242a; border-color: #4a4a52 }
+  #rs kbd { margin-left: 8px }
+  body.inicio #rs.si { display: block }
+  #ay kbd, #rs kbd { font: 11px ui-monospace, monospace; color: #888; background: #222226; border: 1px solid #333; border-radius: 4px; padding: 1px 5px }
 </style>
 <div id=c><div id=m></div><input id=i spellcheck=false placeholder="Escribe una URL o un host…"></div>
 <div id=l hidden></div>
+<div id=rs onmousedown="event.preventDefault(); console.log('arg:restaurar')"></div>
 <div id=ay><kbd>Ctrl+Shift+P</kbd> comandos · <kbd>Ctrl+H</kbd> historial · <kbd>Ctrl+Tab</kbd> otra ventana · <kbd>Ctrl+W</kbd> cerrar</div>
 <script>
   const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])
@@ -58,7 +65,13 @@
 
   // Historial: aparece al escribir; en una ventana en blanco, también antes (lo último)
   let all = [], shown = [], sel = -1, typed = false, start = false
-  function recent(list, blank, home) {
+  function recent(list, blank, home, last) {
+    rs.classList.toggle('si', !!last)
+    if (last) { // «↺ Restaurar las 3 ventanas de la última vez (ayer 18:20)  Ctrl+Shift+T»
+      const d = new Date(last.fecha), days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5)
+      const when = isNaN(d) ? '' : (days < 1 ? 'hoy ' : days < 2 ? 'ayer ' : d.toLocaleDateString('es') + ' ') + d.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })
+      rs.innerHTML = `↺ Restaurar ${last.n === 1 ? 'la ventana' : `las ${last.n} ventanas`} de la última vez${when ? ` <span style="color:#666">(${when})</span>` : ''}<kbd>Ctrl+Shift+T</kbd>`
+    }
     all = list; start = blank; typed = false; plain = false; sel = -1; document.body.classList.toggle('inicio', !!home); paint(); show()
   }
   // Lo escrito, sin la parte completada (la selección que llega al final)

@@ -101,9 +101,10 @@ app.on('before-quit', e => { // se retiene la salida hasta guardarlas (como much
   Promise.race([keepSessionCookies(localSes), new Promise(r => setTimeout(r, 2000))]).catch(() => {}).finally(() => app.quit())
 })
 const isLocalSes = s => !!s && s === localSes
+const ownsLocal = () => owned.get(LOCAL) === true // este proceso es el dueño del perfil de localhost
 const profileSes = name => { // --perfil=nombre: null si otro proceso es el dueño
   const d = path.join(PERFILES, name)
   return claim(d, u => abrir.open(u, u === 'about:blank', { perfil: name })) ? guard(session.fromPath(d)) : null
 }
 
-module.exports = { LOCAL, PERFILES, holder, guard, temp, sessionFor, isLocalSes, profileSes, keepSessionCookies }
+module.exports = { LOCAL, PERFILES, holder, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, keepSessionCookies }
