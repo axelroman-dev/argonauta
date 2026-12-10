@@ -11,22 +11,73 @@ const KEYS = [['Ctrl+L', 'Barra de URL (Enter confirma, Esc cierra)'], ['Alt+←
   ['Ctrl+Shift+Supr', 'Borrar los datos de este sitio (cookies, storage, service workers, caché)'],
   ['Ctrl+Shift+D', 'prefers-color-scheme: sistema → oscuro → claro'], ['Ctrl+Shift+M', 'Tamaño: móvil 375×812 → tablet 768×1024 → 1280×800 → 1440×900'],
   ['Ctrl+Shift+S', 'Captura de la página (portapapeles y ~/Imágenes/argonauta)'], ['Ctrl+Shift+O', 'Red: normal → 3G lento → sin conexión'],
-  ['Ctrl+Shift+A', 'Siempre encima'], ['Ctrl+Shift+E', 'Copiar la URL de red (la IP local en lugar de localhost)'], ['F12 / Ctrl+Shift+I', 'DevTools'], ['F1 / Ctrl+/', 'Esta ayuda']]
+  ['Ctrl+Shift+X', 'Desactivar/activar CORS en esta ventana (solo localhost)'], ['Ctrl+Shift+A', 'Siempre encima'], ['Ctrl+Shift+E', 'Copiar la URL de red (la IP local en lugar de localhost)'], ['F12 / Ctrl+Shift+I', 'DevTools'], ['F1 / Ctrl+/', 'Esta ayuda']]
 if (process.argv.some(a => a === '--help' || a === '-h')) {
   console.log("uso: argo [--temp] [--fg] [--url=modo] [--cdp[=puerto]] ['url']   sin url, ventana en blanco con la barra de URL\n" +
-    "     argo --reload ['url']\n  --temp   no usar el perfil persistente de localhost\n" +
+    "     argo --reload ['url']  |  argo --instalar [react|vue|redux|<id>…]  |  argo --quitar <nombre>…\n" +
+    "  --temp   no usar el perfil persistente de localhost\n" +
+    "  --perfil=nombre  perfil persistente con nombre (~/.config/argonauta/perfiles/nombre), p. ej. para staging\n" +
     "  --url=siempre|cambio|nunca   URL junto al título (solo esta vez; Ctrl+Shift+L la cambia y la recuerda)\n" +
     "  --fg     quedarse en primer plano, con los mensajes en la terminal (por defecto se separa de ella)\n" +
     "  --cdp[=puerto]   abrir el puerto de depuración remota (CDP, por defecto 9222) para Playwright, Puppeteer…\n" +
     "  --reload ['url'] recargar las ventanas abiertas (solo las de ese origen, si se da); no abre ninguna\n" +
+    "  --instalar …     instalar o actualizar extensiones de la Chrome Web Store; sin nombres, lista las instaladas\n" +
+    "  --quitar …       quitar extensiones instaladas\n" +
     "  --help   mostrar esta ayuda\n\natajos:\n" + KEYS.map(([k, d]) => `  ${k.padEnd(26)}${d}`).join('\n'))
   process.exit(0)
 }
-if (process.argv.includes('--reload')) { // `argo --reload [url]`: se lo pide al argonauta dueño del perfil de localhost, por su socket
-  const path = require('path'), os = require('os'), packaged = process.versions.electron && !process.defaultApp && !process.env.ELECTRON_RUN_AS_NODE
-  const u = process.argv.slice(packaged ? 1 : 2).find(a => !a.startsWith('-')) || '', r = []
-  const c = require('net').connect(path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'argonauta', 'localhost',
-    'argonauta.sock'), () => c.end(`arg:reload ${u}\n`))
+// Comandos que no abren ventanas (corren igual con bun/node o dentro de Electron, p. ej. en el AppImage)
+const packaged = process.versions.electron && !process.defaultApp && !process.env.ELECTRON_RUN_AS_NODE
+const cli = process.argv.slice(packaged ? 1 : 2).filter(a => !a.startsWith('-')) // argumentos que no son opciones
+const CFG = () => require('path').join(process.env.XDG_CONFIG_HOME || require('path').join(require('os').homedir(), '.config'), 'argonauta')
+const STORE = { react: 'fmkadmapgofadopljbjfkapdkoienihi', vue: 'nhdogjmejiglipccpnnnanhbledajbpd', redux: 'lmhkpmbekcpmknklioeibfkpmmfibljd' }
+async function crx(id, dest) { // descarga una extensión de la Chrome Web Store y la desempaqueta (CRX = cabecera + zip), sin dependencias
+  const fs = require('fs'), path = require('path'), zlib = require('zlib')
+  const r = await fetch(`https://clients2.google.com/service/update2/crx?response=redirect&prodversion=${process.versions.chrome || '140.0.0.0'}` +
+    `&acceptformat=crx2,crx3&x=id%3D${id}%26uc`)
+  if (!r.ok) throw new Error(`la Web Store respondió ${r.status}`)
+  const b = Buffer.from(await r.arrayBuffer())
+  if (b.toString('latin1', 0, 4) !== 'Cr24') throw new Error('no es una extensión (¿id equivocado?)')
+  const zip = b.subarray(b.readUInt32LE(4) === 3 ? 12 + b.readUInt32LE(8) : 16 + b.readUInt32LE(8) + b.readUInt32LE(12))
+  let e = zip.length - 22; while (e >= 0 && zip.readUInt32LE(e) !== 0x06054b50) e-- // fin del directorio central
+  if (e < 0) throw new Error('zip dañado')
+  const tmp = dest + '.nueva'; fs.rmSync(tmp, { recursive: true, force: true })
+  for (let p = zip.readUInt32LE(e + 16), n = zip.readUInt16LE(e + 10); n--;) {
+    const method = zip.readUInt16LE(p + 10), size = zip.readUInt32LE(p + 20), nl = zip.readUInt16LE(p + 28), off = zip.readUInt32LE(p + 42)
+    const name = zip.toString('utf8', p + 46, p + 46 + nl); p += 46 + nl + zip.readUInt16LE(p + 30) + zip.readUInt16LE(p + 32)
+    if (name.endsWith('/') || name.startsWith('_metadata/')) continue // Electron rechaza los nombres que empiezan con _ (salvo _locales)
+    const f = path.resolve(tmp, name); if (!f.startsWith(path.resolve(tmp) + path.sep)) throw new Error(`ruta inválida en el zip: ${name}`)
+    const start = off + 30 + zip.readUInt16LE(off + 26) + zip.readUInt16LE(off + 28), data = zip.subarray(start, start + size)
+    fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, method === 8 ? zlib.inflateRawSync(data) : data)
+  }
+  const m = JSON.parse(fs.readFileSync(path.join(tmp, 'manifest.json'), 'utf8'))
+  fs.rmSync(dest, { recursive: true, force: true }); fs.renameSync(tmp, dest)
+  return m
+}
+const inst = process.argv.includes('--instalar') ? 'instalar' : process.argv.includes('--quitar') ? 'quitar' : ''
+if (inst) (async () => { // argo --instalar react vue | argo --quitar react | argo --instalar (lista)
+  const fs = require('fs'), path = require('path'), dir = path.join(CFG(), 'extensiones'); let bad = 0
+  if (!cli.length) {
+    const l = (() => { try { return fs.readdirSync(dir) } catch { return [] } })().map(d => {
+      try { const m = JSON.parse(fs.readFileSync(path.join(dir, d, 'manifest.json'), 'utf8')); return `  ${d.padEnd(12)}${m.name} ${m.version}` } catch { return '' }
+    }).filter(Boolean)
+    console.log((l.length ? `instaladas (${dir}):\n${l.join('\n')}` : 'no hay extensiones instaladas') +
+      `\n\nconocidas: ${Object.keys(STORE).join(', ')}; o el id de la Chrome Web Store (32 letras)`)
+  }
+  for (const n of cli) {
+    const id = STORE[n] || (/^[a-p]{32}$/.test(n) && n), dest = path.join(dir, n)
+    try {
+      if (inst === 'quitar') { if (!fs.existsSync(dest)) throw new Error('no está instalada'); fs.rmSync(dest, { recursive: true, force: true }); console.log(`${n}: quitada`); continue }
+      if (!id) throw new Error(`no la conozco: usa ${Object.keys(STORE).join(', ')} o el id de la Chrome Web Store`)
+      fs.mkdirSync(dir, { recursive: true }); const m = await crx(id, dest); console.log(`${n}: ${m.name} ${m.version}`)
+    } catch (e) { bad++; console.error(`${n}: ${e.message}`) }
+  }
+  if (cli.length && bad < cli.length) console.log('Reinicia argonauta para que se apliquen los cambios.')
+  process.exit(bad ? 1 : 0)
+})()
+else if (process.argv.includes('--reload')) { // `argo --reload [url]`: se lo pide al argonauta dueño del perfil de localhost, por su socket
+  const path = require('path'), u = cli[0] || '', r = []
+  const c = require('net').connect(path.join(CFG(), 'localhost', 'argonauta.sock'), () => c.end(`arg:reload ${u}\n`))
   c.on('data', b => r.push(b)).on('error', () => { console.error('argo: no hay un argonauta abierto con el perfil de localhost'); process.exit(1) })
     .on('close', err => { if (err) return; const n = parseInt(Buffer.concat(r)) || 0
       console.log(`argo: ${n || 'ninguna'} ventana${n === 1 ? '' : 's'} recargada${n === 1 ? '' : 's'}`); process.exit(n ? 0 : 1) })
@@ -38,10 +89,10 @@ if (process.argv.includes('--reload')) { // `argo --reload [url]`: se lo pide al
 } else argonauta()
 
 function argonauta() {
-const { app, BaseWindow, WebContentsView, Menu, session, clipboard, ClipboardItem, nativeTheme, screen } = require('electron')
+const { app, BaseWindow, WebContentsView, Menu, session, clipboard, ClipboardItem, nativeTheme, screen, shell } = require('electron')
 const fs = require('fs'), os = require('os'), path = require('path'), net = require('net')
 
-// Perfil temporal (todo menos localhost): userData en /tmp/argonauta-<pid> (se borra al salir) y partición en memoria (sin "persist:").
+// Perfil temporal (todo menos localhost): userData y las sesiones de las páginas en /tmp/argonauta-<pid>, que se borra al salir.
 const T = os.tmpdir(), tmp = path.join(T, `argonauta-${process.pid}`)
 const rm = d => { try { fs.rmSync(d, { recursive: true, force: true }) } catch {} }
 const alive = pid => { try { return process.kill(pid, 0) } catch (e) { return e.code === 'EPERM' } }
@@ -152,19 +203,33 @@ const errorPage = (u, h1, why, detail) => 'data:text/html;charset=utf-8,' + enco
   `<p>${esc(why)}</p><p><code>${esc(detail)}</code></p><p><kbd>Ctrl+R</kbd> reintentar &nbsp; <kbd>Ctrl+L</kbd> cambiar la URL</p></main>`)
 const why = code => WHY[code] || (code <= -200 && code > -300 ? 'El certificado del sitio no es válido.' : 'Falló la carga.')
 process.removeAllListeners('warning') // se calla solo "Failed to load URL" (ya se ve la página de error); el resto se muestra
-process.on('warning', w => /Failed to load URL/.test(w.message) || console.warn(`${w.name}: ${w.message}`))
+process.on('warning', w => /Failed to load URL/.test(w.message) || w.name === 'ExtensionLoadWarning' || console.warn(`${w.name}: ${w.message}`))
 
-// Localhost: perfil persistente en ~/.config/argonauta/localhost (no hay que loguearse cada vez). --temp lo desactiva.
-// Solo un proceso a la vez lo usa (el dueño, con el pid en LOCK). Escucha en SOCK: otra instancia que arranque con
-// localhost le pasa la URL y sale, y el dueño abre una ventana. Si una ventana en blanco navega a localhost con otro dueño, va en temporal.
-const LOCAL = path.join(app.getPath('appData'), 'argonauta', 'localhost'), LOCK = path.join(LOCAL, 'argonauta.pid')
-const SOCK = path.join(LOCAL, 'argonauta.sock')
+// Perfiles persistentes: el de localhost (~/.config/argonauta/localhost, no hay que loguearse cada vez; --temp lo desactiva)
+// y los que tienen nombre (--perfil=staging, en ~/.config/argonauta/perfiles/staging). Cada uno lo usa un solo proceso, su
+// dueño (pid en argonauta.pid), que escucha en argonauta.sock: otra instancia le pasa la URL y sale, y el dueño abre la ventana.
+// Si una ventana en blanco navega a localhost con otro dueño, va en temporal.
+const LOCAL = path.join(app.getPath('appData'), 'argonauta', 'localhost')
+const PERFILES = path.join(app.getPath('appData'), 'argonauta', 'perfiles')
 const local = u => /^https?:\/\/(localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1\])(:\d+)?([/?#]|$)/i.test(u)
 const persist = u => !process.argv.includes('--temp') && local(u)
 const ours = pid => { try { return /electron|argonauta/i.test(fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8')) } catch { return false } }
-const holder = () => { let p = 0; try { p = +fs.readFileSync(LOCK, 'utf8') } catch {} return p && p !== process.pid && ours(p) ? p : 0 }
-if (!holder()) { rm(LOCK); rm(SOCK) } // lock huérfano de un cierre brusco (o pid reutilizado por otro programa)
-let owner = null, localSes = null // localSes: la sesión persistente, si este proceso es el dueño
+const holder = (d = LOCAL) => { let p = 0; try { p = +fs.readFileSync(path.join(d, 'argonauta.pid'), 'utf8') } catch {} return p && p !== process.pid && ours(p) ? p : 0 }
+const owned = new Map() // directorio de perfil -> si este proceso es su dueño
+const claim = (d, onUrl) => { // se adueña del perfil si nadie lo tiene (un lock huérfano o un pid reutilizado no cuentan)
+  if (owned.has(d)) return owned.get(d)
+  fs.mkdirSync(d, { recursive: true }); const mine = !holder(d); owned.set(d, mine)
+  if (!mine) return false
+  const lock = path.join(d, 'argonauta.pid'), sock = path.join(d, 'argonauta.sock')
+  fs.writeFileSync(lock, String(process.pid)); rm(sock); process.on('exit', () => { rm(lock); rm(sock) })
+  net.createServer({ allowHalfOpen: true }, c => { let m = ''; c.on('data', b => m += b).on('end', () => { // una URL, o arg:reload [url]
+    m = m.split('\n')[0].trim(); const r = /^arg:reload ?(.*)$/.exec(m)
+    if (r) return c.end(String(reloadAll(r[1].trim())))
+    c.end(); if (m) onUrl(fix(m))
+  }) }).on('error', e => console.error(`argonauta: ${e.message}`)).listen(sock)
+  return true
+}
+let localSes = null // la sesión persistente de localhost, si este proceso es el dueño
 // Historial de localhost: solo con el perfil persistente, en ~/.config/argonauta/localhost/historial.json ([{ u, t }], lo último primero).
 const HIST = path.join(LOCAL, 'historial.json')
 let seen = null, histT = null
@@ -193,33 +258,66 @@ const setUrlMode = m => { urlMode = m; savePrefs({ url: m }); for (const w of wi
 // Permisos: Electron aprueba todo por defecto. Localhost recibe todos (cámara, micrófono, ubicación, notificaciones…);
 // los sitios externos, solo los inofensivos. Certificados: en localhost se aceptan los propios (mkcert, vite --https).
 const SAFE = new Set(['fullscreen', 'clipboard-sanitized-write', 'pointerLock'])
-const guarded = new WeakSet(), guard = s => {
+const guarded = new WeakSet(), guard = s => { // permisos y extensiones, una vez por sesión
   if (guarded.has(s)) return s
   guarded.add(s); s.setPermissionCheckHandler((w, p, origin) => SAFE.has(p) || local(origin + '/'))
   s.setPermissionRequestHandler((w, p, cb, d) => cb(SAFE.has(p) || local(d.requestingUrl || '')))
+  loadExts(s)
   return s
+}
+// Extensiones (argo --instalar react): las de ~/.config/argonauta/extensiones, en todas las sesiones. Las páginas esperan a que carguen.
+const EXTS = path.join(app.getPath('appData'), 'argonauta', 'extensiones'), loading = new WeakMap()
+const ready = s => loading.get(s) || Promise.resolve()
+const wait = ms => new Promise(r => setTimeout(r, ms))
+const loadExts = s => {
+  let dirs = []; try { dirs = fs.readdirSync(EXTS).map(d => path.join(EXTS, d)).filter(d => fs.existsSync(path.join(d, 'manifest.json'))) } catch {}
+  if (dirs.length) loading.set(s, (async () => {
+    for (const d of dirs) await s.extensions.loadExtension(d, { allowFileAccess: true }).catch(e => console.error(`argonauta: extensión ${path.basename(d)}: ${e.message}`))
+    // Sus service workers arrancan con la primera navegación de la sesión y recién ahí registran sus scripts (el hook de
+    // React DevTools): una navegación de calentamiento, para que la primera página ya los tenga.
+    const want = s.extensions.getAllExtensions().filter(e => e.manifest.background?.service_worker).map(e => e.url)
+    if (!want.length) return
+    const warm = new WebContentsView({ webPreferences: { session: s } }); await warm.webContents.loadURL('about:blank').catch(() => {})
+    for (let i = 0; i < 60; i++) {
+      const up = Object.values(s.serviceWorkers.getAllRunning()).map(w => w.scope)
+      if (want.every(u => up.some(x => x.startsWith(u)))) break
+      await wait(50)
+    }
+    warm.webContents.close(); await wait(100)
+  })())
+}
+const profileSes = name => { // --perfil=nombre: null si otro proceso es el dueño
+  const d = path.join(PERFILES, name)
+  return claim(d, u => open(u, u === 'about:blank', { perfil: name })) ? guard(session.fromPath(d)) : null
 }
 app.on('certificate-error', (e, w, u, err, cert, cb) => { if (local(u)) e.preventDefault(), cb(true); else cb(false) })
 const sessionFor = u => guard(profile(u))
+// Sesión temporal (sitios externos): en disco dentro de /tmp/argonauta-<pid>, que se borra al salir; en disco y no en
+// memoria porque Electron no carga extensiones en sesiones en memoria.
+const temp = (name = 'sesion') => session.fromPath(path.join(tmp, name))
 const profile = u => {
-  if (!persist(u)) return session.fromPartition('argonauta')
-  if (owner === null) {
-    fs.mkdirSync(LOCAL, { recursive: true }); owner = !holder()
-    if (owner) {
-      fs.writeFileSync(LOCK, String(process.pid)); rm(SOCK); process.on('exit', () => { rm(LOCK); rm(SOCK) })
-      net.createServer({ allowHalfOpen: true }, c => { let d = ''; c.on('data', b => d += b).on('end', () => { // una URL, o arg:reload [url]
-        d = d.split('\n')[0].trim(); const m = /^arg:reload ?(.*)$/.exec(d)
-        if (m) return c.end(String(reloadAll(m[1].trim())))
-        c.end(); if (d) open(fix(d), d === 'about:blank') // en blanco: con la barra lista
-      }) })
-        .on('error', e => console.error(`argonauta: ${e.message}`)).listen(SOCK)
-    } else console.error('argonauta: el perfil de localhost está en uso por otro proceso; esta sesión es temporal')
-  }
-  return owner ? (localSes = session.fromPath(LOCAL)) : session.fromPartition('argonauta')
+  if (!persist(u)) return temp()
+  const first = !owned.has(LOCAL), mine = claim(LOCAL, u => open(u, u === 'about:blank')) // en blanco: con la barra lista
+  if (first && !mine) console.error('argonauta: el perfil de localhost está en uso por otro proceso; esta sesión es temporal')
+  return mine ? (localSes = session.fromPath(LOCAL)) : temp()
 }
 
 // Usuarios de prueba: ~/.config/argonauta/usuarios.json, { "host:puerto": [{ nombre, usuario, clave }] }, editado a mano.
 // En un login se ofrece un desplegable; la página solo recibe nombre y usuario, y la clave se escribe al elegir.
+// Mocks de API: ~/.config/argonauta/mocks.json, { "host:puerto": [{ ruta, metodo, estado, json | texto, encabezados, retraso, activo }] }.
+// Se relee en cada navegación; las peticiones que coinciden se responden por CDP (Fetch) sin llegar al servidor.
+const MOCKS = path.join(app.getPath('appData'), 'argonauta', 'mocks.json')
+const mocksFor = u => {
+  if (!/^https?:/.test(u)) return []
+  let all = {}; try { all = JSON.parse(fs.readFileSync(MOCKS, 'utf8')) } catch (e) { if (e.code !== 'ENOENT') console.error(`argonauta: ${MOCKS}: ${e.message}`) }
+  const { host, hostname, origin } = new URL(u), l = all?.[host] || all?.[hostname]
+  return (Array.isArray(l) ? l : []).filter(r => r && typeof r.ruta === 'string' && r.activo !== false)
+    .map(r => ({ ...r, url: /^[a-z]+:\/\//i.test(r.ruta) ? r.ruta : origin + (r.ruta.startsWith('/') ? '' : '/') + r.ruta }))
+}
+const reEsc = s => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+const mockHit = (r, url, method) => (!r.metodo || method === 'OPTIONS' || String(r.metodo).toUpperCase() === method) && // * = cualquier cosa
+  new RegExp('^' + r.url.split('*').map(reEsc).join('.*') + (r.url.includes('?') ? '$' : '([?#].*)?$')).test(url)
+const mockPattern = r => r.url.replace(/\*[\s\S]*$/, '').replace(/[?\\]/g, '\\$&') + '*' // patrón amplio para Fetch.enable
 const USERS = path.join(app.getPath('appData'), 'argonauta', 'usuarios.json')
 let loose = false // usuarios.json legible por otros usuarios del sistema
 const readUsers = () => { // { all } o { all: {}, err } si el archivo no es JSON válido (entonces no se sobrescribe)
@@ -369,14 +467,16 @@ const lanIp = () => { // IPv4 de la red local (se prefieren las privadas; sin Do
     .flatMap(([, l]) => l).filter(a => a.family === 'IPv4' && !a.internal).map(a => a.address)
   return all.find(a => /^(192\.168|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a)) || all[0]
 }
-let isolated = 0 // para nombrar la partición en memoria de cada ventana aislada
+let isolated = 0 // para nombrar la sesión temporal de cada ventana aislada
 const ZF = [25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500] // pasos de zoom, como Chrome
-function open(url, ask, isolate) { // una ventana = una página; Ctrl+N abre otra en blanco, Ctrl+Shift+N una aislada
-  const iso = isolate && guard(session.fromPartition(`aislada-${++isolated}`)) // sin "persist:": en memoria, solo de esta ventana
+function open(url, ask, { iso: isolate, perfil } = {}) { // una ventana = una página; Ctrl+N abre otra en blanco, Ctrl+Shift+N una aislada
+  const iso = isolate && guard(temp(`aislada-${++isolated}`)) // propia de esta ventana, en el directorio temporal
+  const own = perfil && profileSes(perfil) // --perfil=nombre (null si otro proceso lo tiene: entonces, lo de siempre)
+  if (perfil && !own) console.error(`argonauta: el perfil ${perfil} está en uso por otro proceso; esta ventana no lo usa`)
   const v = prefs.ventana, ok = n => Number.isFinite(n) && n >= 200 // tamaño (y posición, en la primera ventana) de la última que se cerró
   const at = v && !wins.size && screen.getAllDisplays().some(({ workArea: a }) => v.x >= a.x && v.y >= a.y && v.x < a.x + a.width - 50 && v.y < a.y + a.height - 50)
   const win = new BaseWindow({ width: 1280, height: 800, ...(ok(v?.width) && ok(v?.height) && { width: v.width, height: v.height }),
-    ...(at && { x: v.x, y: v.y }), frame: false, backgroundColor: '#666' }), mem = { session: session.fromPartition('argonauta') }
+    ...(at && { x: v.x, y: v.y }), frame: false, backgroundColor: '#666' }), mem = { session: session.fromPartition('vistas') } // las vistas internas, en memoria
   const [title, help, creds, find, auth, bar] = [TITLE, HELP, CREDS, FIND, AUTH, BAR].map(u => {
     const v = new WebContentsView({ webPreferences: mem }); win.contentView.addChildView(v); v.webContents.loadURL(u)
     if (u !== TITLE) v.setBackgroundColor('#0000'), v.setVisible(false)
@@ -396,9 +496,14 @@ function open(url, ask, isolate) { // una ventana = una página; Ctrl+N abre otr
   const blank = () => /^(about:blank)?$/.test(wc.getURL())
   let pageTitle = 'argonauta', shownUrl = ''
   let errors = 0, lastErr = '', soon = null, netI = 0, device = '', status = 0, statusText = '' // device: '', 'móvil' o 'tablet'
+  let mocks = [], mockBase = '', mockN = 0, noCors = false // reglas de mocks.json para esta página, respuestas falsas dadas; CORS desactivado
   const chips = () => { // [texto, clase, acción al hacer clic, ayuda]
     const c = [], z = Math.round(wc.getZoomFactor() * 100), t = nativeTheme.themeSource
     if (iso) c.push(['aislada', 'iso', '', 'Ventana aislada: su propia sesión en memoria (Ctrl+Shift+N)'])
+    if (own) c.push([perfil, 'iso', '', `Perfil persistente «${perfil}» (${path.join(PERFILES, perfil).replace(os.homedir(), '~')})`])
+    if (noCors) c.push(['sin CORS', 'err', 'cors', 'Política del mismo origen desactivada en esta ventana: clic para activarla (Ctrl+Shift+X)'])
+    if (mocks.length) c.push([`mocks ${mocks.length}`, 'warn', 'mocks', `${mockN} respuesta${mockN === 1 ? '' : 's'} falsa${mockN === 1 ? '' : 's'} en esta página; clic abre mocks.json\n` +
+      mocks.map(r => `${r.metodo ? String(r.metodo).toUpperCase() : '*'} ${r.ruta} → ${r.estado || 200}${r.retraso ? ` (${r.retraso} ms)` : ''}`).join('\n')])
     if (status >= 400) c.push([String(status), 'err', '', `El servidor respondió ${status} ${statusText}`.trim()])
     if (errors) c.push([`● ${errors}`, 'err', 'errs', `${errors} error${errors > 1 ? 'es' : ''} en la consola; clic abre las DevTools\n${lastErr}`])
     if (z !== 100) c.push([z + '%', '', 'zoom', 'Zoom: clic para volver al 100 % (Ctrl+0)'])
@@ -492,11 +597,36 @@ function open(url, ask, isolate) { // una ventana = una página; Ctrl+N abre otr
     try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, png); note(`Captura copiada y guardada en ${f.replace(os.homedir(), '~')}`) }
     catch (e) { note(`Captura copiada; no se pudo guardar: ${e.message}`) }
   }
+  const setMocks = u => { // al empezar cada navegación: las reglas de mocks.json para esa URL
+    const l = mocksFor(u); mockN = 0; if (/^https?:/.test(u)) mockBase = new URL(u).origin
+    if (JSON.stringify(l) !== JSON.stringify(mocks)) { mocks = l; emulate() }
+    paintTitle()
+  }
+  const mock = (w, p) => { // Fetch.requestPaused: responde con la regla que coincide, o deja seguir la petición
+    const q = p.request, r = mocks.find(x => mockHit(x, q.url, q.method)), send = (c, a) => w.debugger.sendCommand(c, { requestId: p.requestId, ...a }).catch(() => {})
+    if (!r) return send('Fetch.continueRequest')
+    const h = Object.fromEntries(Object.entries(q.headers).map(([k, v]) => [k.toLowerCase(), v]))
+    const cors = { 'Access-Control-Allow-Origin': h.origin || mockBase, 'Access-Control-Allow-Credentials': 'true',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS', 'Access-Control-Allow-Headers': h['access-control-request-headers'] || '*' }
+    const json = r.json !== undefined, head = q.method === 'OPTIONS' ? cors // preflight de CORS
+      : { 'Content-Type': json ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8', ...cors, ...r.encabezados }
+    const body = q.method === 'OPTIONS' ? '' : json ? JSON.stringify(r.json) : String(r.texto ?? '')
+    setTimeout(() => send('Fetch.fulfillRequest', { responseCode: q.method === 'OPTIONS' ? 204 : +r.estado || 200, body: Buffer.from(body).toString('base64'),
+      responseHeaders: Object.entries(head).map(([name, value]) => ({ name, value: String(value) })) }), q.method === 'OPTIONS' ? 0 : +r.retraso || 0)
+    if (q.method !== 'OPTIONS') mockN++, soon ||= setTimeout(() => { soon = null; paintTitle() }, 150)
+  }
+  const cors = () => { // Ctrl+Shift+X: vuelve a crear la vista con webSecurity: false (solo en localhost) o al revés
+    const u = failed || wc.getURL()
+    if (!noCors && !local(u)) return note('Desactivar CORS solo se permite en páginas de localhost')
+    noCors = !noCors; mount(u); nav(u); note(noCors ? 'CORS desactivado en esta ventana (solo mientras siga en localhost)' : 'CORS activado')
+  }
   const emulate = async () => { // red simulada y móvil/tablet por CDP, en la página (también en la vista nueva que crea mount)
-    const d = wc.debugger, on = netI || device, send = (c, p) => d.sendCommand(c, p)
+    const d = wc.debugger, on = netI || device || mocks.length, send = (c, p) => d.sendCommand(c, p)
     try {
       if (!on) return d.isAttached() && d.detach() // al soltar el debugger, Chromium quita todas las simulaciones
       if (!d.isAttached()) d.attach('1.3')
+      if (mocks.length) await send('Fetch.enable', { patterns: [...new Set(mocks.map(mockPattern))].map(urlPattern => ({ urlPattern })) })
+      else await send('Fetch.disable')
       await send('Network.enable')
       await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1, ...NETS[netI][1] })
       await send('Emulation.setTouchEmulationEnabled', { enabled: !!device, maxTouchPoints: 5 })
@@ -532,7 +662,7 @@ function open(url, ask, isolate) { // una ventana = una página; Ctrl+N abre otr
     const c = i.control || i.meta, k = i.key.toLowerCase()
     if (inPage && c && k === pass) { pass = ''; return }
     if (i.key === 'F12' || (c && i.shift && k === 'i')) wc.isDevToolsOpened() ? wc.closeDevTools() : wc.openDevTools({ mode: 'detach' })
-    else if (c && i.shift && k === 'n') blank() && !failed ? open('about:blank', true, true) : open(failed || wc.getURL(), false, true)
+    else if (c && i.shift && k === 'n') blank() && !failed ? open('about:blank', true, { iso: true }) : open(failed || wc.getURL(), false, { iso: true })
     else if (c && i.shift && i.key === 'Delete') wipe()
     else if (c && i.shift && k === 'd') theme()
     else if (c && i.shift && k === 'm') nextSize()
@@ -540,6 +670,7 @@ function open(url, ask, isolate) { // una ventana = una página; Ctrl+N abre otr
     else if (c && i.shift && k === 'o') network()
     else if (c && i.shift && k === 'a') top()
     else if (c && i.shift && k === 'e') lan()
+    else if (c && i.shift && k === 'x') cors()
     else if (i.alt && !c && (i.key === 'ArrowLeft' || i.key === 'ArrowRight')) hist(i.key === 'ArrowLeft' ? -1 : 1)
     else if (c && k === 'r') failed ? nav(failed) : i.shift ? wc.reloadIgnoringCache() : wc.reload()
     else if (c && !i.shift && (k === 'b' || k === 'u')) { // en un editor (contenteditable o iframe) son negrita y subrayado
@@ -570,9 +701,19 @@ function open(url, ask, isolate) { // una ventana = una página; Ctrl+N abre otr
   }
   const mount = u => { // crea la vista de la página con el perfil que toca a esa URL
     if (page) { endAuth(); win.contentView.removeChildView(page); wc.close() }
-    ses = iso || sessionFor(u); page = new WebContentsView({ webPreferences: { session: ses } }); const w = wc = page.webContents
+    ses = iso || own || sessionFor(u); page = new WebContentsView({ webPreferences: { session: ses, webSecurity: !noCors } }); const w = wc = page.webContents
     win.contentView.addChildView(page, 1); page.setBackgroundColor(u === 'about:blank' ? '#161618' : '#fff')
-    wc.on('before-input-event', (e, i) => keys(e, i, true)); if (netI) emulate()
+    wc.on('before-input-event', (e, i) => keys(e, i, true)); if (netI || device || mocks.length) emulate()
+    wc.debugger.on('message', (e, method, p) => method === 'Fetch.requestPaused' && mock(w, p))
+    wc.on('did-start-navigation', (e, ...a) => { const url = e.url ?? a[0], same = e.isSameDocument ?? a[1], main = e.isMainFrame ?? a[2]
+      if (main && !same && !url.startsWith('data:')) setMocks(url)
+      if (main && !same) leave({ preventDefault() {} }, url) }) // atrás/adelante y las demás que no pasan por will-navigate: la vista se cierra igual
+    const leave = (e, url, main = true) => { // sin CORS no se sale de localhost: al irse, se reactiva
+      if (!noCors || !main || local(url) || url.startsWith('data:')) return
+      e.preventDefault(); noCors = false; setImmediate(() => { mount(url); nav(url); note('CORS activado de nuevo: la página salió de localhost') })
+    }
+    wc.on('will-navigate', (e, ...a) => leave(e, e.url ?? a[0]))
+    wc.on('will-redirect', (e, ...a) => leave(e, e.url ?? a[0], e.isMainFrame ?? a[2]))
     const keep = u => { // historial de localhost; sin <title>, Chromium da la URL como título
       const t = wc.getTitle(); if (ses === localSes && local(u)) remember(u, /^(https?:\/\/)?(localhost|127\.|0\.0\.0\.0|\[::1\])/i.test(t) ? '' : t)
     }
@@ -629,8 +770,11 @@ function open(url, ask, isolate) { // una ventana = una página; Ctrl+N abre otr
     Menu.buildFromTemplate(items).popup({ window: win })
   }
   const nav = u => { // desde una ventana en blanco, cambia de perfil si la URL lo pide (p. ej. localhost)
-    u = fix(u); failed = null; if (!iso && blank() && sessionFor(u) !== ses) mount(u)
-    page.setBackgroundColor('#fff'); wc.loadURL(u).catch(() => {}) // un fallo de carga no es un error fatal
+    u = fix(u); failed = null
+    if (noCors && !local(u)) { noCors = false; mount(u); note('CORS activado de nuevo: la página salió de localhost') }
+    else if (!iso && !own && blank() && sessionFor(u) !== ses) mount(u)
+    const w = wc; page.setBackgroundColor('#fff')
+    ready(ses).then(() => w.isDestroyed() || w.loadURL(u).catch(() => {})) // espera a las extensiones; un fallo de carga no es fatal
   }
   const onEsc = (v, close) => v.webContents.on('before-input-event', (e, i) => i.type === 'keyDown' && i.key === 'Escape' ? close() : keys(e, i))
   title.webContents.on('before-input-event', keys)
@@ -655,7 +799,7 @@ function open(url, ask, isolate) { // una ventana = una página; Ctrl+N abre otr
   msg(auth, m => { if (m.startsWith('arg:auth:')) try { endAuth(JSON.parse(m.slice(9))) } catch {} })
   const ctl = { bar: () => showBar(), creds: toggleCreds, min: () => win.minimize(),
     max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
-  const chip = { device: () => setDevice(''), errs: () => wc.isDevToolsOpened() || wc.openDevTools({ mode: 'detach' }), zoom: () => zoom(0), net: () => network(0),
+  const chip = { cors, mocks: () => shell.openPath(MOCKS), device: () => setDevice(''), errs: () => wc.isDevToolsOpened() || wc.openDevTools({ mode: 'detach' }), zoom: () => zoom(0), net: () => network(0),
     theme: () => theme('system'), top }
   msg(title, m => { const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(creds|bar|errs)$/.test(r[2]) || wc.focus() })
   bar.webContents.on('before-input-event', (e, i) => {
@@ -680,10 +824,12 @@ function open(url, ask, isolate) { // una ventana = una página; Ctrl+N abre otr
 }
 app.on('window-all-closed', () => app.quit())
 app.whenReady().then(() => { // sin URL: ventana en blanco con la barra lista (y el historial de localhost)
-  const u = arg ? fix(arg) : 'about:blank', mine = () => open(u, !arg)
-  // Al dueño del perfil de localhost: las URLs de localhost y las ventanas en blanco (para que, al navegar, usen ese perfil)
-  if (!(arg ? persist(u) : !process.argv.includes('--temp')) || !holder()) return mine()
-  const c = net.connect(SOCK, () => c.end(u + '\n')) // si el dueño no responde, se abre aquí
+  const perfil = /^--perfil=(.*)$/.exec(process.argv.find(a => a.startsWith('--perfil=')) || '')?.[1]
+  if (perfil !== undefined && !/^[\w.-]+$/.test(perfil)) { console.error('argonauta: el nombre del perfil solo puede tener letras, números, ., _ y -'); return app.exit(2) }
+  const u = arg ? fix(arg) : 'about:blank', mine = () => open(u, !arg, perfil ? { perfil } : {}), d = perfil ? path.join(PERFILES, perfil) : LOCAL
+  // Al dueño del perfil: las del perfil con nombre, y las URLs de localhost y las ventanas en blanco (para que, al navegar, usen ese perfil)
+  if (!(perfil || (arg ? persist(u) : !process.argv.includes('--temp'))) || !holder(d)) return mine()
+  const c = net.connect(path.join(d, 'argonauta.sock'), () => c.end(u + '\n')) // si el dueño no responde, se abre aquí
   c.on('error', () => {}).on('close', err => err ? mine() : app.quit())
 })
 }

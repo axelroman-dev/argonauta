@@ -19,6 +19,16 @@ las funciones y los atajos se documentan en `README.md`. Se usa sobre todo para 
   los restos al arrancar). Localhost usa uno persistente en `~/.config/argonauta/localhost`, que solo un proceso a la vez
   puede usar (pid en `argonauta.pid`, que se valida con `/proc/<pid>/cmdline`). Si una segunda instancia arranca con localhost,
   le pasa la URL al dueño por el socket `argonauta.sock` y sale. `--temp` lo desactiva.
+  Las sesiones temporales (sitios externos, ventanas aisladas) están en disco dentro de `/tmp/argonauta-<pid>` y no en
+  memoria: Electron no carga extensiones en sesiones en memoria. Las vistas internas usan la partición en memoria `vistas`.
+- **Perfiles con nombre** (`--perfil=nombre`, en `~/.config/argonauta/perfiles/`): excepción a «lo externo es temporal»,
+  para staging o paneles. Mismo mecanismo de dueño único y socket que localhost (`claim()`).
+- **Extensiones sí, pero sin interfaz:** antes no había; ahora `argo --instalar react|vue|redux|<id>` las descarga de la
+  Web Store (CRX desempaquetado a mano, sin dependencias) en `~/.config/argonauta/extensiones/`, y se cargan en todas
+  las sesiones. Sus service workers arrancan con la primera navegación: `loadExts` hace una de calentamiento y las
+  páginas esperan (`ready()`), para que el hook de React DevTools esté desde la primera carga. Sin botones ni popups.
+- **Mocks y CORS:** `mocks.json` por host (como `usuarios.json`), respondido por CDP (`Fetch`) solo en las URLs que
+  coinciden. `Ctrl+Shift+X` vuelve a crear la vista con `webSecurity: false`, solo en localhost, y se reactiva al salir.
 - **Sin extensión de KeePassXC:** Electron no implementa *native messaging*. La alternativa es Auto-Type con
   `--ozone-platform=x11`.
 - **Separado de la terminal:** `argo` se separa por defecto; `--fg` lo deja en primer plano con los mensajes.

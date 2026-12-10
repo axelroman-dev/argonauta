@@ -9,6 +9,14 @@ for (const d of fs.readdirSync(os.tmpdir())) if (d.startsWith('argonauta-prueba-
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'argonauta-prueba-'))
 app.setPath('appData', dir); app.setPath('pictures', dir) // las capturas también van al directorio temporal
 app.commandLine.appendSwitch('host-resolver-rules', 'MAP externo.test 127.0.0.1')
+// Extensión de prueba: un script estático y otro que registra su service worker (como React DevTools)
+const ext = path.join(dir, 'argonauta', 'extensiones', 'prueba'); fs.mkdirSync(ext, { recursive: true })
+for (const [f, c] of Object.entries({
+  'manifest.json': JSON.stringify({ manifest_version: 3, name: 'prueba', version: '1', background: { service_worker: 'sw.js' },
+    permissions: ['scripting'], host_permissions: ['<all_urls>'], content_scripts: [{ matches: ['<all_urls>'], js: ['cs.js'], run_at: 'document_start' }] }),
+  'sw.js': 'chrome.scripting.registerContentScripts([{ id: "din", matches: ["<all_urls>"], js: ["din.js"], runAt: "document_start" }]).catch(() => {})',
+  'cs.js': 'document.documentElement.dataset.ext = "estatico"', 'din.js': 'document.documentElement.dataset.din = "dinamico"',
+})) fs.writeFileSync(path.join(ext, f), c)
 
 const html = (t, body = '') => `<!doctype html><meta charset=utf-8><title>${t}</title>${body}`
 const routes = {
@@ -16,10 +24,13 @@ const routes = {
   '/dos': html('Dos', '<a id=a href="/destino" style="display:block;padding:20px">enlace</a>'),
   '/errores': html('Errores', '<script>console.error("a"); console.error("b"); setTimeout(() => { throw new Error("c") })</script>'),
   '/500': html('Falla'),
+  '/perfil': html('Perfil', '<script>fetch("/reporte?" + (localStorage.v || "nada")); localStorage.v = "guardado"</script>'),
   '/editor': html('Editor', '<div id=e contenteditable>texto</div><input id=n>' +
     '<script>window.k = []; addEventListener("keydown", e => e.ctrlKey && k.push(e.key))</script>'),
 }
+const reports = [] // lo que manda /perfil desde otros procesos
 const handler = (q, r) => {
+  if (q.url.startsWith('/reporte?')) reports.push(q.url.slice(9))
   if (q.url === '/auth' && q.headers.authorization !== 'Basic ' + Buffer.from('yo:secreto').toString('base64'))
     return r.writeHead(401, { 'WWW-Authenticate': 'Basic realm="pruebas"' }).end(html('Sin permiso'))
   r.writeHead(q.url === '/500' ? 500 : 200, { 'Content-Type': 'text/html; charset=utf-8' }).end(q.url === '/auth' ? html('Dentro') : routes[q.url] ?? html('Seguro'))
@@ -48,7 +59,7 @@ web.on('listening', () => tls.on('listening', () => {
   require('./main.js')
   app.whenReady().then(async () => {
     const win = await until(() => BaseWindow.getAllWindows()[0], 'ventana')
-    const [title, page, , , find, auth] = win.contentView.children, wc = () => win.contentView.children[1].webContents
+    const [title, , , , find, auth] = win.contentView.children, pg = () => win.contentView.children[1], wc = () => pg().webContents
     const js = (w, code) => w.executeJavaScript(code, true)
     const titled = (t, w = wc()) => until(() => w.getTitle() === t, `título «${t}» (hay «${w.getTitle()}»)`)
     const chips = (w = win) => w.contentView.children[0].webContents.executeJavaScript('k.textContent')
@@ -61,6 +72,11 @@ web.on('listening', () => tls.on('listening', () => {
       await until(() => [u, 'data:'].some(x => wc().getURL().startsWith(x)), `URL ${u} (hay ${wc().getURL().slice(0, 60)})`)
     }
     await titled('Inicio'); await wait(300)
+
+    await check('extensiones: scripts estático y del service worker desde la primera página', async () => {
+      const d = await js(wc(), 'JSON.stringify(document.documentElement.dataset)')
+      if (d !== JSON.stringify({ ext: 'estatico', din: 'dinamico' })) throw new Error(d)
+    })
 
     await check('atrás y adelante con Alt+← / Alt+→', async () => {
       await go(`${L}/dos`, 'Dos')
@@ -120,9 +136,9 @@ web.on('listening', () => tls.on('listening', () => {
       await go(`${L}/editor`, 'Editor')
       await js(wc(), 'e.focus()'); key(wc(), 'B', ['control'])
       await until(() => js(wc(), 'k.includes("b")'), 'el editor recibió Ctrl+B')
-      if (page.getBounds().x !== 0) throw new Error('alternó el borde dentro del editor')
-      await js(wc(), 'n.focus()'); key(wc(), 'B', ['control']); await until(() => page.getBounds().x === 1, 'borde activado')
-      key(wc(), 'B', ['control']); await until(() => page.getBounds().x === 0, 'borde desactivado')
+      if (pg().getBounds().x !== 0) throw new Error('alternó el borde dentro del editor')
+      await js(wc(), 'n.focus()'); key(wc(), 'B', ['control']); await until(() => pg().getBounds().x === 1, 'borde activado')
+      key(wc(), 'B', ['control']); await until(() => pg().getBounds().x === 0, 'borde desactivado')
     })
     await check('menú contextual: enlace, texto editable e inspeccionar', async () => {
       const right = async (x, y) => {
@@ -199,6 +215,8 @@ web.on('listening', () => tls.on('listening', () => {
       const w2 = await until(() => BaseWindow.getAllWindows().find(w => w !== win && !(w instanceof BrowserWindow)), 'ventana aislada')
       const wc2 = w2.contentView.children[1].webContents; await titled('Dos', wc2)
       if (await wc2.executeJavaScript('localStorage.x ?? "vacío"') !== 'vacío') throw new Error('comparte el storage')
+      const e = await wc2.executeJavaScript('document.documentElement.dataset.din') // sesión temporal: también con extensiones
+      if (e !== 'dinamico') throw new Error(`sin la extensión en la sesión temporal: ${e}`)
       await has('aislada', w2); key(wc2, 'W', ['control']); await until(() => w2.isDestroyed(), 'ventana cerrada')
     })
     await check('Ctrl+Shift+Supr borra los datos de este origen y no los de otro', async () => {
@@ -230,7 +248,7 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('Ctrl+Shift+M: móvil y tablet (toque y user-agent) y tamaños de escritorio', async () => {
       const before = win.getContentSize(), ua = () => js(wc(), '[navigator.userAgent, navigator.maxTouchPoints, navigator.userAgentData.mobile]')
-      shift('M'); await until(() => page.getBounds().width === 375, `ancho 375 (hay ${page.getBounds().width})`)
+      shift('M'); await until(() => pg().getBounds().width === 375, `ancho 375 (hay ${pg().getBounds().width})`)
       await until(async () => /^375 × .* · móvil/.test(await js(title.webContents, 'n.textContent')), 'aviso del tamaño')
       await has('móvil'); key(wc(), 'R', ['control']); await titled('Dos'); await wait(200)
       let [u, touch, mobile] = await ua()
@@ -238,10 +256,10 @@ web.on('listening', () => tls.on('listening', () => {
       shift('M'); await has('tablet'); key(wc(), 'R', ['control']); await wait(300); await titled('Dos')
       ;[u, touch, mobile] = await ua()
       if (!/Android/.test(u) || /Mobile/.test(u) || !touch || mobile) throw new Error(`tablet: ${u} ${touch} ${mobile}`)
-      shift('M'); await hasnt('tablet'); await until(() => page.getBounds().width === 1280, 'ancho 1280')
+      shift('M'); await hasnt('tablet'); await until(() => pg().getBounds().width === 1280, 'ancho 1280')
       key(wc(), 'R', ['control']); await wait(300); await titled('Dos')
       ;[u, touch] = await ua(); if (/Android/.test(u) || touch) throw new Error(`escritorio: ${u} ${touch}`)
-      shift('M'); win.setContentSize(...before); await until(() => page.getBounds().width === before[0], 'tamaño original')
+      shift('M'); win.setContentSize(...before); await until(() => pg().getBounds().width === before[0], 'tamaño original')
     })
     await check('Ctrl+Shift+S guarda una captura', async () => {
       const before = await clipboard.readText(), d = path.join(dir, 'argonauta')
@@ -258,9 +276,49 @@ web.on('listening', () => tls.on('listening', () => {
       shift('A'); await until(() => win.isAlwaysOnTop(), 'encima'); await has('encima')
       shift('A'); await until(() => !win.isAlwaysOnTop(), 'ya no'); await hasnt('encima')
     })
+    await check('mocks.json responde las peticiones que coinciden (con CORS y retraso)', async () => {
+      fs.writeFileSync(path.join(dir, 'argonauta', 'mocks.json'), JSON.stringify({ [`localhost:${P}`]: [
+        { ruta: '/api/usuarios', metodo: 'GET', json: [{ id: 1 }] },
+        { ruta: '/api/falla/*', estado: 500, texto: 'roto', retraso: 300 },
+        { ruta: `http://127.0.0.1:${P}/api/otro`, json: { ok: true } },
+        { ruta: '/dos', activo: false, texto: 'no debería verse' },
+      ] }))
+      await go(`${L}/dos`, 'Dos'); await has('mocks 3')
+      const r = await js(wc(), `(async () => {
+        const a = await (await fetch('/api/usuarios')).json(), t = performance.now(), f = await fetch('/api/falla/x?y=1')
+        const o = await (await fetch('http://127.0.0.1:${P}/api/otro', { headers: { 'X-Prueba': '1' } })).json()
+        return JSON.stringify([a, f.status, await f.text(), performance.now() - t >= 290, o, (await (await fetch('/dos')).text()).includes('<title>Dos')])
+      })()`)
+      if (r !== JSON.stringify([[{ id: 1 }], 500, 'roto', true, { ok: true }, true])) throw new Error(r)
+      fs.rmSync(path.join(dir, 'argonauta', 'mocks.json')); await go(`${L}/`, 'Inicio'); await hasnt('mocks')
+    })
+    await check('Ctrl+Shift+X desactiva CORS en localhost y se reactiva al salir', async () => {
+      const cross = () => js(wc(), `fetch('http://127.0.0.1:${P}/dos').then(r => r.ok, () => false)`)
+      await go(`${L}/dos`, 'Dos'); if (await cross()) throw new Error('el fetch entre orígenes pasó con CORS activo')
+      shift('X'); await has('sin CORS'); await titled('Dos'); await until(cross, 'fetch entre orígenes sin CORS')
+      await go(`http://externo.test:${P}/dos`, 'Dos'); await hasnt('sin CORS')
+      shift('X'); await until(async () => /solo se permite/.test(await js(title.webContents, 'n.textContent')), 'aviso en un sitio externo')
+      await hasnt('sin CORS')
+    })
+    await check('--perfil=nombre: persistente, de un solo proceso, y la segunda instancia le pasa la URL', async () => {
+      const flags = process.argv.filter(a => a.startsWith('--') && !a.startsWith('--perfil'))
+      const run = () => require('child_process').spawn(process.execPath, [path.join(__dirname, 'main.js'), ...flags, '--perfil=prueba', `${L}/perfil`],
+        { env: { ...process.env, XDG_CONFIG_HOME: dir }, stdio: 'ignore' })
+      const lock = path.join(dir, 'argonauta', 'perfiles', 'prueba', 'argonauta.pid')
+      reports.length = 0; let p = run()
+      await until(() => reports.length === 1, 'primer reporte', 15000); if (reports[0] !== 'nada') throw new Error(`primera vez: ${reports[0]}`)
+      if (+fs.readFileSync(lock, 'utf8') !== p.pid) throw new Error('el lock no es del proceso')
+      const second = run(); await new Promise(ok => second.on('exit', ok))
+      await until(() => reports.length === 2, 'reporte de la ventana que abrió el dueño', 15000)
+      if (reports[1] !== 'guardado') throw new Error(`segunda ventana: ${reports[1]}`)
+      p.kill('SIGTERM'); await new Promise(ok => p.on('exit', ok))
+      p = run(); await until(() => reports.length === 3, 'reporte tras reiniciar', 15000)
+      p.kill('SIGTERM'); await new Promise(ok => p.on('exit', ok))
+      if (reports[2] !== 'guardado') throw new Error(`tras reiniciar: ${reports[2]}`)
+    })
     await check('F11 quita la barra de título y la devuelve', async () => {
-      key(wc(), 'F11'); await until(() => !title.getVisible() && page.getBounds().y === 0, 'pantalla completa')
-      key(wc(), 'F11'); await until(() => title.getVisible() && page.getBounds().y === 32, 'ventana normal')
+      key(wc(), 'F11'); await until(() => !title.getVisible() && pg().getBounds().y === 0, 'pantalla completa')
+      key(wc(), 'F11'); await until(() => title.getVisible() && pg().getBounds().y === 32, 'ventana normal')
     })
     await check('Ctrl+W cierra la ventana', async () => {
       key(wc(), 'W', ['control']); await until(() => win.isDestroyed(), 'ventana cerrada')

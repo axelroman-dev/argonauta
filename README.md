@@ -1,7 +1,7 @@
 # argonauta
 
 Navegador minimalista para Linux hecho con Electron. Como el argón: inerte, sin extras.
-Una ventana sin marco con una barra de título mínima (título de la web, minimizar, maximizar, cerrar) y la página. Nada de pestañas (Ctrl+N abre otra ventana), menús (salvo uno contextual mínimo), extensiones ni telemetría.
+Una ventana sin marco con una barra de título mínima (título de la web, minimizar, maximizar, cerrar) y la página. Nada de pestañas (Ctrl+N abre otra ventana), menús (salvo uno contextual mínimo) ni telemetría; extensiones, solo las que instales.
 
 ## Uso
 
@@ -48,6 +48,7 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | `Ctrl+Shift+M`   | Tamaño de la página: móvil 375×812 → tablet 768×1024 → 1280×800 → 1440×900 |
 | `Ctrl+Shift+S`   | Captura de la página (portapapeles y `~/Imágenes/argonauta`) |
 | `Ctrl+Shift+O`   | Red simulada: normal → 3G lento → sin conexión |
+| `Ctrl+Shift+X`   | Desactivar o activar CORS en esta ventana (solo localhost) |
 | `Ctrl+Shift+A`   | Siempre encima                      |
 | `Ctrl+Shift+E`   | Copiar la URL de red (IP local en lugar de localhost) |
 | `F12` o `Ctrl+Shift+I` | DevTools (ventana aparte)      |
@@ -100,6 +101,59 @@ Dentro de un editor de la página (`contenteditable` o un iframe), `Ctrl+B` y `C
 - **Ventana:** se recuerdan el tamaño y la posición de la última ventana que se cerró (en `ajustes.json`; la
   posición, solo para la primera ventana y donde el sistema lo permite: en Wayland no).
 
+### Extensiones (React, Vue, Redux DevTools)
+
+```sh
+argo --instalar react vue redux   # descarga de la Chrome Web Store (también sirve para actualizarlas)
+argo --instalar                   # lista las instaladas
+argo --instalar <id>              # cualquier otra, por su id de la Chrome Web Store (32 letras)
+argo --quitar vue
+```
+
+Quedan en `~/.config/argonauta/extensiones/<nombre>` (también puedes poner ahí una extensión desempaquetada) y se
+cargan en todas las ventanas al arrancar: hay que reiniciar argonauta después de instalar. Sus paneles aparecen en las
+DevTools (`F12`): Components y Profiler de React, Vue, Redux. Electron implementa solo una parte de la API de
+extensiones: las de DevTools funcionan; otras pueden no hacerlo. No hay botones de extensiones ni popups.
+
+### Mocks de API y CORS
+
+Para simular respuestas sin tocar el backend, escribe reglas por host en `~/.config/argonauta/mocks.json`:
+
+```json
+{
+  "localhost:5173": [
+    { "ruta": "/api/usuarios", "metodo": "GET", "json": [{ "id": 1, "nombre": "Ana" }] },
+    { "ruta": "/api/pagos/*", "estado": 500, "texto": "Error interno", "retraso": 1500 },
+    { "ruta": "http://localhost:8080/api/perfil", "json": { "ok": true }, "encabezados": { "X-Version": "2" } },
+    { "ruta": "/api/lento", "activo": false, "json": [] }
+  ]
+}
+```
+
+- `ruta`: relativa al origen de la página o una URL completa (otra API); `*` vale cualquier cosa y la query se
+  ignora salvo que la ruta lleve `?`. `metodo` es opcional (por defecto, cualquiera).
+- `estado` (200 por defecto), `json` o `texto`, `encabezados`, `retraso` en ms, `activo: false` para apagarla.
+- Las respuestas falsas llevan los encabezados de CORS y responden el *preflight*, así que funcionan también contra
+  otro origen. Las demás peticiones van al servidor como siempre.
+- Se relee en cada navegación. La barra de título muestra `mocks N` (las reglas activas); el tooltip las lista
+  con cuántas respuestas dio y el clic abre el archivo.
+
+`Ctrl+Shift+X` desactiva la política del mismo origen en esa ventana (chip `sin CORS`), para cuando el backend de
+desarrollo no manda los encabezados. Solo en localhost: si la página navega a otro sitio, se reactiva sola. Vuelve a
+crear la vista, así que se pierde el historial de atrás/adelante de esa ventana.
+
+### Perfiles con nombre
+
+```sh
+argo --perfil=staging staging.miapp.com
+argo --perfil=cliente localhost:3000
+```
+
+Un perfil persistente propio (cookies, storage, sesiones iniciadas) en `~/.config/argonauta/perfiles/<nombre>`,
+para cualquier sitio, también externo: sigues logueado en staging o en un panel sin mezclarlo con nada más. La barra
+de título muestra el nombre. Como el de localhost, lo usa un solo proceso: un segundo `argo --perfil=staging` le pasa
+la URL y el primero abre la ventana. Para olvidarlo: `rm -rf ~/.config/argonauta/perfiles/<nombre>`.
+
 ### Desde la terminal
 
 ```sh
@@ -150,8 +204,8 @@ rellena y envía; `Esc` cierra. `Ctrl+U` lo abre a mano. La clave `"localhost:30
 
 ## Perfil
 
-- **Sitios externos:** perfil temporal. El directorio de datos vive en `/tmp` y se borra al salir,
-  y la sesión es en memoria. No queda historial, cookies ni caché entre ejecuciones.
+- **Sitios externos:** perfil temporal. El directorio de datos y la sesión viven en `/tmp/argonauta-<pid>` y se
+  borran al salir. No queda historial, cookies ni caché entre ejecuciones (salvo con `--perfil=`).
 - **localhost / 127.0.0.1:** perfil persistente en `~/.config/argonauta/localhost`, para no tener
   que loguearse en tu app cada vez. Se conservan cookies, localStorage e IndexedDB.
   Lo decide la URL con la que se abre la ventana. Si desde ahí navegas a un sitio externo, también queda guardado.
