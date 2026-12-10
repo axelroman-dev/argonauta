@@ -15,7 +15,9 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   que al navegar a localhost use el perfil persistente.
 - **Sin pestañas:** Ctrl+N abre otra ventana en blanco y el gestor de ventanas hace el resto. Ctrl+Alt+N, el clic con
   la rueda, Ctrl+clic y Shift+clic en un enlace (`background-tab` o `new-window` sin tamaño) abren otra ventana con el
-  mismo perfil (`twin()`); `target=_blank` sigue en la misma. Los usuarios pidieron pestañas (diciembre de 2026, sobre
+  mismo perfil. `target=_blank` y `window.open` sin tamaño también (antes iban a la misma ventana; se cambió por los
+  reportes de Jasper de un proyecto Java, que abren un POST con `target=_blank`): la ventana nueva adopta la página
+  que creó Chromium (`createWindow` → `open(…, { adopt })`), así conserva el POST, `window.opener` y el nombre. Los usuarios pidieron pestañas (diciembre de 2026, sobre
   todo en Windows): primero se probó un selector de ventanas (`Ctrl+Tab`, «Ir a» en la paleta) antes de rehacer la
   ventana para tener pestañas. Una ventana sin página (`idle()`) no cierra la barra de URL, para no dejar un hueco negro.
 - **Alias `argo`:** se descartó `ar` porque choca con binutils, y se probó `arg`.
@@ -56,7 +58,8 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   `ajustes.json`: el modo de la URL (`siempre`/`cambio`/`nunca`, también `Ctrl+Shift+L` o `--url=`), la última ventana
   (`ventana`, al cerrar) y las extensiones desactivadas. `ajustes.save()` relee el archivo antes de escribir.
 - **Permisos y popups:** localhost recibe todos los permisos y acepta certificados propios; los sitios externos solo
-  los inofensivos. Solo `window.open` con tamaño (`disposition: 'new-window'`) abre un popup real, para OAuth.
+  los inofensivos. Solo `window.open` con tamaño (`disposition: 'new-window'` con `features`) abre un popup real de
+  Electron, para OAuth; lo demás, una ventana de argonauta (ver «Sin pestañas»).
 - **Paleta de comandos** (`Ctrl+Shift+P`, `paleta.html`): para no tener que recordar ~35 atajos. Se eligió frente a
   mover la ayuda de F1 a los ajustes con un buscador: la paleta ejecuta, y muestra el atajo para aprenderlo. Los
   comandos están en `CMDS` (ventana.js); al agregar un atajo, sumarlo ahí también. Lo último usado va primero.

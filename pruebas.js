@@ -28,11 +28,15 @@ const routes = {
   '/perfil': html('Perfil', '<script>fetch("/reporte?" + (localStorage.v || "nada")); localStorage.v = "guardado"</script>'),
   '/login': html('Login', '<form onsubmit="event.preventDefault(); document.title = u.value + \':\' + p.value">' +
     '<input id=u style="margin:40px"><input id=p type=password><button>Entrar</button></form>'),
+  '/reportes': html('Reportes', '<form id=f method=post action=/post target=_blank><input name=x value=42></form>'),
   '/editor': html('Editor', '<div id=e contenteditable>texto</div><input id=n>' +
     '<script>window.k = []; addEventListener("keydown", e => e.ctrlKey && k.push(e.key))</script>'),
 }
 const reports = [] // lo que manda /perfil desde otros procesos
+const PDF = '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF'
 const handler = (q, r) => {
+  if (q.url === '/reporte.pdf') return r.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline' }).end(PDF)
+  if (q.url === '/post') { let b = ''; return q.on('data', d => b += d).on('end', () => r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html(`${q.method} ${b}`))) }
   if (q.url.startsWith('/reporte?')) reports.push(q.url.slice(9))
   if (q.url === '/auth' && q.headers.authorization !== 'Basic ' + Buffer.from('yo:secreto').toString('base64'))
     return r.writeHead(401, { 'WWW-Authenticate': 'Basic realm="pruebas"' }).end(html('Sin permiso'))
@@ -158,14 +162,29 @@ web.on('listening', () => tls.on('listening', () => {
       await go(`${L}/dos`, 'Dos'); wc().forcefullyCrashRenderer(); await titled('La página se cayó')
       key(wc(), 'R', ['control']); await titled('Dos')
     })
-    await check('popups: window.open con tamaño abre uno de verdad, sin tamaño navega aquí', async () => {
+    await check('popups: window.open con tamaño abre uno de verdad; sin tamaño y target=_blank (también POST), otra ventana de argonauta', async () => {
       await go(`${L}/`, 'Inicio')
       await js(wc(), 'window.open("/dos", "p", "width=420,height=320"), 1')
       const pop = await until(() => BrowserWindow.getAllWindows().find(w => w instanceof BrowserWindow), "popup")
       await titled('Dos', pop.webContents)
       if (!await pop.webContents.executeJavaScript('!!window.opener')) throw new Error('el popup no tiene window.opener')
-      pop.close(); await js(wc(), 'window.open("/dos"), 1'); await titled('Dos')
-      if (BrowserWindow.getAllWindows().some(w => w instanceof BrowserWindow)) throw new Error('se abrió otra ventana')
+      pop.close()
+      const other = () => BaseWindow.getAllWindows().find(w => w !== win && !(w instanceof BrowserWindow) && !w.isDestroyed())
+      const page2 = async what => { const w2 = await until(other, what); return [w2, await until(() => w2.contentView.children[1]?.webContents, 'página')] }
+      // window.open sin tamaño: otra ventana de argonauta, con window.opener; window.close() desde la página la cierra
+      await js(wc(), 'window.hija = window.open("/dos"), 1'); let [w2, wc2] = await page2('ventana del window.open')
+      await titled('Dos', wc2); if (wc().getTitle() !== 'Inicio') throw new Error('navegó la ventana original')
+      if (!await wc2.executeJavaScript('!!window.opener')) throw new Error('sin window.opener')
+      if (BrowserWindow.getAllWindows().some(w => w instanceof BrowserWindow)) throw new Error('se abrió una ventana de Electron, no de argonauta')
+      await js(wc(), 'window.hija.close(), 1'); await until(() => w2.isDestroyed(), 'window.close() la cierra')
+      // formulario POST con target=_blank (como los botones de reportes Jasper): llega con su cuerpo
+      await go(`${L}/reportes`, 'Reportes'); await js(wc(), 'f.submit(), 1'); [w2, wc2] = await page2('ventana del POST')
+      await titled('POST x=42', wc2); if (wc().getTitle() !== 'Reportes') throw new Error('navegó la ventana original')
+      key(wc2, 'W', ['control']); await until(() => w2.isDestroyed(), 'cerrada')
+      // un PDF (lo que suele devolver Jasper) se ve en la ventana nueva, con el visor de Chromium
+      await js(wc(), 'window.open("/reporte.pdf", "reporte"), 1'); [w2, wc2] = await page2('ventana del PDF')
+      await until(async () => await wc2.executeJavaScript('document.contentType').catch(() => '') === 'application/pdf', 'PDF en el visor')
+      w2.close(); await until(() => w2.isDestroyed(), 'cerrada')
     })
     await check('Ctrl+B llega a un editor y fuera de él alterna el borde', async () => {
       await go(`${L}/editor`, 'Editor')

@@ -90,9 +90,11 @@ Dentro de un editor de la página (`contenteditable` o un iframe), `Ctrl+B` y `C
   el texto elegido, un enlace o una imagen; si no hay nada de eso, atrás, adelante y recargar. Siempre está «Inspeccionar».
 
 - **Popups:** `window.open` con tamaño (los de OAuth, pagos…) abre un popup de verdad, con `window.opener`, que se
-  cierra con su ventana. Los enlaces con `target=_blank` y `window.open` sin tamaño se abren en la misma ventana.
-- **Otra ventana:** el clic con la rueda, `Ctrl`+clic o `Shift`+clic en un enlace, y «Abrir enlace en otra ventana»
-  del menú contextual, lo abren en otra ventana de argonauta con el mismo perfil (la sesión de localhost, el perfil
+  cierra con su ventana. `window.open` sin tamaño y los enlaces o formularios con `target=_blank` abren otra ventana
+  de argonauta, con `window.opener`, el nombre de la ventana y, en un formulario, el POST (como los botones de reportes
+  de Jasper). Los PDF se ven con el visor de Chromium (con descarga e impresión).
+- **Otra ventana:** el clic con la rueda, `Ctrl`+clic o `Shift`+clic en un enlace, `target=_blank`, y «Abrir enlace
+  en otra ventana» del menú contextual, lo abren en otra ventana de argonauta con el mismo perfil (la sesión de localhost, el perfil
   con nombre o la sesión aislada de esa ventana); `Ctrl+Alt+N` hace lo mismo con la página actual.
 - **Permisos:** localhost recibe los que pida (cámara, micrófono, ubicación, notificaciones…). Los sitios externos
   solo los inofensivos (pantalla completa, escribir en el portapapeles, bloquear el puntero); el resto se rechaza.

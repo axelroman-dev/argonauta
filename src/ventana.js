@@ -24,7 +24,9 @@ const WAYLAND = app.commandLine.getSwitchValue('ozone-platform') === 'wayland'
 const ZF = [25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500] // pasos de zoom, como Chrome
 let isolated = 0 // para nombrar la sesión temporal de cada ventana aislada
 
-function open(url, ask, { iso: isolate, perfil } = {}) { // iso: true (sesión nueva) o la sesión aislada de otra ventana
+// iso: true (sesión nueva) o la sesión aislada de otra ventana. adopt y ses: la página que creó Chromium para un
+// window.open o un target=_blank (ya con su navegación, POST incluido, y window.opener) y la sesión de quien la abrió
+function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes } = {}) {
   const iso = isolate && (isolate === true ? guard(temp(`aislada-${++isolated}`)) : isolate) // en el directorio temporal
   const own = perfil && profileSes(perfil) // --perfil=nombre (null si otro proceso lo tiene: entonces, lo de siempre)
   if (perfil && !own) console.error(`argonauta: el perfil ${perfil} está en uso por otro proceso; esta ventana no lo usa`)
@@ -358,9 +360,12 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // iso: true (sesión n
   }
 
   // La página: se vuelve a crear al cambiar de perfil (ventana en blanco -> localhost) o al activar/desactivar CORS
-  const mount = u => {
+  const mount = (u, adopted) => {
     if (page) { endAuth(); win.contentView.removeChildView(page); wc.close() }
-    ses = iso || own || sessionFor(u); page = new WebContentsView({ webPreferences: { session: ses, webSecurity: !noCors } }); const w = wc = page.webContents
+    if (adopted) { ses = adoptSes; page = new WebContentsView({ webContents: adopted }) }
+    else { ses = iso || own || sessionFor(u); page = new WebContentsView({ webPreferences: { session: ses, webSecurity: !noCors } }) }
+    const w = wc = page.webContents
+    w.on('destroyed', () => { if (w === wc && !win.isDestroyed()) win.close() }) // window.close() desde la página
     win.contentView.addChildView(page, 1); page.setBackgroundColor(u === 'about:blank' ? '#161618' : '#fff')
     wc.on('before-input-event', (e, i) => keys(e, i, true)); if (active(sim())) emulate()
     wc.debugger.on('message', (e, method, p) => {
@@ -404,12 +409,12 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // iso: true (sesión n
       const m = /^arg:login:(\d+)(:s)?$/.exec(e.message ?? a[1]), x = m && usersFor(wc.getURL())[m[1]]
       if (x) world(`__arg.fill(${JSON.stringify(String(x.usuario ?? ''))}, ${JSON.stringify(String(x.clave ?? ''))}, ${!!m[2]})`)
     })
-    // window.open con tamaño (popup de OAuth, pagos…) abre un popup de verdad, con window.opener. El clic con la rueda o
-    // Ctrl+clic (background-tab) y Shift+clic (new-window sin tamaño), otra ventana de argonauta; lo demás (target=_blank), en esta
-    wc.setWindowOpenHandler(({ url, disposition, features }) => {
+    // window.open con tamaño (OAuth, pagos…): un popup de verdad, que se cierra con esta ventana. Lo demás (window.open sin
+    // tamaño, target=_blank también en formularios POST, rueda, Ctrl/Shift+clic): otra ventana de argonauta que adopta la
+    // página ya creada, así conserva el POST (reportes de Jasper y similares), window.opener y el nombre de la ventana
+    wc.setWindowOpenHandler(({ disposition, features }) => {
       if (disposition === 'new-window' && features) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: '#fff' } }
-      if (disposition === 'background-tab' || disposition === 'new-window') twin(url); else nav(url)
-      return { action: 'deny' }
+      return { action: 'allow', createWindow: o => { open('', false, { ...(own ? { perfil } : iso ? { iso } : {}), adopt: o.webContents, ses }); return o.webContents } }
     })
     wc.on('did-create-window', p => win.once('closed', () => p.isDestroyed() || p.close()))
     wc.on('context-menu', (e, p) => contextMenu(win, wc, p, { hist, reload, twin }))
@@ -528,9 +533,10 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // iso: true (sesión n
   win.on('app-command', (e, cmd) => cmd === 'browser-backward' ? hist(-1) : cmd === 'browser-forward' && hist(1)) // botones del ratón
   win.on('closed', () => { // BaseWindow no cierra sus vistas solo
     wins.delete(me); authCb?.(); authCb = null
-    for (const v of [title, page, help, find, auth, bar, pal, ...Object.values(secs).map(s => s.v)]) v.webContents.close()
+    for (const v of [title, page, help, find, auth, bar, pal, ...Object.values(secs).map(s => s.v)]) v.webContents?.isDestroyed() === false && v.webContents.close() // la página puede haberse cerrado sola (window.close)
   })
-  mount(url); url === 'about:blank' ? wc.loadURL(url) : nav(url) // about:blank se carga igual: sin documento no llegan las teclas
+  if (adopt) mount('', adopt) // ya viene navegando
+  else mount(url), url === 'about:blank' ? wc.loadURL(url) : nav(url) // about:blank se carga igual: sin documento no llegan las teclas
   if (v?.maximized) win.maximize() // después de mount: en Windows maximizar emite resize en el acto, y layout() necesita la página
   ask ? showBar() : wc.focus()
 }
