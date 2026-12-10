@@ -68,12 +68,12 @@ srv.listen(P, () => {
     await until(() => wc().getTitle() === 'Pedidos · Panel' && view('titulo'), 'página')
     await until(() => wc().executeJavaScript('t.children.length'), 'datos de los mocks')
 
-    key(wc(), 'T', ['control', 'shift']); await wait(3500) // CPU lenta: un chip más, y que se vaya el aviso
+    key(wc(), 'C', ['control', 'shift']); await wait(3500) // CPU lenta: un chip más, y que se vaya el aviso
     await shot('principal')
 
     key(wc(), 'L', ['control']); const bar = await until(() => view('barra'), 'barra'); await wait(400)
     await bar.webContents.executeJavaScript('i.select()'); bar.webContents.insertText('localhost'); await shot('barra', bar)
-    key(bar.webContents, 'Escape'); key(wc(), 'T', ['control', 'shift']); key(wc(), 'T', ['control', 'shift']); await wait(3500) // CPU normal, sin el aviso
+    key(bar.webContents, 'Escape'); key(wc(), 'C', ['control', 'shift']); key(wc(), 'C', ['control', 'shift']); await wait(3500) // CPU normal, sin el aviso
 
     key(wc(), ',', ['control']); await until(() => view('general')?.getVisible(), 'ajustes')
     await view('general').webContents.executeJavaScript('document.querySelector("nav [data-s=mocks]").click()')

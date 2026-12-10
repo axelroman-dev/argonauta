@@ -16,6 +16,7 @@ const { BLOCKS, blocksFor, saveBlocks } = require('./bloqueos')
 const { desktopInstalled, installDesktop, removeDesktop } = require('./comandos')
 const { NETS, SIZES, CPUS, REGIONS, active, emulate: cdp, fullShot } = require('./emulacion')
 const { contextMenu } = require('./menu')
+const sesiones = require('./sesiones')
 
 const G = 32, G2 = 26 // alto de la barra de título y de su segunda fila (los estados, si hay)
 const APP_ICON = path.join(__dirname, '..', 'build', 'icon.png') // para X11; en Wayland el ícono sale del .desktop (argo --escritorio)
@@ -23,11 +24,13 @@ const APP_ICON = path.join(__dirname, '..', 'build', 'icon.png') // para X11; en
 const WAYLAND = app.commandLine.getSwitchValue('ozone-platform') === 'wayland'
 const ZF = [25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500] // pasos de zoom, como Chrome
 let isolated = 0 // para nombrar la sesión temporal de cada ventana aislada
+const closedWins = [] // las últimas ventanas cerradas (URL, historial, perfil), para reabrirlas con Ctrl+Shift+T
 
 // iso: true (sesión nueva) o la sesión aislada de otra ventana. adopt y ses: la página que creó Chromium para un
 // window.open o un target=_blank (ya con su navegación, POST incluido, y window.opener) y la sesión de quien la abrió;
-// parent: la ventana (su `me`) cuya página la abrió, para el chip «↖» y el orden en árbol de Ctrl+Tab y la paleta
-function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = null } = {}) {
+// parent: la ventana (su `me`) cuya página la abrió, para el chip «↖» y el orden en árbol de Ctrl+Tab y la paleta;
+// restore: { entries, index } de una ventana cerrada (Ctrl+Shift+T), para volver con su historial
+function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = null, restore } = {}) {
   const iso = isolate && (isolate === true ? guard(temp(`aislada-${++isolated}`)) : isolate) // en el directorio temporal
   const own = perfil && profileSes(perfil) // --perfil=nombre (null si otro proceso lo tiene: entonces, lo de siempre)
   if (perfil && !own) console.error(`argonauta: el perfil ${perfil} está en uso por otro proceso; esta ventana no lo usa`)
@@ -101,7 +104,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (device) c.push([`${device === 'móvil' ? 'Móvil' : 'Tablet'} ✕`, 'warn', 'device', `Simula ${device === 'móvil' ? 'un móvil' : 'una tablet'}: toque y user-agent de Android ` +
       '(la página ve el user-agent al recargar). Clic para volver a escritorio (Ctrl+Shift+M)'])
     if (netI) c.push([`Red: ${NETS[netI][0]} ✕`, 'warn', 'net', 'Red simulada en esta ventana: clic para quitarla (Ctrl+Shift+O)'])
-    if (cpuI) c.push([`CPU ${CPUS[cpuI]}× más lenta ✕`, 'warn', 'cpu', 'CPU simulada en esta ventana: clic para quitarlo (Ctrl+Shift+T)'])
+    if (cpuI) c.push([`CPU ${CPUS[cpuI]}× más lenta ✕`, 'warn', 'cpu', 'CPU simulada en esta ventana: clic para quitarlo (Ctrl+Shift+C)'])
     if (regionI) c.push([`Región: ${REGIONS[regionI][0]} · ${REGIONS[regionI][2]} ✕`, 'warn', 'region', `Idioma ${REGIONS[regionI][0]} y zona horaria ` +
       `${REGIONS[regionI][1]} en esta ventana (navigator.language se ve al recargar). Clic para volver a los del sistema (Ctrl+Shift+G)`])
     if (t !== 'system') c.push([`Esquema ${t === 'dark' ? 'oscuro' : 'claro'} ✕`, '', 'theme', 'prefers-color-scheme forzado: clic para volver al del sistema (Ctrl+Shift+D)'])
@@ -311,7 +314,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const network = (n = (netI + 1) % NETS.length) => { // Ctrl+Shift+O: normal → 3G lento → sin conexión
     netI = n; emulate(); paintTitle(); note(n ? `Red simulada: ${NETS[n][0]}` : 'Red normal')
   }
-  const cpu = (n = (cpuI + 1) % CPUS.length) => { // Ctrl+Shift+T: normal → 4× → 6× más lenta
+  const cpu = (n = (cpuI + 1) % CPUS.length) => { // Ctrl+Shift+C: normal → 4× → 6× más lenta
     cpuI = n; emulate(); paintTitle(); note(n ? `CPU ${CPUS[n]} veces más lenta` : 'CPU normal')
   }
   const region = (n = (regionI + 1) % REGIONS.length) => { // Ctrl+Shift+G: idioma y zona horaria
@@ -343,6 +346,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (inPage && c && k === pass) { pass = ''; return }
     if (i.key === 'F12' || (c && i.shift && k === 'i')) toggleDT(i.alt)
     else if (c && i.alt && k === 'n') dup()
+    else if (c && i.alt && k === 'u') showSessions()
     else if (c && i.key === 'Tab') step(i.shift ? -1 : 1)
     else if (c && i.shift && k === 'p') pal.getVisible() ? hidePalette() : showPalette()
     else if (c && i.shift && k === 'n') blank() && !failed ? open('about:blank', true, { iso: true }) : open(failed || wc.getURL(), false, { iso: true })
@@ -351,7 +355,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     else if (c && i.shift && k === 'm') nextSize()
     else if (c && i.shift && k === 's') shot(i.alt)
     else if (c && i.shift && k === 'o') network()
-    else if (c && i.shift && k === 't') cpu()
+    else if (c && i.shift && k === 't') reopen()
+    else if (c && i.shift && k === 'c') cpu()
     else if (c && i.shift && k === 'g') region()
     else if (c && i.shift && k === 'a') top()
     else if (c && i.shift && k === 'e') lan()
@@ -577,6 +582,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     ['Ventana aislada con esta página', 'Ctrl+Shift+N', isoWin, 'incognito privada sesion'],
     ['Otra ventana con esta página', 'Ctrl+Alt+N', dup, 'duplicar copia'],
     ['Cerrar la ventana', 'Ctrl+W', () => win.close(), 'salir'],
+    ['Reabrir la última ventana cerrada', 'Ctrl+Shift+T', () => reopen(), 'deshacer recuperar restaurar'],
+    ['Sesiones guardadas de este sitio: cambiar de usuario o guardar la actual', 'Ctrl+Alt+U', () => showSessions(), 'usuario login cuenta cookies rol perfil'],
     ['Siguiente ventana', 'Ctrl+Tab', () => step(1), 'cambiar alternar'], ['Ventana anterior', 'Ctrl+Shift+Tab', () => step(-1), 'cambiar alternar'],
     ['Acercar', 'Ctrl+=', () => zoom(1), 'zoom'], ['Alejar', 'Ctrl+-', () => zoom(-1), 'zoom'], ['Zoom al 100 %', 'Ctrl+0', () => zoom(0), 'restablecer'],
     ['Pantalla completa', 'F11', () => { f11 = !f11; fullscreen() }, ''],
@@ -596,7 +603,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     ['Captura de lo visible', 'Ctrl+Shift+S', () => shot(false), 'screenshot pantallazo imagen'],
     ['Captura de la página entera', 'Ctrl+Shift+Alt+S', () => shot(true), 'screenshot pantallazo imagen completa'],
     ['Red: normal, 3G lento o sin conexión', 'Ctrl+Shift+O', () => network(), 'offline lenta conexion'],
-    ['CPU lenta: normal, 4× o 6×', 'Ctrl+Shift+T', () => cpu(), 'procesador rendimiento'],
+    ['CPU lenta: normal, 4× o 6×', 'Ctrl+Shift+C', () => cpu(), 'procesador rendimiento'],
     ['Región: idioma y zona horaria', 'Ctrl+Shift+G', () => region(), 'locale hora pais'],
     ['Activar o desactivar CORS', 'Ctrl+Shift+X', cors, 'seguridad'],
     ['Siempre encima', 'Ctrl+Shift+A', top, 'fijar'],
@@ -607,8 +614,9 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   ]
   const used = [] // índices de CMDS, lo último usado primero (mientras dure la ventana)
   let others = [] // las ventanas que se ofrecen en la paleta, en el orden en que se mostraron
+  let palMode = '', sesList = [], sesUrl = '' // palMode 'ses': la paleta muestra las sesiones guardadas del sitio
   const showPalette = () => {
-    bar.setVisible(false); if (shownSec) { secs[shownSec].v.setVisible(false); shownSec = '' }
+    palMode = ''; bar.setVisible(false); if (shownSec) { secs[shownSec].v.setVisible(false); shownSec = '' }
     const order = [...used, ...CMDS.keys()].filter((x, j, l) => l.indexOf(x) === j)
     const t = tree().filter(([w]) => w !== me); others = t.map(([w]) => w) // primero, para saltar rápido; en árbol
     const go = t.map(([w, d], j) => ({ i: 'w' + j, n: `Ir a: ${w.title() || 'ventana en blanco'}`, k: '', a: `ventana ${w.url()}`, d }))
@@ -616,7 +624,36 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     pal.webContents.executeJavaScript(`open(${JSON.stringify([...go, ...order.map(j => ({ i: 'c' + j, n: CMDS[j][0], k: CMDS[j][1], a: CMDS[j][3] }))])})`).catch(() => {})
   }
   const hidePalette = () => { pal.setVisible(false); rest() }
+  // Sesiones guardadas (Ctrl+Alt+U), en la paleta: elegir una la carga y recarga; escribir un nombre guarda la actual
+  const showSessions = () => {
+    const u = failed || blank() ? '' : wc.getURL()
+    if (!/^https?:/.test(u)) return note('Las sesiones son de un sitio: abre primero la página')
+    palMode = 'ses'; sesUrl = u; sesList = sesiones.listFor(u)
+    bar.setVisible(false); if (shownSec) { secs[shownSec].v.setVisible(false); shownSec = '' }
+    const host = new URL(u).host, items = sesList.map((n, j) => ({ i: 'z' + j, n: `Cambiar a «${n}»`, nombre: n, k: '', a: n, del: true }))
+    pal.setVisible(true); pal.webContents.focus()
+    pal.webContents.executeJavaScript(`open(${JSON.stringify(items)}, ${JSON.stringify({
+      ph: `Sesiones de ${host}: elige una, o escribe un nombre para guardar la actual`,
+      nuevo: 'Guardar la sesión actual como «%»', reemplazar: 'Reemplazar «%» con la sesión actual',
+      vacio: 'Escribe un nombre (p. ej. admin) para guardar la sesión actual · Shift+Supr borra una',
+    })})`).catch(() => {})
+  }
+  const saveSession = name => sesiones.save(wc, ses, sesUrl, name)
+    .then(n => note(`Sesión «${name}» guardada: ${n} cookie${n === 1 ? '' : 's'} y el storage · Ctrl+Alt+U para volver a ella`))
+    .catch(e => note(`No se pudo guardar la sesión: ${e.message}`))
+  const loadSession = name => { const w = wc
+    sesiones.load(w, ses, sesUrl, name).then(() => { if (!w.isDestroyed()) w.reload(); note(`Sesión «${name}»`) })
+      .catch(e => note(`No se pudo cambiar de sesión: ${e.message}`)) }
+  const reopen = () => {
+    const r = closedWins.pop(); if (!r) return note('No hay ventanas cerradas para reabrir')
+    open(r.url, false, { ...(r.perfil ? { perfil: r.perfil } : {}), restore: r.entries && r })
+  }
   const runCmd = id => {
+    if (palMode === 'ses') {
+      hidePalette()
+      if (id.startsWith('n:')) return saveSession(id.slice(2))
+      const n = sesList[+id.slice(1)]; return n && loadSession(n)
+    }
     const j = +id.slice(1)
     if (id[0] === 'w') { const w = others[j]; pal.setVisible(false); rest(); return w && wins.has(w) && w.focus() }
     if (!CMDS[j]) return; hidePalette(); used.splice(0, used.length, j, ...used.filter(x => x !== j)); CMDS[j][2]()
@@ -625,7 +662,13 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (i.type !== 'keyDown') return
     if (i.key === 'Escape') { hidePalette(); e.preventDefault() } else keys(e, i)
   })
-  msg(pal, m => m === 'arg:paleta' ? hidePalette() : m.startsWith('arg:cmd:') && runCmd(m.slice(8)))
+  msg(pal, m => {
+    if (m === 'arg:paleta') hidePalette()
+    else if (m.startsWith('arg:cmd:')) runCmd(m.slice(8))
+    else if (m.startsWith('arg:del:') && palMode === 'ses') { // Shift+Supr: borrar una sesión guardada
+      const n = sesList[+m.slice(9)]; if (n) { sesiones.remove(sesUrl, n); note(`Sesión «${n}» borrada`); showSessions() }
+    }
+  })
   msg(help, m => m === 'arg:help' && toggleHelp())
   msg(bar, m => m === 'arg:bar' ? idle() || hideBar() : m === 'arg:go' ? go() : m.startsWith('arg:forget:') && forget(JSON.parse(m.slice(11))))
   msg(find, m => m.startsWith('arg:find:') && search(JSON.parse(m.slice(9))))
@@ -638,6 +681,12 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
 
   // La ventana
   win.on('resize', () => { layout(); if (!page) return; const b = page.getBounds(); note(`${b.width} × ${b.height}${device ? ` · ${device}` : ''}`) }) // de la página
+  win.on('close', () => { // para Ctrl+Shift+T: su URL y su historial (no las aisladas: su sesión se borra; ni las en blanco)
+    if (iso || !wc || wc.isDestroyed() || (blank() && !failed)) return
+    const h = wc.navigationHistory
+    closedWins.push({ url: failed || wc.getURL(), perfil: own ? perfil : '', entries: failed ? null : h.getAllEntries(), index: h.getActiveIndex() })
+    if (closedWins.length > 10) closedWins.shift()
+  })
   win.on('close', () => { // se recuerdan el tamaño y la posición (no los de móvil/tablet)
     if (!device) ajustes.save({ ventana: { ...(win.isMaximized() || win.isFullScreen() ? win.getNormalBounds() : win.getBounds()), maximized: win.isMaximized() } })
   })
@@ -650,6 +699,10 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       if (v?.webContents && !v.webContents.isDestroyed()) v.webContents.close() // la página puede haberse cerrado sola (window.close)
   })
   if (adopt) mount('', adopt) // ya viene navegando
+  else if (restore) { // una ventana cerrada: con su historial (atrás y adelante)
+    mount(url); page.setBackgroundColor('#fff'); const w = wc
+    ready(ses).then(() => w.isDestroyed() || w.navigationHistory.restore({ entries: restore.entries, index: restore.index })).catch(() => w.isDestroyed() || nav(url))
+  }
   else mount(url), url === 'about:blank' ? wc.loadURL(url) : nav(url) // about:blank se carga igual: sin documento no llegan las teclas
   if (v?.maximized) win.maximize() // después de mount: en Windows maximizar emite resize en el acto, y layout() necesita la página
   ask ? showBar() : wc.focus()

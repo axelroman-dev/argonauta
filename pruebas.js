@@ -35,6 +35,9 @@ const routes = {
 const reports = [] // lo que manda /perfil desde otros procesos
 const PDF = '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF'
 const handler = (q, r) => {
+  if (q.url.startsWith('/entrar?u=')) // un login de mentira: cookie HttpOnly con el usuario (para las sesiones guardadas)
+    return r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Set-Cookie': `u=${q.url.slice(10)}; Path=/; HttpOnly` }).end(html('Entró'))
+  if (q.url === '/quien') return r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html('Usuario ' + (/(?:^|; )u=(\w+)/.exec(q.headers.cookie || '')?.[1] || 'nadie')))
   if (q.url === '/reporte.pdf') return r.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline' }).end(PDF)
   if (q.url === '/post') { let b = ''; return q.on('data', d => b += d).on('end', () => r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html(`${q.method} ${b}`))) }
   if (q.url.startsWith('/reporte?')) reports.push(q.url.slice(9))
@@ -481,9 +484,43 @@ web.on('listening', () => tls.on('listening', () => {
       shift('O'); await has('sin conexión'); shift('R'); await titled('No se pudo abrir la página')
       shift('O'); await hasnt('sin conexión'); key(wc(), 'R', ['control']); await titled('Dos')
     })
-    await check('Ctrl+Shift+T simula una CPU lenta', async () => {
-      shift('T'); await has('CPU 4×'); if (!wc().debugger.isAttached()) throw new Error('sin debugger')
-      shift('T'); await has('CPU 6×'); shift('T'); await hasnt('CPU')
+    await check('Ctrl+Shift+C simula una CPU lenta', async () => {
+      shift('C'); await has('CPU 4×'); if (!wc().debugger.isAttached()) throw new Error('sin debugger')
+      shift('C'); await has('CPU 6×'); shift('C'); await hasnt('CPU')
+    })
+    await check('Ctrl+Alt+U: guardar la sesión con un nombre y volver a ella (cookies HttpOnly y storage)', async () => {
+      const pal = () => win.contentView.children.find(v => v.webContents.getURL().endsWith('#paleta'))
+      const type = async t => { await until(() => pal().getVisible(), 'sesiones visibles'); await wait(200); await js(pal().webContents, `i.value = ${JSON.stringify(t)}; i.oninput(); 1`) }
+      const enter = () => key(pal().webContents, 'Return')
+      await go(`${L}/entrar?u=ana`, 'Entró'); await js(wc(), 'localStorage.rol = "admin", 1'); await go(`${L}/quien`, 'Usuario ana')
+      key(wc(), 'U', ['control', 'alt']); await type('admin'); enter()
+      const F = path.join(dir, 'argonauta', 'sesiones.json'), saved = () => { try { return JSON.parse(fs.readFileSync(F, 'utf8')) } catch { return {} } }
+      await until(() => Object.values(saved()).some(h => h.admin?.cookies?.some(c => c.name === 'u' && c.value === 'ana' && c.httpOnly)), 'sesión «admin» guardada con la cookie HttpOnly')
+      if (process.platform !== 'win32' && (fs.statSync(F).mode & 0o077)) throw new Error('sesiones.json no tiene permisos 600')
+      // otro usuario, y de vuelta a «admin»: la cookie y el localStorage de entonces
+      await go(`${L}/entrar?u=beto`, 'Entró'); await js(wc(), 'localStorage.rol = "vendedor", 1'); await go(`${L}/quien`, 'Usuario beto')
+      key(wc(), 'U', ['control', 'alt']); await type('admin')
+      if (!(await js(pal().webContents, 'shown.map(x => x.n).join("|")')).startsWith('Cambiar a «admin»|Reemplazar «admin»')) throw new Error('con un nombre que ya existe, primero cambiar y después reemplazar')
+      enter(); await titled('Usuario ana')
+      if (await js(wc(), 'localStorage.rol') !== 'admin') throw new Error('no volvió el localStorage')
+      // Shift+Supr la borra
+      key(wc(), 'U', ['control', 'alt']); await type('adm'); key(pal().webContents, 'Delete', ['shift'])
+      await until(() => !Object.values(saved()).some(h => h.admin), 'sesión borrada'); key(pal().webContents, 'Escape')
+    })
+    await check('Ctrl+Shift+T reabre la última ventana cerrada, con su historial', async () => {
+      key(wc(), 'N', ['control', 'alt']) // otra ventana con esta página; navega dos veces y se cierra
+      const w2 = await until(() => BaseWindow.getAllWindows().find(w => w !== win && !(w instanceof BrowserWindow)), 'otra ventana')
+      const wc2 = await until(() => w2.contentView.children[1]?.webContents, 'página'); await titled('Usuario ana', wc2)
+      await wc2.loadURL(`${L}/dos`); await titled('Dos', wc2); await wc2.loadURL(`${L}/`); await titled('Inicio', wc2)
+      wc2.navigationHistory.goBack(); await titled('Dos', wc2)
+      key(wc2, 'W', ['control']); await until(() => w2.isDestroyed(), 'cerrada')
+      shift('T')
+      const w3 = await until(() => BaseWindow.getAllWindows().find(w => w !== win && !(w instanceof BrowserWindow)), 'reabierta')
+      const wc3 = await until(() => w3.contentView.children[1]?.webContents, 'página'); await titled('Dos', wc3)
+      await until(() => wc3.navigationHistory.canGoBack() && wc3.navigationHistory.canGoForward(), 'con atrás y adelante')
+      key(wc3, 'W', ['control']); await until(() => w3.isDestroyed(), 'cerrada otra vez')
+      shift('T'); const w4 = await until(() => BaseWindow.getAllWindows().find(w => w !== win && !(w instanceof BrowserWindow)), 'reabierta otra vez')
+      w4.close(); await until(() => w4.isDestroyed(), 'cerrada')
     })
     await check('Ctrl+Shift+G cambia el idioma y la zona horaria', async () => {
       const tz = () => js(wc(), '[Intl.DateTimeFormat().resolvedOptions().timeZone, Intl.DateTimeFormat().resolvedOptions().locale, navigator.language].join()')

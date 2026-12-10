@@ -54,6 +54,7 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | `Ctrl+L`         | Barra de URL (Enter confirma; Esc o clic fuera cierra) |
 | `Alt+←` / `Alt+→` | Atrás / adelante (también las flechas de la barra de título y los botones laterales del ratón) |
 | `Ctrl+W`         | Cerrar la ventana                   |
+| `Ctrl+Shift+T`   | Reabrir la última ventana cerrada, con su historial (atrás y adelante) |
 | `Ctrl+R`         | Recargar                            |
 | `Ctrl+Shift+R`   | Recargar sin caché                  |
 | `Ctrl+F`         | Buscar en la página (Enter siguiente, Shift+Enter anterior, Esc cierra) |
@@ -62,6 +63,7 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | `Ctrl+B`         | Alternar borde fino                 |
 | `Ctrl+Shift+L`   | URL junto al título: siempre → al cambiar → nunca |
 | `Ctrl+U`         | Usuarios de prueba del login        |
+| `Ctrl+Alt+U`     | Sesiones guardadas del sitio: cambiar de usuario sin iniciar sesión, o guardar la actual |
 | `Ctrl+,`         | Ajustes (o el botón de la barra de título) |
 | `Ctrl+Shift+U`   | Ajustes › credenciales de prueba |
 | `Ctrl+Shift+Supr` | Borrar los datos de este sitio y recargar |
@@ -70,7 +72,7 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | `Ctrl+Shift+S`   | Captura de lo visible (portapapeles y `~/Imágenes/argonauta`) |
 | `Ctrl+Shift+Alt+S` | Captura de la página entera, con scroll incluido |
 | `Ctrl+Shift+O`   | Red simulada: normal → 3G lento → sin conexión |
-| `Ctrl+Shift+T`   | CPU más lenta: normal → 4× → 6× |
+| `Ctrl+Shift+C`   | CPU más lenta: normal → 4× → 6× |
 | `Ctrl+Shift+G`   | Región (idioma y zona horaria): sistema → Nueva York → Madrid → UTC → Tokio → Calcuta → El Cairo |
 | `Ctrl+Shift+X`   | Desactivar o activar CORS en esta ventana (solo localhost) |
 | `Ctrl+Shift+K`   | Ajustes › extensiones |
@@ -155,7 +157,7 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
 - **Siempre encima:** en Wayland una aplicación no puede ponerse encima de las demás, así que `Ctrl+Shift+A` solo
   avisa: usa el menú de la ventana de tu escritorio (en GNOME, `Alt+Espacio` → «Siempre encima»; en KDE, `Alt+F3` →
   «Más acciones» → «Mantener por encima»). Para tener el atajo, abre `argo --ozone-platform=x11` (por XWayland).
-- **CPU lenta** (`Ctrl+Shift+T`): 4 o 6 veces más lenta, como en las DevTools, para ver la app como en un
+- **CPU lenta** (`Ctrl+Shift+C`; antes `Ctrl+Shift+T`, que ahora reabre la ventana cerrada, como en Chrome): 4 o 6 veces más lenta, como en las DevTools, para ver la app como en un
   celular barato. Se combina con la red simulada y con móvil.
 - **Región** (`Ctrl+Shift+G`): idioma (`Intl`, `navigator.language` y `Accept-Language`) y zona horaria de la
   ventana, para probar fechas y traducciones: husos negativos, positivos y de media hora (Calcuta) y un idioma que
@@ -294,6 +296,17 @@ con `Shift` (`Shift+clic`, `Shift+Enter`) además se envía; `Esc` cierra. `Ctrl
   Para contraseñas reales, KeePassXC con Auto-Type.
 - La página solo recibe nombre y usuario; la clave se escribe en el campo al elegir. El desplegable corre en un
   mundo aislado: el JavaScript de la página no ve su código.
+
+### Sesiones guardadas
+
+Para revisar permisos con varios usuarios sin cerrar e iniciar sesión cada vez: entra como «admin», pulsa
+`Ctrl+Alt+U`, escribe `admin` y `Enter`. Haz lo mismo con «vendedor». Después, `Ctrl+Alt+U` lista las sesiones de ese
+sitio (`host:puerto`): elegir una pone sus cookies (también las HttpOnly) y su `localStorage`/`sessionStorage`, y
+recarga. Escribir un nombre que ya existe ofrece reemplazarla con la sesión actual; `Shift+Supr` borra la elegida.
+
+Se guardan en `~/.config/argonauta/sesiones.json` con permisos `600`: llevan tokens de sesión, así que úsalo con
+usuarios de prueba. No incluye IndexedDB. Si el backend invalida la sesión (al cerrar sesión o porque caducó), vuelve a
+entrar y reemplázala.
 - No funciona en logins dentro de un iframe de otro origen.
 
 ## Perfil

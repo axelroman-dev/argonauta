@@ -49,6 +49,12 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 - **Separado de la terminal:** `argo` se separa por defecto; `--fg` lo deja en primer plano con los mensajes.
 - **AppImage:** el `.desktop` no lleva `--no-sandbox` (`appImage.executableArgs: []`); el `AppRun` de electron-builder
   lo agrega solo si `unshare -Ur true` falla (Ubuntu 24.04). Probado en Fedora: arranca con el sandbox activo.
+- **Sesiones guardadas** (`Ctrl+Alt+U`, `sesiones.js`, `sesiones.json` con 600): cookies del origen (con HttpOnly) y
+  los dos storages, por `host:puerto`. La interfaz es la paleta en modo `ses` (`open(lista, { nuevo, reemplazar })`):
+  se eligió frente a una vista o una sección de los ajustes nuevas. Sin IndexedDB.
+- **Reabrir ventana** (`Ctrl+Shift+T`, como en Chrome; la CPU lenta pasó a `Ctrl+Shift+C`): `closedWins` guarda las
+  últimas 10 (URL, perfil, `navigationHistory.getAllEntries()`); se reabren con `navigationHistory.restore`. No las
+  aisladas (su sesión se borró) ni las en blanco.
 - **Credenciales de prueba:** `usuarios.json` por host; desplegable en los login (mundo aislado 1001) y editor en
   Ajustes › Credenciales (`Ctrl+Shift+U`).
 - **Ajustes:** al principio, sin interfaz (se probó un botón y se quitó). En diciembre de 2026 el usuario cambió de

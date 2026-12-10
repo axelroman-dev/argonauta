@@ -2,6 +2,9 @@
   Paleta de comandos (Ctrl+Shift+P): buscar una acción por su nombre y ejecutarla, con su atajo al lado para aprenderlo.
   main la abre con open([{ i: índice, n: nombre, k: atajo, a: otras palabras, d: sangría (ventanas abiertas por otra) }]) (lo último usado primero) y la cierra con Esc.
   Avisa arg:cmd:<índice> al elegir (Enter o clic) y arg:paleta al hacer clic fuera.
+  Con opciones, open(lista, { ph: texto guía, nuevo: 'Guardar … «%»', reemplazar, vacio }) sirve para otras listas (las sesiones):
+  si lo escrito no es un nombre de la lista, la primera fila es «nuevo» (avisa arg:cmd:n:<texto>); Shift+Supr sobre una
+  fila con del: true avisa arg:del:<índice>.
 -->
 <style>
   body { margin: 0; height: 100vh; overflow: hidden; background: #0005; font: 13px system-ui }
@@ -25,19 +28,26 @@
   const el = (t, c, x = '') => Object.assign(document.createElement(t), { className: c, textContent: x })
   const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase() // sin tildes: «movil» encuentra «móvil»
 
-  function open(list) { all = list; i.value = ''; sel = 0; show(); i.focus() }
+  let opt = {}
+  const PH = i.placeholder
+  function open(list, o = {}) { all = list; opt = o; i.placeholder = o.ph || PH; i.value = ''; sel = 0; show(); i.focus() }
   function show() { // todas las palabras deben estar en el nombre, el atajo o las otras palabras; primero las que empiezan igual
     const q = norm(i.value).split(/\s+/).filter(Boolean)
     const hay = x => norm(`${x.n} ${x.k} ${x.a}`)
     shown = all.filter(x => q.every(w => hay(x).includes(w)))
     if (q.length) shown.sort((a, b) => !norm(a.n).startsWith(q[0]) - !norm(b.n).startsWith(q[0]))
+    const t = i.value.trim()
+    if (opt.nuevo && t) { // guardar con ese nombre: después de las que coinciden (se buscaba una); si ya existe, justo debajo
+      const has = all.some(x => x.nombre === t), x = { i: 'n:' + t, n: (has ? opt.reemplazar : opt.nuevo).replace('%', t), k: '', a: '' }
+      has ? shown.splice(1, 0, x) : shown.push(x)
+    }
     sel = Math.min(sel, Math.max(0, shown.length - 1))
     l.replaceChildren(...(shown.length ? shown.map((x, j) => {
       const d = el('div', 'p' + (j === sel ? ' s' : '')); d.dataset.j = j
       if (x.d) d.style.paddingLeft = 12 + 18 * x.d + 'px'
       d.append(el('span', '', x.d ? x.n.replace(/^(Ir a: )/, '$1↳ ') : x.n)); if (x.k) d.append(el('kbd', '', x.k))
       return d
-    }) : [el('div', 'e', 'Ninguna acción coincide')]))
+    }) : [el('div', 'e', opt.vacio || 'Ninguna acción coincide')]))
     l.querySelector('.s')?.scrollIntoView({ block: 'nearest' })
   }
   const run = j => shown[j] && console.log('arg:cmd:' + shown[j].i)
@@ -47,6 +57,7 @@
   i.onkeydown = e => {
     const n = shown.length
     if (e.key === 'Enter') run(sel)
+    else if (e.key === 'Delete' && e.shiftKey && shown[sel]?.del) console.log('arg:del:' + shown[sel].i)
     else if (n && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) mark(e.key === 'ArrowDown' ? (sel + 1) % n : (sel + n - 1) % n)
     else return
     e.preventDefault()
