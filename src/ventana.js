@@ -50,6 +50,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes } = {}) {
   const SIDES = ['right', 'bottom', 'left', 'detach'], DT = ajustes.prefs.devtools || {}
   let dtv = null, hole = null, area = null // hole: el hueco de la página dentro de las DevTools (relativo a ellas)
   let side = SIDES.includes(DT.lado) ? DT.lado : 'right'
+  let docked = ['right', 'bottom', 'left'].includes(DT.acoplado) ? DT.acoplado : side === 'detach' ? 'right' : side // el último lado acoplado
   const pageRect = r => { // dónde va la página: todo el área, o el hueco que dejan las DevTools
     if (!dtv) return r
     const h = hole || (side === 'bottom' ? { x: 0, y: 0, width: r.width, height: Math.round(r.height * 0.6) } : { x: 0, y: 0, width: Math.round(r.width * 0.55), height: r.height })
@@ -466,41 +467,59 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes } = {}) {
   // DevTools (ver layout): abrir, cerrar y cambiar de lado. HOOK envuelve el canal del frontend hacia Electron para
   // enterarse de dónde quiere la página, de su lado y de su botón de cerrar (con las de una vista propia, Electron no
   // los aplica: con mode 'undocked' además abría una ventana vacía)
-  const HOOK = `(() => { const api = window.DevToolsAPI; if (!api || api.__arg) return; api.__arg = true
+  // En las flotantes (las de Electron, mode 'undocked': con 'detach' su menú no ofrece volver), el pedido de acoplarse no
+  // llega a Electron (las acoplaría dentro de la vista de la página): argonauta las cierra y las abre dentro
+  const HOOK = floating => `(() => { const api = window.DevToolsAPI; if (!api || api.__arg) return; api.__arg = true
     const send = api.sendMessageToEmbedder.bind(api)
     api.sendMessageToEmbedder = (m, a, cb) => {
       if (m === 'setInspectedPageBounds' || m === 'setIsDocked' || m === 'closeWindow') console.log('arg:dt:' + m + ' ' + JSON.stringify(a))
+      if (${floating} && m === 'setIsDocked' && a[0]) return cb && cb()
       return send(m, a, cb)
     } })()`
-  const saveDT = () => ajustes.save({ devtools: { lado: side } })
+  const saveDT = () => ajustes.save({ devtools: { lado: side, acoplado: docked } })
+  const dtMsg = (text, f) => { const m = /^arg:dt:(\w+) (.*)$/.exec(text); if (m) try { f(m[1], JSON.parse(m[2])[0]) } catch {} }
   const dtOpen = () => !!dtv || (!wc.isDestroyed() && wc.isDevToolsOpened()) // las de dentro no cuentan en isDevToolsOpened()
   const openDT = (mode = side) => {
     if (dtOpen()) return
-    if (mode === 'detach') return wc.openDevTools({ mode: 'detach' })
+    if (mode === 'detach') { // flotantes: con el gancho, para poder volver a acoplarlas desde su menú
+      const w = wc
+      w.once('devtools-opened', () => { // antes, devToolsWebContents todavía no existe
+        const d = w.devToolsWebContents; if (!d || d.__arg) return; d.__arg = true
+        const hook = () => d.isDestroyed() || d.executeJavaScript(HOOK(true)).catch(() => {})
+        d.on('dom-ready', hook); d.on('did-finish-load', hook); hook()
+        d.on('console-message', (e, ...a) => dtMsg(e.message ?? a[1], (m, x) => {
+          if (m !== 'setIsDocked' || !x || w !== wc) return
+          side = docked; saveDT() // al último lado acoplado; fuera del evento: cerrarlas dentro de él tumba a Electron
+          setTimeout(() => { closeDT(); setTimeout(() => openDT(side), 50) }, 0)
+        }))
+      })
+      w.openDevTools({ mode: 'undocked' })
+      return
+    }
     const v = dtv = new WebContentsView({ webPreferences: { session: ses } }); v.setBackgroundColor('#282828') // en la sesión de la página: con los paneles de las extensiones
     hole = null; win.contentView.addChildView(v, win.contentView.children.indexOf(page)) // debajo de la página
-    v.webContents.on('dom-ready', () => v.webContents.executeJavaScript(HOOK).catch(() => {}))
-    v.webContents.on('console-message', (e, ...a) => {
-      const m = /^arg:dt:(\w+) (.*)$/.exec(e.message ?? a[1]); if (!m || v !== dtv) return
-      let x; try { x = JSON.parse(m[2])[0] } catch { return }
-      if (m[1] === 'setInspectedPageBounds' && x) {
+    v.webContents.on('dom-ready', () => v.webContents.executeJavaScript(HOOK(false)).catch(() => {}))
+    v.webContents.on('console-message', (e, ...a) => dtMsg(e.message ?? a[1], (m, x) => {
+      if (v !== dtv) return
+      if (m === 'setInspectedPageBounds' && x) {
         hole = x; layout()
         const now = x.x > 0 ? 'left' : x.height < area.height - 2 ? 'bottom' : 'right' // el lado que eligió (menú o Ctrl+Shift+D)
-        if (x.width > 0 && x.height > 0 && now !== side) { side = now; saveDT() }
-      } else if (m[1] === 'setIsDocked' && x === false) { side = 'detach'; saveDT(); closeDT(); setTimeout(() => openDT('detach'), 50) }
-      else if (m[1] === 'closeWindow') closeDT()
-    })
+        if (x.width > 0 && x.height > 0 && (now !== side || now !== docked)) { side = docked = now; saveDT() }
+      } else if (m === 'setIsDocked' && x === false) { side = 'detach'; saveDT(); setTimeout(() => { closeDT(); setTimeout(() => openDT('detach'), 50) }, 0) }
+      else if (m === 'closeWindow') setTimeout(closeDT, 0) // fuera del evento de las propias DevTools
+    }))
     v.webContents.on('before-input-event', (e, i) => { // dentro de las DevTools, solo F12 y Ctrl+Shift+I (el resto son suyos)
       if (i.type === 'keyDown' && (i.key === 'F12' || ((i.control || i.meta) && i.shift && i.key.toLowerCase() === 'i'))) { e.preventDefault(); toggleDT(i.alt) }
     })
-    side = mode; wc.setDevToolsWebContents(v.webContents); wc.openDevTools({ mode, activate: false })
+    side = docked = mode; wc.setDevToolsWebContents(v.webContents); wc.openDevTools({ mode, activate: false })
     layout()
   }
   const closeDT = () => {
     if (dtv) {
       const v = dtv; dtv = null; hole = null
       if (!wc.isDestroyed()) wc.closeDevTools()
-      win.contentView.removeChildView(v); v.webContents.close()
+      if (!win.isDestroyed()) win.contentView.removeChildView(v)
+      if (v.webContents && !v.webContents.isDestroyed()) v.webContents.close() // con su ✕, Electron puede haberla cerrado ya
       layout(); if (!wc.isDestroyed()) wc.focus()
     } else if (!wc.isDestroyed() && wc.isDevToolsOpened()) wc.closeDevTools()
   }

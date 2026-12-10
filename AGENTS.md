@@ -71,6 +71,9 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   (su «undock»: se pasan a otra ventana) y `closeWindow` (su ✕). Así su menú de lado, `Ctrl+Shift+D` y su divisor
   funcionan, y el lado se guarda en `ajustes.json` (`devtools.lado`). Se descartó primero un divisor propio con
   `mode: 'undocked'`: Electron abría además una ventana vacía y el menú de lado de las DevTools lo rompía.
+  Las flotantes se abren con `mode: 'undocked'` (con `detach` su menú no ofrece volver a acoplarlas) y con el mismo
+  gancho: su pedido de acoplarse no llega a Electron; argonauta las cierra y las abre dentro, en el último lado
+  acoplado (`devtools.acoplado`). Cerrarlas dentro del evento de las propias DevTools tumba a Electron: `setTimeout`.
   `isDevToolsOpened()` da `false` con las de dentro: el estado es `dtv`. Con las DevTools abiertas la página deja de
   ser el índice 1 (están debajo de ella).
 - **Menú contextual:** sí, uno mínimo y nativo (copiar, pegar, copiar enlace o imagen, atrás/adelante/recargar,

@@ -201,6 +201,12 @@ web.on('listening', () => tls.on('listening', () => {
       await until(() => lado() === 'bottom', 'lado «abajo» guardado')
       key(page().webContents, 'F12', ['alt']); await until(() => dtView() && pb().x > ar().x + 100, 'Alt+F12: a la izquierda')
       key(page().webContents, 'F12', ['alt']); await until(() => !dtView() && page().webContents.isDevToolsOpened(), 'Alt+F12: en otra ventana')
+      // desde la flotante, su menú pide acoplarse (setIsDocked true): vuelven dentro, al último lado acoplado (izquierda)
+      const fl = await until(() => page().webContents.devToolsWebContents, 'la flotante tiene su webContents')
+      await until(() => fl.executeJavaScript('!!window.DevToolsAPI?.__arg').catch(() => false), 'flotante enganchada').catch(async e => { throw new Error(e.message + ' ' + fl.getURL().slice(0, 50) + ' ' + await fl.executeJavaScript('typeof DevToolsAPI + " " + !!window.DevToolsAPI?.__arg').catch(x => 'js: ' + x.message) + ' isDevToolsOpened ' + page().webContents.isDevToolsOpened()) })
+      await fl.executeJavaScript('DevToolsAPI.sendMessageToEmbedder("setIsDocked", [true], () => {}), 1')
+      await until(() => dtView() && !page().webContents.isDevToolsOpened() && pb().x > ar().x + 100, 'de flotante a dentro, a la izquierda')
+      key(page().webContents, 'F12', ['alt']); await until(() => !dtView() && page().webContents.isDevToolsOpened(), 'Alt+F12: otra vez flotante')
       key(page().webContents, 'F12', ['alt']); await until(() => dtView() && pb().x === ar().x && pb().width < ar().width - 150, 'Alt+F12: otra vez a la derecha')
       // su menú: «ventana aparte» (setIsDocked false) las pasa a otra ventana; su ✕ (closeWindow) las cierra
       await until(() => dtView().webContents.executeJavaScript('!!window.DevToolsAPI?.__arg').catch(() => false), 'frontend enganchado')
