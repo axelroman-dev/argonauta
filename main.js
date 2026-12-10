@@ -22,7 +22,7 @@ if (!process.versions.electron) { // lanzado como `argonauta`/`argo` desde bun/n
 } else argonauta()
 
 function argonauta() {
-const { app, BaseWindow, WebContentsView, Menu, session } = require('electron')
+const { app, BaseWindow, WebContentsView, Menu, session, clipboard } = require('electron')
 const fs = require('fs'), os = require('os'), path = require('path'), net = require('net')
 
 // Perfil temporal (todo menos localhost): userData en /tmp/argonauta-<pid> (se borra al salir) y partición en memoria (sin "persist:").
@@ -430,8 +430,26 @@ function open(url, ask) { // una ventana = una página; Ctrl+N abre otra en blan
     wc.setWindowOpenHandler(({ url, disposition }) => disposition === 'new-window'
       ? { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: '#fff' } } : (nav(url), { action: 'deny' }))
     wc.on('did-create-window', p => win.once('closed', () => p.isDestroyed() || p.close()))
+    wc.on('context-menu', (e, p) => menu(p))
     wc.on('page-title-updated', (e, t) => { win.setTitle(t); pageTitle = t; paintTitle() })
     layout()
+  }
+  const menu = p => { // menú contextual mínimo: lo justo para editar, copiar e inspeccionar
+    const f = p.editFlags, h = wc.navigationHistory, items = []
+    if (p.isEditable) items.push({ label: 'Cortar', enabled: f.canCut, click: () => wc.cut() },
+      { label: 'Copiar', enabled: f.canCopy, click: () => wc.copy() }, { label: 'Pegar', enabled: f.canPaste, click: () => wc.paste() },
+      { label: 'Seleccionar todo', click: () => wc.selectAll() })
+    else if (p.selectionText) items.push({ label: 'Copiar', click: () => wc.copy() })
+    if (p.linkURL) items.push({ label: 'Copiar enlace', click: () => clipboard.writeText(p.linkURL) })
+    if (p.mediaType === 'image') items.push({ label: 'Copiar imagen', click: () => wc.copyImageAt(p.x, p.y) },
+      { label: 'Copiar dirección de la imagen', click: () => clipboard.writeText(p.srcURL) })
+    if (!items.length) items.push({ label: 'Atrás', enabled: h.canGoBack(), click: () => hist(-1) },
+      { label: 'Adelante', enabled: h.canGoForward(), click: () => hist(1) }, { label: 'Recargar', click: () => failed ? nav(failed) : wc.reload() })
+    items.push({ type: 'separator' }, { label: 'Inspeccionar', click: () => {
+      if (!wc.isDevToolsOpened()) wc.openDevTools({ mode: 'detach' })
+      wc.inspectElement(p.x, p.y)
+    } })
+    Menu.buildFromTemplate(items).popup({ window: win })
   }
   const nav = u => { // desde una ventana en blanco, cambia de perfil si la URL lo pide (p. ej. localhost)
     u = fix(u); failed = null; if (blank() && sessionFor(u) !== ses) mount(u)

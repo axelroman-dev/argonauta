@@ -27,6 +27,8 @@ las funciones y los atajos se documentan en `README.md`. Se usa sobre todo para 
   URL junto al título (`siempre`/`cambio`/`nunca`, con `Ctrl+Shift+L` o `--url=`).
 - **Permisos y popups:** localhost recibe todos los permisos y acepta certificados propios; los sitios externos solo
   los inofensivos. Solo `window.open` con tamaño (`disposition: 'new-window'`) abre un popup real, para OAuth.
+- **Menú contextual:** sí, uno mínimo y nativo (copiar, pegar, copiar enlace o imagen, atrás/adelante/recargar,
+  inspeccionar). Es la única excepción a «sin menús»: nada de ajustes ni opciones en él.
 - **Errores de carga:** página de error propia; Ctrl+R reintenta la URL original. Sin reintento automático: se probó
   (cada 2 s en localhost) y se quitó, el usuario prefiere recargar a mano.
 
@@ -51,7 +53,6 @@ las funciones y los atajos se documentan en `README.md`. Se usa sobre todo para 
 - `/tmp/argonauta-<pid>` sobrevive al cierre: Chromium escribe `Local State`/`Preferences` después del `exit` de Node (se limpia al arrancar).
 
 ### Faltas y errores
-- **Menú contextual:** Electron no trae (ni «copiar enlace» ni «inspeccionar elemento»). Decidir si va uno mínimo.
 - **Botones laterales del ratón:** usan el evento `app-command` de `BaseWindow`; no se pudo probar en el sandbox
   (no hay forma de simular los botones 8/9).
 

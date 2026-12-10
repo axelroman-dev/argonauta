@@ -1,7 +1,7 @@
 # argonauta
 
 Navegador minimalista para Linux hecho con Electron. Como el argón: inerte, sin extras.
-Una ventana sin marco con una barra de título mínima (título de la web, minimizar, maximizar, cerrar) y la página. Nada de pestañas (Ctrl+N abre otra ventana), menús, extensiones ni telemetría.
+Una ventana sin marco con una barra de título mínima (título de la web, minimizar, maximizar, cerrar) y la página. Nada de pestañas (Ctrl+N abre otra ventana), menús (salvo uno contextual mínimo), extensiones ni telemetría.
 
 ## Uso
 
@@ -51,6 +51,9 @@ Dentro de un editor de la página (`contenteditable` o un iframe), `Ctrl+B` y `C
 (negrita y subrayado) en lugar de ser atajos.
 
 ## Páginas y permisos
+
+- **Clic derecho:** menú mínimo según dónde se hace: cortar, copiar, pegar y seleccionar todo en un campo; copiar
+  el texto elegido, un enlace o una imagen; si no hay nada de eso, atrás, adelante y recargar. Siempre está «Inspeccionar».
 
 - **Popups:** `window.open` con tamaño (los de OAuth, pagos…) abre un popup de verdad, con `window.opener`, que se
   cierra con su ventana. Los enlaces con `target=_blank` y `window.open` sin tamaño se abren en la misma ventana.

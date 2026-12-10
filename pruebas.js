@@ -1,7 +1,8 @@
 // Pruebas de argonauta: `bun run prueba`. Abren una ventana de verdad unos segundos; no tocan ~/.config.
 // Un servidor local hace de sitio (http y https con certificado propio) y "externo.test" apunta a 127.0.0.1.
 // SOLO=<regex> corre solo las pruebas cuyo nombre coincide. En el sandbox de Claude: bunx electron pruebas.js --no-sandbox --no-zygote --disable-gpu --in-process-gpu
-const { app, BaseWindow, BrowserWindow } = require('electron')
+const { app, BaseWindow, BrowserWindow, Menu, clipboard } = require('electron')
+let shown = null; Menu.prototype.popup = function () { shown = this } // el menú contextual no se abre: se revisa y se usa a mano
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), https = require('https')
 for (const d of fs.readdirSync(os.tmpdir())) if (d.startsWith('argonauta-prueba-')) // restos: Chromium escribe después de borrarlo
   fs.rmSync(path.join(os.tmpdir(), d), { recursive: true, force: true })
@@ -12,7 +13,7 @@ app.commandLine.appendSwitch('host-resolver-rules', 'MAP externo.test 127.0.0.1'
 const html = (t, body = '') => `<!doctype html><meta charset=utf-8><title>${t}</title>${body}`
 const routes = {
   '/': html('Inicio', 'hola mundo, hola'),
-  '/dos': html('Dos'),
+  '/dos': html('Dos', '<a id=a href="/destino" style="display:block;padding:20px">enlace</a>'),
   '/editor': html('Editor', '<div id=e contenteditable>texto</div><input id=n>' +
     '<script>window.k = []; addEventListener("keydown", e => e.ctrlKey && k.push(e.key))</script>'),
 }
@@ -112,6 +113,28 @@ web.on('listening', () => tls.on('listening', () => {
       if (page.getBounds().x !== 0) throw new Error('alternó el borde dentro del editor')
       await js(wc(), 'n.focus()'); key(wc(), 'B', ['control']); await until(() => page.getBounds().x === 1, 'borde activado')
       key(wc(), 'B', ['control']); await until(() => page.getBounds().x === 0, 'borde desactivado')
+    })
+    await check('menú contextual: enlace, texto editable e inspeccionar', async () => {
+      const right = async (x, y) => {
+        shown = null
+        for (const type of ['mouseDown', 'mouseUp']) wc().sendInputEvent({ type, x, y, button: 'right', clickCount: 1 })
+        await until(() => shown, 'menú'); return shown.items.filter(i => i.type !== 'separator')
+      }
+      const labels = l => l.map(i => i.label).join(', ')
+      await go(`${L}/dos`, 'Dos')
+      const r = await js(wc(), '(b => [b.x + 5, b.y + 5])(a.getBoundingClientRect())')
+      let l = await right(...r)
+      if (labels(l) !== 'Copiar enlace, Inspeccionar') throw new Error(`en el enlace: ${labels(l)}`)
+      const before = await clipboard.readText() // el tuyo: se restaura después
+      l[0].click(); const got = await clipboard.readText(); clipboard.writeText(before)
+      if (got !== `${L}/destino`) throw new Error(`portapapeles: ${got}`)
+      l = await right(300, 300)
+      if (labels(l) !== 'Atrás, Adelante, Recargar, Inspeccionar') throw new Error(`en la página: ${labels(l)}`)
+      await go(`${L}/editor`, 'Editor'); await js(wc(), 'n.value = "abc"; n.focus(); n.select()')
+      const n = await js(wc(), '(b => [b.x + 5, b.y + 5])(n.getBoundingClientRect())')
+      l = await right(...n)
+      if (labels(l) !== 'Cortar, Copiar, Pegar, Seleccionar todo, Inspeccionar') throw new Error(`en el campo: ${labels(l)}`)
+      l.at(-1).click(); await until(() => wc().isDevToolsOpened(), 'DevTools abiertas'); wc().closeDevTools()
     })
     await check('F11 quita la barra de título y la devuelve', async () => {
       key(wc(), 'F11'); await until(() => !title.getVisible() && page.getBounds().y === 0, 'pantalla completa')
