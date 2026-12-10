@@ -63,6 +63,12 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 - **Paleta de comandos** (`Ctrl+Shift+P`, `paleta.html`): para no tener que recordar ~35 atajos. Se eligió frente a
   mover la ayuda de F1 a los ajustes con un buscador: la paleta ejecuta, y muestra el atajo para aprenderlo. Los
   comandos están en `CMDS` (ventana.js); al agregar un atajo, sumarlo ahí también. Lo último usado va primero.
+- **DevTools dentro de la ventana** (diciembre de 2026; antes, siempre aparte): `setDevToolsWebContents` en una
+  `WebContentsView` propia, en la sesión de la página (así aparecen los paneles de React DevTools y otras extensiones,
+  probado), abierta con `mode: 'undocked'` (con `right` el frontend reserva un hueco para la página). `isDevToolsOpened()`
+  da `false` con las de dentro: el estado es `dtv`/`dock`. El divisor (`divisor.html`) no reacomoda mientras se
+  arrastra (cada cambio de tamaño provoca un movimiento falso del ratón con una posición vieja): muestra una guía y
+  aplica al soltar. Alt+F12: derecha → abajo → aparte; lado y tamaños en `ajustes.json` (`devtools`).
 - **Menú contextual:** sí, uno mínimo y nativo (copiar, pegar, copiar enlace o imagen, atrás/adelante/recargar,
   inspeccionar). Es la única excepción a «sin menús»: nada de ajustes ni opciones en él.
 - **Para desarrollar (hecho):** historial de localhost en la barra de URL, estado HTTP y errores de consola en la

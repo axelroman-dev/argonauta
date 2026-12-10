@@ -7,7 +7,7 @@ const read = n => fs.readFileSync(path.join(__dirname, 'vistas', n + '.html'), '
 const data = (html, name) => 'data:text/html;charset=utf-8,' + encodeURIComponent(html) + (name ? '#' + name : '')
 
 const TITLE = data(read('titulo'), 'titulo'), BAR = data(read('barra'), 'barra'), FIND = data(read('buscar'), 'buscar')
-const AUTH = data(read('auth'), 'auth'), PALETTE = data(read('paleta'), 'paleta')
+const AUTH = data(read('auth'), 'auth'), PALETTE = data(read('paleta'), 'paleta'), SPLIT = data(read('divisor'), 'divisor')
 const HELP = data(read('ayuda').replace('<!--teclas-->', KEYS.map(([k, d]) => `<tr><td>${esc(k)}<td>${esc(d)}`).join('')), 'ayuda')
 
 // Panel de ajustes (Ctrl+,): cada sección es una vista, con el marco común (tarjeta y barra lateral) alrededor
@@ -33,4 +33,4 @@ const WHY = {
 }
 const why = code => WHY[code] || (code <= -200 && code > -300 ? 'El certificado del sitio no es válido.' : 'Falló la carga.')
 
-module.exports = { TITLE, HELP, BAR, FIND, AUTH, PALETTE, SECTIONS, SECTION, errorPage, why }
+module.exports = { TITLE, HELP, BAR, FIND, AUTH, PALETTE, SPLIT, SECTIONS, SECTION, errorPage, why }

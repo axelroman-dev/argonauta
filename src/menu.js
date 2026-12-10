@@ -3,8 +3,8 @@
 const { Menu, clipboard } = require('electron')
 
 // p: los parámetros del evento context-menu; hist(d): atrás/adelante; reload(): recargar (o reintentar si falló);
-// twin(url): abrir en otra ventana con el mismo perfil
-const contextMenu = (win, wc, p, { hist, reload, twin }) => {
+// twin(url): abrir en otra ventana con el mismo perfil; devtools(): abrirlas donde corresponda (dentro de la ventana o aparte)
+const contextMenu = (win, wc, p, { hist, reload, twin, devtools }) => {
   const f = p.editFlags, h = wc.navigationHistory, items = []
   const copy = t => clipboard.writeText(t).catch(() => {}) // Electron 45: el portapapeles es asíncrono
   if (p.isEditable) items.push({ label: 'Cortar', enabled: f.canCut, click: () => wc.cut() },
@@ -18,8 +18,7 @@ const contextMenu = (win, wc, p, { hist, reload, twin }) => {
   if (!items.length) items.push({ label: 'Atrás', enabled: h.canGoBack(), click: () => hist(-1) },
     { label: 'Adelante', enabled: h.canGoForward(), click: () => hist(1) }, { label: 'Recargar', click: reload })
   items.push({ type: 'separator' }, { label: 'Inspeccionar', click: () => {
-    if (!wc.isDevToolsOpened()) wc.openDevTools({ mode: 'detach' })
-    wc.inspectElement(p.x, p.y)
+    devtools(); wc.inspectElement(p.x, p.y)
   } })
   Menu.buildFromTemplate(items).popup({ window: win })
 }

@@ -186,6 +186,29 @@ web.on('listening', () => tls.on('listening', () => {
       await until(async () => await wc2.executeJavaScript('document.contentType').catch(() => '') === 'application/pdf', 'PDF en el visor')
       w2.close(); await until(() => w2.isDestroyed(), 'cerrada')
     })
+    await check('DevTools dentro de la ventana: F12, Alt+F12 (derecha, abajo, aparte) y el divisor', async () => {
+      await go(`${L}/dos`, 'Dos')
+      const dtView = () => win.contentView.children.find(v => v.webContents.getURL().startsWith('devtools://'))
+      const full = () => title.getBounds().width // el ancho del área (sin borde)
+      key(wc(), 'F12'); const dt = await until(dtView, 'DevTools a la derecha')
+      await until(() => pg().getBounds().width < full() - 150 && dt.getBounds().x > pg().getBounds().x + pg().getBounds().width - 1, 'la página deja lugar a la derecha')
+      await until(() => js(dt.webContents, '!!document.body').catch(() => false), 'el frontend cargó')
+      // el divisor: arrastrarlo cambia el ancho y se guarda
+      const split = await until(() => view('divisor'), 'divisor'), before = dt.getBounds().width
+      const sb = split.getBounds() // arrastre con el ratón: al empezar, el divisor cubre el área; al soltar, se reacomoda
+      split.webContents.sendInputEvent({ type: 'mouseDown', x: 2, y: 100, button: 'left', clickCount: 1 })
+      await until(() => split.getBounds().width > 100, 'el divisor cubre el área al arrastrar')
+      for (let d = 0; d <= 300; d += 50) { split.webContents.sendInputEvent({ type: 'mouseMove', x: sb.x - d, y: 100, button: 'left', modifiers: ['leftbuttondown'] }); await wait(30) }
+      split.webContents.sendInputEvent({ type: 'mouseUp', x: sb.x - 300, y: 100, button: 'left', clickCount: 1 })
+      await until(() => split.getBounds().width === 5, 'el divisor vuelve a su tamaño')
+      await until(() => Math.abs(dtView().getBounds().width - (before + 300)) < 10, `300 px más ancho (hay ${dtView().getBounds().width}, antes ${before})`)
+      const A = path.join(dir, 'argonauta', 'ajustes.json')
+      await until(() => JSON.parse(fs.readFileSync(A, 'utf8')).devtools?.ancho > 0, 'ancho guardado')
+      key(wc(), 'F12', ['alt']); await until(() => dtView() && dtView().getBounds().y > pg().getBounds().y + pg().getBounds().height - 1 && pg().getBounds().width >= full() - 2, 'abajo')
+      key(wc(), 'F12', ['alt']); await until(() => !dtView() && wc().isDevToolsOpened(), 'en otra ventana')
+      key(wc(), 'F12', ['alt']); await until(() => dtView() && !wc().isDevToolsOpened(), 'otra vez a la derecha')
+      key(wc(), 'F12'); await until(() => !dtView() && pg().getBounds().width >= full() - 2, 'cerradas: la página ocupa todo')
+    })
     await check('Ctrl+B llega a un editor y fuera de él alterna el borde', async () => {
       await go(`${L}/editor`, 'Editor')
       await js(wc(), 'e.focus()'); key(wc(), 'B', ['control'])
@@ -214,7 +237,8 @@ web.on('listening', () => tls.on('listening', () => {
       const n = await js(wc(), '(b => [b.x + 5, b.y + 5])(n.getBoundingClientRect())')
       l = await right(...n)
       if (labels(l) !== 'Cortar, Copiar, Pegar, Seleccionar todo, Inspeccionar') throw new Error(`en el campo: ${labels(l)}`)
-      l.at(-1).click(); await until(() => wc().isDevToolsOpened(), 'DevTools abiertas'); wc().closeDevTools()
+      l.at(-1).click(); await until(() => win.contentView.children.some(v => v.webContents.getURL().startsWith('devtools://')), 'DevTools abiertas dentro')
+      key(wc(), 'F12'); await until(() => !win.contentView.children.some(v => v.webContents.getURL().startsWith('devtools://')), 'DevTools cerradas')
     })
     await check('historial de localhost en la barra de URL', async () => {
       await go(`${L}/editor`, 'Editor'); await go(`${L}/dos`, 'Dos')
