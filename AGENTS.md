@@ -80,6 +80,11 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 - **Errores de carga:** página de error propia; Ctrl+R reintenta la URL original. Sin reintento automático: se probó
   (cada 2 s en localhost) y se quitó, el usuario prefiere recargar a mano.
 
+- **Windows** (diciembre de 2026, para pasárselo a compañeros): instalador NSIS por usuario, sin firmar, generado
+  por el workflow `version` (al subir una etiqueta `v*`). Lo que cambia está en `src/rutas.js` (`%APPDATA%`, named pipe
+  en lugar del socket) y en `perfiles.js` (`tasklist` en lugar de `/proc`). El canal entre instancias responde al llegar
+  el salto de línea: los named pipes no admiten cerrar un solo lado. CI corre las pruebas también en `windows-latest`.
+
 ## Arquitectura
 - Antes era un solo `main.js`; se partió en módulos (diciembre de 2026) cuando pasó las 900 líneas:
   - `main.js`: entrada. `--help` y los comandos sin ventana (`src/comandos.js`, `src/crx.js`), que corren también con

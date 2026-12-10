@@ -1,9 +1,17 @@
 # argonauta
 
-Navegador minimalista para Linux hecho con Electron. Como el argón: inerte, sin extras.
+Navegador minimalista para Linux y Windows hecho con Electron. Como el argón: inerte, sin extras.
 Una ventana sin marco con una barra de título mínima (título de la web, minimizar, maximizar, cerrar) y la página. Nada de pestañas (Ctrl+N abre otra ventana), menús (salvo uno contextual mínimo) ni telemetría; extensiones, solo las que instales.
 
 ![argonauta con una app en localhost: título y URL en la barra, y los estados activos (mocks, URLs bloqueadas, CPU lenta) como chips](docs/capturas/principal.png)
+
+## Instalar
+
+- **Windows:** descarga `argonauta-<versión>-setup.exe` de la [última versión](https://github.com/axelroman-dev/argonauta/releases/latest)
+  y ábrelo. Se instala para tu usuario (sin permisos de administrador) y crea los accesos directos en el escritorio y
+  en el menú Inicio. Como no está firmado, SmartScreen avisa de un «editor desconocido»: «Más información» ›
+  «Ejecutar de todas formas». La configuración queda en `%APPDATA%\argonauta` (donde dice `~/.config/argonauta`).
+- **Linux:** el `.AppImage` de la misma página (ver [Empaquetar](#empaquetar)), o desde el código con bun (abajo).
 
 ## Uso
 
@@ -326,6 +334,17 @@ nada: el `AppRun` del AppImage prueba `unshare -Ur true` y, si falla, arranca co
 los namespaces funcionan (Fedora, Arch, Debian…), el sandbox queda activo. Para tenerlo también en Ubuntu,
 hay que permitirlos para todo el sistema (`sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0`),
 a sabiendas de que eso reduce el aislamiento de todos los programas.
+
+### Windows
+
+```sh
+bun run dist:win   # dist/argonauta-<versión>-setup.exe (en Linux hace falta wine)
+```
+
+Lo normal es dejarlo a GitHub: al subir una etiqueta `v*` (`git tag v0.4.0 && git push origin v0.4.0`), el workflow
+`version` genera el AppImage y el instalador en Linux y en Windows y los sube a la versión de esa etiqueta.
+En Windows, en lugar del socket, el dueño de un perfil escucha en un *named pipe*, y no aplican `argo --escritorio`
+(los accesos directos son del instalador), el aviso de `chmod 600` ni lo de Wayland.
 
 ## Licencia
 
