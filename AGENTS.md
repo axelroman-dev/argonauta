@@ -156,6 +156,17 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   En el sandbox: `node_modules/electron/dist/electron pruebas.js` con los flags de arriba.
 
 ## Pendiente
+- **Versión 0.4.5 sin sacar** (al 10 de diciembre de 2026): `main` (b6f836c) tiene sesiones guardadas (`Ctrl+Alt+U` y
+  Ajustes › Sesiones), reabrir ventana (`Ctrl+Shift+T`; la CPU pasó a `Ctrl+Shift+C`), nombre por puerto, restaurar
+  las ventanas de la última vez y el usuario en blanco en el desplegable de credenciales. CI pasó en Linux y Windows.
+  Para sacarla: subir `version` en `package.json`, commit, push, esperar que pase `pruebas` y **después** la etiqueta
+  `v0.4.5` (el workflow `version` publica el instalador y el AppImage). La 0.4.3 se etiquetó antes de que pasaran las
+  pruebas; desde la 0.4.4, primero las pruebas.
+- **Sin probar a mano por el usuario:** el menú de lado de las DevTools al pasar de flotante a acopladas (los íconos
+  de «Dock side»), las sesiones guardadas con su backend Java y restaurar las ventanas al volver a abrir argo.
+- **Sugerencias que el usuario aún no pidió** (de una lista de siete; ya se hicieron la 1, 4, 5 y 6): redirigir
+  peticiones de un host a otro (p. ej. staging → `localhost:8080`, con el mecanismo de los mocks), encabezados extra
+  por host (`Authorization`, `X-Tenant`) y un chip con el tiempo de carga de la página.
 - `/tmp/argonauta-<pid>` sobrevive al cierre: Chromium escribe `Local State`/`Preferences` después del `exit` de Node (se limpia al arrancar).
 
 - El usuario confirmó a mano (diciembre de 2026) que funcionan los botones laterales del ratón (`app-command`, no se
