@@ -1,0 +1,45 @@
+// Ayuda: la misma lista para `argo --help` y para F1 dentro del navegador.
+const KEYS = [
+  ['Ctrl+L', 'Barra de URL (Enter confirma, Esc cierra)'],
+  ['Alt+← / Alt+→', 'Atrás / adelante (también el ratón)'],
+  ['Ctrl+N', 'Ventana nueva en blanco'],
+  ['Ctrl+Shift+N', 'Ventana aislada (sesión propia en memoria) con esta página'],
+  ['Ctrl+W', 'Cerrar la ventana'],
+  ['Ctrl+R', 'Recargar'],
+  ['Ctrl+Shift+R', 'Recargar sin caché'],
+  ['Ctrl+F', 'Buscar en la página (Enter siguiente, Shift+Enter anterior)'],
+  ['Ctrl+= / Ctrl+- / Ctrl+0', 'Zoom (también Ctrl+rueda)'],
+  ['F11', 'Pantalla completa'],
+  ['Ctrl+B', 'Alternar borde fino'],
+  ['Ctrl+Shift+L', 'URL junto al título: siempre → al cambiar → nunca'],
+  ['Ctrl+U', 'Usuarios de prueba del login (ver usuarios.json)'],
+  ['Ctrl+Shift+U', 'Credenciales de prueba (también la llave)'],
+  ['Ctrl+Shift+Supr', 'Borrar los datos de este sitio (cookies, storage, service workers, caché)'],
+  ['Ctrl+Shift+D', 'prefers-color-scheme: sistema → oscuro → claro'],
+  ['Ctrl+Shift+M', 'Tamaño: móvil 375×812 → tablet 768×1024 → 1280×800 → 1440×900'],
+  ['Ctrl+Shift+S', 'Captura de lo visible (portapapeles y ~/Imágenes/argonauta); con Alt, la página entera'],
+  ['Ctrl+Shift+O', 'Red: normal → 3G lento → sin conexión'],
+  ['Ctrl+Shift+T', 'CPU: normal → 4× → 6× más lenta'],
+  ['Ctrl+Shift+G', 'Región: idioma y zona horaria (Nueva York, Madrid, UTC, Tokio, Calcuta, El Cairo)'],
+  ['Ctrl+Shift+X', 'Desactivar/activar CORS en esta ventana (solo localhost)'],
+  ['Ctrl+Shift+K', 'Extensiones (también la pieza de la barra)'],
+  ['Ctrl+Shift+A', 'Siempre encima (en X11; en Wayland, desde el escritorio)'],
+  ['Ctrl+Shift+E', 'Copiar la URL de red (la IP local en lugar de localhost)'],
+  ['F12 / Ctrl+Shift+I', 'DevTools'],
+  ['F1 / Ctrl+/', 'Esta ayuda'],
+]
+
+const USO = "uso: argo [--temp] [--fg] [--url=modo] [--cdp[=puerto]] ['url']   sin url, ventana en blanco con la barra de URL\n" +
+  "     argo --reload ['url']  |  argo --instalar [react|vue|redux|<id>…]  |  argo --quitar <nombre>…  |  argo --escritorio [quitar]\n" +
+  '  --temp   no usar el perfil persistente de localhost\n' +
+  '  --perfil=nombre  perfil persistente con nombre (~/.config/argonauta/perfiles/nombre), p. ej. para staging\n' +
+  '  --url=siempre|cambio|nunca   URL junto al título (solo esta vez; Ctrl+Shift+L la cambia y la recuerda)\n' +
+  '  --fg     quedarse en primer plano, con los mensajes en la terminal (por defecto se separa de ella)\n' +
+  '  --cdp[=puerto]   abrir el puerto de depuración remota (CDP, por defecto 9222) para Playwright, Puppeteer…\n' +
+  "  --reload ['url'] recargar las ventanas abiertas (solo las de ese origen, si se da); no abre ninguna\n" +
+  '  --instalar …     instalar o actualizar extensiones de la Chrome Web Store; sin nombres, lista las instaladas\n' +
+  '  --quitar …       quitar extensiones instaladas\n' +
+  '  --escritorio     instalar el .desktop y el ícono (menú de aplicaciones y barra de tareas); `quitar` los quita\n' +
+  '  --help   mostrar esta ayuda\n\natajos:\n' + KEYS.map(([k, d]) => `  ${k.padEnd(26)}${d}`).join('\n')
+
+module.exports = { KEYS, USO }

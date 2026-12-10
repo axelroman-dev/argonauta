@@ -24,6 +24,7 @@ const routes = {
   '/dos': html('Dos', '<a id=a href="/destino" style="display:block;padding:20px">enlace</a>'),
   '/errores': html('Errores', '<script>console.error("a"); console.error("b"); setTimeout(() => { throw new Error("c") })</script>'),
   '/500': html('Falla'),
+  '/larga': html('Larga', '<body style="margin:0"><div style="height:3000px;background:linear-gradient(#f00,#00f)"></div>'),
   '/perfil': html('Perfil', '<script>fetch("/reporte?" + (localStorage.v || "nada")); localStorage.v = "guardado"</script>'),
   '/editor': html('Editor', '<div id=e contenteditable>texto</div><input id=n>' +
     '<script>window.k = []; addEventListener("keydown", e => e.ctrlKey && k.push(e.key))</script>'),
@@ -67,8 +68,9 @@ web.on('listening', () => tls.on('listening', () => {
     const hasnt = (t, w) => until(async () => !(await chips(w)).includes(t), `sin el chip «${t}»`)
     const shift = (k, w = wc()) => key(w, k, ['control', 'shift'])
     const node = (args, env = {}) => require('child_process').spawn(process.execPath, args, { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', ...env } })
-    const go = async (u, t) => { // espera el título y la URL (o una página de error): si no, una página anterior con el mismo título engaña
-      wc().loadURL(u).catch(() => {}); await titled(t)
+    const go = async (u, t) => { // espera la navegación, el título y la URL (o una página de error): si no, la página anterior engaña
+      const w = wc(); let end; const done = new Promise(r => { end = r; w.on('did-navigate', r).on('did-fail-load', r) }) // con la misma URL, también
+      w.loadURL(u).catch(() => {}); await Promise.race([done, wait(5000)]); w.off('did-navigate', end).off('did-fail-load', end); await titled(t)
       await until(() => [u, 'data:'].some(x => wc().getURL().startsWith(x)), `URL ${u} (hay ${wc().getURL().slice(0, 60)})`)
     }
     await titled('Inicio'); await wait(300)
@@ -268,11 +270,47 @@ web.on('listening', () => tls.on('listening', () => {
       clipboard.writeText(before)
     })
     await check('Ctrl+Shift+O simula 3G lento y sin conexión', async () => {
-      shift('O'); await has('3G lento')
+      await go(`${L}/dos`, 'Dos'); shift('O'); await has('3G lento')
       shift('O'); await has('sin conexión'); shift('R'); await titled('No se pudo abrir la página')
       shift('O'); await hasnt('sin conexión'); key(wc(), 'R', ['control']); await titled('Dos')
     })
-    await check('Ctrl+Shift+A: siempre encima', async () => {
+    await check('Ctrl+Shift+T simula una CPU lenta', async () => {
+      shift('T'); await has('CPU 4×'); if (!wc().debugger.isAttached()) throw new Error('sin debugger')
+      shift('T'); await has('CPU 6×'); shift('T'); await hasnt('CPU')
+    })
+    await check('Ctrl+Shift+G cambia el idioma y la zona horaria', async () => {
+      const tz = () => js(wc(), '[Intl.DateTimeFormat().resolvedOptions().timeZone, Intl.DateTimeFormat().resolvedOptions().locale, navigator.language].join()')
+      await go(`${L}/dos`, 'Dos'); const sys = await tz()
+      shift('G'); await has('en-US · Nueva York'); await until(async () => (await tz()).startsWith('America/New_York,en-US'), 'Nueva York')
+      for (const r of ['es-ES · Madrid', 'en-GB · UTC', 'ja-JP · Tokio']) { shift('G'); await has(r) }
+      key(wc(), 'R', ['control']); await wait(300); await titled('Dos')
+      await until(async () => await tz() === 'Asia/Tokyo,ja-JP,ja-JP', `Tokio y ja-JP (hay ${await tz()})`)
+      for (const r of ['hi-IN · Calcuta', 'ar-EG · El Cairo']) { shift('G'); await has(r) }
+      shift('G'); await hasnt('El Cairo'); key(wc(), 'R', ['control']); await wait(300); await titled('Dos')
+      await until(async () => await tz() === sys, `la región del sistema (hay ${await tz()})`)
+    })
+    await check('bloqueos.json bloquea las URLs que coinciden, en todos los sitios o en uno', async () => {
+      fs.writeFileSync(path.join(dir, 'argonauta', 'bloqueos.json'), JSON.stringify({ '*': ['*/bloqueado*'], [`localhost:${P}`]: ['*/api/caida'] }))
+      await go(`${L}/dos`, 'Dos'); await has('bloqueadas 0')
+      const r = await js(wc(), `Promise.all(['/bloqueado.js', '/api/caida', '/dos'].map(u => fetch(u).then(r => r.ok, () => 'bloqueada'))).then(JSON.stringify)`)
+      if (r !== '["bloqueada","bloqueada",true]') throw new Error(r)
+      await has('bloqueadas 2')
+      fs.rmSync(path.join(dir, 'argonauta', 'bloqueos.json')); await go(`${L}/dos`, 'Dos'); await hasnt('bloqueadas')
+    })
+    await check('Ctrl+Shift+Alt+S captura la página entera', async () => {
+      const d = path.join(dir, 'argonauta'), pngs = () => fs.readdirSync(d).filter(f => f.endsWith('.png')), before = pngs()
+      await go(`${L}/larga`, 'Larga'); key(wc(), 'S', ['control', 'shift', 'alt'])
+      const f = await until(() => pngs().find(f => !before.includes(f)), 'png nuevo')
+      const { height } = require('electron').nativeImage.createFromPath(path.join(d, f)).getSize()
+      if (height < 3000) throw new Error(`alto ${height}`)
+      await until(async () => /Página entera copiada/.test(await js(title.webContents, 'n.textContent')), 'aviso')
+      await go(`${L}/dos`, 'Dos')
+    })
+    await check('Ctrl+Shift+A: siempre encima (en Wayland, un aviso)', async () => {
+      if (app.commandLine.getSwitchValue('ozone-platform') === 'wayland') {
+        shift('A'); await until(async () => /Wayland/.test(await js(title.webContents, 'n.textContent')), 'aviso de Wayland')
+        if (win.isAlwaysOnTop()) throw new Error('se marcó como encima'); return hasnt('encima')
+      }
       shift('A'); await until(() => win.isAlwaysOnTop(), 'encima'); await has('encima')
       shift('A'); await until(() => !win.isAlwaysOnTop(), 'ya no'); await hasnt('encima')
     })

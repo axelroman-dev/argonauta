@@ -1,0 +1,91 @@
+<!--
+  Gestor de extensiones (Ctrl+Shift+K o la pieza): lista con activar/desactivar, actualizar y quitar; arriba, instalar.
+  main llama a render(lista, mensaje, esError, ocupado); avisa arg:ext:{ op, dir, on } y arg:ext-close.
+-->
+<style>
+  body { margin: 0; height: 100vh; display: grid; place-items: center; background: #000b; color: #ccc; font: 13px system-ui }
+  #c {
+    width: min(720px, calc(100% - 48px)); max-height: calc(100% - 48px); display: flex; flex-direction: column;
+    background: #1c1c1f; border: 1px solid #3a3a40; border-radius: 10px; box-shadow: 0 12px 32px #000a;
+  }
+  header, footer { display: flex; align-items: center; gap: 10px; padding: 12px 16px }
+  header { border-bottom: 1px solid #2a2a2e }
+  footer { border-top: 1px solid #2a2a2e; color: #777; font-size: 12px; min-height: 16px }
+  h1 { margin: 0; flex: 1; font-size: 15px; font-weight: 600; color: #fff }
+  #rows { overflow: auto; padding: 6px 8px }
+  .r { display: flex; align-items: center; gap: 12px; padding: 9px 8px; border-radius: 8px }
+  .r:hover { background: #222226 }
+  .r.off .t { opacity: .45 }
+  .t { flex: 1; min-width: 0 }
+  .n { color: #fff }
+  .n small { color: #777; margin-left: 8px; font: 12px ui-monospace, monospace }
+  .d { color: #888; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px }
+  input {
+    all: unset; box-sizing: border-box; width: 220px; background: #141416; border: 1px solid #2f2f35; border-radius: 6px;
+    padding: 6px 8px; color: #eee; font: 13px ui-monospace, monospace;
+  }
+  input:focus { border-color: #5b8def }
+  input::placeholder { color: #555 }
+  button { all: unset; cursor: pointer; color: #aaa; border-radius: 6px; padding: 0 10px; height: 28px; display: grid; place-items: center }
+  button:hover { background: #2a2a2e; color: #fff }
+  button:disabled { opacity: .4; pointer-events: none }
+  .pri { color: #8ab4f8 }
+  #x { padding: 0; width: 30px }
+  .sw { position: relative; width: 34px; height: 20px; padding: 0; border-radius: 10px; background: #3a3a40 }
+  .sw::after {
+    content: ""; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%;
+    background: #bbb; transition: left .12s;
+  }
+  .sw.on { background: #2b4f80 }
+  .sw.on::after { left: 17px; background: #fff }
+  .sw:hover { background: #4a4a52 }
+  .sw.on:hover { background: #355f99 }
+  .rm { background: #c42b1c; color: #fff }
+  .rm:hover { background: #d8402f }
+  .e { color: #777; padding: 14px 8px }
+  .err { color: #e8a33d }
+</style>
+<div id=c>
+  <header>
+    <h1>Extensiones</h1>
+    <input id=n list=k placeholder="react, vue, redux o id" spellcheck=false>
+    <datalist id=k><option value=react><option value=vue><option value=redux></datalist>
+    <button id=i class=pri>Instalar</button>
+    <button id=x title="Cerrar (Esc)"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 1l8 8M9 1l-8 8"/></svg></button>
+  </header>
+  <div id=rows></div>
+  <footer><span id=st></span></footer>
+</div>
+<script>
+  const el = (k, p) => Object.assign(document.createElement(k), p), ask = o => console.log('arg:ext:' + JSON.stringify(o))
+  let busy = false
+
+  function render(list, msg, bad, b) { // b: hay una operación en curso (botones desactivados)
+    busy = b; i.disabled = busy
+    st.textContent = msg || 'Se guardan en ~/.config/argonauta/extensiones'; st.className = bad ? 'err' : ''
+    rows.replaceChildren(...(list.length ? list.map(row) : [el('div', { className: 'e',
+      textContent: 'No hay extensiones. Instala React, Vue o Redux DevTools escribiendo su nombre arriba.' })]))
+  }
+
+  function row(x) {
+    const r = el('div', { className: 'r' + (x.on ? '' : ' off') }), t = el('div', { className: 't' })
+    t.append(el('div', { className: 'n', textContent: x.name }), el('div', { className: 'd', textContent: x.desc }))
+    t.firstChild.append(el('small', { textContent: x.version + ' · ' + x.dir }))
+    const sw = el('button', { className: 'sw' + (x.on ? ' on' : ''), title: x.on ? 'Desactivar' : 'Activar', disabled: busy,
+      onclick: () => ask({ op: 'toggle', dir: x.dir, on: !x.on }) })
+    const up = el('button', { textContent: 'Actualizar', disabled: busy, hidden: !x.store, onclick: () => ask({ op: 'update', dir: x.dir }) })
+    const rm = el('button', { textContent: 'Quitar', disabled: busy, onclick() { // confirmación en la misma fila
+      const no = el('button', { textContent: 'Cancelar', onclick: () => r.replaceWith(row(x)) })
+      r.replaceChildren(el('div', { className: 't', textContent: '¿Quitar ' + x.name + '?' }),
+        el('button', { className: 'rm', textContent: 'Quitar', onclick: () => ask({ op: 'remove', dir: x.dir }) }), no)
+      no.focus()
+    } })
+    r.append(t, up, rm, sw)
+    return r
+  }
+
+  const install = () => { const v = n.value.trim().toLowerCase(); if (v && !busy) ask({ op: 'install', dir: v }), n.value = '' }
+  i.onclick = install
+  n.onkeydown = e => e.key === 'Enter' && install()
+  x.onclick = () => console.log('arg:ext-close')
+</script>

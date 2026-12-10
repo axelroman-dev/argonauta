@@ -1,0 +1,70 @@
+<!--
+  Barra de título (32 px). Se arrastra para mover la ventana. Avisa a main con console.log("arg:…"):
+  arg:bar (clic en la URL), arg:chip:<acción> (clic en un chip), arg:exts, arg:creds, arg:min, arg:max, arg:close.
+  main la pinta con state({ title, url, mode, changed, chips }) y muestra avisos de 3 s con note(texto).
+-->
+<style>
+  body {
+    margin: 0; height: 100vh; display: flex; align-items: center;
+    background: #1b1b1b; color: #bbb; font: 13px system-ui; user-select: none; -webkit-app-region: drag;
+  }
+  #t { flex: 1; min-width: 0; display: flex; align-items: center; padding: 0 12px; white-space: nowrap }
+  #ti, #u { overflow: hidden; text-overflow: ellipsis }
+  #ti { flex: 0 1 auto; max-width: 45% }
+  #s { color: #444; margin: 0 4px 0 10px }
+  #u {
+    flex: 0 1 auto; min-width: 0; font: 12px ui-monospace, "JetBrains Mono", monospace; color: #6b6b75;
+    -webkit-app-region: no-drag; cursor: text; padding: 3px 6px; border-radius: 5px;
+  }
+  #u:hover { background: #262629 }
+  #u b { all: unset; color: #ddd }
+  #n { margin-left: 10px; color: #e3c47d; font-size: 12px; overflow: hidden; text-overflow: ellipsis }
+  #k { display: flex; gap: 2px; margin-right: 4px }
+  #k i {
+    font: normal 12px ui-monospace, monospace; color: #8ab4f8; -webkit-app-region: no-drag;
+    padding: 3px 7px; border-radius: 5px; white-space: nowrap;
+  }
+  #k i[data-a] { cursor: pointer }
+  #k i[data-a]:hover { background: #262629 }
+  #k .err { color: #f28b82 }
+  #k .iso { color: #c58af9 }
+  #k .warn { color: #e3c47d }
+  [hidden] { display: none !important }
+  b { -webkit-app-region: no-drag; width: 46px; height: 100%; display: grid; place-items: center }
+  b:hover { background: #333 }
+  b:last-of-type:hover { background: #c42b1c; color: #fff }
+</style>
+<div id=t><span id=ti>argonauta</span><span id=s hidden>|</span><span id=u hidden title="Clic para editar (Ctrl+L)"></span><span id=n hidden></span></div>
+<span id=k></span>
+<b title="Extensiones (Ctrl+Shift+K)" onclick="console.log('arg:exts')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 2.5h2.5v-.3a1.2 1.2 0 0 1 2.4 0v.3H8.5V5h.3a1.2 1.2 0 0 1 0 2.4h-.3v2.1H1z"/></svg></b>
+<b title="Credenciales (Ctrl+Shift+U)" onclick="console.log('arg:creds')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M4.4 5.6L9 1M7 3l1.3 1.3M8 2l1 1"/></svg></b>
+<b onclick="console.log('arg:min')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 5h8"/></svg></b>
+<b onclick="console.log('arg:max')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1.5 1.5h7v7h-7z"/></svg></b>
+<b onclick="console.log('arg:close')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 1l8 8M9 1l-8 8"/></svg></b>
+<script>
+  let flash = false, tm, nt, last
+  const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])
+
+  // "título | url" con el host resaltado; con el modo "cambio", la URL se ve 3 s cada vez que cambia
+  function state(o) {
+    last = o; ti.textContent = o.title; ti.title = o.title
+    const [, p = '', h, r] = /^([a-z][\w+.-]*:\/\/)?([^\/?#]*)([\s\S]*)$/i.exec(o.url)
+    u.innerHTML = esc(p) + '<b>' + esc(h) + '</b>' + esc(r)
+    if (o.changed && o.mode === 'cambio') {
+      flash = true; clearTimeout(tm)
+      tm = setTimeout(() => { flash = false; state({ ...last, changed: false }) }, 3000)
+    }
+    if (o.mode !== 'cambio') flash = false
+    const show = !!o.url && (o.mode === 'siempre' || flash)
+    s.hidden = u.hidden = !show
+    k.replaceChildren(...o.chips.map(([t, c, a, tip]) => { // [texto, clase, acción, ayuda]
+      const e = document.createElement('i'); e.textContent = t; e.className = c; e.title = tip
+      if (a) e.dataset.a = a, e.onclick = () => console.log('arg:chip:' + a)
+      return e
+    }))
+  }
+
+  function note(m) { n.textContent = m; n.hidden = false; clearTimeout(nt); nt = setTimeout(() => n.hidden = true, 3000) }
+
+  u.onclick = () => console.log('arg:bar')
+</script>

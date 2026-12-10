@@ -51,11 +51,14 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | `Ctrl+Shift+Supr` | Borrar los datos de este sitio y recargar |
 | `Ctrl+Shift+D`   | `prefers-color-scheme`: sistema → oscuro → claro |
 | `Ctrl+Shift+M`   | Tamaño de la página: móvil 375×812 → tablet 768×1024 → 1280×800 → 1440×900 |
-| `Ctrl+Shift+S`   | Captura de la página (portapapeles y `~/Imágenes/argonauta`) |
+| `Ctrl+Shift+S`   | Captura de lo visible (portapapeles y `~/Imágenes/argonauta`) |
+| `Ctrl+Shift+Alt+S` | Captura de la página entera, con scroll incluido |
 | `Ctrl+Shift+O`   | Red simulada: normal → 3G lento → sin conexión |
+| `Ctrl+Shift+T`   | CPU más lenta: normal → 4× → 6× |
+| `Ctrl+Shift+G`   | Región (idioma y zona horaria): sistema → Nueva York → Madrid → UTC → Tokio → Calcuta → El Cairo |
 | `Ctrl+Shift+X`   | Desactivar o activar CORS en esta ventana (solo localhost) |
 | `Ctrl+Shift+K`   | Extensiones (o la pieza de la barra de título) |
-| `Ctrl+Shift+A`   | Siempre encima                      |
+| `Ctrl+Shift+A`   | Siempre encima (solo X11; ver abajo) |
 | `Ctrl+Shift+E`   | Copiar la URL de red (IP local en lugar de localhost) |
 | `F12` o `Ctrl+Shift+I` | DevTools (ventana aparte)      |
 | `F1` o `Ctrl+/`  | Ver los atajos (Esc o clic cierra)  |
@@ -95,9 +98,18 @@ Dentro de un editor de la página (`contenteditable` o un iframe), `Ctrl+B` y `C
 - **Borrar datos del sitio** (`Ctrl+Shift+Supr`): localStorage, IndexedDB, service workers y caché de ese origen
   (`localhost:3000`), y la caché HTTP de la sesión; después recarga. Las cookies son por host: se van las de todos
   los puertos de ese host.
-- **Esquema de color, red simulada, móvil y siempre encima** se ven como chips en la barra; un clic los quita. La red
-  simulada es de esa ventana; el esquema, de todas. En Wayland, «siempre encima» depende del compositor y
-  puede no tener efecto; con `--ozone-platform=x11` funciona en cualquier gestor de ventanas de X11.
+- **Esquema de color, red simulada, CPU lenta, región, móvil y siempre encima** se ven como chips en la barra; un clic
+  los quita. Todo es de esa ventana, salvo el esquema, que es de todas.
+- **Siempre encima:** en Wayland una aplicación no puede ponerse encima de las demás, así que `Ctrl+Shift+A` solo
+  avisa: usa el menú de la ventana de tu escritorio (en GNOME, `Alt+Espacio` → «Siempre encima»; en KDE, `Alt+F3` →
+  «Más acciones» → «Mantener por encima»). Para tener el atajo, abre `argo --ozone-platform=x11` (por XWayland).
+- **CPU lenta** (`Ctrl+Shift+T`): 4 o 6 veces más lenta, como en las DevTools, para ver la app como en un
+  celular barato. Se combina con la red simulada y con móvil.
+- **Región** (`Ctrl+Shift+G`): idioma (`Intl`, `navigator.language` y `Accept-Language`) y zona horaria de la
+  ventana, para probar fechas y traducciones: husos negativos, positivos y de media hora (Calcuta) y un idioma que
+  se escribe de derecha a izquierda (árabe). `Intl` y `Date` cambian al instante; `navigator.language`, al recargar.
+- **Captura** (`Ctrl+Shift+S`): lo visible, al portapapeles y a `~/Imágenes/argonauta`. Con `Alt`, la página entera
+  (hasta 16384 px de alto). Si la página hace scroll dentro de un contenedor y no en el documento, sale solo lo visible.
 - **Tamaños y móvil** (`Ctrl+Shift+M`): en móvil y tablet, además del tamaño, se simulan el toque, el modo
   móvil del viewport (`<meta name=viewport>`) y el user-agent y los client hints de Android; la página ve el
   user-agent al recargar. El chip `móvil`/`tablet` vuelve a escritorio con un clic. Al cambiar el tamaño de la
@@ -151,6 +163,22 @@ Para simular respuestas sin tocar el backend, escribe reglas por host en `~/.con
 `Ctrl+Shift+X` desactiva la política del mismo origen en esa ventana (chip `sin CORS`), para cuando el backend de
 desarrollo no manda los encabezados. Solo en localhost: si la página navega a otro sitio, se reactiva sola. Vuelve a
 crear la vista, así que se pierde el historial de atrás/adelante de esa ventana.
+
+### URLs bloqueadas
+
+Para probar sin analytics, sin scripts de terceros o con un servicio caído, escribe patrones en
+`~/.config/argonauta/bloqueos.json`; `"*"` vale para todos los sitios:
+
+```json
+{
+  "*": ["*google-analytics.com*", "*googletagmanager.com*"],
+  "localhost:5173": ["*/api/notificaciones*"]
+}
+```
+
+`*` vale cualquier cosa. La página ve esas peticiones fallar como un error de red. Se relee en cada navegación; la
+barra de título muestra `bloqueadas N` (las peticiones bloqueadas en esta página), el tooltip lista los patrones y
+el clic abre el archivo.
 
 ### Perfiles con nombre
 
@@ -239,7 +267,7 @@ No toca `~/.config`: usa un directorio temporal y un servidor local propio.
 ```sh
 bun run dist   # genera dist/argonauta-<versión>.AppImage
 chmod +x dist/argonauta-*.AppImage
-./dist/argonauta-0.1.0.AppImage localhost:5173
+./dist/argonauta-0.2.0.AppImage localhost:5173
 ```
 
 El AppImage lleva el ícono (`build/icon.svg`, renderizado a `build/icon.png` con `magick -background none -density 384

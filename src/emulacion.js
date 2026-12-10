@@ -1,0 +1,56 @@
+// Red simulada, CPU lenta, región, móvil/tablet, mocks y URLs bloqueadas, por CDP (webContents.debugger, por ventana):
+// session.enableNetworkEmulation no tiene efecto en Electron 45. El debugger convive con las DevTools abiertas.
+const { mockPattern } = require('./mocks')
+
+const NETS = [['', {}], ['3G lento', { latency: 400, downloadThroughput: 50000, uploadThroughput: 50000 }], ['sin conexión', { offline: true }]]
+// Tamaños de la página (no de la ventana); los de móvil y tablet también simulan el toque y el user-agent de Android.
+const SIZES = [[375, 812, 'móvil'], [768, 1024, 'tablet'], [1280, 800], [1440, 900]]
+const DEVICES = { móvil: ['Pixel 8', true], tablet: ['Pixel Tablet', false] } // modelo, mobile (en el user-agent y en los client hints)
+const CPUS = [1, 4, 6] // CPU más lenta: 4× y 6×, como las DevTools
+// Región: idioma (Intl, navigator.language y Accept-Language) y zona horaria. Husos negativos, positivos y de media hora, y un idioma RTL.
+const REGIONS = [['', '', ''], ['en-US', 'America/New_York', 'Nueva York'], ['es-ES', 'Europe/Madrid', 'Madrid'], ['en-GB', 'UTC', 'UTC'],
+  ['ja-JP', 'Asia/Tokyo', 'Tokio'], ['hi-IN', 'Asia/Kolkata', 'Calcuta'], ['ar-EG', 'Africa/Cairo', 'El Cairo']]
+
+// net, cpu y region: índices en NETS, CPUS y REGIONS; device: '', 'móvil' o 'tablet'; mocks: las reglas de la página;
+// blocked: patrones de URL bloqueadas. Sin nada, suelta el debugger (Chromium quita entonces todas las simulaciones).
+const active = o => !!(o.net || o.cpu || o.region || o.device || o.mocks.length || o.blocked.length)
+const emulate = async (d, o) => {
+  const { net, cpu, region, device, mocks, blocked } = o, send = (c, p) => d.sendCommand(c, p)
+  if (!active(o)) return d.isAttached() && d.detach()
+  if (!d.isAttached()) d.attach('1.3')
+  if (mocks.length) await send('Fetch.enable', { patterns: [...new Set(mocks.map(mockPattern))].map(urlPattern => ({ urlPattern })) })
+  else await send('Fetch.disable')
+  await send('Network.enable')
+  await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1, ...NETS[net][1] })
+  await send('Network.setBlockedURLs', { urls: blocked })
+  await send('Emulation.setCPUThrottlingRate', { rate: CPUS[cpu] })
+  const [locale, timezoneId] = REGIONS[region], lang = locale ? { acceptLanguage: locale } : {}
+  await send('Emulation.setTimezoneOverride', { timezoneId }) // '': la del sistema
+  await send('Emulation.setLocaleOverride', locale ? { locale } : {})
+  await send('Emulation.setTouchEmulationEnabled', { enabled: !!device, maxTouchPoints: 5 })
+  await send('Emulation.setEmitTouchEventsForMouse', { enabled: !!device, configuration: 'mobile' })
+  if (!device) return await send('Emulation.clearDeviceMetricsOverride'), await send('Emulation.setUserAgentOverride', { userAgent: '', ...lang }) // '': el de siempre
+  const [model, mobile] = DEVICES[device], v = process.versions.chrome
+  await send('Emulation.setDeviceMetricsOverride', { width: 0, height: 0, deviceScaleFactor: 0, mobile: true }) // 0: el tamaño real
+  await send('Emulation.setUserAgentOverride', {
+    userAgent: `Mozilla/5.0 (Linux; Android 14; ${model}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${v} ${mobile ? 'Mobile ' : ''}Safari/537.36`,
+    userAgentMetadata: { brands: [{ brand: 'Chromium', version: v.split('.')[0] }], fullVersion: v, platform: 'Android',
+      platformVersion: '14', architecture: '', model, mobile },
+    ...lang,
+  })
+}
+
+// La página entera (no solo lo visible), en PNG; cut: si se recortó por ser demasiado alta
+const MAXH = 16384
+const fullShot = async d => {
+  const mine = !d.isAttached() // si ya estaba (simulaciones), se deja
+  if (mine) d.attach('1.3')
+  try {
+    const { cssContentSize: c } = await d.sendCommand('Page.getLayoutMetrics')
+    const r = await d.sendCommand('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true,
+      clip: { x: 0, y: 0, width: Math.ceil(c.width), height: Math.min(Math.ceil(c.height), MAXH), scale: 1 } })
+    return { png: Buffer.from(r.data, 'base64'), cut: c.height > MAXH }
+  } finally { if (mine) d.detach() }
+}
+
+module.exports = { NETS, SIZES, CPUS, REGIONS, active, emulate, fullShot }

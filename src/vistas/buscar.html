@@ -1,0 +1,23 @@
+<!--
+  Buscar en la página (Ctrl+F): tarjeta en el rincón superior derecho; la vista ocupa solo ese rincón.
+  Avisa arg:find:<texto JSON> al escribir; Enter, Shift+Enter y Esc los maneja main. main llama a count(actual, total).
+-->
+<style>
+  body { margin: 0; height: 100vh; overflow: hidden; background: #0000 }
+  #c {
+    display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 42px; margin: 8px 12px; padding: 0 12px;
+    background: #1c1c1f; border: 1px solid #3a3a40; border-radius: 10px; box-shadow: 0 12px 32px #000a;
+  }
+  #i { all: unset; flex: 1; min-width: 0; color: #eee; font: 13px ui-monospace, "JetBrains Mono", monospace }
+  #i::placeholder { color: #55555c }
+  #n { color: #888; font: 12px system-ui; white-space: nowrap }
+  #n.no { color: #e8a33d }
+</style>
+<div id=c><input id=i spellcheck=false placeholder="Buscar en la página"><span id=n></span></div>
+<script>
+  i.oninput = () => console.log('arg:find:' + JSON.stringify(i.value))
+  function count(a, m) {
+    n.textContent = !i.value ? '' : m ? a + '/' + m : 'Sin resultados'
+    n.className = i.value && !m ? 'no' : ''
+  }
+</script>

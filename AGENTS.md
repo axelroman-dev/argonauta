@@ -1,13 +1,13 @@
 # argonauta: contexto para agentes
 
-Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. Todo el código está en `main.js`;
-las funciones y los atajos se documentan en `README.md`. Se usa sobre todo para desarrollo en localhost.
+Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main.js` es la entrada y el resto está en
+`src/` (ver Arquitectura); las funciones y los atajos se documentan en `README.md`. Se usa sobre todo para desarrollo en localhost.
 
 ## Convenciones
 - Responder en español.
 - Todo con **bun**: `bun install`, `bun start <url>`, `bun link` (instala `argonauta` y `argo`), `bun run dist` (AppImage).
 - Commits sin atribución a Claude/Codex/Anthropic.
-- Mantener un solo `main.js` y ninguna dependencia además de Electron.
+- Ninguna dependencia además de Electron (ni en `src/`: CommonJS con `require`, sin compilar).
 
 ## Decisiones tomadas (no volver a discutir)
 - **Inicio sin URL:** `argo` abre una ventana en blanco con la barra de URL y lo último del historial de localhost
@@ -55,6 +55,13 @@ las funciones y los atajos se documentan en `README.md`. Se usa sobre todo para 
 - **Sin detección de puertos:** se probó listar los puertos en escucha (de `/proc`) en la barra de URL y se quitó:
   salía más ruido (bases de datos, servicios del sistema, Docker sin nombre) que ayuda. En su lugar, historial.
 - **Historial solo de localhost** y solo con el perfil persistente; los sitios externos siguen sin dejar rastro.
+- **Siempre encima en Wayland:** no se puede (el protocolo no lo permite y `isAlwaysOnTop()` dice `true` sin efecto):
+  `Ctrl+Shift+A` avisa y remite al menú de ventana del escritorio o a `--ozone-platform=x11`. Se detecta con
+  `app.commandLine.getSwitchValue('ozone-platform') === 'wayland'`.
+- **CPU lenta, región y bloqueos (`bloqueos.json`), también por CDP**, como la red simulada. La región es una sola
+  lista (idioma + zona) con un atajo, para no gastar dos. La captura entera es `Page.captureScreenshot` con
+  `captureBeyondViewport`. Las órdenes se aplican al empezar cada navegación; si la página cambia de proceso a mitad
+  de camino fallan con «target closed» y se reintentan.
 - **Red simulada y móvil/tablet por CDP** (`webContents.debugger`, por ventana): `session.enableNetworkEmulation` no tiene efecto en
   Electron 45 (probado: ni `offline` ni la latencia). El debugger convive con las DevTools abiertas.
 - **Portapapeles:** en Electron 45 es asíncrono (`readText`/`writeText` devuelven promesas; imágenes con `ClipboardItem`).
@@ -62,11 +69,20 @@ las funciones y los atajos se documentan en `README.md`. Se usa sobre todo para 
   (cada 2 s en localhost) y se quitó, el usuario prefiere recargar a mano.
 
 ## Arquitectura
-- `BaseWindow` con varias `WebContentsView`: barra de título (32 px), página, ayuda (F1) y barra de URL flotante.
-- Las vistas internas son `data:` URLs (con `charset=utf-8`) y avisan a main con `console.log('arg:…')`:
-  no hay preload ni IPC.
+- Antes era un solo `main.js`; se partió en módulos (diciembre de 2026) cuando pasó las 900 líneas:
+  - `main.js`: entrada. `--help` y los comandos sin ventana (`src/comandos.js`, `src/crx.js`), que corren también con
+    bun/node; dentro de Electron carga `src/navegador.js`. Bun no admite `return` en el nivel superior: por eso el `if/else`.
+  - `src/navegador.js`: arranque (perfil temporal, `--cdp`, `whenReady`). `src/ventana.js`: `open()`, una ventana con
+    todo su estado en un cierre (atajos, chips, `mount()`, herramientas). `src/comun.js`: rutas, `fix`/`local`, y `wins` y
+    `abrir.open` para que `perfiles.js` abra ventanas sin depender de `ventana.js`.
+  - Datos: `perfiles.js` (dueño único, socket, sesiones, permisos), `extensiones.js`, `mocks.js`, `usuarios.js`,
+    `historial.js`, `ajustes.js` (se lee `ajustes.prefs`: `save()` lo reemplaza). `emulacion.js` (CDP), `menu.js`,
+    `selector.js` (el desplegable de usuarios: corre en la página, serializado), `teclas.js` (atajos y `--help`).
+  - `src/vistas/*.html`: las vistas internas. `vistas.js` las lee y las convierte en `data:` URLs (con `charset=utf-8`).
+- `BaseWindow` con varias `WebContentsView`: barra de título (32 px), página (índice 1), ayuda (F1), credenciales,
+  extensiones, buscar, autenticación y barra de URL flotante.
+- Las vistas internas avisan a main con `console.log('arg:…')`: no hay preload ni IPC.
 - Si una ventana en blanco navega a localhost, `mount()` vuelve a crear la vista de la página con el perfil persistente.
-- Bun no admite `return` en el nivel superior: el código de Electron va dentro de `function argonauta()`.
 - Hay que cerrar a mano las vistas de una `BaseWindow` en `closed`, porque no se cierran solas.
 
 ## Pruebas
@@ -74,6 +90,9 @@ las funciones y los atajos se documentan en `README.md`. Se usa sobre todo para 
 - Método: un script que hace `require('./main.js')`, simula teclas con `sendInputEvent`, captura con `capturePage`
   y redirige `appData` a un directorio temporal para no tocar `~/.config`.
 - Para buscar procesos no usar `pgrep -f` con la ruta del proyecto: también encuentra al propio shell.
+- `go()` en `pruebas.js` espera el evento de navegación, además del título y la URL: navegar a la misma URL que ya
+  está abierta no cambia ninguno de los dos, y la prueba seguía con la página vieja.
+- CI: `.github/workflows/pruebas.yml` corre `pruebas.js` en Ubuntu 24.04 con Xvfb (X11, no Wayland) en cada push.
 - `pruebas.js` (`bun run prueba`, `SOLO=<regex>` para filtrar) aplica ese método con un servidor http/https local;
   `externo.test` apunta a 127.0.0.1 (`host-resolver-rules`) para probar lo que se trata distinto fuera de localhost.
   En el sandbox: `node_modules/electron/dist/electron pruebas.js` con los flags de arriba.
@@ -81,6 +100,5 @@ las funciones y los atajos se documentan en `README.md`. Se usa sobre todo para 
 ## Pendiente
 - `/tmp/argonauta-<pid>` sobrevive al cierre: Chromium escribe `Local State`/`Preferences` después del `exit` de Node (se limpia al arrancar).
 
-### Faltas y errores
-- **Botones laterales del ratón:** usan el evento `app-command` de `BaseWindow`; no se pudo probar en el sandbox
-  (no hay forma de simular los botones 8/9).
+- El usuario confirmó a mano (diciembre de 2026) que funcionan los botones laterales del ratón (`app-command`, no se
+  pueden simular en el sandbox) y el ícono en el menú y la barra de tareas.

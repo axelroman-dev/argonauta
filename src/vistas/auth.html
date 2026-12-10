@@ -1,0 +1,27 @@
+<!-- Autenticación HTTP (401 o proxy). main llama a ask(texto); Enter avisa arg:auth:[usuario, clave]; Esc lo maneja main (cancela). -->
+<style>
+  body { margin: 0; height: 100vh; display: grid; place-items: center; background: #000b; color: #aaa; font: 13px system-ui }
+  #c {
+    width: min(380px, calc(100% - 48px)); padding: 18px 20px;
+    background: #1c1c1f; border: 1px solid #3a3a40; border-radius: 10px; box-shadow: 0 12px 32px #000a;
+  }
+  h1 { margin: 0 0 4px; font-size: 15px; font-weight: 600; color: #fff }
+  p { margin: 0 0 14px; word-break: break-all }
+  input {
+    all: unset; display: block; box-sizing: border-box; width: 100%; margin: 6px 0;
+    background: #141416; border: 1px solid #2f2f35; border-radius: 6px; padding: 7px 9px; color: #eee; font: 13px ui-monospace, monospace;
+  }
+  input:focus { border-color: #5b8def }
+  small { display: block; margin-top: 10px; color: #666 }
+</style>
+<div id=c>
+  <h1>Autenticación</h1>
+  <p id=w></p>
+  <input id=u placeholder=usuario spellcheck=false>
+  <input id=k type=password placeholder=clave>
+  <small>Enter entra · Esc cancela</small>
+</div>
+<script>
+  function ask(where) { w.textContent = where; u.value = k.value = ''; u.focus() }
+  onkeydown = e => { if (e.key === 'Enter') console.log('arg:auth:' + JSON.stringify([u.value, k.value])) }
+</script>

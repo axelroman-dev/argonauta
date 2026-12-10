@@ -1,6 +1,6 @@
 {
   "name": "argonauta",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Navegador minimalista e inerte: una ventana, una página, nada más.",
   "author": "axelroman-dev",
   "desktopName": "argonauta.desktop",
@@ -24,6 +24,7 @@
     "productName": "argonauta",
     "files": [
       "main.js",
+      "src/**/*",
       "build/icon.png",
       "build/icon.svg"
     ],
