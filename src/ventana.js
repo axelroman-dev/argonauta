@@ -337,7 +337,7 @@ function open(url, ask, { iso: isolate, perfil } = {}) { // iso: true (sesión n
     else if (c && k === 'u') toggleSettings('credenciales') // Ctrl+Shift+U
     else if (c && (k === '=' || k === '+' || k === '-' || k === '0')) zoom(k === '0' ? 0 : k === '-' ? -1 : 1)
     else if (i.key === 'F11') { f11 = !f11; fullscreen() }
-    else if (i.key === 'F1' || (c && i.key === '/')) toggleHelp()
+    else if (i.key === 'F1') toggleHelp() // Ctrl+/ se quitó: queda para la página (comentar en editores web)
     else return
     e.preventDefault()
   }

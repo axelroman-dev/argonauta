@@ -31,7 +31,7 @@ const KEYS = [
   ['Ctrl+Shift+A', 'Siempre encima (en X11; en Wayland, desde el escritorio)'],
   ['Ctrl+Shift+E', 'Copiar la URL de red (la IP local en lugar de localhost)'],
   ['F12 / Ctrl+Shift+I', 'DevTools'],
-  ['F1 / Ctrl+/', 'Esta ayuda'],
+  ['F1', 'Esta ayuda'],
 ]
 
 const USO = "uso: argo [--temp] [--fg] [--url=modo] [--cdp[=puerto]] ['url']   sin url, ventana en blanco con la barra de URL\n" +

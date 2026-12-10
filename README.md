@@ -68,7 +68,7 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | `Ctrl+Shift+A`   | Siempre encima (solo X11; ver abajo) |
 | `Ctrl+Shift+E`   | Copiar la URL de red (IP local en lugar de localhost) |
 | `F12` o `Ctrl+Shift+I` | DevTools (ventana aparte)      |
-| `F1` o `Ctrl+/`  | Ver los atajos (Esc o clic cierra)  |
+| `F1`             | Ver los atajos (Esc o clic cierra)  |
 
 Para mover la ventana, arrastra la barra de título.
 
