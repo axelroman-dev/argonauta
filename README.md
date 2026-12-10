@@ -31,8 +31,13 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | ---------------- | ----------------------------------- |
 | `Ctrl+N`         | Ventana nueva en blanco, con la barra lista |
 | `Ctrl+L`         | Barra de URL (Enter confirma; Esc o clic fuera cierra) |
+| `Alt+←` / `Alt+→` | Atrás / adelante (también los botones laterales del ratón) |
+| `Ctrl+W`         | Cerrar la ventana                   |
 | `Ctrl+R`         | Recargar                            |
 | `Ctrl+Shift+R`   | Recargar sin caché                  |
+| `Ctrl+F`         | Buscar en la página (Enter siguiente, Shift+Enter anterior, Esc cierra) |
+| `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom (también `Ctrl`+rueda); fuera del 100 % se ve en la barra, clic lo restablece |
+| `F11`            | Pantalla completa                   |
 | `Ctrl+B`         | Alternar borde fino                 |
 | `Ctrl+Shift+L`   | URL junto al título: siempre → al cambiar → nunca |
 | `Ctrl+U`         | Usuarios de prueba del login        |
@@ -41,6 +46,20 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | `F1` o `Ctrl+/`  | Ver los atajos (Esc o clic cierra)  |
 
 Para mover la ventana, arrastra la barra de título.
+
+Dentro de un editor de la página (`contenteditable` o un iframe), `Ctrl+B` y `Ctrl+U` le llegan a la página
+(negrita y subrayado) en lugar de ser atajos.
+
+## Páginas y permisos
+
+- **Popups:** `window.open` con tamaño (los de OAuth, pagos…) abre un popup de verdad, con `window.opener`, que se
+  cierra con su ventana. Los enlaces con `target=_blank` y `window.open` sin tamaño se abren en la misma ventana.
+- **Permisos:** localhost recibe los que pida (cámara, micrófono, ubicación, notificaciones…). Los sitios externos
+  solo los inofensivos (pantalla completa, escribir en el portapapeles, bloquear el puntero); el resto se rechaza.
+- **HTTPS en localhost:** se aceptan certificados propios (mkcert, `vite --https`). En otros hosts, un certificado
+  inválido muestra la página de error.
+- **Autenticación HTTP** (usuario y clave del servidor, o de un proxy): se piden en un diálogo; Esc cancela.
+- Si el proceso de la página se cae (por ejemplo, sin memoria), se muestra una página de error; `Ctrl+R` la recarga.
 
 ## URL en la barra de título
 
@@ -89,6 +108,15 @@ rellena y envía; `Esc` cierra. `Ctrl+U` lo abre a mano. La clave `"localhost:30
   Si ya hay uno abierto, `argo localhost:…` le pide que abra una ventana nueva y termina; con `--temp`, o si una
   ventana en blanco de otro proceso navega a localhost, se usa un perfil temporal.
 - Si un cierre brusco deja el perfil bloqueado, el lock huérfano se limpia al arrancar.
+
+## Pruebas
+
+```sh
+bun run prueba               # abre una ventana unos segundos y prueba atajos, permisos, popups, etc.
+SOLO=zoom bun run prueba     # solo las pruebas cuyo nombre coincide
+```
+
+No toca `~/.config`: usa un directorio temporal y un servidor local propio.
 
 ## Empaquetar
 

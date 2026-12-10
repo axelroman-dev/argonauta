@@ -25,6 +25,8 @@ las funciones y los atajos se documentan en `README.md`. Se usa sobre todo para 
   la llave de la barra. Es un editor de datos, no una pantalla de ajustes: la regla de no tener ajustes con GUI sigue en pie.
 - **Ajustes:** sin botón ni menú (se probó un botón de ajustes y se quitó). Atajo + `ajustes.json`; hoy solo el modo de la
   URL junto al título (`siempre`/`cambio`/`nunca`, con `Ctrl+Shift+L` o `--url=`).
+- **Permisos y popups:** localhost recibe todos los permisos y acepta certificados propios; los sitios externos solo
+  los inofensivos. Solo `window.open` con tamaño (`disposition: 'new-window'`) abre un popup real, para OAuth.
 - **Errores de carga:** página de error propia; Ctrl+R reintenta la URL original. Sin reintento automático: se probó
   (cada 2 s en localhost) y se quitó, el usuario prefiere recargar a mano.
 
@@ -41,6 +43,29 @@ las funciones y los atajos se documentan en `README.md`. Se usa sobre todo para 
 - Método: un script que hace `require('./main.js')`, simula teclas con `sendInputEvent`, captura con `capturePage`
   y redirige `appData` a un directorio temporal para no tocar `~/.config`.
 - Para buscar procesos no usar `pgrep -f` con la ruta del proyecto: también encuentra al propio shell.
+- `pruebas.js` (`bun run prueba`, `SOLO=<regex>` para filtrar) aplica ese método con un servidor http/https local;
+  `externo.test` apunta a 127.0.0.1 (`host-resolver-rules`) para probar lo que se trata distinto fuera de localhost.
+  En el sandbox: `node_modules/electron/dist/electron pruebas.js` con los flags de arriba.
 
 ## Pendiente
 - `/tmp/argonauta-<pid>` sobrevive al cierre: Chromium escribe `Local State`/`Preferences` después del `exit` de Node (se limpia al arrancar).
+
+### Faltas y errores
+- **Menú contextual:** Electron no trae (ni «copiar enlace» ni «inspeccionar elemento»). Decidir si va uno mínimo.
+- **Botones laterales del ratón:** usan el evento `app-command` de `BaseWindow`; no se pudo probar en el sandbox
+  (no hay forma de simular los botones 8/9).
+
+### Ideas para desarrollo (de más a menos útiles)
+1. **Puertos abiertos en la barra de URL:** leer `/proc/net/tcp` y `tcp6` y sugerir los puertos de localhost que escuchan.
+2. **Indicador de errores en la barra de título:** cuenta de errores de consola y excepciones (`console-message`),
+   opcionalmente respuestas 4xx/5xx (`webRequest.onCompleted`).
+3. **Ventana con sesión aislada (`Ctrl+Shift+N`):** partición en memoria también para localhost, para tener dos usuarios a la vez.
+4. **Borrar los datos del origen actual (`Ctrl+Shift+Supr`):** cookies, storage, service workers y caché de `localhost:puerto`
+   con `ses.clearStorageData({ origin })`.
+5. **Control desde la terminal por el socket:** `argo --reload` (recargar las ventanas desde un hook o build) y
+   `argo --cdp=9222` (`remote-debugging-port`, para Playwright, Puppeteer o un agente).
+6. **Alternar `prefers-color-scheme`** con un atajo (`nativeTheme.themeSource` o emulación de CDP).
+7. **Tamaños de ventana fijos:** 375×812 → 768×1024 → 1280×800 → 1440×900, con el tamaño visible unos segundos en la barra.
+8. **Captura de pantalla (`Ctrl+Shift+S`)** al portapapeles o a `~/Imágenes`, con `capturePage`.
+9. **Simular red lenta o sin conexión** con un atajo (`session.enableNetworkEmulation`), con el estado en la barra.
+10. **Ventana siempre encima**, para tenerla junto al editor.
