@@ -29,6 +29,13 @@ las funciones y los atajos se documentan en `README.md`. Se usa sobre todo para 
   los inofensivos. Solo `window.open` con tamaño (`disposition: 'new-window'`) abre un popup real, para OAuth.
 - **Menú contextual:** sí, uno mínimo y nativo (copiar, pegar, copiar enlace o imagen, atrás/adelante/recargar,
   inspeccionar). Es la única excepción a «sin menús»: nada de ajustes ni opciones en él.
+- **Para desarrollar (hecho):** puertos en escucha en la barra de URL (de `/proc`, sin los del propio proceso),
+  errores de consola en la barra, ventana aislada, borrar datos del origen, `--reload` y `--cdp`, esquema de color,
+  tamaños fijos, captura, red simulada y siempre encima. Los estados se ven como chips en la barra de título y los
+  avisos (`note()`) duran 3 s.
+- **Red simulada por CDP** (`webContents.debugger`, por ventana): `session.enableNetworkEmulation` no tiene efecto en
+  Electron 45 (probado: ni `offline` ni la latencia). El debugger convive con las DevTools abiertas.
+- **Portapapeles:** en Electron 45 es asíncrono (`readText`/`writeText` devuelven promesas; imágenes con `ClipboardItem`).
 - **Errores de carga:** página de error propia; Ctrl+R reintenta la URL original. Sin reintento automático: se probó
   (cada 2 s en localhost) y se quitó, el usuario prefiere recargar a mano.
 
@@ -55,18 +62,3 @@ las funciones y los atajos se documentan en `README.md`. Se usa sobre todo para 
 ### Faltas y errores
 - **Botones laterales del ratón:** usan el evento `app-command` de `BaseWindow`; no se pudo probar en el sandbox
   (no hay forma de simular los botones 8/9).
-
-### Ideas para desarrollo (de más a menos útiles)
-1. **Puertos abiertos en la barra de URL:** leer `/proc/net/tcp` y `tcp6` y sugerir los puertos de localhost que escuchan.
-2. **Indicador de errores en la barra de título:** cuenta de errores de consola y excepciones (`console-message`),
-   opcionalmente respuestas 4xx/5xx (`webRequest.onCompleted`).
-3. **Ventana con sesión aislada (`Ctrl+Shift+N`):** partición en memoria también para localhost, para tener dos usuarios a la vez.
-4. **Borrar los datos del origen actual (`Ctrl+Shift+Supr`):** cookies, storage, service workers y caché de `localhost:puerto`
-   con `ses.clearStorageData({ origin })`.
-5. **Control desde la terminal por el socket:** `argo --reload` (recargar las ventanas desde un hook o build) y
-   `argo --cdp=9222` (`remote-debugging-port`, para Playwright, Puppeteer o un agente).
-6. **Alternar `prefers-color-scheme`** con un atajo (`nativeTheme.themeSource` o emulación de CDP).
-7. **Tamaños de ventana fijos:** 375×812 → 768×1024 → 1280×800 → 1440×900, con el tamaño visible unos segundos en la barra.
-8. **Captura de pantalla (`Ctrl+Shift+S`)** al portapapeles o a `~/Imágenes`, con `capturePage`.
-9. **Simular red lenta o sin conexión** con un atajo (`session.enableNetworkEmulation`), con el estado en la barra.
-10. **Ventana siempre encima**, para tenerla junto al editor.

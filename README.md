@@ -30,6 +30,7 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | Tecla            | Acción                              |
 | ---------------- | ----------------------------------- |
 | `Ctrl+N`         | Ventana nueva en blanco, con la barra lista |
+| `Ctrl+Shift+N`   | Ventana aislada con esta página (sesión propia en memoria) |
 | `Ctrl+L`         | Barra de URL (Enter confirma; Esc o clic fuera cierra) |
 | `Alt+←` / `Alt+→` | Atrás / adelante (también los botones laterales del ratón) |
 | `Ctrl+W`         | Cerrar la ventana                   |
@@ -42,6 +43,12 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | `Ctrl+Shift+L`   | URL junto al título: siempre → al cambiar → nunca |
 | `Ctrl+U`         | Usuarios de prueba del login        |
 | `Ctrl+Shift+U`   | Credenciales de prueba (o la llave de la barra) |
+| `Ctrl+Shift+Supr` | Borrar los datos de este sitio y recargar |
+| `Ctrl+Shift+D`   | `prefers-color-scheme`: sistema → oscuro → claro |
+| `Ctrl+Shift+M`   | Tamaño de la página: 375×812 → 768×1024 → 1280×800 → 1440×900 |
+| `Ctrl+Shift+S`   | Captura de la página (portapapeles y `~/Imágenes/argonauta`) |
+| `Ctrl+Shift+O`   | Red simulada: normal → 3G lento → sin conexión |
+| `Ctrl+Shift+A`   | Siempre encima                      |
 | `F12` o `Ctrl+Shift+I` | DevTools (ventana aparte)      |
 | `F1` o `Ctrl+/`  | Ver los atajos (Esc o clic cierra)  |
 
@@ -63,6 +70,36 @@ Dentro de un editor de la página (`contenteditable` o un iframe), `Ctrl+B` y `C
   inválido muestra la página de error.
 - **Autenticación HTTP** (usuario y clave del servidor, o de un proxy): se piden en un diálogo; Esc cancela.
 - Si el proceso de la página se cae (por ejemplo, sin memoria), se muestra una página de error; `Ctrl+R` la recarga.
+
+## Para desarrollar
+
+- **Puertos:** al abrir `Ctrl+L` se listan los puertos en escucha de este equipo (los de localhost o de todas las
+  interfaces, desde el 1024) con el programa que los abrió (`node vite`, `bun next`…). Al escribir se filtran;
+  las flechas ponen uno en la barra y Enter lo abre. Los de Docker o de otros usuarios salen sin nombre.
+- **Errores:** la barra de título cuenta los errores de consola de la página (excepciones, `console.error`,
+  recursos que no cargaron): `● 3`. Se reinicia al navegar; el clic abre las DevTools y el tooltip muestra el último.
+- **Ventana aislada** (`Ctrl+Shift+N`): la misma página en una sesión propia y en memoria (cookies y storage
+  aparte), para tener dos usuarios logueados a la vez. Cada ventana aislada tiene la suya; se olvida al cerrarla.
+- **Borrar datos del sitio** (`Ctrl+Shift+Supr`): localStorage, IndexedDB, service workers y caché de ese origen
+  (`localhost:3000`), y la caché HTTP de la sesión; después recarga. Las cookies son por host: se van las de todos
+  los puertos de ese host.
+- **Esquema de color, red simulada y siempre encima** se ven como chips en la barra; un clic los quita. La red
+  simulada es de esa ventana; el esquema, de todas. En Wayland, «siempre encima» depende del compositor y
+  puede no tener efecto; con `--ozone-platform=x11` funciona en cualquier gestor de ventanas de X11.
+- **Tamaños:** al cambiar el tamaño de la ventana, la barra muestra unos segundos el de la página.
+
+### Desde la terminal
+
+```sh
+argo --reload                  # recarga todas las ventanas (p. ej. al final de un build sin HMR)
+argo --reload localhost:5173   # solo las de ese origen; sale con 1 si ninguna coincide
+argo --cdp localhost:3000      # puerto de depuración remota en 127.0.0.1:9222 (--cdp=9333 para otro)
+```
+
+`--reload` le habla al argonauta que tiene el perfil de localhost, por su socket. `--cdp` permite conectar
+Playwright (`chromium.connectOverCDP('http://127.0.0.1:9222')`), Puppeteer o un agente a la ventana real;
+cualquier programa local puede usarlo mientras esté abierto. Vale para el proceso que abre la ventana: si ya hay
+uno con el perfil de localhost, la URL va a ese y `--cdp` no hace nada.
 
 ## URL en la barra de título
 

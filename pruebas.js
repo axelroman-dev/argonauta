@@ -7,13 +7,14 @@ const fs = require('fs'), os = require('os'), path = require('path'), http = req
 for (const d of fs.readdirSync(os.tmpdir())) if (d.startsWith('argonauta-prueba-')) // restos: Chromium escribe después de borrarlo
   fs.rmSync(path.join(os.tmpdir(), d), { recursive: true, force: true })
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'argonauta-prueba-'))
-app.setPath('appData', dir)
+app.setPath('appData', dir); app.setPath('pictures', dir) // las capturas también van al directorio temporal
 app.commandLine.appendSwitch('host-resolver-rules', 'MAP externo.test 127.0.0.1')
 
 const html = (t, body = '') => `<!doctype html><meta charset=utf-8><title>${t}</title>${body}`
 const routes = {
   '/': html('Inicio', 'hola mundo, hola'),
   '/dos': html('Dos', '<a id=a href="/destino" style="display:block;padding:20px">enlace</a>'),
+  '/errores': html('Errores', '<script>console.error("a"); console.error("b"); setTimeout(() => { throw new Error("c") })</script>'),
   '/editor': html('Editor', '<div id=e contenteditable>texto</div><input id=n>' +
     '<script>window.k = []; addEventListener("keydown", e => e.ctrlKey && k.push(e.key))</script>'),
 }
@@ -49,6 +50,11 @@ web.on('listening', () => tls.on('listening', () => {
     const [title, page, , , find, auth] = win.contentView.children, wc = () => win.contentView.children[1].webContents
     const js = (w, code) => w.executeJavaScript(code, true)
     const titled = (t, w = wc()) => until(() => w.getTitle() === t, `título «${t}» (hay «${w.getTitle()}»)`)
+    const chips = (w = win) => w.contentView.children[0].webContents.executeJavaScript('k.textContent')
+    const has = (t, w) => until(async () => (await chips(w)).includes(t), `chip «${t}»`)
+    const hasnt = (t, w) => until(async () => !(await chips(w)).includes(t), `sin el chip «${t}»`)
+    const shift = (k, w = wc()) => key(w, k, ['control', 'shift'])
+    const node = (args, env = {}) => require('child_process').spawn(process.execPath, args, { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', ...env } })
     const go = async (u, t) => { wc().loadURL(u).catch(() => {}); await titled(t) }
     await titled('Inicio'); await wait(300)
 
@@ -59,9 +65,9 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('zoom con Ctrl+= y Ctrl+0, con el porcentaje en la barra', async () => {
       key(wc(), '=', ['control']); await until(() => wc().getZoomFactor() > 1.09, 'zoom 110 %')
-      await until(async () => await js(title.webContents, 'z.hidden ? "" : z.textContent') === '110%', 'chip 110 %')
+      await until(async () => (await chips()).includes('110%'), 'chip 110 %')
       key(wc(), '0', ['control']); await until(() => wc().getZoomFactor() === 1, 'zoom 100 %')
-      await until(() => js(title.webContents, 'z.hidden'), 'chip oculto')
+      await until(async () => !(await chips()).includes('%'), 'chip oculto')
     })
     await check('buscar en la página con Ctrl+F', async () => {
       await go(`${L}/`, 'Inicio')
@@ -135,6 +141,76 @@ web.on('listening', () => tls.on('listening', () => {
       l = await right(...n)
       if (labels(l) !== 'Cortar, Copiar, Pegar, Seleccionar todo, Inspeccionar') throw new Error(`en el campo: ${labels(l)}`)
       l.at(-1).click(); await until(() => wc().isDevToolsOpened(), 'DevTools abiertas'); wc().closeDevTools()
+    })
+    await check('barra de URL: sugiere los puertos en escucha de otros programas', async () => {
+      const p = node(['-e', 'require("http").createServer((q, r) => r.end("<title>Hijo</title>"))' +
+        '.listen(0, "127.0.0.1", function () { console.log(this.address().port) })'])
+      try {
+        const port = await new Promise((ok, no) => { p.stdout.once('data', d => ok(+d)); p.once('exit', no) })
+        const bar = win.contentView.children[6]
+        key(wc(), 'L', ['control']); await until(() => bar.getVisible(), 'barra visible')
+        const urls = await until(async () => { const u = await js(bar.webContents, 'all.map(x => x.url)'); return u.includes(`localhost:${port}`) && u }, 'puerto en la lista')
+        if (urls.includes(`localhost:${P}`)) throw new Error('aparece un puerto del propio argonauta')
+        for (let j = 0; j <= urls.indexOf(`localhost:${port}`); j++) key(bar.webContents, 'Down')
+        await until(async () => await js(bar.webContents, 'i.value') === `localhost:${port}`, 'las flechas ponen el puerto')
+        key(bar.webContents, 'Return'); await titled('Hijo')
+      } finally { p.kill() }
+    })
+    await check('errores de consola: se cuentan en la barra y se reinician al navegar', async () => {
+      await go(`${L}/errores`, 'Errores'); await has('● 3')
+      await go(`${L}/dos`, 'Dos'); await hasnt('●')
+    })
+    await check('Ctrl+Shift+N abre la página en una ventana aislada', async () => {
+      await js(wc(), 'localStorage.x = "1"'); shift('N')
+      const w2 = await until(() => BaseWindow.getAllWindows().find(w => w !== win && !(w instanceof BrowserWindow)), 'ventana aislada')
+      const wc2 = w2.contentView.children[1].webContents; await titled('Dos', wc2)
+      if (await wc2.executeJavaScript('localStorage.x ?? "vacío"') !== 'vacío') throw new Error('comparte el storage')
+      await has('aislada', w2); key(wc2, 'W', ['control']); await until(() => w2.isDestroyed(), 'ventana cerrada')
+    })
+    await check('Ctrl+Shift+Supr borra los datos de este origen y no los de otro', async () => {
+      await go(`http://127.0.0.1:${P}/dos`, 'Dos'); await js(wc(), 'localStorage.y = "otro"')
+      await go(`${L}/dos`, 'Dos'); await js(wc(), 'localStorage.x = "1"; document.cookie = "c=1"')
+      shift('Delete'); await until(async () => await js(wc(), 'localStorage.x ?? "vacío"') === 'vacío', 'localStorage borrado')
+      if (await js(wc(), 'document.cookie')) throw new Error('quedó la cookie')
+      await go(`http://127.0.0.1:${P}/dos`, 'Dos')
+      if (await js(wc(), 'localStorage.y') !== 'otro') throw new Error('borró los datos de otro origen')
+    })
+    await check('argo --reload recarga las ventanas de ese origen', async () => {
+      await go(`${L}/dos`, 'Dos'); await js(wc(), 'window.marca = 1')
+      const run = u => new Promise(ok => { const p = node([path.join(__dirname, 'main.js'), '--reload', u], { XDG_CONFIG_HOME: dir }); let out = ''
+        p.stdout.on('data', d => out += d); p.stderr.on('data', d => out += d); p.on('exit', c => ok([c, out.trim()])) })
+      let [c, out] = await run('localhost:1')
+      if (c !== 1 || !/ninguna/.test(out)) throw new Error(`con otro origen: ${c} «${out}»`)
+      ;[c, out] = await run(`localhost:${P}`)
+      if (c !== 0 || out !== 'argo: 1 ventana recargada') throw new Error(`${c} «${out}»`)
+      await until(async () => await js(wc(), 'window.marca') === undefined, 'página recargada')
+    })
+    await check('Ctrl+Shift+D alterna prefers-color-scheme', async () => {
+      const dark = () => js(wc(), 'matchMedia("(prefers-color-scheme: dark)").matches')
+      shift('D'); await until(dark, 'oscuro'); await has('oscuro')
+      shift('D'); await until(async () => !(await dark()), 'claro'); await has('claro')
+      shift('D'); await hasnt('claro')
+    })
+    await check('Ctrl+Shift+M deja la página en 375×812 y avisa el tamaño', async () => {
+      const before = win.getContentSize()
+      shift('M'); await until(() => page.getBounds().width === 375, `ancho 375 (hay ${page.getBounds().width})`)
+      await until(async () => /^375 × /.test(await js(title.webContents, 'n.textContent')), 'aviso del tamaño')
+      win.setContentSize(...before); await until(() => page.getBounds().width === before[0], 'tamaño original')
+    })
+    await check('Ctrl+Shift+S guarda una captura', async () => {
+      const before = await clipboard.readText(), d = path.join(dir, 'argonauta')
+      shift('S'); await until(() => fs.existsSync(d) && fs.readdirSync(d).some(f => f.endsWith('.png')), 'png guardado')
+      await until(async () => /Captura copiada/.test(await js(title.webContents, 'n.textContent')), 'aviso')
+      clipboard.writeText(before)
+    })
+    await check('Ctrl+Shift+O simula 3G lento y sin conexión', async () => {
+      shift('O'); await has('3G lento')
+      shift('O'); await has('sin conexión'); shift('R'); await titled('No se pudo abrir la página')
+      shift('O'); await hasnt('sin conexión'); key(wc(), 'R', ['control']); await titled('Dos')
+    })
+    await check('Ctrl+Shift+A: siempre encima', async () => {
+      shift('A'); await until(() => win.isAlwaysOnTop(), 'encima'); await has('encima')
+      shift('A'); await until(() => !win.isAlwaysOnTop(), 'ya no'); await hasnt('encima')
     })
     await check('F11 quita la barra de título y la devuelve', async () => {
       key(wc(), 'F11'); await until(() => !title.getVisible() && page.getBounds().y === 0, 'pantalla completa')

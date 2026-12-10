@@ -2,19 +2,35 @@
 // argonauta: navegador inerte. Sin pestañas, sin menú, sin memoria. MIT.
 // Ayuda: misma lista para `argo --help` y para F1 dentro del navegador.
 const KEYS = [['Ctrl+L', 'Barra de URL (Enter confirma, Esc cierra)'], ['Alt+← / Alt+→', 'Atrás / adelante (también el ratón)'],
-  ['Ctrl+N', 'Ventana nueva en blanco'], ['Ctrl+W', 'Cerrar la ventana'], ['Ctrl+R', 'Recargar'],
+  ['Ctrl+N', 'Ventana nueva en blanco'], ['Ctrl+Shift+N', 'Ventana aislada (sesión propia en memoria) con esta página'],
+  ['Ctrl+W', 'Cerrar la ventana'], ['Ctrl+R', 'Recargar'],
   ['Ctrl+Shift+R', 'Recargar sin caché'], ['Ctrl+F', 'Buscar en la página (Enter siguiente, Shift+Enter anterior)'],
   ['Ctrl+= / Ctrl+- / Ctrl+0', 'Zoom (también Ctrl+rueda)'], ['F11', 'Pantalla completa'], ['Ctrl+B', 'Alternar borde fino'],
   ['Ctrl+Shift+L', 'URL junto al título: siempre → al cambiar → nunca'],
-  ['Ctrl+U', 'Usuarios de prueba del login (ver usuarios.json)'], ['Ctrl+Shift+U', 'Credenciales de prueba (también la llave)'], ['F12 / Ctrl+Shift+I', 'DevTools'], ['F1 / Ctrl+/', 'Esta ayuda']]
+  ['Ctrl+U', 'Usuarios de prueba del login (ver usuarios.json)'], ['Ctrl+Shift+U', 'Credenciales de prueba (también la llave)'],
+  ['Ctrl+Shift+Supr', 'Borrar los datos de este sitio (cookies, storage, service workers, caché)'],
+  ['Ctrl+Shift+D', 'prefers-color-scheme: sistema → oscuro → claro'], ['Ctrl+Shift+M', 'Tamaño: 375×812 → 768×1024 → 1280×800 → 1440×900'],
+  ['Ctrl+Shift+S', 'Captura de la página (portapapeles y ~/Imágenes/argonauta)'], ['Ctrl+Shift+O', 'Red: normal → 3G lento → sin conexión'],
+  ['Ctrl+Shift+A', 'Siempre encima'], ['F12 / Ctrl+Shift+I', 'DevTools'], ['F1 / Ctrl+/', 'Esta ayuda']]
 if (process.argv.some(a => a === '--help' || a === '-h')) {
-  console.log("uso: argo [--temp] [--fg] [--url=modo] ['url']   sin url abre http://localhost:3000\n  --temp   no usar el perfil persistente de localhost\n" +
+  console.log("uso: argo [--temp] [--fg] [--url=modo] [--cdp[=puerto]] ['url']   sin url abre http://localhost:3000\n" +
+    "     argo --reload ['url']\n  --temp   no usar el perfil persistente de localhost\n" +
     "  --url=siempre|cambio|nunca   URL junto al título (solo esta vez; Ctrl+Shift+L la cambia y la recuerda)\n" +
     "  --fg     quedarse en primer plano, con los mensajes en la terminal (por defecto se separa de ella)\n" +
+    "  --cdp[=puerto]   abrir el puerto de depuración remota (CDP, por defecto 9222) para Playwright, Puppeteer…\n" +
+    "  --reload ['url'] recargar las ventanas abiertas (solo las de ese origen, si se da); no abre ninguna\n" +
     "  --help   mostrar esta ayuda\n\natajos:\n" + KEYS.map(([k, d]) => `  ${k.padEnd(26)}${d}`).join('\n'))
   process.exit(0)
 }
-if (!process.versions.electron) { // lanzado como `argonauta`/`argo` desde bun/node: delega en electron
+if (process.argv.includes('--reload')) { // `argo --reload [url]`: se lo pide al argonauta dueño del perfil de localhost, por su socket
+  const path = require('path'), os = require('os'), packaged = process.versions.electron && !process.defaultApp && !process.env.ELECTRON_RUN_AS_NODE
+  const u = process.argv.slice(packaged ? 1 : 2).find(a => !a.startsWith('-')) || '', r = []
+  const c = require('net').connect(path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'argonauta', 'localhost',
+    'argonauta.sock'), () => c.end(`arg:reload ${u}\n`))
+  c.on('data', b => r.push(b)).on('error', () => { console.error('argo: no hay un argonauta abierto con el perfil de localhost'); process.exit(1) })
+    .on('close', err => { if (err) return; const n = parseInt(Buffer.concat(r)) || 0
+      console.log(`argo: ${n || 'ninguna'} ventana${n === 1 ? '' : 's'} recargada${n === 1 ? '' : 's'}`); process.exit(n ? 0 : 1) })
+} else if (!process.versions.electron) { // lanzado como `argonauta`/`argo` desde bun/node: delega en electron
   const fg = process.argv.includes('--fg'), args = [__dirname, ...process.argv.slice(2)]
   const p = require('child_process').spawn(require('electron'), args, fg ? { stdio: 'inherit' } : { stdio: 'ignore', detached: true })
   if (fg) { for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => p.kill(s)); p.on('exit', c => process.exit(c ?? 0)) }
@@ -22,7 +38,7 @@ if (!process.versions.electron) { // lanzado como `argonauta`/`argo` desde bun/n
 } else argonauta()
 
 function argonauta() {
-const { app, BaseWindow, WebContentsView, Menu, session, clipboard } = require('electron')
+const { app, BaseWindow, WebContentsView, Menu, session, clipboard, ClipboardItem, nativeTheme } = require('electron')
 const fs = require('fs'), os = require('os'), path = require('path'), net = require('net')
 
 // Perfil temporal (todo menos localhost): userData en /tmp/argonauta-<pid> (se borra al salir) y partición en memoria (sin "persist:").
@@ -34,6 +50,8 @@ fs.mkdirSync(tmp, { recursive: true }); app.setPath('userData', tmp)
 process.on('exit', () => rm(tmp))
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => app.quit())
 Menu.setApplicationMenu(null)
+const cdp = /^--cdp(?:=(\d+))?$/.exec(process.argv.find(a => a.startsWith('--cdp')) || '') // para Playwright, Puppeteer o un agente
+if (cdp) { app.commandLine.appendSwitch('remote-debugging-port', cdp[1] || '9222'); console.log(`argonauta: CDP en http://127.0.0.1:${cdp[1] || 9222}`) }
 
 const fix = u => /^[a-z][\w+.-]*:(\/\/|\D)/i.test(u) ? u
   : (/^(localhost|127\.|0\.0\.0\.0|\[::1\])/i.test(u) ? 'http://' : 'https://') + u
@@ -44,23 +62,28 @@ const G = 32, TITLE = 'data:text/html;charset=utf-8,' + encodeURIComponent('<sty
   'align-items:center;padding:0 12px;white-space:nowrap}#ti,#u{overflow:hidden;text-overflow:ellipsis}#ti{flex:0 1 auto;max-width:45%}' +
   '#s{color:#444;margin:0 4px 0 10px}#u{flex:0 1 auto;min-width:0;font:12px ui-monospace,"JetBrains Mono",monospace;color:#6b6b75;' +
   '-webkit-app-region:no-drag;cursor:text;padding:3px 6px;border-radius:5px}#u:hover{background:#262629}' +
-  '#u b{all:unset;color:#ddd}#z{font:12px ui-monospace,monospace;color:#8ab4f8;-webkit-app-region:no-drag;cursor:pointer;' +
-  'padding:3px 6px;margin-right:4px;border-radius:5px}#z:hover{background:#262629}[hidden]{display:none!important}b{-webkit-app-region:no-drag;width:46px;height:100%;' +
+  '#u b{all:unset;color:#ddd}#n{margin-left:10px;color:#e3c47d;font-size:12px;overflow:hidden;text-overflow:ellipsis}' +
+  '#k{display:flex;gap:2px;margin-right:4px}#k i{font:normal 12px ui-monospace,monospace;color:#8ab4f8;-webkit-app-region:no-drag;' +
+  'padding:3px 7px;border-radius:5px;white-space:nowrap}#k i[data-a]{cursor:pointer}#k i[data-a]:hover{background:#262629}' +
+  '#k .err{color:#f28b82}#k .iso{color:#c58af9}#k .warn{color:#e3c47d}[hidden]{display:none!important}b{-webkit-app-region:no-drag;width:46px;height:100%;' +
   'display:grid;place-items:center}b:hover{background:#333}b:last-child:hover{background:#c42b1c;color:#fff}</style>' +
-  '<div id=t><span id=ti>argonauta</span><span id=s hidden>|</span><span id=u hidden title="Clic para editar (Ctrl+L)"></span></div>' +
-  '<span id=z hidden title="Zoom: clic para volver al 100% (Ctrl+0)"></span>' +
+  '<div id=t><span id=ti>argonauta</span><span id=s hidden>|</span><span id=u hidden title="Clic para editar (Ctrl+L)"></span><span id=n hidden></span></div><span id=k></span>' +
   [['creds', 'M1 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M4.4 5.6L9 1M7 3l1.3 1.3M8 2l1 1', 'Credenciales (Ctrl+Shift+U)'],
   ['min', 'M1 5h8'], ['max', 'M1.5 1.5h7v7h-7z'], ['close', 'M1 1l8 8M9 1l-8 8']].map(([a, d, t = '']) =>
   `<b title="${t}" onclick="console.log('arg:${a}')"><svg width=10 height=10 fill=none stroke=currentColor><path d="${d}"/></svg></b>`).join('') +
-  // state(): título, URL y modo; "título | url". Con "cambio", la URL se ve 3 s cada vez que cambia.
-  '<script>let flash = false, tm; const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);' +
-  'function state(title, url, mode, changed, zoom = 100) { ti.textContent = title; ti.title = title; z.hidden = zoom === 100; z.textContent = zoom + "%";' +
-  ' const [, p = "", h, r] = /^([a-z][\\w+.-]*:\\/\\/)?([^\\/?#]*)([\\s\\S]*)$/i.exec(url); u.innerHTML = esc(p) + "<b>" + esc(h) + "</b>" + esc(r);' +
-  ' if (changed && mode === "cambio") { flash = true; clearTimeout(tm); tm = setTimeout(() => { flash = false; state(title, url, mode, false, zoom) }, 3000) }' +
-  ' if (mode !== "cambio") flash = false; const show = !!url && (mode === "siempre" || flash); s.hidden = u.hidden = !show }' +
-  'u.onclick = () => console.log("arg:bar"); z.onclick = () => console.log("arg:zoom")</script>')
+  // state(): título, URL, modo y chips [texto, clase, acción, ayuda]; "título | url". Con "cambio", la URL se ve 3 s cada vez que cambia.
+  // note(): aviso de 3 s junto a la URL (tamaño de la ventana, captura guardada…).
+  '<script>let flash = false, tm, nt, last; const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);' +
+  'function state(o) { last = o; ti.textContent = o.title; ti.title = o.title;' +
+  ' const [, p = "", h, r] = /^([a-z][\\w+.-]*:\\/\\/)?([^\\/?#]*)([\\s\\S]*)$/i.exec(o.url); u.innerHTML = esc(p) + "<b>" + esc(h) + "</b>" + esc(r);' +
+  ' if (o.changed && o.mode === "cambio") { flash = true; clearTimeout(tm); tm = setTimeout(() => { flash = false; state({ ...last, changed: false }) }, 3000) }' +
+  ' if (o.mode !== "cambio") flash = false; const show = !!o.url && (o.mode === "siempre" || flash); s.hidden = u.hidden = !show;' +
+  ' k.replaceChildren(...o.chips.map(([t, c, a, tip]) => { const e = document.createElement("i"); e.textContent = t; e.className = c; e.title = tip;' +
+  '  if (a) e.dataset.a = a, e.onclick = () => console.log("arg:chip:" + a); return e })) }' +
+  'function note(m) { n.textContent = m; n.hidden = false; clearTimeout(nt); nt = setTimeout(() => n.hidden = true, 3000) }' +
+  'u.onclick = () => console.log("arg:bar")</script>')
 const HELP = 'data:text/html;charset=utf-8,' + encodeURIComponent('<style>body{margin:0;height:100vh;display:grid;place-items:center;' +
-  'background:#000b;color:#ccc;font:14px system-ui}table{background:#1b1b1b;padding:16px 20px;border-radius:8px;border-spacing:18px 8px}' +
+  'background:#000b;color:#ccc;font:14px system-ui}table{background:#1b1b1b;padding:16px 20px;border-radius:8px;border-spacing:18px 5px}' +
   'td:first-child{font-family:monospace;color:#fff}</style><table>' + KEYS.map(([k, d]) => `<tr><td>${k}<td>${d}`).join('') +
   '</table><script>onclick = () => console.log("arg:help")</script>')
 // Barra de URL flotante: tarjeta separada del borde; el host se resalta. El texto real de la input es transparente
@@ -71,13 +94,27 @@ const BAR = 'data:text/html;charset=utf-8,' + encodeURIComponent('<style>body{ma
   '#i{all:unset;display:block;width:100%;height:44px;color:transparent;caret-color:#fff}' + // all:unset primero: si no, borra la fuente
   '#m,#i{font:14px/44px ui-monospace,"JetBrains Mono",monospace;white-space:pre}#m{position:absolute;inset:0 16px;overflow:hidden;' +
   'color:#6b6b75;pointer-events:none}#m b{font-weight:400;color:#fff;background:#2b4f80;border-radius:3px;box-shadow:0 0 0 3px #2b4f80}' +
-  '#i::selection{background:#5b8def55}#i::placeholder{color:#55555c}</style>' +
-  '<div id=c><div id=m></div><input id=i spellcheck=false placeholder="Escribe una URL o un host…"></div><script>' +
+  '#i::selection{background:#5b8def55}#i::placeholder{color:#55555c}#l{box-sizing:border-box;width:min(760px,calc(100% - 48px));' +
+  'margin:8px auto 0;padding:4px;background:#1c1c1f;border:1px solid #3a3a40;border-radius:12px;box-shadow:0 16px 40px #000a}' +
+  '.h{padding:6px 12px 4px;color:#666;font:12px system-ui}.p{display:flex;gap:14px;padding:7px 12px;border-radius:8px;cursor:default;' +
+  'font:13px ui-monospace,"JetBrains Mono",monospace;color:#fff}.p span{color:#777}.p.s{background:#2b4f80}.p.s span{color:#cde}' +
+  '[hidden]{display:none!important}</style>' +
+  '<div id=c><div id=m></div><input id=i spellcheck=false placeholder="Escribe una URL o un host…"></div><div id=l hidden></div><script>' +
   'const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);' +
   'function paint() { const [, p = "", h, r] = /^([a-z][\\w+.-]*:\\/\\/)?([^\\/?#]*)([\\s\\S]*)$/i.exec(i.value);' +
   ' m.innerHTML = esc(p) + (h ? "<b>" + esc(h) + "</b>" : "") + esc(r) }' +
-  'i.oninput = paint; (function f() { m.scrollLeft = i.scrollLeft; requestAnimationFrame(f) })();' +
-  'onmousedown = e => { if (!c.contains(e.target)) console.log("arg:bar") }</script>')
+  // Puertos en escucha (los manda main): sin escribir se ven todos; al escribir, se filtran; las flechas los ponen en la barra.
+  'let all = [], shown = [], sel = -1, typed = false; const el = (t, c, x = "") => Object.assign(document.createElement(t), { className: c, textContent: x });' +
+  'function ports(list) { all = list; typed = false; sel = -1; show() }' +
+  'function show() { const q = i.value.trim().toLowerCase(); shown = typed ? all.filter(x => (x.url + " " + x.name).toLowerCase().includes(q)) : all;' +
+  ' l.hidden = !shown.length; l.replaceChildren(el("div", "h", "En escucha en este equipo"), ...shown.map((x, j) => {' +
+  '  const d = el("div", "p" + (j === sel ? " s" : "")); d.append(el("b", "", x.url), el("span", "", x.name));' +
+  '  d.onmousedown = e => { e.preventDefault(); i.value = x.url; console.log("arg:go") }; return d })) }' +
+  'i.oninput = () => { typed = true; sel = -1; paint(); show() };' +
+  'i.onkeydown = e => { const n = shown.length; if (!n || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return; e.preventDefault();' +
+  ' sel = e.key === "ArrowDown" ? (sel + 1) % n : sel <= 0 ? n - 1 : sel - 1; i.value = shown[sel].url; paint(); show() };' +
+  '(function f() { m.scrollLeft = i.scrollLeft; requestAnimationFrame(f) })();' +
+  'onmousedown = e => { if (!c.contains(e.target) && !l.contains(e.target)) console.log("arg:bar") }</script>')
 // Buscar en la página (Ctrl+F): tarjeta arriba a la derecha; la vista ocupa solo ese rincón, así la página sigue usable.
 const CARD = 'background:#1c1c1f;border:1px solid #3a3a40;border-radius:10px;box-shadow:0 12px 32px #000a;'
 const FIND = 'data:text/html;charset=utf-8,' + encodeURIComponent('<style>body{margin:0;height:100vh;overflow:hidden;background:#0000}' +
@@ -129,11 +166,11 @@ const PREFS = path.join(app.getPath('appData'), 'argonauta', 'ajustes.json'), MO
 let prefs = {}; try { prefs = JSON.parse(fs.readFileSync(PREFS, 'utf8')) } catch {}
 let urlMode = /^--url=(\w+)$/.exec(process.argv.find(a => a.startsWith('--url=')) || '')?.[1] // --url= vale solo para esta vez
 if (!MODES.includes(urlMode)) urlMode = MODES.includes(prefs.url) ? prefs.url : 'siempre'
-const titleBars = new Set() // una función por ventana para repintar su barra de título
+const wins = new Set() // una por ventana: { paint() repinta su barra de título, reload(origen) la recarga si coincide }
 const setUrlMode = m => {
   urlMode = m; prefs.url = m
   try { fs.mkdirSync(path.dirname(PREFS), { recursive: true }); fs.writeFileSync(PREFS, JSON.stringify(prefs, null, 2) + '\n') } catch {}
-  for (const f of titleBars) f(true)
+  for (const w of wins) w.paint(true)
 }
 // Permisos: Electron aprueba todo por defecto. Localhost recibe todos (cámara, micrófono, ubicación, notificaciones…);
 // los sitios externos, solo los inofensivos. Certificados: en localhost se aceptan los propios (mkcert, vite --https).
@@ -152,7 +189,11 @@ const profile = u => {
     fs.mkdirSync(LOCAL, { recursive: true }); owner = !holder()
     if (owner) {
       fs.writeFileSync(LOCK, String(process.pid)); rm(SOCK); process.on('exit', () => { rm(LOCK); rm(SOCK) })
-      net.createServer(c => { let d = ''; c.on('data', b => d += b).on('end', () => (d = d.split('\n')[0].trim()) && open(fix(d))) })
+      net.createServer({ allowHalfOpen: true }, c => { let d = ''; c.on('data', b => d += b).on('end', () => { // una URL, o arg:reload [url]
+        d = d.split('\n')[0].trim(); const m = /^arg:reload ?(.*)$/.exec(d)
+        if (m) return c.end(String(reloadAll(m[1].trim())))
+        c.end(); if (d) open(fix(d))
+      }) })
         .on('error', e => console.error(`argonauta: ${e.message}`)).listen(SOCK)
     } else console.error('argonauta: el perfil de localhost está en uso por otro proceso; esta sesión es temporal')
   }
@@ -295,8 +336,45 @@ function picker(list, show, warn) { // se ejecuta en la página, en un mundo ais
   if (show) A.open()
 }
 
+const reloadAll = f => { // argo --reload [url]: todas las ventanas, o solo las de ese origen; devuelve cuántas
+  let o = ''; if (f) try { o = new URL(fix(f)).origin } catch { return 0 }
+  let n = 0; for (const w of wins) if (w.reload(o)) n++
+  return n
+}
+// Puertos TCP en escucha en loopback o en todas las interfaces (>= 1024), con el programa que los abrió si es del usuario.
+const LOOP = /^(0+|.{6}7F|0{24}01000000|0{16}FFFF0000(0{8}|.{6}7F))$/i // /proc/net: 0.0.0.0, 127.x, ::, ::1, ::ffff:127.x
+const listening = () => {
+  const socks = new Map(), found = new Map(), mine = new Set()
+  for (const f of ['tcp', 'tcp6']) {
+    let t = ''; try { t = fs.readFileSync(`/proc/net/${f}`, 'utf8') } catch {}
+    for (const l of t.split('\n').slice(1)) {
+      const c = l.trim().split(/\s+/), [ip, hp] = (c[1] || '').split(':'), port = parseInt(hp, 16)
+      if (c[3] === '0A' && LOOP.test(ip) && port >= 1024) socks.set(c[9], port), found.set(port, '') // 0A = LISTEN
+    }
+  }
+  const prog = pid => { // "vite", "node next"…: el ejecutable y, si es un intérprete, el script
+    const a = fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0'), comm = fs.readFileSync(`/proc/${pid}/comm`, 'utf8').trim()
+    const s = /^(node|bun|deno|python[\d.]*|ruby|php|java)$/.test(comm) && a.slice(1).find(x => x && !x.startsWith('-'))
+    return s ? `${comm} ${path.basename(s).replace(/\.(m?js|cjs|ts|py)$/, '')}` : comm
+  }
+  for (const pid of fs.readdirSync('/proc')) {
+    if (!/^\d+$/.test(pid)) continue
+    let fds; try { fds = fs.readdirSync(`/proc/${pid}/fd`) } catch { continue } // de otro usuario: queda sin nombre
+    for (const fd of fds) {
+      let l; try { l = fs.readlinkSync(`/proc/${pid}/fd/${fd}`) } catch { continue }
+      const port = socks.get(/^socket:\[(\d+)\]$/.exec(l)?.[1])
+      if (port) +pid === process.pid ? mine.add(port) : !found.get(port) && found.set(port, (() => { try { return prog(pid) } catch { return '' } })())
+    }
+  }
+  return [...found].filter(([p]) => !mine.has(p)).sort((a, b) => a[0] - b[0]).map(([p, name]) => ({ url: `localhost:${p}`, name }))
+}
+// Red simulada por CDP (webContents.debugger): session.enableNetworkEmulation no tiene efecto en Electron 45.
+const NETS = [['', {}], ['3G lento', { latency: 400, downloadThroughput: 50000, uploadThroughput: 50000 }], ['sin conexión', { offline: true }]]
+const SIZES = [[375, 812], [768, 1024], [1280, 800], [1440, 900]] // tamaño de la página, no de la ventana
+let isolated = 0 // para nombrar la partición en memoria de cada ventana aislada
 const ZF = [25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500] // pasos de zoom, como Chrome
-function open(url, ask) { // una ventana = una página; Ctrl+N abre otra en blanco
+function open(url, ask, isolate) { // una ventana = una página; Ctrl+N abre otra en blanco, Ctrl+Shift+N una aislada
+  const iso = isolate && guard(session.fromPartition(`aislada-${++isolated}`)) // sin "persist:": en memoria, solo de esta ventana
   const win = new BaseWindow({ width: 1280, height: 800, frame: false, backgroundColor: '#666' }), mem = { session: session.fromPartition('argonauta') }
   const [title, help, creds, find, auth, bar] = [TITLE, HELP, CREDS, FIND, AUTH, BAR].map(u => {
     const v = new WebContentsView({ webPreferences: mem }); win.contentView.addChildView(v); v.webContents.loadURL(u)
@@ -316,12 +394,30 @@ function open(url, ask) { // una ventana = una página; Ctrl+N abre otra en blan
   const fullscreen = () => { full = f11 || htmlFull; win.setFullScreen(full); layout() }
   const blank = () => /^(about:blank)?$/.test(wc.getURL())
   let pageTitle = 'argonauta', shownUrl = ''
+  let errors = 0, lastErr = '', soon = null, netI = 0 // errores de consola de la página actual; red simulada (índice en NETS)
+  const chips = () => { // [texto, clase, acción al hacer clic, ayuda]
+    const c = [], z = Math.round(wc.getZoomFactor() * 100), t = nativeTheme.themeSource
+    if (iso) c.push(['aislada', 'iso', '', 'Ventana aislada: su propia sesión en memoria (Ctrl+Shift+N)'])
+    if (errors) c.push([`● ${errors}`, 'err', 'errs', `${errors} error${errors > 1 ? 'es' : ''} en la consola; clic abre las DevTools\n${lastErr}`])
+    if (z !== 100) c.push([z + '%', '', 'zoom', 'Zoom: clic para volver al 100 % (Ctrl+0)'])
+    if (netI) c.push([NETS[netI][0], 'warn', 'net', 'Red simulada en esta ventana: clic para quitarla (Ctrl+Shift+O)'])
+    if (t !== 'system') c.push([t === 'dark' ? 'oscuro' : 'claro', '', 'theme', 'prefers-color-scheme forzado: clic para volver al del sistema (Ctrl+Shift+D)'])
+    if (win.isAlwaysOnTop()) c.push(['encima', '', 'top', 'Siempre encima: clic para quitarlo (Ctrl+Shift+A)'])
+    return c
+  }
   const paintTitle = force => { // la URL que se muestra es la original si se ve la página de error
     const u = failed || (blank() ? '' : wc.getURL()), changed = force === true || u !== shownUrl; shownUrl = u
-    const z = Math.round(wc.getZoomFactor() * 100)
-    title.webContents.executeJavaScript(`state(${[pageTitle, u, urlMode].map(v => JSON.stringify(v))}, ${changed && !!u}, ${z})`).catch(() => {})
+    const o = { title: pageTitle, url: u, mode: urlMode, changed: changed && !!u, chips: chips() }
+    title.webContents.executeJavaScript(`state(${JSON.stringify(o)})`).catch(() => {})
   }
-  titleBars.add(paintTitle)
+  const note = m => title.webContents.executeJavaScript(`note(${JSON.stringify(m)})`).catch(() => {})
+  const paintAll = () => { for (const w of wins) w.paint() }
+  const me = { paint: paintTitle, reload: o => { // argo --reload: o es un origen, o '' para todas
+    const u = failed || wc.getURL()
+    if ((blank() && !failed) || (o && u !== o && !u.startsWith(o + '/'))) return false
+    failed ? nav(failed) : wc.reload(); return true
+  } }
+  wins.add(me)
   title.webContents.on('did-finish-load', () => paintTitle()) // por si la página navegó antes de que cargara la barra
   const zoom = d => { // d: +1, -1 o 0 (100 %)
     const z = Math.round(wc.getZoomFactor() * 100), f = d > 0 ? ZF.find(f => f > z) : d < 0 ? ZF.findLast(f => f < z) : 100
@@ -345,10 +441,12 @@ function open(url, ask) { // una ventana = una página; Ctrl+N abre otra en blan
     creds.webContents.executeJavaScript(`load(${[all, h, short, why].map(v => JSON.stringify(v))})`)
     creds.webContents.focus()
   }
-  const showBar = () => {
+  const showBar = () => { // los puertos se buscan después de mostrarla: recorrer /proc tarda unos milisegundos
     bar.setVisible(true); bar.webContents.focus()
-    bar.webContents.executeJavaScript(`i.value=${JSON.stringify(failed || (blank() ? '' : wc.getURL()))};paint();i.focus();i.select()`)
+    bar.webContents.executeJavaScript(`i.value=${JSON.stringify(failed || (blank() ? '' : wc.getURL()))};paint();i.focus();i.select();ports([])`)
+    setImmediate(() => bar.webContents.executeJavaScript(`ports(${JSON.stringify(listening())})`).catch(() => {}))
   }
+  const go = () => bar.webContents.executeJavaScript('i.value.trim()').then(u => { if (u) nav(u); hideBar() })
   let finding = false, findText = ''
   const showFind = () => { finding = true; find.setVisible(true); find.webContents.focus(); find.webContents.executeJavaScript('i.focus(); i.select()') }
   const hideFind = () => { finding = false; find.setVisible(false); wc.stopFindInPage('keepSelection'); wc.focus() }
@@ -365,6 +463,44 @@ function open(url, ask) { // una ventana = una página; Ctrl+N abre otra en blan
     auth.webContents.executeJavaScript(`ask(${JSON.stringify(where)})`).catch(() => {})
   }
   const endAuth = up => { const cb = authCb; authCb = null; auth.setVisible(false); wc.focus(); up ? cb?.(...up) : cb?.() } // sin datos, cancela
+  const wipe = async () => { // Ctrl+Shift+Supr: datos de este origen y la caché HTTP de la sesión, y recarga
+    const u = failed || wc.getURL(); if (!/^https?:/.test(u)) return note('Esta página no tiene datos de sitio')
+    const { origin, host } = new URL(u)
+    await ses.clearStorageData({ origin }); await ses.clearCache()
+    note(`Datos de ${host} borrados`); failed ? nav(failed) : wc.reload()
+  }
+  const theme = to => { // prefers-color-scheme para todas las páginas: sistema → oscuro → claro
+    const t = ['system', 'dark', 'light']; nativeTheme.themeSource = to || t[(t.indexOf(nativeTheme.themeSource) + 1) % 3]
+    paintAll(); note({ system: 'Esquema de color del sistema', dark: 'prefers-color-scheme: dark', light: 'prefers-color-scheme: light' }[nativeTheme.themeSource])
+  }
+  let sizeI = -1
+  const nextSize = () => { // la página queda del tamaño elegido; el aviso del tamaño lo da el evento resize
+    sizeI = (sizeI + 1) % SIZES.length; const [w, h] = SIZES[sizeI], b = border ? 2 : 0
+    if (full) { f11 = htmlFull = false; fullscreen() }
+    if (win.isMaximized()) win.unmaximize()
+    win.setContentSize(w + b, h + G + b)
+  }
+  const shot = async () => { // Ctrl+Shift+S: lo visible de la página, al portapapeles y a ~/Imágenes/argonauta
+    const img = await wc.capturePage(), png = img.toPNG() // Electron 45: el portapapeles es asíncrono, con ClipboardItem
+    await clipboard.write([new ClipboardItem({ 'image/png': new Blob([png], { type: 'image/png' }) })]).catch(() => {})
+    const f = path.join(app.getPath('pictures'), 'argonauta', `argonauta-${new Date().toLocaleString('sv-SE').replace(' ', '_').replace(/:/g, '')}.png`)
+    try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, png); note(`Captura copiada y guardada en ${f.replace(os.homedir(), '~')}`) }
+    catch (e) { note(`Captura copiada; no se pudo guardar: ${e.message}`) }
+  }
+  const emulate = async () => { // aplica NETS[netI] a la página (también a la vista nueva que crea mount)
+    const d = wc.debugger
+    try {
+      if (!netI && !d.isAttached()) return
+      if (!d.isAttached()) d.attach('1.3')
+      await d.sendCommand('Network.enable')
+      await d.sendCommand('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1, ...NETS[netI][1] })
+      if (!netI) d.detach()
+    } catch (e) { note(`No se pudo simular la red: ${e.message}`) }
+  }
+  const network = (n = (netI + 1) % NETS.length) => { // Ctrl+Shift+O: normal → 3G lento → sin conexión
+    netI = n; emulate(); paintTitle(); note(n ? `Red simulada: ${NETS[n][0]}` : 'Red normal')
+  }
+  const top = () => { win.setAlwaysOnTop(!win.isAlwaysOnTop()); paintTitle(); note(win.isAlwaysOnTop() ? 'Siempre encima' : 'Ya no está siempre encima') }
   let pass = '' // Ctrl+B o Ctrl+U reenviado a un editor de la página: esa vez no es un atajo
   const editing = () => world('const a = document.activeElement; !!a && (a.isContentEditable || a.tagName === "IFRAME")')
   const keys = (e, i, inPage) => {
@@ -372,6 +508,13 @@ function open(url, ask) { // una ventana = una página; Ctrl+N abre otra en blan
     const c = i.control || i.meta, k = i.key.toLowerCase()
     if (inPage && c && k === pass) { pass = ''; return }
     if (i.key === 'F12' || (c && i.shift && k === 'i')) wc.isDevToolsOpened() ? wc.closeDevTools() : wc.openDevTools({ mode: 'detach' })
+    else if (c && i.shift && k === 'n') blank() && !failed ? open('about:blank', true, true) : open(failed || wc.getURL(), false, true)
+    else if (c && i.shift && i.key === 'Delete') wipe()
+    else if (c && i.shift && k === 'd') theme()
+    else if (c && i.shift && k === 'm') nextSize()
+    else if (c && i.shift && k === 's') shot()
+    else if (c && i.shift && k === 'o') network()
+    else if (c && i.shift && k === 'a') top()
     else if (i.alt && !c && (i.key === 'ArrowLeft' || i.key === 'ArrowRight')) hist(i.key === 'ArrowLeft' ? -1 : 1)
     else if (c && k === 'r') failed ? nav(failed) : i.shift ? wc.reloadIgnoringCache() : wc.reload()
     else if (c && !i.shift && (k === 'b' || k === 'u')) { // en un editor (contenteditable o iframe) son negrita y subrayado
@@ -402,10 +545,10 @@ function open(url, ask) { // una ventana = una página; Ctrl+N abre otra en blan
   }
   const mount = u => { // crea la vista de la página con el perfil que toca a esa URL
     if (page) { endAuth(); win.contentView.removeChildView(page); wc.close() }
-    ses = sessionFor(u); page = new WebContentsView({ webPreferences: { session: ses } }); const w = wc = page.webContents
+    ses = iso || sessionFor(u); page = new WebContentsView({ webPreferences: { session: ses } }); const w = wc = page.webContents
     win.contentView.addChildView(page, 1); page.setBackgroundColor(u === 'about:blank' ? '#161618' : '#fff')
-    wc.on('before-input-event', (e, i) => keys(e, i, true))
-    wc.on('did-navigate', (e, u) => { failed = u.startsWith('data:') ? errs.get(u) ?? failed : null; paintTitle() })
+    wc.on('before-input-event', (e, i) => keys(e, i, true)); if (netI) emulate()
+    wc.on('did-navigate', (e, u) => { failed = u.startsWith('data:') ? errs.get(u) ?? failed : null; errors = 0; paintTitle() })
     wc.on('did-navigate-in-page', (e, u, main) => main && paintTitle()) // rutas de SPA (pushState) y #hash
     wc.on('did-fail-load', (e, code, desc, u, main) => { // -3 = navegación cancelada (no es un error real)
       if (main && code !== -3 && !u.startsWith('data:')) showError(u, 'No se pudo abrir la página', why(code), `${desc} (${code})`)
@@ -423,6 +566,9 @@ function open(url, ask) { // una ventana = una página; Ctrl+N abre otra en blan
     wc.on('leave-html-full-screen', () => { htmlFull = false; fullscreen() })
     wc.on('dom-ready', () => users(false))
     wc.on('console-message', (e, ...a) => { // arg:login:<i>[:s] = el usuario eligió (y :s, enviar el formulario)
+      if ((e.level ?? a[0]) === 'error' || a[0] === 3) { // se cuentan en la barra; el repintado se agrupa
+        errors++; lastErr = String(e.message ?? a[1]).slice(0, 300); soon ||= setTimeout(() => { soon = null; paintTitle() }, 150)
+      }
       const m = /^arg:login:(\d+)(:s)?$/.exec(e.message ?? a[1]), x = m && usersFor(wc.getURL())[m[1]]
       if (x) world(`__arg.fill(${JSON.stringify(String(x.usuario ?? ''))}, ${JSON.stringify(String(x.clave ?? ''))}, ${!!m[2]})`)
     })
@@ -440,9 +586,9 @@ function open(url, ask) { // una ventana = una página; Ctrl+N abre otra en blan
       { label: 'Copiar', enabled: f.canCopy, click: () => wc.copy() }, { label: 'Pegar', enabled: f.canPaste, click: () => wc.paste() },
       { label: 'Seleccionar todo', click: () => wc.selectAll() })
     else if (p.selectionText) items.push({ label: 'Copiar', click: () => wc.copy() })
-    if (p.linkURL) items.push({ label: 'Copiar enlace', click: () => clipboard.writeText(p.linkURL) })
+    if (p.linkURL) items.push({ label: 'Copiar enlace', click: () => clipboard.writeText(p.linkURL).catch(() => {}) })
     if (p.mediaType === 'image') items.push({ label: 'Copiar imagen', click: () => wc.copyImageAt(p.x, p.y) },
-      { label: 'Copiar dirección de la imagen', click: () => clipboard.writeText(p.srcURL) })
+      { label: 'Copiar dirección de la imagen', click: () => clipboard.writeText(p.srcURL).catch(() => {}) })
     if (!items.length) items.push({ label: 'Atrás', enabled: h.canGoBack(), click: () => hist(-1) },
       { label: 'Adelante', enabled: h.canGoForward(), click: () => hist(1) }, { label: 'Recargar', click: () => failed ? nav(failed) : wc.reload() })
     items.push({ type: 'separator' }, { label: 'Inspeccionar', click: () => {
@@ -452,7 +598,7 @@ function open(url, ask) { // una ventana = una página; Ctrl+N abre otra en blan
     Menu.buildFromTemplate(items).popup({ window: win })
   }
   const nav = u => { // desde una ventana en blanco, cambia de perfil si la URL lo pide (p. ej. localhost)
-    u = fix(u); failed = null; if (blank() && sessionFor(u) !== ses) mount(u)
+    u = fix(u); failed = null; if (!iso && blank() && sessionFor(u) !== ses) mount(u)
     page.setBackgroundColor('#fff'); wc.loadURL(u).catch(() => {}) // un fallo de carga no es un error fatal
   }
   const onEsc = (v, close) => v.webContents.on('before-input-event', (e, i) => i.type === 'keyDown' && i.key === 'Escape' ? close() : keys(e, i))
@@ -473,23 +619,25 @@ function open(url, ask) { // una ventana = una página; Ctrl+N abre otra en blan
     catch (err) { console.error(`argonauta: no se pudo guardar ${USERS}: ${err.message}`) }
   })
   msg(help, m => m === 'arg:help' && toggleHelp())
-  msg(bar, m => m === 'arg:bar' && hideBar())
+  msg(bar, m => m === 'arg:bar' ? hideBar() : m === 'arg:go' && go())
   msg(find, m => m.startsWith('arg:find:') && search(JSON.parse(m.slice(9))))
   msg(auth, m => { if (m.startsWith('arg:auth:')) try { endAuth(JSON.parse(m.slice(9))) } catch {} })
-  const ctl = { bar: () => showBar(), creds: toggleCreds, zoom: () => zoom(0), min: () => win.minimize(),
+  const ctl = { bar: () => showBar(), creds: toggleCreds, min: () => win.minimize(),
     max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
-  msg(title, m => { const r = /^arg:(\w+)$/.exec(m); if (r) ctl[r[1]]?.(), /^(creds|bar)$/.test(r[1]) || wc.focus() })
+  const chip = { errs: () => wc.isDevToolsOpened() || wc.openDevTools({ mode: 'detach' }), zoom: () => zoom(0), net: () => network(0),
+    theme: () => theme('system'), top }
+  msg(title, m => { const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(creds|bar|errs)$/.test(r[2]) || wc.focus() })
   bar.webContents.on('before-input-event', (e, i) => {
     if (i.type !== 'keyDown') return
     if (i.key === 'Escape') hideBar()
-    else if (i.key === 'Enter') bar.webContents.executeJavaScript('i.value.trim()').then(u => { if (u) nav(u); hideBar() })
+    else if (i.key === 'Enter') go()
     else return keys(e, i)
   })
-  win.on('resize', layout)
+  win.on('resize', () => { layout(); const b = page.getBounds(); note(`${b.width} × ${b.height}`) }) // tamaño de la página
   win.on('leave-full-screen', () => { if (full) { f11 = htmlFull = full = false; layout() } }) // salió por el gestor de ventanas
   win.on('app-command', (e, cmd) => cmd === 'browser-backward' ? hist(-1) : cmd === 'browser-forward' && hist(1)) // botones del ratón
   win.on('closed', () => { // BaseWindow no cierra sus vistas solo
-    titleBars.delete(paintTitle); authCb?.(); authCb = null
+    wins.delete(me); authCb?.(); authCb = null
     for (const v of [title, page, help, creds, find, auth, bar]) v.webContents.close()
   })
   mount(url); url === 'about:blank' ? wc.loadURL(url) : nav(url) // about:blank se carga igual: sin documento no llegan las teclas
