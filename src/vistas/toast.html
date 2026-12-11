@@ -1,0 +1,63 @@
+<!--
+  Toasts: avisos discretos abajo a la derecha de la página, hasta 3 apilados. La vista mide solo las tarjetas (con margen
+  para la sombra). main llama a show({ n, t, tono, icono, boton, id, ms, mw }): n, su número; tono: info, ok, err o warn;
+  icono: el del tono o 'recargar'; boton: texto de la acción; id: si ya hay uno con ese id, lo reemplaza (p. ej. las
+  peticiones fallidas, que se agrupan); ms: cuánto dura; mw: el ancho máximo (el de la página).
+  Avisa arg:toast:<ancho>x<alto> (main la ubica y la muestra), arg:toast-fin (no queda ninguno: main la oculta),
+  arg:toast-act:<n> (el botón) y arg:toast-off:<n> (se fue). Con el ratón encima no se van.
+-->
+<style>
+  body { margin: 0; height: 100vh; overflow: hidden; background: #0000; font: 13px system-ui; user-select: none }
+  /* su ancho natural (hasta 460 px por tarjeta), no el de la vista, que es el de la medida anterior; el margen deja ver la sombra */
+  #w { position: absolute; width: max-content; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; padding: 10px 16px 16px 10px }
+  .c {
+    display: flex; align-items: center; gap: 9px; box-sizing: border-box; max-width: var(--mw, 460px); padding: 8px 12px 8px 11px; color: #ddd;
+    background: #1c1c1f; border: 1px solid #3a3a40; border-left: 3px solid var(--a); border-radius: 8px; box-shadow: 0 8px 24px #0009;
+    opacity: 0; transform: translateY(8px); transition: opacity .18s, transform .18s; --a: #8ab4f8; cursor: default
+  }
+  .c.on { opacity: 1; transform: none }
+  .ok { --a: #81c995 } .err { --a: #f28b82 } .warn { --a: #e3c47d }
+  .c > svg { flex: none; color: var(--a) }
+  .t { line-height: 1.35; overflow-wrap: anywhere }
+  .t code { font: 12px ui-monospace, "JetBrains Mono", monospace; color: #fff }
+  button {
+    all: unset; flex: none; margin-left: 4px; padding: 3px 9px; border-radius: 5px; font-size: 12px; white-space: nowrap;
+    color: var(--a); background: #ffffff10; cursor: pointer
+  }
+  button:hover { background: #ffffff20; color: #fff }
+</style>
+<div id=w></div>
+<script>
+  const S = 'width=13 height=13 viewBox="0 0 12 12" fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round stroke-linejoin=round'
+  const ICONS = {
+    info: `<svg ${S}><circle cx=6 cy=6 r=4.8 /><path d="M6 5.4v3M6 3.6v.1"/></svg>`,
+    ok: `<svg ${S}><path d="M2.3 6.3l2.4 2.4 5-5.2"/></svg>`,
+    err: `<svg ${S}><circle cx=6 cy=6 r=4.8 /><path d="M6 3.4v3.2M6 8.5v.1"/></svg>`,
+    warn: `<svg ${S}><path d="M6 1.5l4.8 8.5H1.2z"/><path d="M6 5v2.2M6 8.6v.1"/></svg>`,
+    recargar: `<svg ${S}><path d="M10 6a4 4 0 1 1-1.2-2.85"/><path d="M9.2 1.3v2.2H7"/></svg>`,
+  }
+  const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])
+  // `texto` entre acentos graves va en monoespaciada (métodos, rutas, comandos)
+  const fmt = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>')
+  // sin requestAnimationFrame: no corre mientras la vista está oculta (y al principio lo está)
+  const size = () => console.log(w.children.length ? `arg:toast:${w.offsetWidth}x${w.offsetHeight}` : 'arg:toast-fin')
+  const bye = c => { // se va: se desvanece y sale
+    clearTimeout(c.tm); c.classList.remove('on')
+    setTimeout(() => { c.remove(); console.log('arg:toast-off:' + c.dataset.n); size() }, 200)
+  }
+  const arm = c => { clearTimeout(c.tm); c.tm = setTimeout(() => c.matches(':hover') ? arm(c) : bye(c), c.ms) }
+  function show(o) {
+    let c = o.id && w.querySelector(`[data-id="${CSS.escape(o.id)}"]`)
+    if (c) console.log('arg:toast-off:' + c.dataset.n) // el anterior con ese id: su acción ya no vale
+    else { c = document.createElement('div'); w.append(c); if (o.id) c.dataset.id = o.id }
+    c.dataset.n = o.n; c.ms = o.ms || 3000
+    c.className = 'c ' + (o.tono || 'info') + (c.classList.contains('on') ? ' on' : '')
+    c.style.setProperty('--mw', Math.max(160, Math.min(460, (o.mw || 9999) - 26)) + 'px')
+    c.innerHTML = (ICONS[o.icono] || ICONS[o.tono] || ICONS.info) + `<span class=t>${fmt(o.t)}</span>` + (o.boton ? `<button>${esc(o.boton)}</button>` : '')
+    const b = c.querySelector('button'); if (b) b.onclick = () => { console.log('arg:toast-act:' + c.dataset.n); bye(c) }
+    c.onclick = e => e.target === b || bye(c) // un clic en la tarjeta la cierra
+    while (w.children.length > 3) { const x = w.firstElementChild; clearTimeout(x.tm); x.remove(); console.log('arg:toast-off:' + x.dataset.n) }
+    arm(c); size()
+    requestAnimationFrame(() => requestAnimationFrame(() => c.classList.add('on')))
+  }
+</script>

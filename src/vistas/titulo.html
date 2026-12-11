@@ -1,9 +1,10 @@
 <!--
   Barra de título (32 px) y, debajo, una segunda fila (26 px) con los estados de la ventana, que main muestra
   agrandando la vista solo si hay alguno. Se arrastra para mover la ventana. Avisa a main con console.log("arg:…"):
-  arg:nombre (clic en la marca de localhost), arg:marcar (la estrella), arg:back y arg:fwd (las flechas), arg:bar (clic en la URL), arg:chip:<acción> (clic en un chip), arg:ajustes, arg:min,
-  arg:max, arg:close. main la pinta con state({ title, url, local, name (del puerto), mode, changed, chips, back, fwd, mark });
-  mark: null sin página, '' si no está en marcadores, o su carpeta; chips: [texto, clase, acción, ayuda, fila ('t': arriba)] y muestra avisos de 3 s con note(texto).
+  arg:nombre (clic en la marca de localhost), arg:marcar (la estrella), arg:back y arg:fwd (las flechas), arg:reload, arg:hard (Shift+clic), arg:recmenu (clic derecho) y arg:stop (recargar/detener), arg:bar (clic en la URL), arg:chip:<acción> (clic en un chip), arg:ajustes, arg:min,
+  arg:max, arg:close. main la pinta con state({ title, url, local, name (del puerto), mode, changed, chips, back, fwd, loading, page, mark });
+  loading: la página está cargando (barra animada abajo y el botón de recargar pasa a detener); page: hay página (si no, el botón se apaga);
+  mark: null sin página, '' si no está en marcadores, o su carpeta; chips: [texto, clase, acción, ayuda, fila ('t': arriba)]. Los avisos van en toasts (toast.html).
 -->
 <style>
   body {
@@ -37,6 +38,18 @@
   .nv:hover { background: #2c2c30; color: #fff }
   .nv.off { color: #444; pointer-events: none }
   #nav { display: flex; gap: 2px; padding-left: 6px }
+  #rec .st, #rec.carga .re { display: none } #rec.carga .st { display: block }
+  /* cargando: una franja que corre por el borde de abajo de la primera fila (aparece tras 150 ms: las recargas
+     instantáneas de localhost no parpadean) */
+  #r1 { position: relative }
+  #pb { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; overflow: hidden; pointer-events: none; opacity: 0 }
+  #pb.on { animation: ver .2s .15s forwards }
+  #pb::after {
+    content: ''; position: absolute; top: 0; bottom: 0; width: 30%; left: -30%; background: linear-gradient(90deg, transparent, #8ab4f8, transparent)
+  }
+  #pb.on::after { animation: correr 1.1s ease-in-out infinite }
+  @keyframes ver { to { opacity: 1 } }
+  @keyframes correr { to { left: 100% } }
   #t { flex: 1; min-width: 0; display: flex; align-items: center; padding: 0 12px 0 8px; white-space: nowrap; container-type: inline-size }
   #ti, #u { overflow: hidden; text-overflow: ellipsis }
   #ti { flex: 0 1 auto; max-width: 45%; min-width: min(5em, 100%) }
@@ -51,7 +64,6 @@
   #u:hover { background: #262629 }
   #u b { all: unset; color: #ddd }
   #u.ruta { color: #a0a0a8 } /* localhost: solo la ruta (host y puerto van en la marca) */
-  #n { margin-left: 10px; color: #e3c47d; font-size: 12px; overflow: hidden; text-overflow: ellipsis }
   #k { display: flex; gap: 2px; margin-right: 4px }
   #mk { margin-right: 4px; color: #77777d } #mk.on { color: #e3c47d }
   #mk.on svg { fill: currentColor }
@@ -74,24 +86,29 @@
 <span id=nav>
   <span class="nv off" id=atras title="Atrás (Alt+←)" onclick="console.log('arg:back')"><svg width=12 height=12 fill=none stroke=currentColor stroke-width=1.5><path d="M7.5 2.5L4 6l3.5 3.5"/></svg></span>
   <span class="nv off" id=adelante title="Adelante (Alt+→)" onclick="console.log('arg:fwd')"><svg width=12 height=12 fill=none stroke=currentColor stroke-width=1.5><path d="M4.5 2.5L8 6 4.5 9.5"/></svg></span>
+  <span class="nv off" id=rec title="Recargar (Ctrl+R). Sin caché: Shift+clic, clic derecho o Ctrl+Shift+R" onclick="console.log(this.classList.contains('carga') ? 'arg:stop' : event.shiftKey ? 'arg:hard' : 'arg:reload')" oncontextmenu="event.preventDefault(); console.log('arg:recmenu')"><svg class=re width=12 height=12 fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round><path d="M10 6a4 4 0 1 1-1.2-2.85"/><path d="M9.2 1.3v2.2H7"/></svg><svg class=st width=12 height=12 fill=none stroke=currentColor stroke-width=1.5><path d="M3 3l6 6M9 3L3 9"/></svg></span>
 </span>
-<div id=t><span id=lo hidden onclick="console.log('arg:nombre')"></span><span id=ti>argonauta</span><span id=s hidden>|</span><span id=u hidden title="Clic para editar (Ctrl+L)"></span><span id=n hidden></span></div>
+<div id=t><span id=lo hidden onclick="console.log('arg:nombre')"></span><span id=ti>argonauta</span><span id=s hidden>|</span><span id=u hidden title="Clic para editar (Ctrl+L)"></span></div>
 <span id=k></span>
 <span class=nv id=mk hidden onclick="console.log('arg:marcar')"><svg width=13 height=13 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.3 stroke-linejoin=round><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg></span>
 <b title="Ajustes (Ctrl+,)" onclick="console.log('arg:ajustes')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 3h8M1 7h8M3 1.5v3M7 5.5v3"/></svg></b>
 <b onclick="console.log('arg:min')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 5h8"/></svg></b>
 <b onclick="console.log('arg:max')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1.5 1.5h7v7h-7z"/></svg></b>
 <b onclick="console.log('arg:close')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 1l8 8M9 1l-8 8"/></svg></b>
+<div id=pb></div>
 </div>
 <div id=r2></div>
 <script>
-  let flash = false, tm, nt, last
+  let flash = false, tm, last
   const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])
 
   // "título | url" con el host resaltado; con el modo "cambio", la URL se ve 3 s cada vez que cambia
   function state(o) {
     last = o; ti.textContent = o.title; ti.title = o.title
     atras.classList.toggle('off', !o.back); adelante.classList.toggle('off', !o.fwd)
+    rec.classList.toggle('off', !o.page && !o.loading); rec.classList.toggle('carga', !!o.loading)
+    rec.title = o.loading ? 'Detener la carga' : 'Recargar (Ctrl+R). Sin caché: Shift+clic, clic derecho o Ctrl+Shift+R'
+    pb.classList.toggle('on', !!o.loading)
     const [, p = '', h, r] = /^([a-z][\w+.-]*:\/\/)?([^\/?#]*)([\s\S]*)$/i.exec(o.url)
     // localhost: el host y el puerto van en la marca verde (https también); en la URL, solo la ruta
     const port = /:(\d+)$/.exec(h)?.[1] // con nombre («Panel»): «Panel · 5173»
@@ -118,8 +135,6 @@
     k.replaceChildren(...o.chips.filter(x => x[4] === 't').map(chip))
     r2.replaceChildren(...o.chips.filter(x => x[4] !== 't').map(chip))
   }
-
-  function note(m) { n.textContent = m; n.hidden = false; clearTimeout(nt); nt = setTimeout(() => n.hidden = true, 3000) }
 
   u.onclick = () => console.log('arg:bar')
 </script>

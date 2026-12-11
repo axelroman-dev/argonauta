@@ -1,6 +1,7 @@
 <!--
-  Ajustes › General. Va dentro de marco.html. main llama a load({ url, dir, desk, msg, bad }); avisa arg:general:{ op, … }:
-  { op: 'url', v } (siempre, cambio o nunca), { op: 'carpeta' } y { op: 'escritorio', on }.
+  Ajustes › General. Va dentro de marco.html. main llama a load({ url, avisos, dir, desk, msg, bad }); avisa arg:general:{ op, … }:
+  { op: 'url', v } (siempre, cambio o nunca), { op: 'aviso', k, on } (avisos: [{ k, n, d, on }]), { op: 'carpeta' } y
+  { op: 'escritorio', on }.
 -->
 <style>
   .f { display: grid; grid-template-columns: 220px 1fr; gap: 6px 20px; align-items: center; padding: 14px 0; border-bottom: 1px solid #242428 }
@@ -14,6 +15,11 @@
   code { font: 12px ui-monospace, monospace; color: #bbb }
   .v button { padding: 0 10px; height: 28px }
   [hidden] { display: none !important }
+  .f.av { align-items: start; grid-template-rows: auto 1fr } .f.av > p { grid-column: 1; grid-row: 2 } /* el título y su explicación, arriba a la izquierda */
+  #avisos { display: grid; gap: 10px; padding: 2px 0; grid-row: span 2 }
+  #avisos label { display: grid; grid-template-columns: auto 1fr; gap: 1px 12px; align-items: center; cursor: pointer }
+  #avisos .sw { grid-row: span 2 }
+  #avisos span { color: #ddd } #avisos small { color: #777; font-size: 12px }
 </style>
 <header><h1>General</h1></header>
 <div id=rows>
@@ -21,6 +27,11 @@
     <b>URL junto al título</b>
     <div class=seg id=url><button data-v=siempre>Siempre</button><button data-v=cambio>Al cambiar</button><button data-v=nunca>Nunca</button></div>
     <p>«Al cambiar» la muestra unos segundos cada vez que cambia. También con Ctrl+Shift+L.</p>
+  </div>
+  <div class='f av'>
+    <b>Avisos</b>
+    <div id=avisos></div>
+    <p>Los que llegan solos, abajo a la derecha. Los que responden a algo que hiciste (captura, sesión, errores) se ven siempre.</p>
   </div>
   <div class=f>
     <b>Carpeta de configuración</b>
@@ -40,6 +51,11 @@
 
   function load(o) {
     for (const b of url.children) b.className = b.dataset.v === o.url ? 'on' : ''
+    avisos.replaceChildren(...o.avisos.map(a => { // un interruptor por tipo
+      const b = el('button', { className: 'sw' + (a.on ? ' on' : ''), title: a.on ? 'Apagar' : 'Encender', onclick: () => ask({ op: 'aviso', k: a.k, on: !a.on }) })
+      b.dataset.k = a.k
+      const l = el('label'); l.append(b, el('span', { textContent: a.n }), el('small', { textContent: a.d })); return l // el clic en el texto también
+    }))
     dir.textContent = o.dir; desk = o.desk; menu.hidden = desk === null // null: Windows (el acceso directo es del instalador)
     document.getElementById('desk').textContent = desk ? 'Instalado' : 'No instalado'
     deskb.textContent = desk ? 'Quitar' : 'Instalar'

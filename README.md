@@ -57,8 +57,8 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | `Alt+←` / `Alt+→` | Atrás / adelante (también las flechas de la barra de título y los botones laterales del ratón) |
 | `Ctrl+W`         | Cerrar la ventana                   |
 | `Ctrl+Shift+T`   | Reabrir la última ventana cerrada, con su historial (atrás y adelante); al empezar, las ventanas de la última vez |
-| `Ctrl+R`         | Recargar                            |
-| `Ctrl+Shift+R`   | Recargar sin caché                  |
+| `Ctrl+R`         | Recargar (también el botón junto a las flechas, que mientras carga detiene; su clic derecho o Shift+clic, sin caché). Mientras la página carga, una franja corre bajo la barra de título |
+| `Ctrl+Shift+R`   | Recargar sin caché (avisa con un toast abajo a la derecha; la normal no avisa) |
 | `Ctrl+F`         | Buscar en la página (Enter siguiente, Shift+Enter anterior, Esc cierra) |
 | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom (también `Ctrl`+rueda); fuera del 100 % se ve en la barra, clic lo restablece |
 | `F11`            | Pantalla completa                   |
@@ -172,6 +172,25 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   tenga contenido.
 - **Errores:** la barra de título cuenta los errores de consola de la página (excepciones, `console.error`,
   recursos que no cargaron): `● 3`. Se reinicia al navegar; el clic abre las DevTools y el tooltip muestra el último.
+- **Avisos (toasts):** abajo a la derecha de la página, hasta 3 a la vez, de 3 s (con el ratón encima no se van;
+  un clic los cierra). Azul informa, verde confirma (captura guardada, sesión, marcador), amarillo advierte y rojo es
+  un error. En localhost y en los perfiles con nombre avisan además de:
+  - **Peticiones que fallan:** las `fetch` y XHR de la página que responden 4xx o 5xx, o que no llegan
+    (`GET /api/users → conexión rechazada: ¿está corriendo?`). Las de un mismo momento van juntas
+    («3 peticiones fallaron · la última: …»). No avisan las imágenes ni los scripts (eso lo cuenta `● 3`), las
+    canceladas, las bloqueadas ni las de la red simulada sin conexión. «Ver en Red» abre las DevTools en ese panel,
+    que registra desde que se abre: la próxima vez que falle, se ve ahí con la respuesta.
+  - **CORS:** cuando el navegador bloquea una petición a otro origen, dice cuál y por qué
+    (`localhost:8080 no acepta peticiones desde localhost:5173 · falta Access-Control-Allow-Origin`, o que falló el
+    preflight), una vez por origen y por página, con «Desactivar CORS» (como `Ctrl+Shift+X`).
+  - **Redirecciones** de la página: `Redirigida: /dashboard → /login (302)`, útil cuando el backend te saca por la
+    sesión vencida. No las que solo cambian el esquema o la barra final.
+  - **Recargas que no hiciste tú:** «La página se recargó sola» cuando la página llama a `location.reload()` (el HMR de
+    Vite o webpack cuando no puede cambiar en caliente) y «Recargada por `argo --reload`». Las de `Ctrl+R` no avisan;
+    las de `Ctrl+Shift+R`, sí («Recargada sin caché»).
+
+  Los que llegan solos (los de arriba, la recarga sin caché y el tamaño de la página al redimensionar) se apagan por
+  tipo en Ajustes › General › Avisos (`avisos` en `ajustes.json`). Los que responden a algo que hiciste se ven siempre.
 - **Ventana aislada** (`Ctrl+Shift+N`): la misma página en una sesión propia y en memoria (cookies y storage
   aparte), para tener dos usuarios logueados a la vez. Cada ventana aislada tiene la suya; se olvida al cerrarla.
 - **Borrar datos del sitio** (`Ctrl+Shift+Supr`): localStorage, IndexedDB, service workers y caché de ese origen
@@ -200,7 +219,7 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
 - **Tamaños y móvil** (`Ctrl+Shift+M`): en móvil y tablet, además del tamaño, se simulan el toque, el modo
   móvil del viewport (`<meta name=viewport>`) y el user-agent y los client hints de Android; la página ve el
   user-agent al recargar. El chip `Móvil ✕`/`Tablet ✕` vuelve a escritorio con un clic. Al cambiar el tamaño de la
-  ventana, la barra muestra unos segundos el de la página.
+  ventana, un aviso muestra unos segundos el de la página.
 
   <img src="docs/capturas/movil.png" width="260" alt="Modo móvil (Ctrl+Shift+M): la página a 375 × 812, con el chip «Móvil ✕» en la segunda fila">
 

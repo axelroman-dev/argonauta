@@ -45,6 +45,9 @@ const handler = (q, r) => {
   if (q.url === '/quien') return r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html('Usuario ' + (/(?:^|; )u=(\w+)/.exec(q.headers.cookie || '')?.[1] || 'nadie')))
   if (q.url === '/reporte.pdf') return r.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline' }).end(PDF)
   if (q.url === '/post') { let b = ''; return q.on('data', d => b += d).on('end', () => r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html(`${q.method} ${b}`))) }
+  if (q.url.startsWith('/api/falla')) return r.writeHead(500, { 'Content-Type': 'application/json' }).end('{"error":"boom"}')
+  if (q.url === '/viejo') return r.writeHead(302, { Location: '/dos' }).end()
+  if (q.url === '/lenta') return setTimeout(() => r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html('Lenta')), 1500)
   if (q.url.startsWith('/reporte?')) reports.push(q.url.slice(9))
   if (q.url === '/auth' && q.headers.authorization !== 'Basic ' + Buffer.from('yo:secreto').toString('base64'))
     return r.writeHead(401, { 'WWW-Authenticate': 'Basic realm="pruebas"' }).end(html('Sin permiso'))
@@ -89,6 +92,8 @@ web.on('listening', () => tls.on('listening', () => {
     const has = (t, w) => until(async () => (await chips(w)).includes(t), `chip «${t}»`)
     const hasnt = (t, w) => until(async () => !(await chips(w)).includes(t), `sin el chip «${t}»`)
     const shift = (k, w = wc()) => key(w, k, ['control', 'shift'])
+    // Los toasts que se ven (abajo a la derecha), uno por línea
+    const avisos = async (w = win) => { const t = view('toast', w); return t?.getVisible() ? js(t.webContents, '[...w.querySelectorAll(".c.on")].map(c => c.textContent).join("\\n")') : '' }
     const node = (args, env = {}) => require('child_process').spawn(process.execPath, args, { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', ...env } })
     const go = async (u, t) => { // espera la navegación, el título y la URL (o una página de error): si no, la página anterior engaña
       const w = wc(); let end; const done = new Promise(r => { end = r; w.on('did-navigate', r).on('did-fail-load', r) }) // con la misma URL, también
@@ -113,6 +118,70 @@ web.on('listening', () => tls.on('listening', () => {
       await js(title.webContents, 'atras.click()'); await titled('Inicio')
       await until(async () => (await arrows())[1] === 'nv', 'adelante activa')
       await js(title.webContents, 'adelante.click()'); await titled('Dos')
+    })
+    await check('recargar: botón en la barra de título, que pasa a detener con la franja de carga', async () => {
+      const st = () => js(title.webContents, 'JSON.stringify([rec.className, pb.className])').then(JSON.parse)
+      await until(async () => JSON.stringify(await st()) === '["nv",""]', 'recargar activo, sin carga')
+      await go(`${L}/lenta`, 'Lenta')
+      let n = 0; wc().once('did-start-loading', () => n++)
+      await js(title.webContents, 'rec.click()'); await until(() => n === 1, 'el clic recarga')
+      await go(`${L}/dos`, 'Dos'); wc().loadURL(`${L}/lenta`).catch(() => {})
+      await until(async () => JSON.stringify(await st()) === '["nv carga","on"]', 'cargando: detener y franja')
+      await js(title.webContents, 'rec.click()'); await until(() => !wc().isLoading(), 'el clic detiene')
+      await until(async () => JSON.stringify(await st()) === '["nv",""]', 'sin carga de nuevo')
+      await titled('Dos')
+      // toast abajo a la derecha: Ctrl+Shift+R avisa «Recargada sin caché»; Ctrl+R, no
+      const aviso = () => avisos()
+      await until(async () => !(await aviso()).includes('Recargada'), 'sin aviso previo')
+      n = 0; wc().once('did-start-loading', () => n++); key(wc(), 'R', ['control'])
+      await until(() => n === 1, 'Ctrl+R recarga'); await titled('Dos'); await wait(300)
+      if (/Recargada|recargó/.test(await aviso())) throw new Error('la recarga normal avisó: ' + await aviso())
+      key(wc(), 'R', ['control', 'shift']); await until(async () => (await aviso()).includes('Recargada sin caché'), 'aviso de Ctrl+Shift+R')
+      const tb = view('toast').getBounds(), pb = pg().getBounds() // en el rincón de abajo a la derecha de la página
+      if (tb.x + tb.width !== pb.x + pb.width || tb.y + tb.height !== pb.y + pb.height || tb.width > 400) throw new Error(JSON.stringify([tb, pb]))
+      await until(async () => !(await aviso()).includes('Recargada'), 'el toast se va solo', 6000)
+      // clic derecho en el botón: menú nativo con «Recargar sin caché», que también avisa
+      const { Menu } = require('electron'), popup = Menu.prototype.popup; let menu
+      Menu.prototype.popup = function () { menu = this }
+      try {
+        await js(title.webContents, 'rec.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })), 1')
+        await until(() => menu, 'menú del botón')
+        const labels = menu.items.map(x => x.label).join(' | ')
+        if (labels !== 'Recargar | Recargar sin caché') throw new Error(labels)
+        await until(() => !wc().isLoading(), 'terminó la recarga anterior')
+        n = 0; wc().once('did-start-loading', () => n++)
+        menu.items[1].click(); await until(() => n === 1, 'el menú recarga')
+        await until(async () => (await aviso()).includes('Recargada sin caché'), 'aviso desde el menú')
+      } finally { Menu.prototype.popup = popup }
+      await titled('Dos')
+    })
+    await check('toasts de desarrollo: peticiones que fallan, CORS, redirecciones y recargas que no pidió el usuario', async () => {
+      const t = () => view('toast').webContents, wait4 = (re, what) => until(async () => re.test(await avisos()), what)
+      await go(`${L}/dos`, 'Dos')
+      // una petición que falla: método, ruta y código; varias juntas, en un solo aviso que se actualiza
+      js(wc(), 'fetch("/api/falla"), 1'); await wait4(/^`?GET \/api\/falla`? → 500 Internal Server Error/m, 'aviso de la petición fallida')
+      if (!/Ver en Red/.test(await js(t(), 'document.querySelector(".c.err button")?.textContent'))) throw new Error('sin el botón Ver en Red')
+      js(wc(), 'Promise.all([fetch("/api/falla"), fetch("/api/falla"), fetch("http://localhost:1/x").catch(() => {})]), 1')
+      await wait4(/^3 peticiones fallaron · la última: GET (\/api\/falla → 500|localhost:1\/x → conexión rechazada)/m, 'aviso agrupado')
+      if ((await js(t(), 'document.querySelectorAll(".c.err").length')) !== 1) throw new Error('más de un aviso de peticiones')
+      // las imágenes y demás recursos no avisan: solo fetch y XHR
+      js(wc(), 'document.body.append(Object.assign(new Image(), { src: "/api/falla?img" })), 1'); await wait(800)
+      if (/api\/falla\?img/.test(await avisos())) throw new Error('avisó por una imagen')
+      // «Ver en Red»: abre las DevTools
+      await js(t(), 'document.querySelector(".c.err button").click()'); await until(() => win.contentView.children.length > 1 && pg() !== win.contentView.children[1] || wc().isDevToolsOpened() || win.contentView.children.some(v => v.webContents.getURL().startsWith('devtools://')), 'DevTools abiertas')
+      key(wc(), 'F12'); await until(() => !win.contentView.children.some(v => v.webContents.getURL().startsWith('devtools://')), 'DevTools cerradas')
+      // CORS: otro origen sin Access-Control-Allow-Origin; ofrece desactivarlo, y la petición no avisa aparte
+      js(wc(), `fetch("http://127.0.0.1:${P}/datos").catch(() => {}), 1`)
+      await wait4(new RegExp(`CORS: 127\\.0\\.0\\.1:${P} no acepta peticiones desde localhost:${P} · falta Access-Control-Allow-Origin`), 'aviso de CORS')
+      if (!/Desactivar CORS/.test(await js(t(), 'document.querySelector(".c.warn button")?.textContent'))) throw new Error('sin el botón Desactivar CORS')
+      await wait(600); if (/127\.0\.0\.1:\d+\/datos/.test(await avisos())) throw new Error('la petición de CORS avisó también como fallida')
+      // redirección de la página principal
+      await go(`${L}/`, 'Inicio'); wc().loadURL(`${L}/viejo`).catch(() => {}); await titled('Dos'); await wait4(/Redirigida: \/viejo → \/dos \(302\)/, 'aviso de la redirección')
+      // recargas: la de la página (location.reload, como el HMR) avisa; Ctrl+R no
+      await js(t(), 'w.replaceChildren(), 1')
+      key(wc(), 'R', ['control']); await titled('Dos'); await wait(1000)
+      if (/recargó sola/.test(await avisos())) throw new Error('Ctrl+R avisó como recarga de la página')
+      js(wc(), 'location.reload(), 1'); await wait4(/La página se recargó sola \(location\.reload\(\), p\. ej\. el HMR\)/, 'aviso de la recarga de la página')
     })
     await check('zoom con Ctrl+= y Ctrl+0, con el porcentaje en la barra', async () => {
       key(wc(), '=', ['control']); await until(() => wc().getZoomFactor() > 1.09, 'zoom 110 %')
@@ -378,7 +447,7 @@ web.on('listening', () => tls.on('listening', () => {
       const ip = Object.values(os.networkInterfaces()).flat().find(a => a.family === 'IPv4' && !a.internal)
       if (!ip) return console.log('  (sin red local: se omite)')
       const before = await clipboard.readText(); shift('E')
-      await until(async () => /Copiada: http:\/\/[\d.]+:\d+\/dos$/.test(await js(title.webContents, 'n.textContent')), 'aviso sin advertencia')
+      await until(async () => /Copiada: http:\/\/[\d.]+:\d+\/dos$/m.test(await avisos()), 'aviso sin advertencia')
       const got = await clipboard.readText(); clipboard.writeText(before)
       if (!new RegExp(`^http://[\\d.]+:${P}/dos$`).test(got)) throw new Error(`portapapeles: ${got}`)
     })
@@ -441,7 +510,7 @@ web.on('listening', () => tls.on('listening', () => {
       await go(`${L}/`, 'Inicio'); await go(`http://127.0.0.1:${P}/dos`, 'Dos') // que quede guardado antes de seguir
       if (await js(wc(), 'localStorage.y') !== 'otro') throw new Error('localStorage no persistió (antes de borrar)')
       await go(`${L}/dos`, 'Dos'); await js(wc(), 'localStorage.x = "1"; document.cookie = "c=1"')
-      shift('Delete'); await until(async () => /^Datos de localhost/.test(await js(title.webContents, 'n.textContent')), 'aviso del borrado')
+      shift('Delete'); await until(async () => /^Datos de localhost/m.test(await avisos()), 'aviso del borrado')
       await until(async () => await js(wc(), 'localStorage.x ?? "vacío"') === 'vacío', 'localStorage borrado')
       if (await js(wc(), 'document.cookie')) throw new Error('quedó la cookie')
       await go(`http://127.0.0.1:${P}/dos`, 'Dos')
@@ -466,7 +535,7 @@ web.on('listening', () => tls.on('listening', () => {
     await check('Ctrl+Shift+M: móvil y tablet (toque y user-agent) y tamaños de escritorio', async () => {
       await go(`${L}/dos`, 'Dos'); const before = win.getContentSize(), ua = () => js(wc(), '[navigator.userAgent, navigator.maxTouchPoints, navigator.userAgentData.mobile]')
       shift('M'); await until(() => pg().getBounds().width === 375, `ancho 375 (hay ${pg().getBounds().width})`)
-      await until(async () => /^375 × .* · móvil/.test(await js(title.webContents, 'n.textContent')), 'aviso del tamaño')
+      await until(async () => /^375 × .* · móvil/m.test(await avisos()), 'aviso del tamaño')
       await has('Móvil'); key(wc(), 'R', ['control']); await titled('Dos'); await wait(200)
       let [u, touch, mobile] = await ua()
       if (!/Android.*Mobile/.test(u) || !touch || !mobile) throw new Error(`móvil: ${u} ${touch} ${mobile}`)
@@ -481,7 +550,7 @@ web.on('listening', () => tls.on('listening', () => {
     await check('Ctrl+Shift+S guarda una captura', async () => {
       const before = await clipboard.readText(), d = path.join(dir, 'argonauta')
       shift('S'); await until(() => fs.existsSync(d) && fs.readdirSync(d).some(f => f.endsWith('.png')), 'png guardado')
-      await until(async () => /Captura copiada/.test(await js(title.webContents, 'n.textContent')), 'aviso')
+      await until(async () => /Captura copiada/.test(await avisos()), 'aviso')
       clipboard.writeText(before)
     })
     await check('Ctrl+Shift+O simula 3G lento y sin conexión', async () => {
@@ -669,12 +738,12 @@ web.on('listening', () => tls.on('listening', () => {
       const f = await until(() => pngs().find(f => !before.includes(f)), 'png nuevo')
       const { height } = require('electron').nativeImage.createFromPath(path.join(d, f)).getSize()
       if (height < 3000) throw new Error(`alto ${height}`)
-      await until(async () => /Página entera copiada/.test(await js(title.webContents, 'n.textContent')), 'aviso')
+      await until(async () => /Página entera copiada/.test(await avisos()), 'aviso')
       await go(`${L}/dos`, 'Dos')
     })
     await check('Ctrl+Shift+A: siempre encima (en Wayland, un aviso)', async () => {
       if (app.commandLine.getSwitchValue('ozone-platform') === 'wayland') {
-        shift('A'); await until(async () => /Wayland/.test(await js(title.webContents, 'n.textContent')), 'aviso de Wayland')
+        shift('A'); await until(async () => /Wayland/.test(await avisos()), 'aviso de Wayland')
         if (win.isAlwaysOnTop()) throw new Error('se marcó como encima'); return hasnt('encima')
       }
       shift('A'); await until(() => win.isAlwaysOnTop(), 'encima'); await has('encima')
@@ -723,7 +792,7 @@ web.on('listening', () => tls.on('listening', () => {
       if (!/^(localhost|127\.0\.0\.1):\d+ \/dos$/.test(mark)) throw new Error(`marca y URL en localhost: «${mark}» (se esperaba «localhost:puerto /dos»)`)
       await go(`http://externo.test:${P}/dos`, 'Dos'); await hasnt('CORS desactivado')
       await until(async () => !await lo(), 'sin la marca «localhost» en un sitio externo')
-      shift('X'); await until(async () => /solo se permite/.test(await js(title.webContents, 'n.textContent')), 'aviso en un sitio externo')
+      shift('X'); await until(async () => /solo se permite/.test(await avisos()), 'aviso en un sitio externo')
       await hasnt('CORS desactivado')
     })
     await check('--perfil=nombre: persistente, de un solo proceso, y la segunda instancia le pasa la URL', async () => {
@@ -804,7 +873,7 @@ web.on('listening', () => tls.on('listening', () => {
         key(sec.webContents, 'Escape'); await until(() => !sec.getVisible(), 'cerrado con Esc')
       } finally { shell.openExternal = real }
     })
-    await check('ajustes (Ctrl+,): modo de la URL, mocks y bloqueos desde el panel, y Ctrl+Shift+U', async () => {
+    await check('ajustes (Ctrl+,): modo de la URL, avisos, mocks y bloqueos desde el panel, y Ctrl+Shift+U', async () => {
       const ev = (n, c) => view(n).webContents.executeJavaScript(c), A = path.join(dir, 'argonauta'), read = f => JSON.parse(fs.readFileSync(path.join(A, f), 'utf8'))
       const shown = n => until(() => view(n)?.getVisible(), `sección ${n} visible`), hidden = n => until(() => !view(n)?.getVisible(), `sección ${n} oculta`)
       const type = (n, sel, v) => ev(n, `{ const e = [...document.querySelectorAll(${JSON.stringify(sel)})].at(-1); e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('input')) }`)
@@ -813,6 +882,17 @@ web.on('listening', () => tls.on('listening', () => {
       await last.webContents.executeJavaScript('document.querySelector("nav [data-s=general]")?.click(), 1'); await shown('general')
       await ev('general', 'document.querySelector("[data-v=nunca]").click()'); await until(() => read('ajustes.json').url === 'nunca', 'nunca en ajustes.json')
       await ev('general', 'document.querySelector("[data-v=siempre]").click()'); await until(() => read('ajustes.json').url === 'siempre', 'siempre')
+      // avisos: un interruptor por tipo; apagar «Peticiones que fallan» los silencia, y se guarda en ajustes.json
+      const sws = await ev('general', '[...document.querySelectorAll("#avisos .sw")].map(b => b.dataset.k + (b.classList.contains("on") ? "+" : "-")).join(" ")')
+      if (sws !== 'peticiones+ cors+ redir+ recargas+ sincache+ tam+') throw new Error(sws)
+      await ev('general', 'document.querySelector("#avisos [data-k=peticiones]").click()')
+      await until(() => read('ajustes.json').avisos?.peticiones === false, 'peticiones apagado en ajustes.json')
+      await until(async () => !(await ev('general', 'document.querySelector("#avisos [data-k=peticiones]").classList.contains("on")')), 'interruptor apagado')
+      js(wc(), 'fetch("/api/falla?apagado"), 1'); await wait(1000)
+      if (/apagado/.test(await avisos())) throw new Error('avisó con el tipo apagado')
+      await ev('general', 'document.querySelector("#avisos [data-k=peticiones] + span").click()') // el texto también lo cambia
+      await until(() => read('ajustes.json').avisos?.peticiones === true, 'peticiones encendido de nuevo')
+      js(wc(), 'fetch("/api/falla?encendido"), 1'); await until(async () => /encendido/.test(await avisos()), 'avisa de nuevo')
       await ev('general', 'document.querySelector("nav [data-s=mocks]").click()'); await shown('mocks'); await hidden('general')
       if (await ev('mocks', 'host.value') !== `localhost:${P}`) throw new Error('no abrió con el host de la página')
       await ev('mocks', 'document.querySelector(".add").click()'); await type('mocks', '.ruta', '/api/panel'); await type('mocks', '.det textarea:not(.h)', '{"desde":"panel"}')

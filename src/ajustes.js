@@ -1,13 +1,23 @@
 // Ajustes: ~/.config/argonauta/ajustes.json, sin interfaz. La URL junto al título (Ctrl+Shift+L o --url=), la última
-// ventana (al cerrar) y las extensiones desactivadas (desde el gestor).
+// ventana (al cerrar), las extensiones desactivadas (desde el gestor) y los avisos apagados (Ajustes › General).
 const fs = require('fs'), path = require('path')
 const { DIR, wins } = require('./comun')
 
 const PREFS = path.join(DIR, 'ajustes.json'), MODES = ['siempre', 'cambio', 'nunca']
+// Los avisos (toasts) que se pueden apagar: los que llegan solos. Los que responden a algo que hizo el usuario
+// («Captura guardada», «No se pudo…») no: sin ellos no sabría si funcionó. [clave, nombre, detalle]
+const AVISOS = [
+  ['peticiones', 'Peticiones que fallan', 'fetch y XHR con 4xx, 5xx o sin respuesta, en localhost y perfiles con nombre'],
+  ['cors', 'Bloqueos de CORS', 'Qué origen rechazó la petición y por qué, con el botón para desactivarlo'],
+  ['redir', 'Redirecciones de la página', 'Redirigida: /dashboard → /login (302)'],
+  ['recargas', 'Recargas que no hiciste tú', 'location.reload() de la página (el HMR) y argo --reload'],
+  ['sincache', 'Recarga sin caché', 'Ctrl+Shift+R, Shift+clic o el menú del botón de recargar'],
+  ['tam', 'Tamaño de la página', 'Al cambiar el tamaño de la ventana, unos segundos'],
+]
 const read = (old = {}) => { try { return JSON.parse(fs.readFileSync(PREFS, 'utf8')) } catch { return old } } // si no se puede leer, lo que había
 
 const A = module.exports = {
-  MODES,
+  MODES, AVISOS,
   prefs: read(), // se lee con ajustes.prefs: save() lo reemplaza
   firstRun: !fs.existsSync(PREFS), // sin ajustes.json: la primera vez que se abre (se muestra la bienvenida)
   urlMode: 'siempre',
@@ -15,6 +25,8 @@ const A = module.exports = {
     A.prefs = { ...read(A.prefs), ...patch }
     try { fs.mkdirSync(path.dirname(PREFS), { recursive: true }); fs.writeFileSync(PREFS, JSON.stringify(A.prefs, null, 2) + '\n') } catch {}
   },
+  aviso: k => A.prefs.avisos?.[k] !== false, // ¿se muestra ese tipo de aviso? (avisos: { cors: false } en ajustes.json)
+  setAviso(k, on) { if (AVISOS.some(x => x[0] === k)) A.save({ avisos: { ...A.prefs.avisos, [k]: !!on } }) },
   setUrlMode(m) { A.urlMode = m; A.save({ url: m }); for (const w of wins) w.paint(true) },
 }
 

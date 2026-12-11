@@ -23,4 +23,10 @@ const contextMenu = (win, wc, p, { hist, reload, twin, devtools }) => {
   Menu.buildFromTemplate(items).popup({ window: win })
 }
 
-module.exports = { contextMenu }
+// Clic derecho en el botón de recargar de la barra de título: recargar, o sin caché (con su aviso)
+const reloadMenu = (win, { reload, hard }) => Menu.buildFromTemplate([
+  { label: 'Recargar', accelerator: 'Ctrl+R', registerAccelerator: false, click: reload },
+  { label: 'Recargar sin caché', accelerator: 'Ctrl+Shift+R', registerAccelerator: false, click: hard },
+]).popup({ window: win })
+
+module.exports = { contextMenu, reloadMenu }

@@ -102,11 +102,20 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   `isDevToolsOpened()` da `false` con las de dentro: el estado es `dtv`. Con las DevTools abiertas la página deja de
   ser el índice 1 (están debajo de ella).
 - **Menú contextual:** sí, uno mínimo y nativo (copiar, pegar, copiar enlace o imagen, atrás/adelante/recargar,
-  inspeccionar). Es la única excepción a «sin menús»: nada de ajustes ni opciones en él.
+  inspeccionar). Es la única excepción a «sin menús»: nada de ajustes ni opciones en él. También es nativo el del clic
+  derecho en el botón de recargar (recargar o sin caché, `reloadMenu`).
 - **Para desarrollar (hecho):** historial de localhost en la barra de URL, estado HTTP y errores de consola en la
   barra, ventana aislada, borrar datos del origen, `--reload` y `--cdp`, esquema de color, tamaños fijos con
   móvil/tablet, captura, red simulada, URL de red, siempre encima y tamaño de ventana recordado. Los estados se ven como chips y los
-  avisos (`note()`) duran 3 s. **Segunda fila** (diciembre de 2026, la barra se saturaba): la vista de la barra de título
+  avisos son **toasts** (diciembre de 2026, pedido del usuario; antes, un texto amarillo en la barra de título): abajo a
+  la derecha de la página, hasta 3, en una vista (`toast.html`) del tamaño de las tarjetas, creada la primera vez.
+  `note(texto, tono | { tono, id, boton, accion, icono, ms })`: tono info/ok/err/warn; `id` reemplaza al anterior
+  con ese id (los que se repiten: tamaño, red simulada, peticiones). **Avisos de desarrollo** (solo localhost y perfiles
+  con nombre, `devPage()`): peticiones fetch/XHR que fallan (`webRequest` de la sesión, `red.js`: una función por
+  evento y sesión, repartida por `webContentsId`), CORS (por el mensaje de consola), redirecciones de la página y
+  recargas que no pidió argonauta (`mine`; `performance` dice `reload`). Las de `Ctrl+R` no avisan.
+  Los que llegan solos se apagan por tipo en Ajustes › General (`ajustes.AVISOS`, la opción `tipo` de `note()`); los
+  que responden a una acción del usuario, no (elección: sin ellos no sabría si funcionó). **Segunda fila** (diciembre de 2026, la barra se saturaba): la vista de la barra de título
   crece 26 px (`G2`) cuando hay estados (chips sin fila `'t'`); errores y estado HTTP se quedan arriba porque llegan
   solos y moverían la página. Marca verde con host y puerto antes del título
   (`local(u)`), y la URL de localhost solo con la ruta (se prefirió a resaltar el puerto dentro de la URL).
