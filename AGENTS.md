@@ -187,15 +187,16 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   En el sandbox: `node_modules/electron/dist/electron pruebas.js` con los flags de arriba.
 
 ## Pendiente
-- **Sacar una versión** (la última, 0.4.6, el 11 de diciembre de 2026: Ajustes › Acerca de; la 0.4.5, el mismo día,
-  trajo sesiones guardadas, reabrir ventana, nombre por puerto, ventanas de la última vez y marcadores): subir `version` en `package.json`, commit, push,
+- **Sacar una versión** (la última, 0.4.7, el 11 de diciembre de 2026: guardar el inicio de sesión, bienvenida, botón
+  de recargar, toasts y avisos de desarrollo; la 0.4.6, Ajustes › Acerca de): subir `version` en `package.json`, commit, push,
   esperar que pase `pruebas` y **después** la etiqueta `vX.Y.Z` (el workflow `version` publica el instalador y el
   AppImage). La 0.4.3 se etiquetó antes de que pasaran las pruebas; desde la 0.4.4, primero las pruebas.
-- **Sin probar a mano por el usuario:** el menú de lado de las DevTools al pasar de flotante a acopladas (los íconos
-  de «Dock side»), las sesiones guardadas con su backend Java y restaurar las ventanas al volver a abrir argo.
-- **Sugerencias que el usuario aún no pidió** (de una lista de siete; ya se hicieron la 1, 4, 5 y 6): redirigir
-  peticiones de un host a otro (p. ej. staging → `localhost:8080`, con el mecanismo de los mocks), encabezados extra
-  por host (`Authorization`, `X-Tenant`) y un chip con el tiempo de carga de la página.
+- **Sin probar a mano por el usuario:** las sesiones guardadas con su backend Java. Ya confirmó (diciembre de 2026) el
+  menú de lado de las DevTools, restaurar las ventanas al volver a abrir argo y los toasts.
+- **Pedidas (diciembre de 2026), en curso:** detalles de una petición que falló (cuerpo, encabezados, copiar como curl)
+  desde su toast, aviso cuando se corta el servidor de desarrollo (el WebSocket del HMR), encabezados extra por host
+  (`Authorization`, `X-Tenant`) y un chip con el tiempo de carga, solo en localhost. **Descartada:** redirigir
+  peticiones de un host a otro.
 - `/tmp/argonauta-<pid>` sobrevive al cierre: Chromium escribe `Local State`/`Preferences` después del `exit` de Node (se limpia al arrancar).
 
 - El usuario confirmó a mano (diciembre de 2026) que funcionan los botones laterales del ratón (`app-command`, no se
