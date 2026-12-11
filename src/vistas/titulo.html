@@ -21,6 +21,11 @@
   }
   #r2 i[data-a] { cursor: pointer } #r2 i[data-a]:hover { background: #2c2c30 }
   #r2 .err { color: #f28b82 } #r2 .iso { color: #c58af9 } #r2 .warn { color: #e3c47d } #r2 .off { color: #77777d }
+  /* ¿Guardar el inicio de sesión?: la pregunta, sin fondo, y sus botones */
+  #r2 .ask { color: #ddd; background: none; padding-left: 2px; min-width: auto; flex: none }
+  #r2 .btn { color: #8ab4f8; background: #1f2c40; flex: none; min-width: auto } #r2 .btn:hover { background: #2b4f80; color: #fff }
+  #r2 .btn[data-a=gno], #r2 .btn[data-a=gnunca] { color: #999; background: #212124 }
+  #r2 .ask ~ :not(.btn) { margin-left: 10px } /* los demás estados, separados de la pregunta */
   #lo { /* página de localhost */
     flex: none; margin-right: 8px; padding: 1px 6px; border-radius: 4px; font: 11px ui-monospace, monospace;
     color: #81c995; background: #1e3325; -webkit-app-region: no-drag; cursor: pointer

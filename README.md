@@ -89,7 +89,20 @@ Para mover la ventana, arrastra la barra de título.
 Dentro de un editor de la página (`contenteditable` o un iframe), `Ctrl+B` y `Ctrl+U` le llegan a la página
 (negrita y subrayado) en lugar de ser atajos.
 
+## La primera vez
+
+Al abrir argonauta por primera vez (sin `ajustes.json`) aparece una bienvenida de tres pasos: qué es, los atajos
+esenciales y una configuración inicial de un clic (agregarlo al menú de aplicaciones, instalar React, Vue o Redux
+DevTools y el modo de la URL). Se puede saltar (Esc) y volver a ver desde la paleta: «Bienvenida».
+
 ## Páginas y permisos
+
+- **¿Guardar el inicio de sesión?** Al entrar en un login de localhost o de un perfil con nombre (`--perfil=`), si el
+  formulario desaparece (el login funcionó), la segunda fila de la barra pregunta si guardar **el usuario y la clave**
+  (en Credenciales: el desplegable del login los ofrece con `Ctrl+U`) o **la sesión** (cookies y storage, para volver
+  sin iniciar sesión con `Ctrl+Alt+U`), o ninguna; «Nunca en este sitio» no vuelve a preguntar ahí (`noGuardar` en
+  `ajustes.json`). Si ya estaba todo guardado, no pregunta. En los sitios externos nunca: van en un perfil temporal y
+  `usuarios.json` es texto plano, para usuarios de prueba.
 
 - **Clic derecho:** menú mínimo según dónde se hace: cortar, copiar, pegar y seleccionar todo en un campo; copiar
   el texto elegido, un enlace o una imagen; si no hay nada de eso, atrás, adelante y recargar. Siempre está «Inspeccionar».

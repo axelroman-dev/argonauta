@@ -1,0 +1,133 @@
+<!--
+  Bienvenida (la primera vez que se abre argonauta, o desde la paleta): tres pasos, qué es, los atajos clave y la
+  configuración inicial (menú de aplicaciones, DevTools de frameworks, URL junto al título). → / Enter avanzan, ← vuelve,
+  Esc la cierra (lo maneja main). main llama a load({ version, desk (null en Windows), url, exts: [dir instaladas] }) y
+  responde done(clave, mensaje, ok) a cada acción. Avisa arg:bienvenida:{"op":"fin"} | {"op":"escritorio"} |
+  {"op":"ext","dir"} | {"op":"url","v"}.
+-->
+<style>
+  :root { color-scheme: dark }
+  body { margin: 0; height: 100vh; display: grid; place-items: center; background: #000c; color: #ccc; font: 13px system-ui; overflow: hidden }
+  #card { position: relative; width: min(640px, calc(100% - 48px)); height: min(540px, calc(100% - 48px)); display: flex; flex-direction: column;
+    background: #1c1c1f; border: 1px solid #3a3a40; border-radius: 14px; box-shadow: 0 20px 50px #000c; overflow: hidden }
+  .paso { display: none; flex: 1; flex-direction: column; padding: 30px 36px 10px; overflow: auto }
+  .paso.on { display: flex; animation: entra .18s ease-out }
+  @keyframes entra { from { opacity: 0; transform: translateX(12px) } }
+  h1 { margin: 0 0 6px; color: #fff; font-size: 21px; font-weight: 600 }
+  h2 { margin: 14px 0 7px; color: #a08a52; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase }
+  p { margin: 0 0 10px; color: #999; line-height: 1.55 }
+  b { color: #ddd; font-weight: 500 }
+  #p1 { align-items: center; justify-content: center; text-align: center }
+  #p1 svg { width: 88px; height: 88px; margin-bottom: 16px }
+  #p1 p { max-width: 440px }
+  #ver { color: #8ab4f8; font: 12px ui-monospace, monospace; margin-bottom: 14px }
+  .ks { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: center }
+  kbd { justify-self: start; font: 11px ui-monospace, monospace; color: #bbb; background: #26262a; border: 1px solid #36363c; border-radius: 5px; padding: 2px 6px; white-space: nowrap }
+  .ks span { color: #aaa }
+  .op { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: center; padding: 13px 0; border-bottom: 1px solid #26262a }
+  .op:last-child { border-bottom: 0 }
+  .op small { grid-column: 1; color: #707078; font-size: 12px }
+  .op .r { grid-row: 1 / 3; grid-column: 2; display: flex; gap: 6px; align-items: center }
+  button { all: unset; cursor: pointer; border-radius: 7px; height: 30px; padding: 0 14px; display: inline-grid; place-items: center; color: #aaa }
+  button:hover { background: #2a2a2e; color: #fff }
+  button:disabled { opacity: .45; pointer-events: none }
+  .b { background: #26262a; border: 1px solid #36363c; color: #ddd; height: 28px; padding: 0 12px }
+  .b.on, .seg .on { background: #2b4f80; border-color: #3b64a0; color: #fff }
+  .b.ok { color: #81c995; border-color: #2e4a36; background: #1e2b22 }
+  .seg { display: flex; gap: 2px; background: #141416; border: 1px solid #2f2f35; border-radius: 8px; padding: 2px }
+  .seg button { height: 26px; padding: 0 11px }
+  #st { min-height: 16px; color: #777; font-size: 12px; padding: 0 36px }
+  #st.err { color: #e8a33d }
+  nav { display: flex; align-items: center; gap: 8px; padding: 14px 20px 16px 36px; border-top: 1px solid #26262a }
+  #dots { display: flex; gap: 6px; flex: 1 }
+  #dots i { width: 7px; height: 7px; border-radius: 50%; background: #3a3a40 }
+  #dots i.on { background: #8ab4f8 }
+  #sig { background: #2b4f80; color: #fff } #sig:hover { background: #355f99 }
+  [hidden] { display: none !important }
+</style>
+<div id=card>
+  <section class=paso id=p1>
+    <!--icono-->
+    <h1>Bienvenido a argonauta</h1>
+    <div id=ver></div>
+    <p>Un navegador mínimo para desarrollar: <b>una ventana, una página</b>, sin pestañas ni menús.
+      Localhost recuerda tus sesiones; los sitios externos van en un perfil temporal y no dejan rastro.</p>
+    <p>Son dos minutos: lo esencial y un par de ajustes. Puedes saltarlo y volver a verlo desde la paleta.</p>
+  </section>
+  <section class=paso id=p2>
+    <h1>Lo esencial</h1>
+    <p>No hace falta memorizar nada: la paleta busca cualquier acción por su nombre y te enseña su atajo.</p>
+    <h2>Moverse</h2>
+    <div class=ks>
+      <kbd>Ctrl+Shift+P</kbd><span>Paleta de comandos: todas las acciones</span>
+      <kbd>Ctrl+L</kbd><span>Abrir una URL (con el historial de localhost)</span>
+      <kbd>Ctrl+N</kbd><span>Otra ventana; <b>Ctrl+Tab</b> pasa de una a otra</span>
+      <kbd>Ctrl+D</kbd><span>Guardar en marcadores; <b>Ctrl+Shift+B</b> los busca</span>
+      <kbd>Ctrl+,</kbd><span>Ajustes · <b>F1</b> todos los atajos</span>
+    </div>
+    <h2>Para desarrollar</h2>
+    <div class=ks>
+      <kbd>F12</kbd><span>DevTools dentro de la ventana</span>
+      <kbd>Ctrl+Shift+M</kbd><span>Móvil o tablet · <b>Ctrl+Shift+O</b> red lenta o sin conexión</span>
+      <kbd>Ctrl+U</kbd><span>Usuarios de prueba en el login · <b>Ctrl+Alt+U</b> sesiones guardadas</span>
+    </div>
+  </section>
+  <section class=paso id=p3>
+    <h1>Configurar</h1>
+    <p>Todo se puede cambiar después en los ajustes (<b>Ctrl+,</b>).</p>
+    <div class=op id=om>
+      <b>Menú de aplicaciones</b><small>argonauta en el menú del escritorio, con su ícono en la barra de tareas</small>
+      <div class=r><button class=b id=desk>Agregar</button></div>
+    </div>
+    <div class=op>
+      <b>DevTools de frameworks</b><small>Extensiones de la Chrome Web Store; sus paneles aparecen en F12</small>
+      <div class=r id=exts><button class=b data-d=react>React</button><button class=b data-d=vue>Vue</button><button class=b data-d=redux>Redux</button></div>
+    </div>
+    <div class=op>
+      <b>URL junto al título</b><small>«Al cambiar» la muestra unos segundos cada vez que cambia</small>
+      <div class=r><div class=seg id=url><button data-v=siempre>Siempre</button><button data-v=cambio>Al cambiar</button><button data-v=nunca>Nunca</button></div></div>
+    </div>
+  </section>
+  <div id=st></div>
+  <nav><span id=dots><i></i><i></i><i></i></span><button id=salir>Saltar</button><button id=atras>Atrás</button><button id=sig>Siguiente</button></nav>
+</div>
+<script>
+  const ask = o => console.log('arg:bienvenida:' + JSON.stringify(o))
+  const pasos = [...document.querySelectorAll('.paso')]
+  let n = 0
+  function go(i) {
+    if (i >= pasos.length) return ask({ op: 'fin' })
+    n = Math.max(0, i); pasos.forEach((p, j) => p.classList.toggle('on', j === n))
+    ;[...dots.children].forEach((d, j) => d.classList.toggle('on', j === n))
+    atras.hidden = !n; salir.hidden = n === pasos.length - 1; sig.textContent = n === pasos.length - 1 ? 'Empezar' : 'Siguiente'
+    st.textContent = ''; sig.focus()
+  }
+  function load(o) {
+    ver.textContent = 'versión ' + o.version
+    om.hidden = o.desk === null; setDesk(o.desk)
+    for (const b of exts.children) if (o.exts.includes(b.dataset.d)) b.className = 'b ok', b.textContent = '✓ ' + b.textContent
+    for (const b of url.children) b.classList.toggle('on', b.dataset.v === o.url)
+    go(0)
+  }
+  const setDesk = on => { desk.textContent = on ? '✓ Agregado' : 'Agregar'; desk.className = 'b' + (on ? ' ok' : ''); desk.disabled = !!on }
+  // La respuesta de main a cada acción
+  function done(k, msg, ok) {
+    st.textContent = msg; st.className = ok ? '' : 'err'
+    if (k === 'escritorio') ok ? setDesk(true) : desk.disabled = false
+    const b = exts.querySelector(`[data-d="${k}"]`)
+    if (b) { b.disabled = false; if (ok) b.className = 'b ok', b.textContent = '✓ ' + b.dataset.n; else b.textContent = b.dataset.n }
+  }
+  desk.onclick = () => { desk.disabled = true; st.textContent = 'Agregando al menú…'; st.className = ''; ask({ op: 'escritorio' }) }
+  for (const b of exts.children) b.onclick = () => {
+    if (b.classList.contains('ok')) return
+    b.dataset.n = b.textContent; b.disabled = true; b.textContent = 'Instalando…'; st.textContent = `Descargando ${b.dataset.n} DevTools…`; st.className = ''
+    ask({ op: 'ext', dir: b.dataset.d })
+  }
+  for (const b of url.children) b.onclick = () => { for (const x of url.children) x.classList.toggle('on', x === b); ask({ op: 'url', v: b.dataset.v }) }
+  sig.onclick = () => go(n + 1); atras.onclick = () => go(n - 1); salir.onclick = () => ask({ op: 'fin' })
+  addEventListener('keydown', e => {
+    if (e.target.closest?.('.op')) return // en los botones de la configuración, las teclas son suyas
+    if (e.key === 'ArrowRight') go(n + 1); else if (e.key === 'ArrowLeft') go(n - 1); else return
+    e.preventDefault()
+  })
+</script>

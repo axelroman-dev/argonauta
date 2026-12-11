@@ -7,6 +7,8 @@ const read = n => fs.readFileSync(path.join(__dirname, 'vistas', n + '.html'), '
 const data = (html, name) => 'data:text/html;charset=utf-8,' + encodeURIComponent(html) + (name ? '#' + name : '')
 
 const TITLE = data(read('titulo'), 'titulo'), BAR = data(read('barra'), 'barra'), FIND = data(read('buscar'), 'buscar')
+const ICON = fs.readFileSync(path.join(__dirname, '..', 'build', 'icon.svg'), 'utf8') // la vela, en Acerca de y en la bienvenida
+const WELCOME = data(read('bienvenida').replace('<!--icono-->', () => ICON), 'bienvenida')
 const AUTH = data(read('auth'), 'auth'), PALETTE = data(read('paleta'), 'paleta'), MARKS = data(read('marcadores-buscar'), 'marcadores-buscar')
 const HELP = data(read('ayuda').replace('<!--teclas-->', KEYS.map(([k, d]) => `<tr><td>${esc(k)}<td>${esc(d)}`).join('')), 'ayuda')
 
@@ -15,7 +17,7 @@ const MARCO = read('marco')
 const SECTIONS = ['general', 'historial', 'marcadores', 'credenciales', 'sesiones', 'extensiones', 'mocks', 'bloqueos', 'acerca']
 const SECTION = Object.fromEntries(SECTIONS.map(n =>
   [n, data(MARCO.replace('<!--seccion-->', () => read('ajustes-' + n)).replaceAll('{{seccion}}', n)
-    .replace('<!--icono-->', () => fs.readFileSync(path.join(__dirname, '..', 'build', 'icon.svg'), 'utf8')), n)])) // el ícono, en Acerca de
+    .replace('<!--icono-->', () => ICON), n)]))
 
 // Página de error propia (Electron, a diferencia de Chrome, deja la vista en blanco). Ctrl+R reintenta la URL original.
 const ERROR = read('error')
@@ -34,4 +36,4 @@ const WHY = {
 }
 const why = code => WHY[code] || (code <= -200 && code > -300 ? 'El certificado del sitio no es válido.' : 'Falló la carga.')
 
-module.exports = { TITLE, HELP, BAR, FIND, AUTH, PALETTE, MARKS, SECTIONS, SECTION, errorPage, why }
+module.exports = { TITLE, HELP, BAR, FIND, AUTH, PALETTE, MARKS, WELCOME, SECTIONS, SECTION, errorPage, why }

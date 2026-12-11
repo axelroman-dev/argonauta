@@ -7,6 +7,7 @@ const fs = require('fs'), os = require('os'), path = require('path'), http = req
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'argonauta-capturas-')), cfg = path.join(home, '.config'), A = path.join(cfg, 'argonauta')
 process.env.HOME = home; process.env.XDG_DATA_HOME = path.join(home, '.local', 'share')
 app.setPath('appData', cfg); app.setPath('pictures', home)
+fs.mkdirSync(A, { recursive: true }); fs.writeFileSync(path.join(A, 'ajustes.json'), '{ "bienvenida": "capturas" }') // sin la bienvenida
 const OUT = path.join(__dirname, 'docs', 'capturas'); fs.mkdirSync(OUT, { recursive: true })
 const P = 5173, H = `localhost:${P}`, L = `http://${H}`
 

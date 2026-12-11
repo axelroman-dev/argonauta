@@ -8,6 +8,7 @@ for (const d of fs.readdirSync(os.tmpdir())) if (d.startsWith('argonauta-prueba-
   fs.rmSync(path.join(os.tmpdir(), d), { recursive: true, force: true })
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'argonauta-prueba-'))
 app.setPath('appData', dir); app.setPath('pictures', dir) // las capturas también van al directorio temporal
+fs.mkdirSync(path.join(dir, 'argonauta')); fs.writeFileSync(path.join(dir, 'argonauta', 'ajustes.json'), '{ "bienvenida": "prueba" }') // sin la bienvenida
 app.commandLine.appendSwitch('host-resolver-rules', 'MAP externo.test 127.0.0.1')
 // Extensión de prueba: un script estático y otro que registra su service worker (como React DevTools)
 const ext = path.join(dir, 'argonauta', 'extensiones', 'prueba'); fs.mkdirSync(ext, { recursive: true })
@@ -28,6 +29,10 @@ const routes = {
   '/perfil': html('Perfil', '<script>fetch("/reporte?" + (localStorage.v || "nada")); localStorage.v = "guardado"</script>'),
   '/login': html('Login', '<form onsubmit="event.preventDefault(); document.title = u.value + \':\' + p.value">' +
     '<input id=u style="margin:40px"><input id=p type=password><button>Entrar</button></form>'),
+  // logins para «¿guardar el inicio de sesión?»: uno que funciona (el formulario se va, como en una SPA) y uno que falla
+  '/acceso': html('Acceso', '<form id=f><input id=u><input id=p type=password><button>Entrar</button></form>' +
+    '<script>f.onsubmit = e => { e.preventDefault(); setTimeout(() => { f.remove(); document.title = "Dentro" }, 100) }</script>'),
+  '/acceso-falla': html('Acceso', '<form id=f onsubmit="event.preventDefault(); document.title = \'Falló\'"><input id=u><input id=p type=password><button>Entrar</button></form>'),
   '/reportes': html('Reportes', '<form id=f method=post action=/post target=_blank><input name=x value=42></form>'),
   '/editor': html('Editor', '<div id=e contenteditable>texto</div><input id=n>' +
     '<script>window.k = []; addEventListener("keydown", e => e.ctrlKey && k.push(e.key))</script>'),
@@ -740,6 +745,48 @@ web.on('listening', () => tls.on('listening', () => {
       await quit(); p = run(); await until(() => reports.length === 3, 'reporte tras reiniciar', 15000)
       await quit()
       if (reports[2] !== 'guardado') throw new Error(`tras reiniciar: ${reports[2]}`)
+    })
+    await check('al iniciar sesión pregunta si guardar el usuario y la clave o la sesión (solo localhost y perfiles)', async () => {
+      const A = path.join(dir, 'argonauta'), file = f => { try { return JSON.parse(fs.readFileSync(path.join(A, f), 'utf8')) } catch { return {} } }
+      const before = { u: fs.existsSync(path.join(A, 'usuarios.json')) && fs.readFileSync(path.join(A, 'usuarios.json')), s: fs.existsSync(path.join(A, 'sesiones.json')) && fs.readFileSync(path.join(A, 'sesiones.json')) }
+      const h = new URL(L).host, asked = () => chips().then(c => c.includes('¿Guardar el inicio de sesión'))
+      const login = async (path_, u, p, t) => { await go(`${L}${path_}`, 'Acceso'); await js(wc(), `u.value = ${JSON.stringify(u)}; p.value = ${JSON.stringify(p)}; document.querySelector('button').click(), 1`); await titled(t) }
+      const btn = a => js(title.webContents, `document.querySelector('[data-a=${a}]').click(), 1`)
+      try {
+        await login('/acceso', 'ana@x.com', 's3cr3t', 'Dentro')
+        await has('¿Guardar el inicio de sesión de «ana@x.com»?'); await has('Usuario y clave'); await has('Nunca en este sitio')
+        await btn('gcred'); await until(() => file('usuarios.json')[h]?.some(x => x.usuario === 'ana@x.com' && x.clave === 's3cr3t'), 'en usuarios.json')
+        await hasnt('Usuario y clave'); await has('Sesión') // sigue la otra opción
+        await btn('gses'); await until(() => file('sesiones.json')[h]?.['ana@x.com'], 'en sesiones.json')
+        await until(async () => !(await asked()), 'la pregunta se va cuando no queda nada')
+        // lo mismo otra vez: ya está guardado, no pregunta; un login que falla (el formulario sigue), tampoco
+        await login('/acceso', 'ana@x.com', 's3cr3t', 'Dentro'); await wait(2500); if (await asked()) throw new Error('preguntó con todo ya guardado')
+        await login('/acceso-falla', 'beto', 'mal', 'Falló'); await wait(2500); if (await asked()) throw new Error('preguntó con un login que falló')
+        // fuera de localhost, nunca
+        await go(`http://externo.test:${P}/acceso`, 'Acceso'); await js(wc(), 'u.value = "x"; p.value = "y"; document.querySelector("button").click(), 1')
+        await titled('Dentro'); await wait(2500); if (await asked()) throw new Error('preguntó en un sitio externo')
+        // «Nunca en este sitio»: queda en ajustes.json y no vuelve a preguntar
+        await login('/acceso', 'cora', 'otra', 'Dentro'); await has('de «cora»'); await btn('gnunca')
+        await until(() => file('ajustes.json').noGuardar?.includes(h), 'noGuardar en ajustes.json'); await until(async () => !(await asked()), 'sin la pregunta')
+        await login('/acceso', 'dani', 'otra', 'Dentro'); await wait(2500); if (await asked()) throw new Error('preguntó en un sitio marcado como «nunca»')
+      } finally { // como estaban: los usuarios de prueba y las sesiones los usan otras pruebas
+        require('./src/ajustes').save({ noGuardar: [] })
+        for (const [f, v] of [['usuarios.json', before.u], ['sesiones.json', before.s]]) v ? fs.writeFileSync(path.join(A, f), v) : fs.rmSync(path.join(A, f), { force: true })
+      }
+    })
+    await check('bienvenida: tres pasos, desde la paleta; Esc la cierra y queda anotada en ajustes.json', async () => {
+      if (require('./src/ajustes').firstRun) throw new Error('con ajustes.json no es la primera vez')
+      const pal = view('paleta'); shift('P'); await until(() => pal.getVisible(), 'paleta')
+      await js(pal.webContents, 'i.value = "bienvenida"; i.oninput(), 1'); key(pal.webContents, 'Return')
+      const w = await until(() => view('bienvenida')?.getVisible() && view('bienvenida'), 'bienvenida visible'), ev = c => js(w.webContents, c)
+      await until(async () => /versión \d/.test(await ev('ver.textContent')) && await ev('document.querySelector(".paso.on").id') === 'p1', 'primer paso')
+      await ev('sig.click(), 1'); if (await ev('document.querySelector(".paso.on").id') !== 'p2') throw new Error('Siguiente')
+      key(w.webContents, 'Right'); await until(async () => await ev('document.querySelector(".paso.on").id + sig.textContent') === 'p3Empezar', 'último paso: Empezar')
+      await ev('document.querySelector("#url [data-v=cambio]").click(), 1'); await until(() => require('./src/ajustes').urlMode === 'cambio', 'modo de la URL')
+      await ev('document.querySelector("#url [data-v=siempre]").click(), 1'); await until(() => require('./src/ajustes').urlMode === 'siempre', 'de vuelta a siempre')
+      key(w.webContents, 'Escape'); await until(() => !w.getVisible(), 'Esc la cierra')
+      const b = JSON.parse(fs.readFileSync(path.join(dir, 'argonauta', 'ajustes.json'), 'utf8')).bienvenida
+      if (b !== require('./package.json').version) throw new Error(`bienvenida: ${b}`)
     })
     await check('Ajustes › Acerca de: versión, autor y repositorio (el enlace se abre fuera)', async () => {
       const { shell } = require('electron'), opened = [], real = shell.openExternal; shell.openExternal = async u => { opened.push(u) }

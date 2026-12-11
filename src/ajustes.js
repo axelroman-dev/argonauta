@@ -9,6 +9,7 @@ const read = (old = {}) => { try { return JSON.parse(fs.readFileSync(PREFS, 'utf
 const A = module.exports = {
   MODES,
   prefs: read(), // se lee con ajustes.prefs: save() lo reemplaza
+  firstRun: !fs.existsSync(PREFS), // sin ajustes.json: la primera vez que se abre (se muestra la bienvenida)
   urlMode: 'siempre',
   save(patch) { // relee antes de escribir: otro proceso pudo cambiarlo
     A.prefs = { ...read(A.prefs), ...patch }

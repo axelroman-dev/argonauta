@@ -5,10 +5,11 @@ const { app, BaseWindow, WebContentsView, session, clipboard, ClipboardItem, nat
 const fs = require('fs'), os = require('os'), path = require('path'), net = require('net')
 const { DIR, home, fix, local, lanIp, readJson, wins, abrir } = require('./comun')
 const ajustes = require('./ajustes'), { MODES } = ajustes
-const { TITLE, HELP, BAR, FIND, AUTH, PALETTE, MARKS, SECTIONS, SECTION, errorPage, why } = require('./vistas')
+const { TITLE, HELP, BAR, FIND, AUTH, PALETTE, MARKS, WELCOME, SECTIONS, SECTION, errorPage, why } = require('./vistas')
 const { PERFILES, holder, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes } = require('./perfiles')
 const { HIST, visits, remember, forget, clear: clearHist, fresh } = require('./historial')
 const { ready, extList, extOp } = require('./extensiones')
+const guardar = require('./guardar')
 const { MOCKS, mocksFor, mockHit, fulfill, saveMocks } = require('./mocks')
 const { USERS, readUsers, usersFor, saveUsers, loose } = require('./usuarios')
 const { picker } = require('./selector')
@@ -27,6 +28,7 @@ let isolated = 0 // para nombrar la sesión temporal de cada ventana aislada
 const closedWins = [] // las últimas ventanas cerradas (URL, historial, perfil), para reabrirlas con Ctrl+Shift+T
 // Las ventanas de la última vez (ventanas.js): al salir, todas; si se cierran de a una, la última que quedaba. Solo el
 // dueño del perfil de localhost. quitting: ya se guardaron todas, que no las pise la última al cerrarse
+let welcomed = false // la bienvenida ya se mostró en este proceso (la primera vez, en la primera ventana)
 let quitting = false, restored = false // restored: ya se restauraron (o se ofreció y se eligió otra cosa) en este proceso
 app.on('before-quit', () => {
   if (quitting) return; quitting = true
@@ -53,6 +55,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     return v
   }) // la página se agrega después, en el índice 1 (mount); las secciones de los ajustes, al abrirlas (secView)
 
+  let wel = null // la bienvenida (showWelcome)
   let border = false, helping = false, page, wc, ses, failed = null // failed: URL que no cargó (se muestra la página de error)
   let f11 = false, htmlFull = false, full = false // pantalla completa (F11 o un video): sin barra de título ni borde
   // DevTools dentro de la ventana (F12): una vista propia (setDevToolsWebContents) que ocupa todo el área, acoplada
@@ -73,7 +76,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     title.setVisible(!full); title.setBounds({ x: b, y: b, width: w - 2 * b, height: G + (two ? G2 : 0) })
     const r = area = { x: b, y: b + top, width: w - 2 * b, height: h - 2 * b - top }, pr = pageRect(r)
     dtv?.setBounds(r); page?.setBounds(pr) // page: aún no, al abrir
-    for (const v of [help, auth, bar, pal, mkv, ...Object.values(secs).map(s => s.v)]) v.setBounds(r)
+    for (const v of [help, auth, bar, pal, mkv, wel, ...Object.values(secs).map(s => s.v)]) v?.setBounds(r)
     find.setBounds({ x: pr.x + Math.max(0, pr.width - 380), y: pr.y, width: Math.min(380, pr.width), height: 58 }) // solo el rincón
   }
   const fullscreen = () => { full = f11 || htmlFull; win.setFullScreen(full); layout() }
@@ -84,6 +87,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
 
   // Barra de título: título, URL y chips de estado
   let pageTitle = 'argonauta', shownUrl = ''
+  let asking = null, askT = null, pend = null, pendT = null // guardar el login: la pregunta en la barra; lo enviado, mientras se ve si funcionó
   let errors = 0, lastErr = '', soon = null, netI = 0, device = '', status = 0, statusText = '' // device: '', 'móvil' o 'tablet'
   let mocks = [], mockBase = '', mockN = 0, noCors = false // reglas de mocks.json para esta página, respuestas falsas dadas; CORS desactivado
   let cpuI = 0, regionI = 0, blocked = [], blockN = 0 // CPU lenta, región; patrones de bloqueos.json para esta página, peticiones bloqueadas
@@ -95,6 +99,13 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const c = [], z = Math.round(wc.getZoomFactor() * 100), t = nativeTheme.themeSource
     if (status >= 400) c.push([String(status), 'err', '', `El servidor respondió ${status} ${statusText}`.trim(), 't'])
     if (errors) c.push([`● ${errors}`, 'err', 'errs', `${errors} error${errors > 1 ? 'es' : ''} en la consola; clic abre las DevTools\n${lastErr}`, 't'])
+    if (asking) { // ¿guardar el inicio de sesión? (guardar.js): la pregunta y sus botones
+      const a = asking
+      c.push([`¿Guardar el inicio de sesión${a.u ? ` de «${a.u}»` : ''}?`, 'ask', '', `En ${a.host}`])
+      if (a.cred) c.push(['Usuario y clave', 'btn', 'gcred', 'En Credenciales (usuarios.json): el desplegable del login lo ofrecerá (Ctrl+U)'])
+      if (a.ses) c.push(['Sesión', 'btn', 'gses', `Cookies y storage como «${a.name}», para volver sin iniciar sesión (Ctrl+Alt+U)`])
+      c.push(['No', 'btn', 'gno', 'Esta vez no'], ['Nunca en este sitio', 'btn', 'gnunca', `No volver a preguntar en ${a.host} (ajustes.json → noGuardar)`])
+    }
     if (parent) { // la abrió la página de otra ventana (target=_blank, window.open): clic vuelve a ella
       const p = parent.title() || 'ventana en blanco', s = p.length > 40 ? p.slice(0, 39) + '…' : p
       c.push(wins.has(parent) ? [`↖ Abierta desde «${s}»`, 'op', 'opener', `Abierta desde «${p}»: clic para ir a esa ventana`]
@@ -434,6 +445,44 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     world(`(${picker})(${JSON.stringify(l.map(x => ({ n: String(x.nombre ?? x.usuario ?? ''), u: String(x.usuario ?? '') })))}, ${show}, ${loose()})`)
   }
 
+  // Guardar el inicio de sesión (guardar.js): solo en localhost y en los perfiles con nombre
+  const canAsk = u => /^https?:/.test(u) && (local(u) || !!own) && !guardar.never(new URL(u).host)
+  const watch = () => canAsk(wc.getURL()) && world(`(${guardar.watcher})()`)
+  const sent = async () => { // la página envió un login: se lee lo capturado y se espera a ver si el formulario se va
+    const u = wc.getURL(); if (!canAsk(u)) return
+    let c; try { c = JSON.parse(await world('JSON.stringify(window.__argG?.cap || null)')) } catch {}
+    if (!c?.p) return
+    pend = { host: new URL(u).host, u: String(c.u || ''), p: String(c.p) }; settle(0)
+  }
+  const settle = n => { clearTimeout(pendT); pendT = setTimeout(async () => { // cada segundo, hasta 6: ¿sigue el formulario?
+    if (!pend || wc.isDestroyed()) return
+    const still = await world(guardar.STILL)
+    if (!still) offer(); else if (n < 5) settle(n + 1); else pend = null // sigue ahí: el login falló
+  }, 1000) }
+  const offer = () => {
+    const { host, u, p } = pend; pend = null
+    const here = failed || wc.getURL(); if (!/^https?:/.test(here) || new URL(here).host !== host) return
+    const name = u || 'sesión', cred = !guardar.hasCred(host, u, p), keep = !sesiones.listFor(here).includes(name)
+    if (!cred && !keep) return // ya estaba todo guardado
+    asking = { host, u, p, name, cred, ses: keep }; clearTimeout(askT); askT = setTimeout(() => { asking = null; paintTitle() }, 120000); paintTitle()
+  }
+  const answer = k => { // los botones de la pregunta
+    const a = asking; if (!a) return
+    if (k === 'gcred') {
+      try { note(guardar.saveCred(a.host, a.u, a.p) ? `Clave de «${a.u}» actualizada en Credenciales` : `«${a.u || 'usuario'}» guardado en Credenciales · Ctrl+U lo ofrece en el login`); users(false) }
+      catch (e) { note(`No se pudo guardar: ${e.message}`) }
+      a.cred = false
+    } else if (k === 'gses') {
+      const u = failed || wc.getURL()
+      if (new URL(u).host !== a.host) note('La página ya es de otro sitio: guarda la sesión con Ctrl+Alt+U')
+      else sesiones.save(wc, ses, u, a.name).then(n => note(`Sesión «${a.name}» guardada (${n} cookie${n === 1 ? '' : 's'}) · Ctrl+Alt+U para volver a ella`))
+        .catch(e => note(`No se pudo guardar la sesión: ${e.message}`))
+      a.ses = false
+    } else if (k === 'gnunca') { guardar.neverAgain(a.host); note(`No se preguntará más en ${a.host}`) }
+    if (k === 'gno' || k === 'gnunca' || (!a.cred && !a.ses)) { asking = null; clearTimeout(askT) }
+    paintTitle()
+  }
+
   // La página: se vuelve a crear al cambiar de perfil (ventana en blanco -> localhost) o al activar/desactivar CORS
   const mount = (u, adopted) => {
     const had = dtv ? side : ''; if (dtv) closeDT() // las DevTools de la página vieja: se vuelven a abrir en la nueva
@@ -462,7 +511,9 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     }
     wc.on('did-navigate', (e, u, code, text) => {
       const data = u.startsWith('data:'); failed = data ? errs.get(u) ?? failed : null; errors = 0
-      status = data ? 0 : code; statusText = text || ''; keep(u); paintTitle()
+      status = data ? 0 : code; statusText = text || ''; keep(u)
+      if (asking && !data && (!/^https?:/.test(u) || new URL(u).host !== asking.host)) asking = null // se fue del sitio: ya no pregunta
+      paintTitle()
     })
     wc.on('did-navigate-in-page', (e, u, main) => main && (keep(u), paintTitle())) // rutas de SPA (pushState) y #hash
     wc.on('did-fail-load', (e, code, desc, u, main) => { // -3 = navegación cancelada (no es un error real)
@@ -479,9 +530,10 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     wc.on('did-finish-load', () => finding && findText && search(findText))
     wc.on('enter-html-full-screen', () => { htmlFull = true; fullscreen() })
     wc.on('leave-html-full-screen', () => { htmlFull = false; fullscreen() })
-    wc.on('dom-ready', () => users(false))
+    wc.on('dom-ready', () => { users(false); watch() })
     wc.on('console-message', (e, ...a) => { // arg:login:<i>[:s] = el usuario eligió (y :s, enviar el formulario)
       if ((e.level ?? a[0]) === 'error' || a[0] === 3) { errors++; lastErr = String(e.message ?? a[1]).slice(0, 300); paintSoon() } // se cuentan en la barra
+      if ((e.message ?? a[1]) === 'arg:enviado') return sent() // un login enviado (guardar.js)
       const m = /^arg:login:(\d+)(:s)?$/.exec(e.message ?? a[1]), x = m && usersFor(wc.getURL())[m[1]]
       if (x) world(`__arg.fill(${JSON.stringify(String(x.usuario ?? ''))}, ${JSON.stringify(String(x.clave ?? ''))}, ${!!m[2]})`)
     })
@@ -660,6 +712,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     ['DevTools', 'F12', devtools, 'inspeccionar consola herramientas'],
     ['DevTools: a la derecha, abajo, a la izquierda o en otra ventana', 'Alt+F12', () => sideDT(), 'acoplar lado dock'],
     ['Ayuda: los atajos', 'F1', toggleHelp, 'teclas'],
+    ['Bienvenida: el recorrido inicial y la configuración', '', () => showWelcome(), 'tour inicio primeros pasos ayuda'],
   ]
   const used = [] // índices de CMDS, lo último usado primero (mientras dure la ventana)
   let others = [] // las ventanas que se ofrecen en la paleta, en el orden en que se mostraron
@@ -776,6 +829,29 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (o.op !== 'go' || typeof o.u !== 'string') return
     if (o.nueva) { hideMarks(); twin(fix(o.u)) } else { mkv.setVisible(false); nav(o.u); wc.focus() }
   })
+  // Bienvenida (la primera vez, o desde la paleta): una vista encima de todo, creada al abrirla (wel)
+  const showWelcome = () => {
+    if (!wel) {
+      wel = new WebContentsView({ webPreferences: mem }); wel.setBackgroundColor('#0000'); win.contentView.addChildView(wel)
+      wel.webContents.loadURL(WELCOME); onEsc(wel, hideWelcome); msg(wel, welcomeMsg); layout()
+      wel.webContents.once('did-finish-load', () => welLoad())
+    } else welLoad()
+    bar.setVisible(false); pal.setVisible(false); mkv.setVisible(false); wel.setVisible(true); wel.webContents.focus()
+  }
+  const welLoad = () => wel.webContents.executeJavaScript(`load(${JSON.stringify({ version: require('../package.json').version, desk: desktopInstalled(),
+    url: ajustes.urlMode, exts: extList().map(x => x.dir) })})`).catch(() => {})
+  const hideWelcome = () => { if (!wel?.getVisible()) return; wel.setVisible(false); ajustes.save({ bienvenida: require('../package.json').version }); rest() }
+  const welDone = (k, m, ok) => wel.webContents.executeJavaScript(`done(${JSON.stringify(k)}, ${JSON.stringify(m)}, ${ok})`).catch(() => {})
+  const welcomeMsg = async m => {
+    if (!m.startsWith('arg:bienvenida:')) return
+    let o; try { o = JSON.parse(m.slice(15)) } catch { return }
+    if (o.op === 'fin') return hideWelcome()
+    if (o.op === 'url' && MODES.includes(o.v)) return ajustes.setUrlMode(o.v)
+    try {
+      if (o.op === 'escritorio') { const t = installDesktop(app.isPackaged); welDone('escritorio', t[0].toUpperCase() + t.slice(1), desktopInstalled() !== false) }
+      else if (o.op === 'ext' && ['react', 'vue', 'redux'].includes(o.dir)) welDone(o.dir, await extOp({ op: 'install', dir: o.dir }), true)
+    } catch (e) { welDone(o.op === 'ext' ? o.dir : o.op, `No se pudo: ${e.message}`, false) }
+  }
   const runCmd = id => {
     if (palMode === 'marcar') return hidePalette(), mark(id)
     if (palMode === 'nombre') { hidePalette(); return id.startsWith('n:') ? setName(id.slice(2).trim()) : id === 'q' && setName('') }
@@ -807,7 +883,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   msg(auth, m => { if (m.startsWith('arg:auth:')) try { endAuth(JSON.parse(m.slice(9))) } catch {} })
   const ctl = { marcar: () => showMark(), nombre: () => nameIt(), back: () => hist(-1), fwd: () => hist(1), bar: () => showBar(), ajustes: () => toggleSettings(), min: () => win.minimize(),
     max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
-  const chip = { opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => openSettings('mocks'), device: () => setDevice(''), errs: () => openDT(),
+  const chip = { gcred: () => answer('gcred'), gses: () => answer('gses'), gno: () => answer('gno'), gnunca: () => answer('gnunca'), opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => openSettings('mocks'), device: () => setDevice(''), errs: () => openDT(),
     zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => openSettings('bloqueos'), theme: () => theme('system'), top }
   msg(title, m => { const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(ajustes|bar|errs|mocks|blocks|opener|nombre|marcar)$/.test(r[2]) || wc.focus() })
 
@@ -826,7 +902,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   win.on('closed', () => { // BaseWindow no cierra sus vistas solo
     wins.delete(me); authCb?.(); authCb = null
     for (const w of wins) if (w.parent === me) w.paint() // su chip pasa a «↖ cerrada»
-    for (const v of [title, page, help, find, auth, bar, pal, mkv, dtv, ...Object.values(secs).map(s => s.v)])
+    for (const v of [title, page, help, find, auth, bar, pal, mkv, wel, dtv, ...Object.values(secs).map(s => s.v)])
       if (v?.webContents && !v.webContents.isDestroyed()) v.webContents.close() // la página puede haberse cerrado sola (window.close)
   })
   if (adopt) mount('', adopt) // ya viene navegando
@@ -837,6 +913,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   else mount(url), url === 'about:blank' ? wc.loadURL(url) : nav(url) // about:blank se carga igual: sin documento no llegan las teclas
   if (v?.maximized) win.maximize() // después de mount: en Windows maximizar emite resize en el acto, y layout() necesita la página
   ask ? showBar() : wc.focus()
+  if (ajustes.firstRun && !welcomed) { welcomed = true; showWelcome() } // la primera vez que se abre argonauta
 }
 abrir.open = open
 

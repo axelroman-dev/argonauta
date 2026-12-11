@@ -62,6 +62,15 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   localhost (`ownsLocal()`), en `before-quit` todas o, si se cierran de a una, la última (`quitting` evita que la última
   pise a todas). Se ofrecen en la ventana en blanco si es la única del proceso; `Ctrl+Shift+T` sin ventanas cerradas
   también las restaura.
+- **¿Guardar el inicio de sesión?** (diciembre de 2026, `guardar.js`): un vigilante en el mundo aislado 1001 captura
+  usuario y clave al enviar (submit, clic en un botón o Enter; no con dos claves: registro) y avisa `arg:enviado` **sin
+  la clave** (main la lee del mundo aislado: así no aparece en la consola). Pregunta si el formulario desaparece en
+  ~6 s (el login funcionó), como chips de la segunda fila (`asking`): «Usuario y clave» (usuarios.json), «Sesión»
+  (sesiones.json, con el usuario como nombre), «No», «Nunca en este sitio» (`noGuardar`). Solo localhost y perfiles
+  con nombre (elección del usuario: los externos no, por la clave en texto plano).
+- **Bienvenida** (diciembre de 2026, `bienvenida.html`, vista `wel`): la primera vez (`ajustes.firstRun`: no había
+  `ajustes.json`), en la primera ventana; tres pasos (qué es, atajos, configuración de un clic). Al cerrarla anota
+  `bienvenida: <versión>`. `pruebas.js` y `capturas.js` crean `ajustes.json` antes para que no aparezca.
 - **Credenciales de prueba:** `usuarios.json` por host; desplegable en los login (mundo aislado 1001) y editor en
   Ajustes › Credenciales (`Ctrl+Shift+U`).
 - **Ajustes:** al principio, sin interfaz (se probó un botón y se quitó). En diciembre de 2026 el usuario cambió de
