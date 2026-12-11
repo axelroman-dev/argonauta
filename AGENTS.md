@@ -67,7 +67,8 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 - **Ajustes:** al principio, sin interfaz (se probó un botón y se quitó). En diciembre de 2026 el usuario cambió de
   idea: con credenciales, extensiones, mocks y bloqueos, hacía falta un lugar. Panel con `Ctrl+,` o el botón de la
   barra (dos deslizadores; reemplaza a la llave y a la pieza), con secciones General, Credenciales, Sesiones, Extensiones, Mocks
-  y URLs bloqueadas (después se sumó Historial, `Ctrl+H`). Es una vista superpuesta, no una ventana: cada sección es una `WebContentsView` aparte, creada al
+  y URLs bloqueadas (después se sumaron Historial, `Ctrl+H`, Marcadores y, al final, Acerca de: versión, autor y repo
+  sacados de `package.json` (`homepage`), con el ícono; sus enlaces se abren en el navegador del sistema, solo los del repo). Es una vista superpuesta, no una ventana: cada sección es una `WebContentsView` aparte, creada al
   abrirla (`secView`), con el marco común (`marco.html`) alrededor. Los datos siguen en los JSON de siempre. **No van
   al panel** las simulaciones de cada ventana (red, CPU, región, móvil, CORS, esquema): son estados, con atajo y chip.
   `ajustes.json`: el modo de la URL (`siempre`/`cambio`/`nunca`, también `Ctrl+Shift+L` o `--url=`), la última ventana

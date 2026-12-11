@@ -1,0 +1,41 @@
+<!--
+  Ajustes › Acerca de: versión, autor y repositorio (de package.json), y las versiones de Electron y Chromium.
+  Va dentro de marco.html. main llama a load({ version, autor, repo, electron, chrome, node, plataforma });
+  avisa arg:acerca:{"op":"link","u"} para abrir un enlace en el navegador del sistema (main solo abre los del repo).
+-->
+<style>
+  #rows { display: flex; flex-direction: column; align-items: center; padding-top: 34px }
+  #ic svg { width: 84px; height: 84px; display: block }
+  #nom { margin: 14px 0 2px; color: #fff; font-size: 22px; font-weight: 600 }
+  #ver { color: #8ab4f8; font: 13px ui-monospace, monospace }
+  #des { margin: 10px 0 22px; color: #888 }
+  dl { display: grid; grid-template-columns: auto auto; gap: 8px 18px; margin: 0; padding: 16px 22px; background: #18181b;
+    border: 1px solid #2a2a2e; border-radius: 10px; min-width: 380px }
+  dt { color: #777; text-align: right }
+  dd { margin: 0; color: #ddd; font: 12.5px ui-monospace, monospace }
+  dd a { color: #8ab4f8; cursor: pointer } dd a:hover { text-decoration: underline }
+</style>
+<header><h1>Acerca de</h1></header>
+<div id=rows>
+  <div id=ic><!--icono--></div>
+  <div id=nom>argonauta</div>
+  <div id=ver></div>
+  <div id=des>Navegador minimalista e inerte: una ventana, una página, nada más.</div>
+  <dl>
+    <dt>Autor</dt><dd><a id=autor></a></dd>
+    <dt>Repositorio</dt><dd><a id=repo></a></dd>
+    <dt>Versiones</dt><dd><a id=vers>Todas las versiones y novedades</a></dd>
+    <dt>Electron</dt><dd id=elv></dd>
+    <dt>Chromium</dt><dd id=ch></dd>
+    <dt>Sistema</dt><dd id=so></dd>
+  </dl>
+</div>
+<footer><span id=st>Licencia MIT</span></footer>
+<script>
+  const link = (a, u, t = u.replace(/^https:\/\//, '')) => { a.textContent = t; a.title = u; a.onclick = () => console.log('arg:acerca:' + JSON.stringify({ op: 'link', u })) }
+  function load(o) {
+    ver.textContent = 'versión ' + o.version
+    link(autor, `https://github.com/${o.autor}`, o.autor); link(repo, o.repo); link(vers, o.repo + '/releases', 'Todas las versiones y novedades')
+    elv.textContent = o.electron; ch.textContent = o.chrome; so.textContent = o.plataforma
+  }
+</script>

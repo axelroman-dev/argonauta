@@ -3,6 +3,7 @@
   "version": "0.4.5",
   "description": "Navegador minimalista e inerte: una ventana, una página, nada más.",
   "author": "axelroman-dev",
+  "homepage": "https://github.com/axelroman-dev/argonauta",
   "desktopName": "argonauta.desktop",
   "main": "main.js",
   "bin": {

@@ -124,6 +124,7 @@ Dentro de un editor de la página (`contenteditable` o un iframe), `Ctrl+B` y `C
   la ventana y se puede borrar cada entrada o todo. Si otro proceso de argonauta es el dueño del perfil, solo se ve.
 - **Sesiones:** las guardadas con `Ctrl+Alt+U`, por sitio (el de la ventana, primero): renombrar (se edita el nombre),
   usarla en esta ventana o borrarla. Sin los valores de las cookies.
+- **Acerca de** (la última): la versión, el autor, el repositorio y las versiones de Electron y Chromium.
 - **Credenciales** (`Ctrl+Shift+U`), **Extensiones** (`Ctrl+Shift+K`), **Mocks de API** y **URLs bloqueadas**: editores
   por host (viene puesto el de la página; «También en» lleva a los otros que tienen datos).
 

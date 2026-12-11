@@ -346,9 +346,9 @@ web.on('listening', () => tls.on('listening', () => {
       key(bar.webContents, 'Escape'); await until(async () => await bj('i.value') === '', 'Esc la vacía')
       await bj('console.log("arg:bar")'); await wait(300) // clic fuera
       if (!bar.getVisible()) throw new Error('Esc o el clic fuera cerraron la barra')
-      key(bar.webContents, ',', ['control']); await until(() => view('general', w2)?.getVisible() || [...w2.contentView.children].some(v => v.getVisible() && /#(general|historial|marcadores|credenciales|extensiones|mocks|bloqueos)$/.test(v.webContents.getURL())), 'ajustes')
+      key(bar.webContents, ',', ['control']); await until(() => view('general', w2)?.getVisible() || [...w2.contentView.children].some(v => v.getVisible() && /#(general|historial|marcadores|credenciales|extensiones|mocks|bloqueos|acerca)$/.test(v.webContents.getURL())), 'ajustes')
       if (bar.getVisible()) throw new Error('la barra quedó encima de los ajustes')
-      const sec = [...w2.contentView.children].find(v => v.getVisible() && /#(general|historial|marcadores|credenciales|extensiones|mocks|bloqueos)$/.test(v.webContents.getURL()))
+      const sec = [...w2.contentView.children].find(v => v.getVisible() && /#(general|historial|marcadores|credenciales|extensiones|mocks|bloqueos|acerca)$/.test(v.webContents.getURL()))
       key(sec.webContents, 'Escape'); await until(() => bar.getVisible(), 'la barra vuelve al cerrar los ajustes')
       // la paleta ofrece ir a la otra ventana, y al cerrarla vuelve la barra
       key(bar.webContents, 'P', ['control', 'shift']); const pal = await until(() => view('paleta', w2)?.getVisible() && view('paleta', w2), 'paleta')
@@ -512,7 +512,7 @@ web.on('listening', () => tls.on('listening', () => {
       await go(`${L}/entrar?u=zoe`, 'Entró'); await go(`${L}/quien`, 'Usuario zoe'); const h = new URL(L).host
       const ck = v => ({ name: 'u', value: v, domain: new URL(L).hostname, hostOnly: true, path: '/', secure: false, httpOnly: true, session: true })
       fs.writeFileSync(F, JSON.stringify({ [h]: { a: { cookies: [ck('ana')], local: [], session: [], fecha: new Date().toISOString() }, b: { cookies: [ck('beto')], local: [], session: [] } }, 'otro:1': { c: { cookies: [] } } }), { mode: 0o600 })
-      key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
+      key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
       await js(any.webContents, 'document.querySelector("nav [data-s=sesiones]")?.click(), 1')
       const sec = await until(() => win.contentView.children.find(v => v.webContents.getURL().endsWith('#sesiones') && v.getVisible()), 'sección Sesiones')
       await until(async () => (await js(sec.webContents, 'rows.textContent')).includes('esta ventana'), 'con el sitio de esta ventana')
@@ -741,12 +741,28 @@ web.on('listening', () => tls.on('listening', () => {
       await quit()
       if (reports[2] !== 'guardado') throw new Error(`tras reiniciar: ${reports[2]}`)
     })
+    await check('Ajustes › Acerca de: versión, autor y repositorio (el enlace se abre fuera)', async () => {
+      const { shell } = require('electron'), opened = [], real = shell.openExternal; shell.openExternal = async u => { opened.push(u) }
+      try {
+        key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
+        await js(any.webContents, 'document.querySelector("nav [data-s=acerca]")?.click(), 1')
+        const sec = await until(() => view('acerca')?.getVisible() && view('acerca'), 'sección Acerca de'), ev = c => js(sec.webContents, c)
+        const v = require('./package.json').version
+        await until(async () => await ev('ver.textContent') === `versión ${v}`, `versión ${v}`)
+        if (await ev('autor.textContent + " " + repo.textContent') !== 'axelroman-dev github.com/axelroman-dev/argonauta') throw new Error('autor o repositorio')
+        if (!(await ev('!!document.querySelector("#ic svg") && /^\\d/.test(elv.textContent)'))) throw new Error('sin el ícono o la versión de Electron')
+        await ev('repo.click(), 1'); await until(() => opened[0] === 'https://github.com/axelroman-dev/argonauta', 'abre el repositorio')
+        await ev('console.log("arg:acerca:" + JSON.stringify({ op: "link", u: "https://ejemplo.com" })), 1'); await wait(200)
+        if (opened.length !== 1) throw new Error('abrió un enlace que no es del repositorio')
+        key(sec.webContents, 'Escape'); await until(() => !sec.getVisible(), 'cerrado con Esc')
+      } finally { shell.openExternal = real }
+    })
     await check('ajustes (Ctrl+,): modo de la URL, mocks y bloqueos desde el panel, y Ctrl+Shift+U', async () => {
       const ev = (n, c) => view(n).webContents.executeJavaScript(c), A = path.join(dir, 'argonauta'), read = f => JSON.parse(fs.readFileSync(path.join(A, f), 'utf8'))
       const shown = n => until(() => view(n)?.getVisible(), `sección ${n} visible`), hidden = n => until(() => !view(n)?.getVisible(), `sección ${n} oculta`)
       const type = (n, sel, v) => ev(n, `{ const e = [...document.querySelectorAll(${JSON.stringify(sel)})].at(-1); e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('input')) }`)
       await go(`${L}/dos`, 'Dos'); key(wc(), ',', ['control']) // abre la última sección usada: de ahí, a General
-      const last = await until(() => win.contentView.children.find(v => /#(general|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
+      const last = await until(() => win.contentView.children.find(v => /#(general|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
       await last.webContents.executeJavaScript('document.querySelector("nav [data-s=general]")?.click(), 1'); await shown('general')
       await ev('general', 'document.querySelector("[data-v=nunca]").click()'); await until(() => read('ajustes.json').url === 'nunca', 'nunca en ajustes.json')
       await ev('general', 'document.querySelector("[data-v=siempre]").click()'); await until(() => read('ajustes.json').url === 'siempre', 'siempre')

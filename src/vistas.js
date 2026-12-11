@@ -12,9 +12,10 @@ const HELP = data(read('ayuda').replace('<!--teclas-->', KEYS.map(([k, d]) => `<
 
 // Panel de ajustes (Ctrl+,): cada sección es una vista, con el marco común (tarjeta y barra lateral) alrededor
 const MARCO = read('marco')
-const SECTIONS = ['general', 'historial', 'marcadores', 'credenciales', 'sesiones', 'extensiones', 'mocks', 'bloqueos']
+const SECTIONS = ['general', 'historial', 'marcadores', 'credenciales', 'sesiones', 'extensiones', 'mocks', 'bloqueos', 'acerca']
 const SECTION = Object.fromEntries(SECTIONS.map(n =>
-  [n, data(MARCO.replace('<!--seccion-->', () => read('ajustes-' + n)).replaceAll('{{seccion}}', n), n)]))
+  [n, data(MARCO.replace('<!--seccion-->', () => read('ajustes-' + n)).replaceAll('{{seccion}}', n)
+    .replace('<!--icono-->', () => fs.readFileSync(path.join(__dirname, '..', 'build', 'icon.svg'), 'utf8')), n)])) // el ícono, en Acerca de
 
 // Página de error propia (Electron, a diferencia de Chrome, deja la vista en blanco). Ctrl+R reintenta la URL original.
 const ERROR = read('error')

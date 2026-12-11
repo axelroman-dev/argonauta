@@ -189,6 +189,9 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     mocks: () => fileLoad(name, readJson(MOCKS), MOCKS),
     bloqueos: () => fileLoad(name, readJson(BLOCKS), BLOCKS),
     historial: () => run(name, `load(${JSON.stringify({ list: fresh(), file: home(HIST), other: holder() })})`),
+    acerca: () => { const p = require('../package.json')
+      return run(name, `load(${JSON.stringify({ version: p.version, autor: p.author, repo: p.homepage, electron: process.versions.electron,
+        chrome: process.versions.chrome, plataforma: `${os.type()} ${os.release()} (${process.arch})` })})`) },
     marcadores: () => { const { list, err } = marcadores.read(), f = home(marcadores.MARCADORES)
       return run(name, `load(${JSON.stringify({ list, file: f, err: err && `${err.replace(marcadores.MARCADORES, f)}. Corrígelo a mano: así no se sobrescribe`, msg: text })})`) },
     sesiones: () => { const { all, err } = sesiones.summary(), f = home(sesiones.SESIONES)
@@ -242,6 +245,11 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
         else if (o.op === 'del') { sesiones.remove(o.h, o.n); text = `Sesión «${o.n}» borrada` }
       } catch (e) { text = `No se pudo: ${e.message}` }
       fill('sesiones', text)
+    }
+    else if (name === 'acerca' && j[1] === 'acerca') { // solo los enlaces del autor y el repositorio, en el navegador del sistema
+      const p = require('../package.json')
+      if (o.op === 'link' && typeof o.u === 'string' && [p.homepage, `https://github.com/${p.author}`].some(x => o.u === x || o.u.startsWith(p.homepage + '/')))
+        shell.openExternal(o.u).catch(() => {})
     }
     else if (name === 'marcadores' && j[1] === 'marcadores') { // abrir uno (aquí, o en otra ventana) o guardar el árbol entero
       if (o.op === 'go' && typeof o.u === 'string' && o.u.trim()) return o.nueva ? twin(fix(o.u.trim())) : (closeSettings(), nav(o.u.trim()))
@@ -637,6 +645,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     ['Ajustes › Extensiones', 'Ctrl+Shift+K', () => openSettings('extensiones'), 'react vue redux devtools'],
     ['Ajustes › Mocks de API', '', () => openSettings('mocks'), 'respuestas falsas fetch'],
     ['Ajustes › URLs bloqueadas', '', () => openSettings('bloqueos'), 'bloquear peticiones'],
+    ['Ajustes › Acerca de: versión y repositorio', '', () => openSettings('acerca'), 'informacion version autor github licencia'],
     ['Borrar los datos de este sitio', 'Ctrl+Shift+Supr', wipe, 'cookies storage cache limpiar'],
     ['Esquema de color: sistema, oscuro o claro', 'Ctrl+Shift+D', () => theme(), 'dark light modo prefers-color-scheme'],
     ['Tamaño: móvil, tablet o escritorio', 'Ctrl+Shift+M', nextSize, 'movil celular responsive dispositivo'],
