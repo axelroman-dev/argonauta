@@ -1,8 +1,9 @@
 <!--
   Barra de título (32 px) y, debajo, una segunda fila (26 px) con los estados de la ventana, que main muestra
   agrandando la vista solo si hay alguno. Se arrastra para mover la ventana. Avisa a main con console.log("arg:…"):
-  arg:nombre (clic en la marca de localhost), arg:back y arg:fwd (las flechas), arg:bar (clic en la URL), arg:chip:<acción> (clic en un chip), arg:ajustes, arg:min,
-  arg:max, arg:close. main la pinta con state({ title, url, local, name (del puerto), mode, changed, chips, back, fwd }); chips: [texto, clase, acción, ayuda, fila ('t': arriba)] y muestra avisos de 3 s con note(texto).
+  arg:nombre (clic en la marca de localhost), arg:marcar (la estrella), arg:back y arg:fwd (las flechas), arg:bar (clic en la URL), arg:chip:<acción> (clic en un chip), arg:ajustes, arg:min,
+  arg:max, arg:close. main la pinta con state({ title, url, local, name (del puerto), mode, changed, chips, back, fwd, mark });
+  mark: null sin página, '' si no está en marcadores, o su carpeta; chips: [texto, clase, acción, ayuda, fila ('t': arriba)] y muestra avisos de 3 s con note(texto).
 -->
 <style>
   body {
@@ -47,6 +48,8 @@
   #u.ruta { color: #a0a0a8 } /* localhost: solo la ruta (host y puerto van en la marca) */
   #n { margin-left: 10px; color: #e3c47d; font-size: 12px; overflow: hidden; text-overflow: ellipsis }
   #k { display: flex; gap: 2px; margin-right: 4px }
+  #mk { margin-right: 4px; color: #77777d } #mk.on { color: #e3c47d }
+  #mk.on svg { fill: currentColor }
   #k i {
     font: normal 12px ui-monospace, monospace; color: #8ab4f8; -webkit-app-region: no-drag;
     padding: 3px 7px; border-radius: 5px; white-space: nowrap;
@@ -69,6 +72,7 @@
 </span>
 <div id=t><span id=lo hidden onclick="console.log('arg:nombre')"></span><span id=ti>argonauta</span><span id=s hidden>|</span><span id=u hidden title="Clic para editar (Ctrl+L)"></span><span id=n hidden></span></div>
 <span id=k></span>
+<span class=nv id=mk hidden onclick="console.log('arg:marcar')"><svg width=13 height=13 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.3 stroke-linejoin=round><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg></span>
 <b title="Ajustes (Ctrl+,)" onclick="console.log('arg:ajustes')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 3h8M1 7h8M3 1.5v3M7 5.5v3"/></svg></b>
 <b onclick="console.log('arg:min')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 5h8"/></svg></b>
 <b onclick="console.log('arg:max')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1.5 1.5h7v7h-7z"/></svg></b>
@@ -99,6 +103,8 @@
     const show = !!o.url && (o.mode === 'siempre' || flash)
     s.hidden = u.hidden = !show
     lo.hidden = !o.local
+    mk.hidden = o.mark == null; mk.classList.toggle('on', !!o.mark)
+    mk.title = o.mark ? `En marcadores (${o.mark}): clic para moverla o quitarla (Ctrl+D)` : 'Guardar en marcadores (Ctrl+D)'
     const chip = ([t, c, a, tip]) => { // [texto, clase, acción, ayuda]
       const e = document.createElement('i'); e.textContent = t; e.className = c; e.title = tip
       if (a) e.dataset.a = a, e.onclick = () => console.log('arg:chip:' + a)

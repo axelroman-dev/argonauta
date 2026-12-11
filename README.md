@@ -50,6 +50,8 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Siguiente / anterior ventana de argonauta (cada una seguida de las que abrió su página); en la paleta, «Ir a: …» las lista por título, con sangría |
 | Rueda / `Ctrl`+clic | Abrir el enlace en otra ventana (también `Shift`+clic y el menú contextual) |
 | `Ctrl+H`         | Historial de localhost (en los ajustes): buscar, abrir y borrar |
+| `Ctrl+D`         | Guardar la página en marcadores, eligiendo la carpeta (o crear una); si ya está, moverla o quitarla. También la estrella de la barra de título |
+| `Ctrl+Shift+B`   | Buscar en marcadores, agrupados por carpeta: Enter abre, `Ctrl+Enter` en otra ventana; «Organizar en carpetas…» lleva a los ajustes |
 | `Ctrl+Shift+P`   | Paleta de comandos: busca cualquier acción por su nombre (sin tildes) y la ejecuta, con su atajo al lado |
 | `Ctrl+L`         | Barra de URL (Enter confirma; Esc o clic fuera cierra) |
 | `Alt+←` / `Alt+→` | Atrás / adelante (también las flechas de la barra de título y los botones laterales del ratón) |
@@ -115,6 +117,9 @@ Dentro de un editor de la página (`contenteditable` o un iframe), `Ctrl+B` y `C
 ![Panel de ajustes, sección Mocks de API: reglas por host con método, ruta, estado y retraso, y el cuerpo JSON de una de ellas](docs/capturas/ajustes.png)
 
 - **General:** la URL junto al título, la carpeta de configuración y el menú de aplicaciones (como `argo --escritorio`).
+- **Marcadores** (desde el buscador, `Ctrl+Shift+B` › «Organizar en carpetas…», o la paleta): en árbol, con carpetas dentro de otras. Se edita el nombre y la URL en el lugar,
+  se arrastran por el asa (sobre una carpeta van dentro; sobre un marcador, antes de él), y el botón de abrir los
+  abre en la ventana (`Ctrl`+clic o la rueda, en otra). El buscador filtra por nombre, URL o carpeta.
 - **Historial** (`Ctrl+H`): el de localhost, lo último primero. Se busca por URL o título, un clic abre la página en
   la ventana y se puede borrar cada entrada o todo. Si otro proceso de argonauta es el dueño del perfil, solo se ve.
 - **Sesiones:** las guardadas con `Ctrl+Alt+U`, por sitio (el de la ventana, primero): renombrar (se edita el nombre),
@@ -141,6 +146,14 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
 
   ![Barra de URL (Ctrl+L) con el historial de localhost filtrado por lo escrito](docs/capturas/barra.png)
 
+- **Marcadores:** para no depender del historial, y de cualquier sitio (también los externos y con `--temp`).
+  `Ctrl+D` o la estrella de la barra de título abren la paleta con las carpetas: Enter guarda ahí; escribir un nombre
+  crea la carpeta (`Cliente A/API`, una dentro de otra). Si la página ya está guardada (★), la mueve o la quita.
+  `Ctrl+Shift+B` es su buscador, aparte de la barra de URL (que sigue siendo solo del historial): agrupados por carpeta,
+  con el nombre y la URL debajo, sin tildes. En la ventana en blanco se ven como tarjetas, una por carpeta, debajo de
+  la barra (clic abre; `Ctrl`+clic o la rueda, en otra ventana).
+  Se guardan en `~/.config/argonauta/marcadores.json`, que se puede editar a mano:
+  `[{ "nombre": "Panel", "url": "http://localhost:5173/" }, { "carpeta": "Cliente A", "marcadores": [ … ] }]`.
 - **Estado HTTP:** si el documento responde 4xx o 5xx, la barra de título lo muestra (`500`), aunque la página
   tenga contenido.
 - **Errores:** la barra de título cuenta los errores de consola de la página (excepciones, `console.error`,

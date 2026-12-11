@@ -1,0 +1,86 @@
+<!--
+  Buscador de marcadores (Ctrl+Shift+B): solo marcadores, agrupados por carpeta, con el nombre y la URL debajo.
+  main lo abre con open([{ n, u, f: carpeta }], urlDeEstaVentana) y lo cierra con Esc.
+  Avisa arg:mk:{"op":"go","u","nueva"} (Enter o clic; nueva: Ctrl/Shift+Enter, Ctrl+clic o la rueda: en otra ventana),
+  arg:mk:{"op":"org"} (organizarlos: Ajustes › Marcadores) y arg:mk-close (clic fuera).
+-->
+<style>
+  body { margin: 0; height: 100vh; overflow: hidden; background: #0005; font: 13px system-ui; color: #ddd }
+  #c { box-sizing: border-box; width: min(680px, calc(100% - 48px)); margin: 16px auto 0; display: flex; flex-direction: column;
+    max-height: calc(100vh - 32px); background: #1c1c1f; border: 1px solid #3a3a40; border-radius: 12px; box-shadow: 0 16px 40px #000a, 0 0 0 4px #0003 }
+  #top { display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid #2a2a2e }
+  #top svg { flex: none; color: #e3c47d }
+  #i { all: unset; flex: 1; height: 46px; color: #eee; font: 14px/46px system-ui }
+  #i::placeholder { color: #55555c }
+  #l { overflow: auto; padding: 6px 8px 8px }
+  .g { margin: 10px 8px 4px; display: flex; align-items: center; gap: 6px; color: #a08a52; font-size: 11.5px; font-weight: 600; letter-spacing: .02em }
+  .g:first-child { margin-top: 4px }
+  .g::after { content: ""; flex: 1; height: 1px; background: #2a2a2e }
+  .m { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; padding: 6px 10px; border-radius: 8px; cursor: pointer }
+  .m b { font-weight: 500; color: #eee; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .m small { grid-column: 1; color: #6b6b75; font: 11.5px ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .m em { grid-row: 1 / 3; grid-column: 2; align-self: center; font: normal 11px system-ui; color: #81c995 }
+  .m mark { background: none; color: #e3c47d }
+  .m.s { background: #2b4f80 } .m.s b { color: #fff } .m.s small { color: #b8c9e0 } .m.s mark { color: #ffe08a }
+  .e { padding: 14px 10px; color: #777 }
+  #pie { display: flex; gap: 14px; padding: 8px 16px; border-top: 1px solid #2a2a2e; color: #66666e; font-size: 11.5px }
+  #pie a { margin-left: auto; color: #8ab4f8; cursor: pointer } #pie a:hover { text-decoration: underline }
+  kbd { font: 10.5px ui-monospace, monospace; color: #888; background: #26262a; border: 1px solid #333; border-radius: 4px; padding: 0 4px }
+</style>
+<div id=c>
+  <div id=top>
+    <svg width=15 height=15 viewBox="0 0 16 16" fill=currentColor><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg>
+    <input id=i spellcheck=false placeholder="Buscar en marcadores: nombre, URL o carpeta">
+  </div>
+  <div id=l></div>
+  <div id=pie><span><kbd>Enter</kbd> abrir</span><span><kbd>Ctrl+Enter</kbd> en otra ventana</span><span><kbd>Ctrl+D</kbd> guardar esta</span>
+    <a id=org>Organizar en carpetas…</a></div>
+</div>
+<script>
+  let all = [], shown = [], sel = 0, here = ''
+  const el = (t, c, x = '') => Object.assign(document.createElement(t), { className: c, textContent: x })
+  const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase() // sin tildes
+  const send = o => console.log('arg:mk:' + JSON.stringify(o))
+
+  function open(list, url) { all = list; here = url; i.value = ''; sel = 0; show(); i.focus() }
+  // Resalta lo buscado en el texto (sin tildes, como al filtrar)
+  const lit = (t, q) => {
+    const s = el('span', ''), n = norm(t); let k = 0
+    const hits = q.flatMap(w => { const r = []; for (let j = n.indexOf(w); j >= 0; j = n.indexOf(w, j + 1)) r.push([j, j + w.length]); return r }).sort((a, b) => a[0] - b[0])
+    for (const [a, b] of hits) { if (a < k) continue; s.append(t.slice(k, a), el('mark', '', t.slice(a, b))); k = b }
+    s.append(t.slice(k)); return s
+  }
+  function show() {
+    const q = norm(i.value).split(/\s+/).filter(Boolean)
+    shown = all.filter(x => q.every(w => norm(`${x.n} ${x.u} ${x.f}`).includes(w)))
+    sel = Math.min(sel, Math.max(0, shown.length - 1))
+    const out = []; let f = null
+    shown.forEach((x, j) => {
+      if (x.f !== f) { f = x.f; out.push(el('div', 'g', f || 'Sin carpeta')) }
+      const d = el('div', 'm' + (j === sel ? ' s' : '')); d.dataset.j = j; d.title = x.u
+      const b = el('b', ''), u = el('small', '')
+      b.append(lit(x.n || x.u.replace(/^https?:\/\//, ''), q)); u.append(lit(x.u.replace(/^https?:\/\//, ''), q))
+      d.append(b); if (x.u === here) d.append(el('em', '', 'esta página')); d.append(u)
+      out.push(d)
+    })
+    l.replaceChildren(...(out.length ? out : [el('div', 'e', all.length ? 'Ningún marcador coincide'
+      : 'Todavía no hay marcadores. Ctrl+D (o la estrella de la barra) guarda la página')]))
+    l.querySelector('.s')?.scrollIntoView({ block: 'nearest' })
+  }
+  const go = (j, nueva) => shown[j] && send({ op: 'go', u: shown[j].u, nueva: !!nueva })
+  const mark = j => { sel = j; for (const d of l.querySelectorAll('.m')) d.classList.toggle('s', +d.dataset.j === j); l.querySelector('.s')?.scrollIntoView({ block: 'nearest' }) }
+
+  i.oninput = () => { sel = 0; show() }
+  i.onkeydown = e => {
+    const n = shown.length
+    if (e.key === 'Enter') go(sel, e.ctrlKey || e.shiftKey)
+    else if (n && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) mark(e.key === 'ArrowDown' ? (sel + 1) % n : (sel + n - 1) % n)
+    else return
+    e.preventDefault()
+  }
+  const item = e => e.target.closest?.('.m[data-j]')
+  l.onmousedown = e => { const d = item(e); if (d) { e.preventDefault(); go(+d.dataset.j, e.ctrlKey || e.shiftKey || e.button === 1) } }
+  l.onmouseover = e => { const d = item(e); if (d && +d.dataset.j !== sel) mark(+d.dataset.j) }
+  org.onclick = () => send({ op: 'org' })
+  onmousedown = e => { if (!c.contains(e.target)) console.log('arg:mk-close') }
+</script>

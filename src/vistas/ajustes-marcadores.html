@@ -1,0 +1,152 @@
+<!--
+  Ajustes › Marcadores (Ctrl+Shift+B): marcadores.json, un árbol de carpetas. Va dentro de marco.html.
+  main llama a load({ list, file, err, msg }); se edita aquí y se manda entero: arg:marcadores:{"op":"save","list":[…]}.
+  {"op":"go","u","nueva"} abre uno (nueva: en otra ventana, con Ctrl+clic o la rueda).
+  Arrastrar por el asa: sobre una carpeta, va dentro (por su borde de arriba, antes de ella); sobre un marcador, antes
+  de él; sobre la última fila, al final y fuera de las carpetas. Al buscar, la lista es plana (por carpeta) y no se arrastra.
+-->
+<style>
+  #q { width: 220px }
+  .r { display: grid; grid-template-columns: 18px minmax(0, 1fr) minmax(0, 1.5fr) 30px 30px; gap: 6px; align-items: center; padding: 2px 0; border-radius: 6px }
+  .r input { width: 100% }
+  .d input { font-family: system-ui; font-weight: 600; color: #e3c47d }
+  .n { color: #666; font-size: 12px }
+  .g { cursor: grab; color: #555; display: grid; place-items: center; height: 30px }
+  .g:hover { color: #aaa }
+  .dn { display: flex; align-items: center; gap: 2px; min-width: 0 }
+  .tg { min-width: 22px; height: 26px; color: #888; flex: none }
+  .tg svg { transition: transform .1s } .tg.cerrada svg { transform: rotate(-90deg) }
+  .r.dentro { background: #2b4f8044; outline: 1px solid #5b8def }
+  .r.antes { box-shadow: 0 -2px 0 #5b8def }
+  .h { margin: 12px 0 4px; color: #a08a52; font-size: 12px }
+  .h:first-child { margin-top: 0 }
+  #fin { height: 26px; margin-top: 4px; border: 1px dashed transparent; border-radius: 6px; color: #555; font-size: 12px; display: grid; place-items: center }
+  #fin.antes { border-color: #5b8def; color: #8ab4f8 }
+  .bts { display: flex; gap: 4px }
+</style>
+<header>
+  <h1>Marcadores</h1>
+  <span class=bts><button class=pri id=nuevo>+ Marcador</button><button class=pri id=carpeta>+ Carpeta</button></span>
+  <input id=q placeholder="Buscar nombre, URL o carpeta" spellcheck=false>
+</header>
+<div id=rows></div>
+<footer><span id=st></span></footer>
+<script>
+  let list = [], ro = false, file = '', t, drag = null
+  const GRIP = '<svg width=8 height=14 viewBox="0 0 8 14" fill=currentColor>' + [2, 7, 12].map(y => `<circle cx=2 cy=${y} r=1.2 /><circle cx=6 cy=${y} r=1.2 />`).join('') + '</svg>'
+  const grip = (title, on = true) => el('span', on ? { className: 'g', innerHTML: GRIP, title } : {})
+  const closed = new Set() // carpetas plegadas, por su camino («A/B»): sobreviven a load()
+  const send = o => console.log('arg:marcadores:' + JSON.stringify(o))
+  const isDir = x => Array.isArray(x.marcadores)
+  const count = l => l.reduce((n, x) => n + (isDir(x) ? count(x.marcadores) : 1), 0)
+  const info = () => { const n = count(list); return `${n} marcador${n === 1 ? '' : 'es'} · ${file} · Ctrl+D guarda la página` }
+
+  function load({ list: l, file: f, err, msg }) {
+    list = l; file = f; ro = !!err
+    status(err || msg || info(), !!err || /^No /.test(msg || ''))
+    nuevo.disabled = carpeta.disabled = ro
+    render(); if (document.activeElement === document.body) q.focus()
+  }
+  const save = (now = false) => {
+    if (ro) return
+    clearTimeout(t); const go = () => { send({ op: 'save', list }); status('Guardado · ' + info()) }
+    now ? go() : t = setTimeout(go, 300)
+  }
+
+  // Dónde está cada cosa: la lista que la contiene
+  const parentOf = (x, l = list) => { for (const y of l) { if (y === x) return l; if (isDir(y)) { const p = parentOf(x, y.marcadores); if (p) return p } } }
+  const inside = (a, b) => a === b || (isDir(a) && a.marcadores.some(y => inside(y, b))) // b es a o está dentro de a
+  // Mover x: 'dentro' de la carpeta to, 'antes' de to, o al final (to: null)
+  function move(x, to, how) {
+    if (to && inside(x, to)) return false // una carpeta no va dentro de sí misma
+    const from = parentOf(x); if (!from) return false
+    from.splice(from.indexOf(x), 1)
+    if (!to) list.push(x)
+    else if (how === 'dentro') to.marcadores.push(x)
+    else { const l = parentOf(to); l.splice(l.indexOf(to), 0, x) }
+    save(true); render(); return true
+  }
+
+  function render() {
+    const s = q.value.trim().toLowerCase(), out = []
+    if (s) { // plana, agrupada por carpeta
+      const walk = (l, p) => {
+        const hits = l.filter(x => !isDir(x) && `${x.nombre} ${x.url} ${p.join(' ')}`.toLowerCase().includes(s))
+        if (hits.length) out.push(el('div', { className: 'h', textContent: p.join(' › ') || 'Sin carpeta' }), ...hits.map(x => mark(x, 0, true)))
+        for (const x of l) if (isDir(x)) walk(x.marcadores, [...p, x.carpeta])
+      }
+      walk(list, [])
+    } else {
+      const walk = (l, d, p) => { for (const x of l) if (isDir(x)) {
+        const k = [...p, x.carpeta].join('/'); out.push(folder(x, d, k)); if (!closed.has(k)) walk(x.marcadores, d + 1, [...p, x.carpeta])
+      } else out.push(mark(x, d)) }
+      walk(list, 0, [])
+      if (list.length) out.push(end())
+    }
+    rows.replaceChildren(...(out.length ? out : [el('div', { className: 'e', textContent: s ? 'Nada coincide'
+      : 'No hay marcadores. En una página, Ctrl+D (o la estrella de la barra) la guarda; aquí se organizan en carpetas' })]))
+  }
+
+  // Arrastrar: solo desde el asa (si la fila entera fuera arrastrable, no se podría seleccionar texto en sus campos)
+  function draggable(r, x, grip) {
+    grip.onmousedown = () => r.draggable = !ro
+    r.ondragstart = e => { drag = x; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', x.url || x.carpeta) }
+    r.ondragend = () => { r.draggable = false; drag = null; for (const d of rows.querySelectorAll('.antes, .dentro')) d.classList.remove('antes', 'dentro') }
+  }
+  function target(r, x) { // dónde caería lo arrastrado sobre esta fila
+    const how = e => !isDir(x) || e.clientY - r.getBoundingClientRect().top < r.offsetHeight * 0.3 ? 'antes' : 'dentro'
+    r.ondragover = e => {
+      if (!drag || drag === x || inside(drag, x)) return
+      e.preventDefault(); const h = how(e); r.classList.toggle('antes', h === 'antes'); r.classList.toggle('dentro', h === 'dentro')
+    }
+    r.ondragleave = () => r.classList.remove('antes', 'dentro')
+    r.ondrop = e => { e.preventDefault(); const h = how(e); r.classList.remove('antes', 'dentro'); if (drag) move(drag, x, h) }
+  }
+  const end = () => {
+    const f = el('div', { id: 'fin', textContent: 'Soltar aquí: al final, fuera de las carpetas' })
+    f.ondragover = e => { if (drag) { e.preventDefault(); f.classList.add('antes') } }
+    f.ondragleave = () => f.classList.remove('antes')
+    f.ondrop = e => { e.preventDefault(); f.classList.remove('antes'); if (drag) move(drag, null) }
+    return f
+  }
+
+  const field = (x, k, ph, bad) => {
+    const i = el('input', { value: x[k], placeholder: ph, spellcheck: false, disabled: ro })
+    const check = () => i.classList.toggle('bad', !!bad?.(i.value))
+    i.oninput = () => { x[k] = i.value; check(); save() }
+    i.onkeydown = e => { if (e.key === 'Enter') i.blur() }
+    check(); return i
+  }
+  const del = (r, text, yes) => el('button', { title: 'Borrar', innerHTML: svg(ICON.del), disabled: ro, onclick: () => text ? confirmDel(r, text, yes, render) : yes() })
+  const drop = x => () => { const l = parentOf(x); l.splice(l.indexOf(x), 1); save(true); render() }
+
+  function folder(x, d, k) {
+    const r = el('div', { className: 'r d' }); r.style.paddingLeft = d * 22 + 'px'
+    const tg = el('button', { className: 'tg' + (closed.has(k) ? ' cerrada' : ''), title: 'Plegar o desplegar', innerHTML: svg(ICON.more),
+      onclick: () => { closed.has(k) ? closed.delete(k) : closed.add(k); render() } })
+    const n = count(x.marcadores), g = grip('Arrastrar para moverla'), name = el('span', { className: 'dn' })
+    name.append(tg, field(x, 'carpeta', 'Nombre de la carpeta', v => !v.trim()))
+    r.append(g, name, el('span', { className: 'n', textContent: `${n} marcador${n === 1 ? '' : 'es'}` }), el('span'), del(r, n && `¿Borrar la carpeta «${x.carpeta}» y sus ${n} marcador${n === 1 ? '' : 'es'}?`, drop(x)))
+    draggable(r, x, g); target(r, x)
+    return r
+  }
+
+  function mark(x, d, flat) {
+    const r = el('div', { className: 'r' }); r.style.paddingLeft = d * 22 + 'px'
+    const g = grip('Arrastrar para moverlo u ordenarlo', !flat)
+    const go = el('button', { title: 'Abrir en esta ventana (Ctrl+clic o la rueda: en otra)', innerHTML: svg(ICON.go),
+      onclick: e => x.url.trim() && send({ op: 'go', u: x.url, nueva: e.ctrlKey || e.shiftKey }),
+      onauxclick: e => e.button === 1 && x.url.trim() && send({ op: 'go', u: x.url, nueva: true }) })
+    r.append(g, field(x, 'nombre', 'Nombre'), field(x, 'url', 'URL (localhost:5173/…)', v => !v.trim()), go, del(r, '', drop(x)))
+    if (!flat) draggable(r, x, g), target(r, x)
+    return r
+  }
+
+  const add = (x, ph) => { // al principio de la lista (se ve sin bajar), con el campo listo para escribir
+    q.value = ''; list.unshift(x); save(); render()
+    const i = rows.querySelector('.r input'); i.focus(); if (x.carpeta) i.select()
+  }
+  nuevo.onclick = () => add({ nombre: '', url: '' })
+  carpeta.onclick = () => add({ carpeta: 'Carpeta nueva', marcadores: [] })
+  q.oninput = render
+</script>

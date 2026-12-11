@@ -5,7 +5,7 @@ const { app, BaseWindow, WebContentsView, session, clipboard, ClipboardItem, nat
 const fs = require('fs'), os = require('os'), path = require('path'), net = require('net')
 const { DIR, home, fix, local, lanIp, readJson, wins, abrir } = require('./comun')
 const ajustes = require('./ajustes'), { MODES } = ajustes
-const { TITLE, HELP, BAR, FIND, AUTH, PALETTE, SECTIONS, SECTION, errorPage, why } = require('./vistas')
+const { TITLE, HELP, BAR, FIND, AUTH, PALETTE, MARKS, SECTIONS, SECTION, errorPage, why } = require('./vistas')
 const { PERFILES, holder, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes } = require('./perfiles')
 const { HIST, visits, remember, forget, clear: clearHist, fresh } = require('./historial')
 const { ready, extList, extOp } = require('./extensiones')
@@ -16,7 +16,7 @@ const { BLOCKS, blocksFor, saveBlocks } = require('./bloqueos')
 const { desktopInstalled, installDesktop, removeDesktop } = require('./comandos')
 const { NETS, SIZES, CPUS, REGIONS, active, emulate: cdp, fullShot } = require('./emulacion')
 const { contextMenu } = require('./menu')
-const sesiones = require('./sesiones'), ventanas = require('./ventanas')
+const sesiones = require('./sesiones'), ventanas = require('./ventanas'), marcadores = require('./marcadores')
 
 const G = 32, G2 = 26 // alto de la barra de título y de su segunda fila (los estados, si hay)
 const APP_ICON = path.join(__dirname, '..', 'build', 'icon.png') // para X11; en Wayland el ícono sale del .desktop (argo --escritorio)
@@ -47,7 +47,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const win = new BaseWindow({ width: 1280, height: 800, ...(ok(v?.width) && ok(v?.height) && { width: v.width, height: v.height }),
     ...(at && { x: v.x, y: v.y }), icon: APP_ICON, frame: false, backgroundColor: '#666' })
   const mem = { session: session.fromPartition('vistas') } // las vistas internas, en memoria
-  const [title, help, find, auth, bar, pal] = [TITLE, HELP, FIND, AUTH, BAR, PALETTE].map(u => {
+  const [title, help, find, auth, bar, pal, mkv] = [TITLE, HELP, FIND, AUTH, BAR, PALETTE, MARKS].map(u => {
     const v = new WebContentsView({ webPreferences: mem }); win.contentView.addChildView(v); v.webContents.loadURL(u)
     if (u !== TITLE) v.setBackgroundColor('#0000'), v.setVisible(false)
     return v
@@ -73,7 +73,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     title.setVisible(!full); title.setBounds({ x: b, y: b, width: w - 2 * b, height: G + (two ? G2 : 0) })
     const r = area = { x: b, y: b + top, width: w - 2 * b, height: h - 2 * b - top }, pr = pageRect(r)
     dtv?.setBounds(r); page?.setBounds(pr) // page: aún no, al abrir
-    for (const v of [help, auth, bar, pal, ...Object.values(secs).map(s => s.v)]) v.setBounds(r)
+    for (const v of [help, auth, bar, pal, mkv, ...Object.values(secs).map(s => s.v)]) v.setBounds(r)
     find.setBounds({ x: pr.x + Math.max(0, pr.width - 380), y: pr.y, width: Math.min(380, pr.width), height: 58 }) // solo el rincón
   }
   const fullscreen = () => { full = f11 || htmlFull; win.setFullScreen(full); layout() }
@@ -125,7 +125,9 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const u = failed || (blank() ? '' : wc.getURL()), changed = force === true || u !== shownUrl; shownUrl = u
     const h = wc.navigationHistory
     const c = chips(), t2 = topH(c) > G; if (t2 !== two) { two = t2; layout() }
-    const o = { title: pageTitle, url: u, local: local(u), name: local(u) ? portName(u) : '', mode: ajustes.urlMode, changed: changed && !!u, chips: c, back: h.canGoBack(), fwd: h.canGoForward() }
+    const m = u && marcadores.find(u) // la estrella: ☆ o ★ (con la carpeta en la ayuda)
+    const o = { title: pageTitle, url: u, local: local(u), name: local(u) ? portName(u) : '', mode: ajustes.urlMode, changed: changed && !!u, chips: c, back: h.canGoBack(), fwd: h.canGoForward(),
+      mark: m ? m.f || 'Marcadores' : u ? '' : null }
     title.webContents.executeJavaScript(`state(${JSON.stringify(o)})`).catch(() => {})
     for (const w of wins) if (w.parent === me) w.soon() // su chip lleva este título
   }
@@ -162,7 +164,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const showError = (u, h1, why, detail) => { const d = errorPage(u, h1, why, detail); failed = u; errs.set(d, u); wc.loadURL(d).catch(() => {}) }
 
   // Vistas superpuestas: ayuda, credenciales, extensiones, barra de URL, buscar y autenticación
-  const toggleHelp = () => { helping = !helping; help.setVisible(helping); helping ? help.webContents.focus() : rest() }
+  const toggleHelp = () => { helping = !helping; if (helping) mkv.setVisible(false); help.setVisible(helping); helping ? help.webContents.focus() : rest() }
   // Panel de ajustes (Ctrl+, o el botón de la barra): una vista por sección, creada al abrirla por primera vez
   const secs = {} // sección -> { v, ready }
   let shownSec = '', lastSec = 'general'
@@ -187,6 +189,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     mocks: () => fileLoad(name, readJson(MOCKS), MOCKS),
     bloqueos: () => fileLoad(name, readJson(BLOCKS), BLOCKS),
     historial: () => run(name, `load(${JSON.stringify({ list: fresh(), file: home(HIST), other: holder() })})`),
+    marcadores: () => { const { list, err } = marcadores.read(), f = home(marcadores.MARCADORES)
+      return run(name, `load(${JSON.stringify({ list, file: f, err: err && `${err.replace(marcadores.MARCADORES, f)}. Corrígelo a mano: así no se sobrescribe`, msg: text })})`) },
     sesiones: () => { const { all, err } = sesiones.summary(), f = home(sesiones.SESIONES)
       return run(name, `load(${JSON.stringify({ all, host: hostOf(), file: f, err: err && `${err.replace(sesiones.SESIONES, f)}. Corrígelo a mano: así no se sobrescribe`, msg: text })})`) },
   })[name]()
@@ -194,7 +198,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const prev = shownSec && shownSec !== name && secs[shownSec]; shownSec = lastSec = name
     const s = secView(name); await s.ready
     if (shownSec !== name) return
-    bar.setVisible(false); pal.setVisible(false) // desde la barra de URL o la paleta: quedan encima de las secciones
+    bar.setVisible(false); pal.setVisible(false); mkv.setVisible(false) // desde la barra de URL, la paleta o el buscador de marcadores: quedan encima
     await fill(name); s.v.setVisible(true); s.v.webContents.focus()
     if (prev) prev.v.setVisible(false)
   }
@@ -239,6 +243,10 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       } catch (e) { text = `No se pudo: ${e.message}` }
       fill('sesiones', text)
     }
+    else if (name === 'marcadores' && j[1] === 'marcadores') { // abrir uno (aquí, o en otra ventana) o guardar el árbol entero
+      if (o.op === 'go' && typeof o.u === 'string' && o.u.trim()) return o.nueva ? twin(fix(o.u.trim())) : (closeSettings(), nav(o.u.trim()))
+      if (o.op === 'save' && Array.isArray(o.list)) try { marcadores.write(o.list); paintAll() } catch (e) { fill('marcadores', `No se pudo guardar: ${e.message}`) }
+    }
     else if (name === 'historial' && j[1] === 'historial') { // abrir una entrada, borrarla o vaciarlo (si no lo usa otro proceso)
       if (o.op === 'go' && typeof o.u === 'string') return closeSettings(), nav(o.u)
       if (holder()) return
@@ -256,9 +264,9 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     bar.setVisible(false); wc.focus()
   }
   const showBar = () => { // historial de localhost para sugerir (con el perfil persistente o en una ventana en blanco)
-    bar.setVisible(true); bar.webContents.focus()
+    mkv.setVisible(false); bar.setVisible(true); bar.webContents.focus()
     bar.webContents.executeJavaScript(`i.value=${JSON.stringify(failed || (blank() ? '' : wc.getURL()))};paint();i.focus();i.setSelectionRange(i.value.length,i.value.length);i.scrollLeft=i.scrollWidth;` +
-      `recent(${JSON.stringify(isLocalSes(ses) || blank() ? visits() : [])}, ${idle()}, ${idle()}, ${JSON.stringify(lastOffer())})`).catch(() => {})
+      `recent(${JSON.stringify(isLocalSes(ses) || blank() ? visits() : [])}, ${idle()}, ${idle()}, ${JSON.stringify(lastOffer())}, ${JSON.stringify(marcadores.flat())})`).catch(() => {})
   }
   const go = () => bar.webContents.executeJavaScript('i.value.trim()').then(u => { if (u) nav(u), hideBar(true) })
   let finding = false, findText = ''
@@ -386,6 +394,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     else if (c && i.shift && k === 'e') lan()
     else if (c && i.shift && k === 'x') cors()
     else if (c && i.shift && k === 'k') toggleSettings('extensiones')
+    else if (c && i.shift && k === 'b') mkv.getVisible() ? hideMarks() : showMarks()
+    else if (c && !i.shift && k === 'd') showMark()
     else if (c && k === ',') toggleSettings()
     else if (c && !i.shift && k === 'h') toggleSettings('historial')
     else if (i.alt && !c && (i.key === 'ArrowLeft' || i.key === 'ArrowRight')) hist(i.key === 'ArrowLeft' ? -1 : 1)
@@ -618,7 +628,10 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     ['Usuarios de prueba del login', 'Ctrl+U', () => users(true), 'credenciales rellenar entrar'],
     ['Ajustes', 'Ctrl+,', () => openSettings(lastSec), 'configuracion preferencias'],
     ['Ajustes › General', '', () => openSettings('general'), 'configuracion escritorio carpeta'],
+    ['Guardar en marcadores, moverlo o quitarlo', 'Ctrl+D', () => showMark(), 'marcador favorito bookmark carpeta estrella'],
     ['Ajustes › Historial', 'Ctrl+H', () => openSettings('historial'), 'visitas'],
+    ['Buscar en marcadores', 'Ctrl+Shift+B', () => showMarks(), 'favoritos bookmarks abrir'],
+    ['Ajustes › Marcadores: organizar en carpetas', '', () => openSettings('marcadores'), 'favoritos bookmarks carpetas renombrar'],
     ['Ajustes › Credenciales', 'Ctrl+Shift+U', () => openSettings('credenciales'), 'usuarios claves login'],
     ['Ajustes › Sesiones guardadas: renombrar o borrar', '', () => openSettings('sesiones'), 'usuarios cookies login administrar'],
     ['Ajustes › Extensiones', 'Ctrl+Shift+K', () => openSettings('extensiones'), 'react vue redux devtools'],
@@ -643,11 +656,11 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   let others = [] // las ventanas que se ofrecen en la paleta, en el orden en que se mostraron
   let palMode = '', sesList = [], sesUrl = '' // palMode 'ses': la paleta muestra las sesiones guardadas del sitio
   const showPalette = () => {
-    palMode = ''; bar.setVisible(false); if (shownSec) { secs[shownSec].v.setVisible(false); shownSec = '' }
+    palMode = ''; bar.setVisible(false); mkv.setVisible(false); if (shownSec) { secs[shownSec].v.setVisible(false); shownSec = '' }
     const order = [...used, ...CMDS.keys()].filter((x, j, l) => l.indexOf(x) === j)
     const t = tree().filter(([w]) => w !== me); others = t.map(([w]) => w) // primero, para saltar rápido; en árbol
     const go = t.map(([w, d], j) => ({ i: 'w' + j, n: `Ir a: ${w.title() || 'ventana en blanco'}`, k: '', a: `ventana ${w.url()}`, d }))
-    pal.setVisible(true); pal.webContents.focus()
+    mkv.setVisible(false); pal.setVisible(true); pal.webContents.focus()
     pal.webContents.executeJavaScript(`open(${JSON.stringify([...go, ...order.map(j => ({ i: 'c' + j, n: CMDS[j][0], k: CMDS[j][1], a: CMDS[j][3] }))])})`).catch(() => {})
   }
   const hidePalette = () => { pal.setVisible(false); rest() }
@@ -656,7 +669,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const u = failed || blank() ? '' : wc.getURL()
     if (!/^https?:/.test(u)) return note('Las sesiones son de un sitio: abre primero la página')
     palMode = 'ses'; sesUrl = u; sesList = sesiones.listFor(u)
-    bar.setVisible(false); if (shownSec) { secs[shownSec].v.setVisible(false); shownSec = '' }
+    bar.setVisible(false); mkv.setVisible(false); if (shownSec) { secs[shownSec].v.setVisible(false); shownSec = '' }
     const host = new URL(u).host, items = sesList.map((n, j) => ({ i: 'z' + j, n: `Cambiar a «${n}»`, nombre: n, k: '', a: n, del: true }))
     pal.setVisible(true); pal.webContents.focus()
     pal.webContents.executeJavaScript(`open(${JSON.stringify(items)}, ${JSON.stringify({
@@ -693,7 +706,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const u = failed || (blank() ? '' : wc.getURL())
     if (!local(u)) return note('El nombre es para los puertos de localhost')
     nameHost = new URL(u).host; palMode = 'nombre'; const now = portName(u)
-    bar.setVisible(false); if (shownSec) { secs[shownSec].v.setVisible(false); shownSec = '' }
+    bar.setVisible(false); mkv.setVisible(false); if (shownSec) { secs[shownSec].v.setVisible(false); shownSec = '' }
     pal.setVisible(true); pal.webContents.focus()
     pal.webContents.executeJavaScript(`open(${JSON.stringify(now ? [{ i: 'q', n: `Quitar el nombre «${now}»`, k: '', a: 'borrar' }] : [])}, ${JSON.stringify({
       ph: `Nombre para ${nameHost} (p. ej. Panel, API, Facturación)`, nuevo: `Llamar «%» a ${nameHost}`, reemplazar: `Llamar «%» a ${nameHost}`,
@@ -704,7 +717,58 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const all = { ...ajustes.prefs.nombres }; if (name) all[nameHost] = name.slice(0, 30); else delete all[nameHost]
     ajustes.save({ nombres: all }); paintAll(); note(name ? `${nameHost} se llama «${name.slice(0, 30)}»` : `${nameHost} ya no tiene nombre`)
   }
+  // Marcadores (Ctrl+D o la estrella), en la paleta: elegir la carpeta guarda la página (o la mueve, si ya estaba);
+  // escribir un nombre crea esa carpeta («Cliente A/API», anidada). Organizarlos: Ajustes › Marcadores (Ctrl+Shift+B)
+  let markUrl = '', markDirs = []
+  const showMark = () => {
+    const u = failed || (blank() ? '' : wc.getURL())
+    if (!u || u.startsWith('data:')) return note('No hay una página para guardar en marcadores')
+    const { err } = marcadores.read(); if (err) return note('marcadores.json tiene un error: corrígelo a mano (Ctrl+Shift+B lo muestra)')
+    const now = marcadores.find(u), name = now?.n || (failed ? '' : pageTitle) || u.replace(/^https?:\/\//, '')
+    markUrl = u; markDirs = marcadores.folders(); palMode = 'marcar'
+    bar.setVisible(false); mkv.setVisible(false); if (shownSec) { secs[shownSec].v.setVisible(false); shownSec = '' }
+    const to = now ? 'Mover a' : 'Guardar en', items = [
+      ...(now ? [{ i: 'q', n: 'Quitar de marcadores', k: '', a: 'borrar eliminar' }] : []),
+      ...(now && !now.f ? [] : [{ i: 'r', n: `${to} Marcadores, sin carpeta`, nombre: '', k: '', a: 'raiz' }]),
+      ...markDirs.map((p, j) => ({ i: 'd' + j, n: `${to} «${p.join(' › ')}»`, nombre: p.join(' › '), k: '', a: p.join(' ') }))
+        .filter(x => x.nombre !== now?.f),
+    ]
+    pal.setVisible(true); pal.webContents.focus()
+    pal.webContents.executeJavaScript(`open(${JSON.stringify(items)}, ${JSON.stringify({
+      ph: now ? `«${name}» está en «${now.f || 'Marcadores'}»: muévela, quítala o escribe una carpeta nueva` : `Guardar «${name}» en… (o escribe el nombre de una carpeta nueva)`,
+      nuevo: `Carpeta nueva «%» y ${now ? 'moverla' : 'guardarla'} ahí`, reemplazar: '', vacio: 'Escribe el nombre de una carpeta',
+      pie: 'Enter elige · «A/B» crea una carpeta dentro de otra · nombre y orden en Ajustes › Marcadores (Ctrl+Shift+B)',
+    })})`).catch(() => {})
+  }
+  const mark = id => {
+    const now = marcadores.find(markUrl), name = now?.n || (failed || markUrl !== wc.getURL() ? '' : pageTitle)
+    const dir = id === 'r' ? [] : id.startsWith('n:') ? id.slice(2).split(/\s*[\/›]\s*/).map(x => x.trim()).filter(Boolean)
+      : markDirs[+id.slice(1)]
+    try {
+      if (id === 'q') { marcadores.remove(markUrl); note('Quitada de marcadores') }
+      else if (dir) { marcadores.add(markUrl, name, dir); note(`${now ? 'Movida' : 'Guardada'} en «${dir.join(' › ') || 'Marcadores'}» · Ctrl+Shift+B para organizarlos`) }
+    } catch (e) { note(`No se pudo: ${e.message}`) }
+    paintAll(); if (shownSec === 'marcadores') fill('marcadores')
+  }
+  // Buscador de marcadores (Ctrl+Shift+B): solo marcadores, por carpeta; Enter abre aquí y Ctrl+Enter en otra ventana
+  const showMarks = () => {
+    const { err } = marcadores.read(); if (err) return openSettings('marcadores') // ahí se ve el error
+    bar.setVisible(false); pal.setVisible(false); if (shownSec) { secs[shownSec].v.setVisible(false); shownSec = '' }
+    mkv.setVisible(true); mkv.webContents.focus()
+    mkv.webContents.executeJavaScript(`open(${JSON.stringify(marcadores.flat())}, ${JSON.stringify(failed || (blank() ? '' : wc.getURL()))})`).catch(() => {})
+  }
+  const hideMarks = () => { mkv.setVisible(false); rest() }
+  onEsc(mkv, hideMarks)
+  msg(mkv, m => {
+    if (m === 'arg:mk-close') return hideMarks()
+    if (!m.startsWith('arg:mk:')) return
+    let o; try { o = JSON.parse(m.slice(7)) } catch { return }
+    if (o.op === 'org') return openSettings('marcadores')
+    if (o.op !== 'go' || typeof o.u !== 'string') return
+    if (o.nueva) { hideMarks(); twin(fix(o.u)) } else { mkv.setVisible(false); nav(o.u); wc.focus() }
+  })
   const runCmd = id => {
+    if (palMode === 'marcar') return hidePalette(), mark(id)
     if (palMode === 'nombre') { hidePalette(); return id.startsWith('n:') ? setName(id.slice(2).trim()) : id === 'q' && setName('') }
     if (palMode === 'ses') {
       hidePalette()
@@ -728,14 +792,15 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   })
   msg(help, m => m === 'arg:help' && toggleHelp())
   msg(bar, m => m === 'arg:bar' ? idle() || hideBar() : m === 'arg:go' ? go() : m === 'arg:restaurar' ? restoreLast()
+    : m.startsWith('arg:nueva:') ? twin(fix(JSON.parse(m.slice(10))))
     : m.startsWith('arg:forget:') && forget(JSON.parse(m.slice(11))))
   msg(find, m => m.startsWith('arg:find:') && search(JSON.parse(m.slice(9))))
   msg(auth, m => { if (m.startsWith('arg:auth:')) try { endAuth(JSON.parse(m.slice(9))) } catch {} })
-  const ctl = { nombre: () => nameIt(), back: () => hist(-1), fwd: () => hist(1), bar: () => showBar(), ajustes: () => toggleSettings(), min: () => win.minimize(),
+  const ctl = { marcar: () => showMark(), nombre: () => nameIt(), back: () => hist(-1), fwd: () => hist(1), bar: () => showBar(), ajustes: () => toggleSettings(), min: () => win.minimize(),
     max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
   const chip = { opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => openSettings('mocks'), device: () => setDevice(''), errs: () => openDT(),
     zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => openSettings('bloqueos'), theme: () => theme('system'), top }
-  msg(title, m => { const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(ajustes|bar|errs|mocks|blocks|opener|nombre)$/.test(r[2]) || wc.focus() })
+  msg(title, m => { const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(ajustes|bar|errs|mocks|blocks|opener|nombre|marcar)$/.test(r[2]) || wc.focus() })
 
   // La ventana
   win.on('resize', () => { layout(); if (!page) return; const b = page.getBounds(); note(`${b.width} × ${b.height}${device ? ` · ${device}` : ''}`) }) // de la página
@@ -752,7 +817,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   win.on('closed', () => { // BaseWindow no cierra sus vistas solo
     wins.delete(me); authCb?.(); authCb = null
     for (const w of wins) if (w.parent === me) w.paint() // su chip pasa a «↖ cerrada»
-    for (const v of [title, page, help, find, auth, bar, pal, dtv, ...Object.values(secs).map(s => s.v)])
+    for (const v of [title, page, help, find, auth, bar, pal, mkv, dtv, ...Object.values(secs).map(s => s.v)])
       if (v?.webContents && !v.webContents.isDestroyed()) v.webContents.close() // la página puede haberse cerrado sola (window.close)
   })
   if (adopt) mount('', adopt) // ya viene navegando

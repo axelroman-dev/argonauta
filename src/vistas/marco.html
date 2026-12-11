@@ -73,6 +73,7 @@
     eye: 'M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5zM8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
     del: 'M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4',
     more: 'M4 6l4 4 4-4',
+    go: 'M9 3h4v4M13 3L7 9M11 9.5V13H3V5h3.5',
   }
   const svg = d => '<svg width=14 height=14 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4><path d="' + d + '"/></svg>'
   const status = (m, bad) => { st.textContent = m; st.className = bad ? 'err' : '' }
@@ -97,6 +98,7 @@
     <h2>Ajustes</h2>
     <a data-s=general>General</a>
     <a data-s=historial>Historial <kbd>H</kbd></a>
+    <a data-s=marcadores>Marcadores</a>
     <a data-s=credenciales>Credenciales <kbd>⇧U</kbd></a>
     <a data-s=sesiones>Sesiones</a>
     <a data-s=extensiones>Extensiones <kbd>⇧K</kbd></a>

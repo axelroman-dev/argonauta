@@ -103,6 +103,15 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 - **Sin detección de puertos:** se probó listar los puertos en escucha (de `/proc`) en la barra de URL y se quitó:
   salía más ruido (bases de datos, servicios del sistema, Docker sin nombre) que ayuda. En su lugar, historial.
 - **Historial solo de localhost** y solo con el perfil persistente; los sitios externos siguen sin dejar rastro.
+- **Marcadores** (diciembre de 2026, pedido del usuario: no depender del historial, y carpetas para organizarlos):
+  `marcadores.json` en `DIR`, de todos los perfiles y sitios (los guarda el usuario: no son rastro). Un árbol
+  (`{ nombre, url }` y `{ carpeta, marcadores }`). `Ctrl+D` (como Chrome) y la estrella de la barra: la paleta en modo
+  `marcar` con las carpetas (`reemplazar: ''` evita ofrecer crear una que ya existe; «A/B» la crea anidada).
+  **No van en la lista de `Ctrl+L`**: se probó mezclarlos con el historial (también con otro formato) y al usuario no
+  le gustó. Tienen su buscador (`Ctrl+Shift+B`, `marcadores-buscar.html`, vista propia `mkv`: agrupados por carpeta,
+  nombre y URL debajo) y, en la ventana en blanco, tarjetas por carpeta debajo de la barra. Ajustes › Marcadores
+  (sin atajo: «Organizar…» del buscador o la paleta) edita el árbol entero y lo manda completo (como credenciales y
+  mocks); ordenar y anidar es arrastrando por el asa (`move()`).
 - **Siempre encima en Wayland:** no se puede (el protocolo no lo permite y `isAlwaysOnTop()` dice `true` sin efecto):
   `Ctrl+Shift+A` avisa y remite al menú de ventana del escritorio o a `--ozone-platform=x11`. Se detecta con
   `app.commandLine.getSwitchValue('ozone-platform') === 'wayland'`.
@@ -141,6 +150,9 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 - Hay que cerrar a mano las vistas de una `BaseWindow` en `closed`, porque no se cierran solas.
 
 ## Pruebas
+- **Correr solo las pruebas que tocan los cambios**, con `SOLO=<regex>` (p. ej. `SOLO='marcadores|historial'`), no la
+  batería entera: tarda varios minutos. Elegirlas por lo que se cambió (la función, la vista y las que la usan, como
+  las listas de secciones de los ajustes). La batería completa la corre CI en cada push, o si el usuario la pide.
 - En el sandbox de Claude, Electron solo arranca con `--no-sandbox --no-zygote --disable-gpu --in-process-gpu`.
 - Método: un script que hace `require('./main.js')`, simula teclas con `sendInputEvent`, captura con `capturePage`
   y redirige `appData` a un directorio temporal para no tocar `~/.config`.

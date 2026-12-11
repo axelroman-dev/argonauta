@@ -4,9 +4,11 @@
   que se lee mejor mientras se edita. Debajo, el historial de localhost, que además completa en línea lo que se escribe
   (el resto queda seleccionado: Enter lo acepta, Supr/Retroceso lo quita, Tab o → lo dejan para seguir escribiendo).
   main la abre poniendo i.value y llamando a recent(lista, enBlanco, inicio, { n, fecha } | null: ofrecer restaurar las
-  ventanas de la última vez, que avisa arg:restaurar); Enter y Esc los maneja main. inicio: la
-  ventana no tiene página, así que la barra va más abajo, sin oscurecer el fondo, y no se cierra (Esc solo la vacía).
-  Avisa arg:bar (clic fuera: cerrar), arg:go (clic en una sugerencia) y arg:forget:<url JSON> (Shift+Supr).
+  ventanas de la última vez, que avisa arg:restaurar, marcadores: [{ n, u, f: carpeta }]); Enter y Esc los maneja main.
+  inicio: la ventana no tiene página, así que la barra va más abajo, sin oscurecer el fondo, y no se cierra (Esc solo la
+  vacía); debajo, mientras no se escribe, los marcadores en tarjetas, una por carpeta (no se mezclan con el historial).
+  Avisa arg:bar (clic fuera: cerrar), arg:go (clic en una sugerencia o un marcador), arg:nueva:<url JSON> (un marcador con
+  Ctrl+clic o la rueda: en otra ventana) y arg:forget:<url JSON> (Shift+Supr).
 -->
 <style>
   body { margin: 0; height: 100vh; overflow: hidden; background: #0005 }
@@ -36,9 +38,21 @@
   .p span { flex: 1 1 0; min-width: 0; color: #777; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   .p.s { background: #2b4f80 }
   .p.s span { color: #cde }
+  #l { max-height: calc(100vh - 100px); overflow: auto }
+  body.inicio { overflow: auto; box-sizing: border-box; padding-top: 18vh } /* con muchos marcadores, se desplaza */
+  /* Marcadores de la ventana en blanco: tarjetas por carpeta, con el nombre y la URL debajo */
+  #mk { display: none; box-sizing: border-box; width: min(760px, calc(100% - 48px)); margin: 26px auto 40px;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; align-items: start; font: 13px system-ui }
+  body.inicio #mk.si { display: grid }
+  .cd { background: #1c1c1f; border: 1px solid #2e2e33; border-radius: 10px; padding: 8px 6px 6px }
+  .cd h3 { margin: 0 8px 4px; height: 18px; display: flex; gap: 6px; align-items: center; color: #a08a52; font-size: 11.5px; font-weight: 600 }
+  .cd a { display: block; padding: 5px 8px; border-radius: 6px; cursor: pointer; text-decoration: none }
+  .cd a:hover { background: #26262b }
+  .cd a b { display: block; font-weight: 500; color: #ddd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .cd a small { display: block; color: #66666e; font: 11px ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   [hidden] { display: none !important }
   body.inicio { background: none }
-  body.inicio #c { margin-top: 18vh }
+  body.inicio #c { margin-top: 0 }
   #ay { display: none; width: min(760px, calc(100% - 48px)); margin: 14px auto 0; text-align: center; color: #55555c; font: 12px system-ui }
   body.inicio #ay { display: block }
   #rs { display: none; width: max-content; margin: 18px auto 0; padding: 8px 14px; border-radius: 8px; cursor: pointer;
@@ -51,7 +65,8 @@
 <div id=c><div id=m></div><input id=i spellcheck=false placeholder="Escribe una URL o un host…"></div>
 <div id=l hidden></div>
 <div id=rs onmousedown="event.preventDefault(); console.log('arg:restaurar')"></div>
-<div id=ay><kbd>Ctrl+Shift+P</kbd> comandos · <kbd>Ctrl+H</kbd> historial · <kbd>Ctrl+Tab</kbd> otra ventana · <kbd>Ctrl+W</kbd> cerrar</div>
+<div id=ay><kbd>Ctrl+Shift+P</kbd> comandos · <kbd>Ctrl+Shift+B</kbd> marcadores · <kbd>Ctrl+H</kbd> historial · <kbd>Ctrl+Tab</kbd> otra ventana · <kbd>Ctrl+W</kbd> cerrar</div>
+<div id=mk></div>
 <script>
   const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])
   const el = (t, c, x = '') => Object.assign(document.createElement(t), { className: c, textContent: x })
@@ -64,27 +79,40 @@
   }
 
   // Historial: aparece al escribir; en una ventana en blanco, también antes (lo último)
-  let all = [], shown = [], sel = -1, typed = false, start = false
-  function recent(list, blank, home, last) {
+  let all = [], marks = [], shown = [], sel = -1, typed = false, start = false
+  function recent(list, blank, home, last, m = []) {
     rs.classList.toggle('si', !!last)
     if (last) { // «↺ Restaurar las 3 ventanas de la última vez (ayer 18:20)  Ctrl+Shift+T»
       const d = new Date(last.fecha), days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5)
       const when = isNaN(d) ? '' : (days < 1 ? 'hoy ' : days < 2 ? 'ayer ' : d.toLocaleDateString('es') + ' ') + d.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })
       rs.innerHTML = `↺ Restaurar ${last.n === 1 ? 'la ventana' : `las ${last.n} ventanas`} de la última vez${when ? ` <span style="color:#666">(${when})</span>` : ''}<kbd>Ctrl+Shift+T</kbd>`
     }
-    all = list; start = blank; typed = false; plain = false; sel = -1; document.body.classList.toggle('inicio', !!home); paint(); show()
+    all = list; marks = m; cards(); start = blank; typed = false; plain = false; sel = -1; document.body.classList.toggle('inicio', !!home); paint(); show()
   }
   // Lo escrito, sin la parte completada (la selección que llega al final)
   const own = () => i.selectionEnd === i.value.length && i.selectionStart < i.selectionEnd ? i.value.slice(0, i.selectionStart) : i.value
   function show() {
     const q = own().trim().toLowerCase()
-    shown = typed && q ? all.filter(x => (x.u + ' ' + x.t).toLowerCase().includes(q)).slice(0, 8) : start && !q ? all.slice(0, 8) : []
-    l.hidden = !shown.length
+    shown = typed && q ? all.filter(x => (x.u + ' ' + x.t).toLowerCase().includes(q)).slice(0, 8) : start && !q ? all.slice(0, marks.length ? 5 : 8) : []
+    l.hidden = !shown.length; mk.classList.toggle('si', !q && marks.length > 0) // las tarjetas, mientras no se escribe
     l.replaceChildren(el('div', 'h', 'Historial de localhost · Shift+Supr borra · Ctrl+H, todo'), ...shown.map((x, j) => {
       const d = el('div', 'p' + (j === sel ? ' s' : ''))
       d.append(el('b', '', x.u.replace(/^https?:\/\//, '')), el('span', '', x.t)); d.title = x.u + (x.t ? '\n' + x.t : '')
       d.onmousedown = e => { e.preventDefault(); i.value = x.u; console.log('arg:go') }
       return d
+    }))
+  }
+  function cards() { // una tarjeta por carpeta («Cliente A › API»), en el orden del árbol; los sueltos, en «Marcadores»
+    const by = new Map(); for (const x of marks) by.has(x.f) ? by.get(x.f).push(x) : by.set(x.f, [x])
+    mk.replaceChildren(...[...by].map(([f, l]) => {
+      const c = el('div', 'cd'); c.append(el('h3', '', (f ? '▸ ' + f : '★ Marcadores')))
+      for (const x of l) {
+        const a = el('a', ''), url = x.u.replace(/^https?:\/\//, ''); a.title = x.u + '\nCtrl+clic o la rueda: en otra ventana'
+        a.append(el('b', '', x.n || url), el('small', '', url))
+        a.onmousedown = e => { e.preventDefault(); if (e.button === 1 || e.ctrlKey || e.shiftKey) console.log('arg:nueva:' + JSON.stringify(x.u)); else if (!e.button) { i.value = x.u; console.log('arg:go') } }
+        c.append(a)
+      }
+      return c
     }))
   }
 
@@ -106,8 +134,8 @@
     }
     if (!n) return
     if (e.key === 'Delete' && e.shiftKey && sel >= 0) {
-      const [x] = shown.splice(sel, 1); all = all.filter(y => y !== x)
-      console.log('arg:forget:' + JSON.stringify(x.u)); sel = Math.min(sel, shown.length - 1); show()
+      const x = shown[sel]; all = all.filter(y => y !== x)
+      console.log('arg:forget:' + JSON.stringify(x.u)); show(); sel = Math.min(sel, shown.length - 1); show()
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       sel = e.key === 'ArrowDown' ? (sel + 1) % n : sel <= 0 ? n - 1 : sel - 1
       i.value = shown[sel].u; paint(); show()
@@ -115,5 +143,5 @@
     e.preventDefault()
   }
   ;(function f() { m.scrollLeft = i.scrollLeft; requestAnimationFrame(f) })()
-  onmousedown = e => { if (!c.contains(e.target) && !l.contains(e.target)) console.log('arg:bar') }
+  onmousedown = e => { if (!c.contains(e.target) && !l.contains(e.target) && !mk.contains(e.target)) console.log('arg:bar') }
 </script>

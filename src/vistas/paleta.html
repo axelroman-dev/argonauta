@@ -3,7 +3,8 @@
   main la abre con open([{ i: índice, n: nombre, k: atajo, a: otras palabras, d: sangría (ventanas abiertas por otra) }]) (lo último usado primero) y la cierra con Esc.
   Avisa arg:cmd:<índice> al elegir (Enter o clic) y arg:paleta al hacer clic fuera.
   Con opciones, open(lista, { ph: texto guía, nuevo: 'Guardar … «%»', reemplazar, vacio, pie: ayuda al final }) sirve para otras listas (las sesiones):
-  si lo escrito no es un nombre de la lista, la primera fila es «nuevo» (avisa arg:cmd:n:<texto>); Shift+Supr sobre una
+  si lo escrito no es un nombre de la lista, la última fila es «nuevo» (avisa arg:cmd:n:<texto>; si lo es, «reemplazar»,
+  salvo que sea ''); Shift+Supr sobre una
   fila con del: true avisa arg:del:<índice>.
 -->
 <style>
@@ -38,7 +39,7 @@
     shown = all.filter(x => q.every(w => hay(x).includes(w)))
     if (q.length) shown.sort((a, b) => !norm(a.n).startsWith(q[0]) - !norm(b.n).startsWith(q[0]))
     const t = i.value.trim()
-    if (opt.nuevo && t) { // guardar con ese nombre: después de las que coinciden (se buscaba una); si ya existe, justo debajo
+    if (opt.nuevo && t && !(opt.reemplazar === '' && all.some(x => x.nombre === t))) { // guardar con ese nombre: después de las que coinciden (se buscaba una); si ya existe, justo debajo
       const has = all.some(x => x.nombre === t), x = { i: 'n:' + t, n: (has ? opt.reemplazar : opt.nuevo).replace('%', t), k: '', a: '' }
       has ? shown.splice(1, 0, x) : shown.push(x)
     }
