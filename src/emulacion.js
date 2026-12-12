@@ -12,8 +12,10 @@ const REGIONS = [['', '', ''], ['en-US', 'America/New_York', 'Nueva York'], ['es
   ['ja-JP', 'Asia/Tokyo', 'Tokio'], ['hi-IN', 'Asia/Kolkata', 'Calcuta'], ['ar-EG', 'Africa/Cairo', 'El Cairo']]
 
 // net, cpu y region: índices en NETS, CPUS y REGIONS; device: '', 'móvil' o 'tablet'; mocks: las reglas de la página;
-// blocked: patrones de URL bloqueadas. Sin nada, suelta el debugger (Chromium quita entonces todas las simulaciones).
-const active = o => !!(o.net || o.cpu || o.region || o.device || o.mocks.length || o.blocked.length)
+// blocked: patrones de URL bloqueadas; dev: es una página de desarrollo (localhost o perfil con nombre: se escucha la red
+// para los avisos y los detalles de las peticiones que fallan). Sin nada, suelta el debugger (Chromium quita entonces
+// todas las simulaciones); con dev y nada más, queda conectado y todo en sus valores normales.
+const active = o => !!(o.net || o.cpu || o.region || o.device || o.mocks.length || o.blocked.length || o.dev)
 const emulate = async (d, o) => {
   const { net, cpu, region, device, mocks, blocked } = o, send = (c, p) => d.sendCommand(c, p)
   if (!active(o)) return d.isAttached() && d.detach()

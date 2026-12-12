@@ -170,6 +170,9 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   `[{ "nombre": "Panel", "url": "http://localhost:5173/" }, { "carpeta": "Cliente A", "marcadores": [ … ] }]`.
 - **Estado HTTP:** si el documento responde 4xx o 5xx, la barra de título lo muestra (`500`), aunque la página
   tenga contenido.
+- **Tiempo de carga** (solo localhost): la barra de título muestra cuánto tardó en cargar la página (`312 ms`, en
+  amarillo desde 2 s); el tooltip separa la primera respuesta del servidor, el DOM listo y el evento `load`. Se mide
+  de nuevo en cada carga (no en los cambios de ruta de una SPA).
 - **Errores:** la barra de título cuenta los errores de consola de la página (excepciones, `console.error`,
   recursos que no cargaron): `● 3`. Se reinicia al navegar; el clic abre las DevTools y el tooltip muestra el último.
 - **Avisos (toasts):** abajo a la derecha de la página, hasta 3 a la vez, de 3 s (con el ratón encima no se van;
@@ -178,13 +181,18 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   - **Peticiones que fallan:** las `fetch` y XHR de la página que responden 4xx o 5xx, o que no llegan
     (`GET /api/users → conexión rechazada: ¿está corriendo?`). Las de un mismo momento van juntas
     («3 peticiones fallaron · la última: …»). No avisan las imágenes ni los scripts (eso lo cuenta `● 3`), las
-    canceladas, las bloqueadas ni las de la red simulada sin conexión. «Ver en Red» abre las DevTools en ese panel,
-    que registra desde que se abre: la próxima vez que falle, se ve ahí con la respuesta.
+    canceladas, las bloqueadas ni las de la red simulada sin conexión. **«Detalles»** abre las últimas que fallaron
+    en esa ventana (también desde la paleta): la respuesta (el JSON con formato, o el stack del backend), el cuerpo
+    de la petición y los encabezados de las dos, con «Copiar como curl» (con las cookies), «Copiar respuesta» y
+    «Abrir DevTools (Red)». No hace falta tener las DevTools abiertas cuando fallan.
   - **CORS:** cuando el navegador bloquea una petición a otro origen, dice cuál y por qué
     (`localhost:8080 no acepta peticiones desde localhost:5173 · falta Access-Control-Allow-Origin`, o que falló el
     preflight), una vez por origen y por página, con «Desactivar CORS» (como `Ctrl+Shift+X`).
   - **Redirecciones** de la página: `Redirigida: /dashboard → /login (302)`, útil cuando el backend te saca por la
     sesión vencida. No las que solo cambian el esquema o la barra final.
+  - **Servidor de desarrollo:** «Se cortó la conexión con el servidor de desarrollo (`localhost:5173`): ¿se detuvo?»
+    cuando se cierra el WebSocket del HMR (Vite, webpack, Next) sin que la página navegue, y «Volvió el servidor de
+    desarrollo» cuando se reconecta. Útil cuando el proceso muere en otra terminal y no lo ves.
   - **Recargas que no hiciste tú:** «La página se recargó sola» cuando la página llama a `location.reload()` (el HMR de
     Vite o webpack cuando no puede cambiar en caliente) y «Recargada por `argo --reload`». Las de `Ctrl+R` no avisan;
     las de `Ctrl+Shift+R`, sí («Recargada sin caché»).
@@ -289,6 +297,23 @@ bloqueadas, o escríbelos en `~/.config/argonauta/bloqueos.json`; `"*"` vale par
 `*` vale cualquier cosa. La página ve esas peticiones fallar como un error de red. Se relee en cada navegación; la
 barra de título muestra `bloqueadas N` (las peticiones bloqueadas en esta página), el tooltip lista los patrones y
 el clic abre los ajustes.
+
+### Encabezados extra por host
+
+Para llamar a una API que pide un token o un tenant sin tocar el código, agrégalos en Ajustes › Encabezados, o en
+`~/.config/argonauta/encabezados.json` (con permisos `600`, porque suelen ser tokens):
+
+```json
+{
+  "localhost:8080": { "Authorization": "Bearer eyJ…", "X-Tenant": "acme" }
+}
+```
+
+El host es el **de la petición**, no el de la página: para una app en `localhost:5173` que llama a `localhost:8080`, va
+`localhost:8080`. Se agregan a todas las peticiones a ese host, desde cualquier página y ventana (y reemplazan a los
+que manden la página con el mismo nombre). No hay `"*"`: un token no debe salir hacia cualquier sitio. Se relee en cada
+navegación y al guardar en los ajustes; la segunda fila muestra `Encabezados: N` (las peticiones de esta página que los
+llevaron) y el tooltip, a qué hosts y cuáles. En los ajustes los valores se ven como contraseña (el ojo los muestra).
 
 ### Perfiles con nombre
 

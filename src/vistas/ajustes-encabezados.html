@@ -1,0 +1,67 @@
+<!--
+  Ajustes › Encabezados: edita encabezados.json ({ "host:puerto": { "Nombre": "valor" } }) y se guarda solo. Van en
+  todas las peticiones a ese host, desde cualquier página. Va dentro de marco.html. main llama a
+  load(datos, hostActual, rutaDelArchivo, error); avisa arg:encabezados:<datos JSON>.
+-->
+<style>
+  #host { width: 240px }
+  .r { display: grid; grid-template-columns: 220px 1fr 30px 30px; gap: 6px; margin: 5px 0 }
+  .r input.v { font-family: ui-monospace, monospace }
+  .ayuda { color: #777; font-size: 12px; margin: 2px 0 10px; line-height: 1.5 }
+  .ayuda code { font: 12px ui-monospace, monospace; color: #aaa }
+</style>
+<header>
+  <h1>Encabezados</h1>
+  <input id=host list=hl placeholder="host:puerto (p. ej. localhost:8080)" spellcheck=false><datalist id=hl></datalist>
+</header>
+<div id=rows></div>
+<footer><span id=st></span></footer>
+<script>
+  let all = {}, locked = false, file = '', t, shown = new Set() // shown: filas con el valor a la vista
+
+  function load(data, cur, path, err) { // err: encabezados.json no es JSON válido; entonces no se edita
+    all = {}; for (const [h, o] of Object.entries(data)) all[h] = Object.entries(o || {}) // { host: [[nombre, valor]] }, para editar en orden
+    locked = !!err; file = path
+    host.value = cur || Object.keys(all)[0] || ''
+    status(err || path, !!err)
+    hl.replaceChildren(...Object.keys(all).map(h => el('option', { value: h })))
+    render()
+  }
+  const save = () => {
+    if (locked) return
+    clearTimeout(t)
+    t = setTimeout(() => {
+      const out = {}, bad = []
+      for (const h in all) {
+        const l = all[h].filter(([k]) => k.trim()); if (!l.length) continue
+        for (const [k] of l) if (!/^[!#$%&'*+.^_`|~\w-]+$/.test(k.trim())) bad.push(k)
+        out[h] = Object.fromEntries(l.map(([k, v]) => [k.trim(), v]))
+      }
+      if (bad.length) return status(`Nombre de encabezado no válido: «${bad[0]}» (sin espacios ni «:»)`, true)
+      console.log('arg:encabezados:' + JSON.stringify(out)); status('Guardado en ' + file + ' · vale desde la próxima petición')
+    }, 300)
+  }
+
+  function render() {
+    const h = host.value.trim().toLowerCase(), list = all[h] || []
+    const help = el('div', { className: 'ayuda', innerHTML: (h ? 'En todas las peticiones a <b></b>, desde cualquier página. ' : 'Escribe arriba el host de tu API. ') +
+      'Por ejemplo <code>Authorization: Bearer …</code> o <code>X-Tenant: acme</code>. El host es el de la petición, no el de la página: ' +
+      'para una app en <code>localhost:5173</code> que llama a <code>localhost:8080</code>, va <code>localhost:8080</code>. ' +
+      'El archivo queda solo para tu usuario (permisos 600).' })
+    if (h) help.querySelector('b').textContent = h
+    const add = el('button', { className: 'add', textContent: '+ Agregar encabezado', disabled: !h || locked, onclick() {
+      (all[h] = list).push(['', '']); render(); rows.querySelector('.r:last-of-type input').focus()
+    } })
+    rows.replaceChildren(help, ...list.map((p, i) => {
+      const r = el('div', { className: 'r' }), key = h + '\n' + i
+      const v = el('input', { className: 'v', value: p[1], placeholder: 'valor', spellcheck: false, disabled: locked, type: shown.has(key) ? 'text' : 'password',
+        oninput() { p[1] = this.value; save() } })
+      r.append(el('input', { className: 'k', value: p[0], placeholder: 'Authorization', spellcheck: false, disabled: locked, oninput() { p[0] = this.value; save() } }), v,
+        el('button', { title: 'Mostrar u ocultar el valor', innerHTML: svg(ICON.eye), onclick() { shown.has(key) ? shown.delete(key) : shown.add(key); v.type = shown.has(key) ? 'text' : 'password' } }),
+        el('button', { title: 'Borrar', innerHTML: svg(ICON.del), onclick() { if (!locked) list.splice(i, 1), save(), render() } }))
+      return r
+    }), add, ...others(all, h, x => { host.value = x; render() }))
+  }
+
+  host.oninput = render
+</script>

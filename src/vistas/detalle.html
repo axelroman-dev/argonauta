@@ -1,0 +1,85 @@
+<!--
+  Peticiones que fallaron (el botón «Detalles» de su toast, o la paleta): a la izquierda las últimas de esta ventana, a la
+  derecha la elegida: la respuesta (JSON con formato), el cuerpo de la petición y los encabezados de las dos.
+  main llama a open([{ n, t, method, url, short, why, status, error, reqHeaders, post, resHeaders, mime, body }], n)
+  (la más nueva primero; n, la que se muestra). Avisa arg:det:curl:<n>, arg:det:copiar:<n>, arg:det:red:<n> y
+  arg:det-close (clic fuera; Esc lo maneja main). ↑/↓ cambian de petición.
+-->
+<style>
+  body { margin: 0; height: 100vh; overflow: hidden; background: #0006; font: 13px system-ui; color: #ccc }
+  #c {
+    box-sizing: border-box; display: grid; grid-template-columns: 250px 1fr; width: min(1000px, calc(100% - 48px));
+    height: min(640px, calc(100% - 48px)); margin: 24px auto; background: #1c1c1f; border: 1px solid #3a3a40;
+    border-radius: 12px; box-shadow: 0 16px 40px #000a; overflow: hidden
+  }
+  #l { overflow: auto; border-right: 1px solid #2a2a2e; padding: 6px; background: #19191b }
+  #l h2 { margin: 6px 8px 8px; font: 600 12px system-ui; color: #888; text-transform: uppercase; letter-spacing: .04em }
+  .p { padding: 7px 9px; border-radius: 7px; cursor: pointer; display: grid; gap: 2px }
+  .p:hover { background: #242428 } .p.s { background: #2b4f80; color: #fff }
+  .p b { font: 600 12px ui-monospace, monospace; color: #f28b82 } .p.s b { color: #ffd2cc }
+  .p span { font: 12px ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .p small { color: #77777d; font-size: 11px } .p.s small { color: #bcd }
+  #d { display: flex; flex-direction: column; min-width: 0 }
+  #h { padding: 14px 18px 12px; border-bottom: 1px solid #2a2a2e }
+  #h .u { font: 13px ui-monospace, monospace; color: #eee; word-break: break-all }
+  #h .w { margin-top: 4px; color: #f28b82 }
+  #h .acc { display: flex; gap: 6px; margin-top: 10px }
+  button { all: unset; padding: 4px 10px; border-radius: 6px; background: #2a2a2f; color: #ddd; cursor: pointer; font-size: 12px }
+  button:hover { background: #34343a; color: #fff }
+  #x { position: absolute; right: 14px; top: 10px; background: none; color: #888; font-size: 16px; padding: 2px 6px }
+  #b { flex: 1; overflow: auto; padding: 4px 18px 18px }
+  h3 { margin: 16px 0 6px; font: 600 12px system-ui; color: #999 }
+  pre {
+    margin: 0; padding: 10px 12px; background: #141416; border: 1px solid #26262a; border-radius: 7px; max-height: 340px; overflow: auto;
+    font: 12px/1.45 ui-monospace, "JetBrains Mono", monospace; color: #ddd; white-space: pre-wrap; word-break: break-word
+  }
+  table { border-collapse: collapse; font: 12px ui-monospace, monospace; width: 100% }
+  td { padding: 2px 0; vertical-align: top; word-break: break-all } td:first-child { color: #8ab4f8; white-space: nowrap; padding-right: 14px; width: 1% }
+  .vacio { color: #66666e; font-style: italic }
+  #c { position: relative }
+</style>
+<div id=c><div id=l></div><div id=d><div id=h></div><div id=b></div></div><button id=x title="Cerrar (Esc)">✕</button></div>
+<script>
+  let list = [], cur = null
+  const el = (t, p = {}) => Object.assign(document.createElement(t), p)
+  const ago = t => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? `hace ${s} s` : `hace ${Math.round(s / 60)} min` }
+  const pretty = (b, mime) => { // JSON con formato, si lo es
+    if (!b) return ''
+    if (/json/.test(mime || '') || /^\s*[[{]/.test(b)) try { return JSON.stringify(JSON.parse(b), null, 2) } catch {}
+    return b
+  }
+  const heads = o => {
+    const e = Object.entries(o || {}); if (!e.length) return el('div', { className: 'vacio', textContent: 'Sin encabezados' })
+    const t = el('table'); for (const [k, v] of e) { const r = t.insertRow(); r.insertCell().textContent = k; r.insertCell().textContent = v } return t
+  }
+  const block = (title, body, empty) => [el('h3', { textContent: title }), body ? el('pre', { textContent: body }) : el('div', { className: 'vacio', textContent: empty })]
+
+  function open(l, n) { list = l; show(l.find(r => r.n === n) || l[0]) }
+  function show(r) {
+    cur = r
+    l.replaceChildren(el('h2', { textContent: 'Peticiones que fallaron' }), ...list.map(x => {
+      const p = el('div', { className: 'p' + (x === r ? ' s' : ''), onclick: () => show(x) })
+      p.append(el('b', { textContent: x.status >= 400 ? x.status : 'Sin respuesta' }), el('span', { textContent: `${x.method} ${x.short}`, title: x.url }), el('small', { textContent: ago(x.t) }))
+      return p
+    }))
+    if (!r) return h.replaceChildren(el('div', { className: 'vacio', textContent: 'No falló ninguna petición en esta ventana.' })), b.replaceChildren()
+    const acc = el('div', { className: 'acc' }), act = k => () => console.log(`arg:det:${k}:${r.n}`)
+    acc.append(el('button', { textContent: 'Copiar como curl', onclick: act('curl') }))
+    if (r.body) acc.append(el('button', { textContent: 'Copiar respuesta', onclick: act('copiar') }))
+    acc.append(el('button', { textContent: 'Abrir DevTools (Red)', onclick: act('red') }))
+    h.replaceChildren(el('div', { className: 'u', textContent: `${r.method} ${r.url}` }), el('div', { className: 'w', textContent: r.why }), acc)
+    b.replaceChildren(
+      ...(r.status >= 400 ? block('Respuesta', pretty(r.body, r.mime), 'Sin cuerpo') : [el('h3', { textContent: 'Error' }), el('pre', { textContent: r.error || '' })]),
+      ...(r.post ? block('Cuerpo de la petición', pretty(r.post), '') : []),
+      ...(r.resHeaders ? [el('h3', { textContent: 'Encabezados de la respuesta' }), heads(r.resHeaders)] : []),
+      el('h3', { textContent: 'Encabezados de la petición' }), heads(r.reqHeaders))
+    b.scrollTop = 0; l.querySelector('.s')?.scrollIntoView({ block: 'nearest' })
+  }
+  addEventListener('keydown', e => {
+    const i = list.indexOf(cur)
+    if (e.key === 'ArrowDown' && i < list.length - 1) show(list[i + 1]), e.preventDefault()
+    else if (e.key === 'ArrowUp' && i > 0) show(list[i - 1]), e.preventDefault()
+  })
+  document.body.onclick = e => e.target === document.body && console.log('arg:det-close')
+  x.onclick = () => console.log('arg:det-close')
+</script>

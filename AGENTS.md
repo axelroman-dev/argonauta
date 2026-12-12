@@ -114,6 +114,12 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   con nombre, `devPage()`): peticiones fetch/XHR que fallan (`webRequest` de la sesión, `red.js`: una función por
   evento y sesión, repartida por `webContentsId`), CORS (por el mensaje de consola), redirecciones de la página y
   recargas que no pidió argonauta (`mine`; `performance` dice `reload`). Las de `Ctrl+R` no avisan.
+  Las peticiones que fallan salen del **CDP** de la página (en las páginas de desarrollo el debugger queda conectado:
+  `dev` en `emulacion.js`), que da su respuesta: «Detalles» (`detalle.html`, vista `det`) la muestra con copiar como
+  curl; antes salían de `webRequest`, que no da el cuerpo. También por CDP, el WebSocket del HMR (`isHmr`: se corta,
+  vuelve). Tiempo de carga: chip de arriba (`loadT`), solo localhost. **Encabezados extra** (`encabezados.json`, 600,
+  `red.js`): por host **de la petición**, con `webRequest.onBeforeSendHeaders` (filtro por hostname; el puerto se mira
+  en la función); sin `"*"` (un token no debe salir a cualquier sitio); Ajustes › Encabezados.
   Los que llegan solos se apagan por tipo en Ajustes › General (`ajustes.AVISOS`, la opción `tipo` de `note()`); los
   que responden a una acción del usuario, no (elección: sin ellos no sabría si funcionó). **Segunda fila** (diciembre de 2026, la barra se saturaba): la vista de la barra de título
   crece 26 px (`G2`) cuando hay estados (chips sin fila `'t'`); errores y estado HTTP se quedan arriba porque llegan
@@ -192,11 +198,9 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   esperar que pase `pruebas` y **después** la etiqueta `vX.Y.Z` (el workflow `version` publica el instalador y el
   AppImage). La 0.4.3 se etiquetó antes de que pasaran las pruebas; desde la 0.4.4, primero las pruebas.
 - **Sin probar a mano por el usuario:** las sesiones guardadas con su backend Java. Ya confirmó (diciembre de 2026) el
-  menú de lado de las DevTools, restaurar las ventanas al volver a abrir argo y los toasts.
-- **Pedidas (diciembre de 2026), en curso:** detalles de una petición que falló (cuerpo, encabezados, copiar como curl)
-  desde su toast, aviso cuando se corta el servidor de desarrollo (el WebSocket del HMR), encabezados extra por host
-  (`Authorization`, `X-Tenant`) y un chip con el tiempo de carga, solo en localhost. **Descartada:** redirigir
-  peticiones de un host a otro.
+  menú de lado de las DevTools, restaurar las ventanas al volver a abrir argo y los toasts. Sin probar a mano: los
+  detalles de las peticiones, el aviso del HMR con Vite de verdad y los encabezados extra.
+- **Descartada** (diciembre de 2026): redirigir peticiones de un host a otro (staging → `localhost:8080`).
 - `/tmp/argonauta-<pid>` sobrevive al cierre: Chromium escribe `Local State`/`Preferences` después del `exit` de Node (se limpia al arrancar).
 
 - El usuario confirmó a mano (diciembre de 2026) que funcionan los botones laterales del ratón (`app-command`, no se

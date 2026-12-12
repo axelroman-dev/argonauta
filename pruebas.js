@@ -46,6 +46,7 @@ const handler = (q, r) => {
   if (q.url === '/reporte.pdf') return r.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline' }).end(PDF)
   if (q.url === '/post') { let b = ''; return q.on('data', d => b += d).on('end', () => r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html(`${q.method} ${b}`))) }
   if (q.url.startsWith('/api/falla')) return r.writeHead(500, { 'Content-Type': 'application/json' }).end('{"error":"boom"}')
+  if (q.url === '/eco') return r.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }).end(JSON.stringify(q.headers))
   if (q.url === '/viejo') return r.writeHead(302, { Location: '/dos' }).end()
   if (q.url === '/lenta') return setTimeout(() => r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html('Lenta')), 1500)
   if (q.url.startsWith('/reporte?')) reports.push(q.url.slice(9))
@@ -56,6 +57,12 @@ const handler = (q, r) => {
 require('child_process').execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=localhost',
   '-keyout', path.join(dir, 'k.pem'), '-out', path.join(dir, 'c.pem')], { stdio: 'ignore' })
 const web = http.createServer(handler).listen(0)
+// Un WebSocket mínimo (solo el handshake), para simular el del servidor de desarrollo (HMR): cerrarlo es cortarlo
+const socks = []
+web.on('upgrade', (q, s) => {
+  const k = require('crypto').createHash('sha1').update(q.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64')
+  s.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${k}\r\n\r\n`); socks.push(s)
+})
 const tls = https.createServer({ key: fs.readFileSync(path.join(dir, 'k.pem')), cert: fs.readFileSync(path.join(dir, 'c.pem')) }, handler).listen(0)
 
 const wait = ms => new Promise(r => setTimeout(r, ms))
@@ -160,15 +167,23 @@ web.on('listening', () => tls.on('listening', () => {
       await go(`${L}/dos`, 'Dos')
       // una petición que falla: método, ruta y código; varias juntas, en un solo aviso que se actualiza
       js(wc(), 'fetch("/api/falla"), 1'); await wait4(/^`?GET \/api\/falla`? → 500 Internal Server Error/m, 'aviso de la petición fallida')
-      if (!/Ver en Red/.test(await js(t(), 'document.querySelector(".c.err button")?.textContent'))) throw new Error('sin el botón Ver en Red')
+      if (!/Detalles/.test(await js(t(), 'document.querySelector(".c.err button")?.textContent'))) throw new Error('sin el botón Detalles')
       js(wc(), 'Promise.all([fetch("/api/falla"), fetch("/api/falla"), fetch("http://localhost:1/x").catch(() => {})]), 1')
       await wait4(/^3 peticiones fallaron · la última: GET (\/api\/falla → 500|localhost:1\/x → conexión rechazada)/m, 'aviso agrupado')
       if ((await js(t(), 'document.querySelectorAll(".c.err").length')) !== 1) throw new Error('más de un aviso de peticiones')
       // las imágenes y demás recursos no avisan: solo fetch y XHR
       js(wc(), 'document.body.append(Object.assign(new Image(), { src: "/api/falla?img" })), 1'); await wait(800)
       if (/api\/falla\?img/.test(await avisos())) throw new Error('avisó por una imagen')
-      // «Ver en Red»: abre las DevTools
-      await js(t(), 'document.querySelector(".c.err button").click()'); await until(() => win.contentView.children.length > 1 && pg() !== win.contentView.children[1] || wc().isDevToolsOpened() || win.contentView.children.some(v => v.webContents.getURL().startsWith('devtools://')), 'DevTools abiertas')
+      // «Detalles»: las que fallaron, con la respuesta (JSON con formato), copiar como curl y las DevTools en Red
+      await js(t(), 'document.querySelector(".c.err button").click()'); await until(() => view('detalle')?.getVisible(), 'detalles visibles')
+      const d = () => view('detalle').webContents
+      await until(async () => (await js(d(), 'document.querySelectorAll("#l .p").length')) >= 4, 'las peticiones en la lista')
+      await js(d(), '[...document.querySelectorAll("#l .p")].find(p => p.textContent.includes("/api/falla")).click(), 1')
+      const body = await js(d(), 'b.textContent'); if (!body.includes('"error": "boom"') || !/content-type/i.test(body)) throw new Error(body.slice(0, 200))
+      await js(d(), '[...document.querySelectorAll("button")].find(b => b.textContent === "Copiar como curl").click(), 1')
+      await until(async () => (await clipboard.readText()).startsWith(`curl 'http://localhost:${P}/api/falla'`), 'curl en el portapapeles')
+      await js(d(), '[...document.querySelectorAll("button")].find(b => /DevTools/.test(b.textContent)).click(), 1')
+      await until(() => !view('detalle').getVisible() && win.contentView.children.some(v => v.webContents.getURL().startsWith('devtools://')), 'DevTools abiertas y detalles cerrados')
       key(wc(), 'F12'); await until(() => !win.contentView.children.some(v => v.webContents.getURL().startsWith('devtools://')), 'DevTools cerradas')
       // CORS: otro origen sin Access-Control-Allow-Origin; ofrece desactivarlo, y la petición no avisa aparte
       js(wc(), `fetch("http://127.0.0.1:${P}/datos").catch(() => {}), 1`)
@@ -182,6 +197,23 @@ web.on('listening', () => tls.on('listening', () => {
       key(wc(), 'R', ['control']); await titled('Dos'); await wait(1000)
       if (/recargó sola/.test(await avisos())) throw new Error('Ctrl+R avisó como recarga de la página')
       js(wc(), 'location.reload(), 1'); await wait4(/La página se recargó sola \(location\.reload\(\), p\. ej\. el HMR\)/, 'aviso de la recarga de la página')
+      // en localhost, el tiempo de carga en la barra de título
+      await until(async () => /\d+ ms|\d+,\d s/.test((await chips()).split(' | ')[0]), 'chip del tiempo de carga')
+      // el WebSocket del servidor de desarrollo: se corta (el servidor se detuvo) y vuelve
+      await titled('Dos'); await wait(300); socks.length = 0
+      await js(wc(), `window.ws = new WebSocket("ws://localhost:${P}/ws"), 1`); await until(() => socks.length, 'WebSocket abierto')
+      socks.forEach(x => x.destroy()); await wait4(new RegExp(`Se cortó la conexión con el servidor de desarrollo \\(localhost:${P}\\): ¿se detuvo\\?`), 'aviso del corte')
+      await js(wc(), `window.ws = new WebSocket("ws://localhost:${P}/ws"), 1`); await wait4(/Volvió el servidor de desarrollo/, 'aviso de que volvió')
+    })
+    await check('encabezados extra por host (encabezados.json): en las peticiones a ese host, con su chip', async () => {
+      const f = path.join(dir, 'argonauta', 'encabezados.json')
+      fs.writeFileSync(f, JSON.stringify({ [`localhost:${P}`]: { 'X-Prueba': 'hola' } })); await go(`${L}/dos`, 'Dos') // se relee al navegar
+      const eco = u => js(wc(), `fetch(${JSON.stringify(u)}).then(r => r.json())`)
+      if ((await eco('/eco'))['x-prueba'] !== 'hola') throw new Error('sin el encabezado')
+      await has('Encabezados: 1')
+      if ((await eco(`http://127.0.0.1:${P}/eco`))['x-prueba']) throw new Error('el encabezado fue a otro host')
+      fs.rmSync(f); await go(`${L}/dos`, 'Dos'); await hasnt('Encabezados')
+      if ((await eco('/eco'))['x-prueba']) throw new Error('siguió sin el archivo')
     })
     await check('zoom con Ctrl+= y Ctrl+0, con el porcentaje en la barra', async () => {
       key(wc(), '=', ['control']); await until(() => wc().getZoomFactor() > 1.09, 'zoom 110 %')
@@ -420,9 +452,9 @@ web.on('listening', () => tls.on('listening', () => {
       key(bar.webContents, 'Escape'); await until(async () => await bj('i.value') === '', 'Esc la vacía')
       await bj('console.log("arg:bar")'); await wait(300) // clic fuera
       if (!bar.getVisible()) throw new Error('Esc o el clic fuera cerraron la barra')
-      key(bar.webContents, ',', ['control']); await until(() => view('general', w2)?.getVisible() || [...w2.contentView.children].some(v => v.getVisible() && /#(general|historial|marcadores|credenciales|extensiones|mocks|bloqueos|acerca)$/.test(v.webContents.getURL())), 'ajustes')
+      key(bar.webContents, ',', ['control']); await until(() => view('general', w2)?.getVisible() || [...w2.contentView.children].some(v => v.getVisible() && /#(general|historial|marcadores|credenciales|extensiones|mocks|bloqueos|encabezados|acerca)$/.test(v.webContents.getURL())), 'ajustes')
       if (bar.getVisible()) throw new Error('la barra quedó encima de los ajustes')
-      const sec = [...w2.contentView.children].find(v => v.getVisible() && /#(general|historial|marcadores|credenciales|extensiones|mocks|bloqueos|acerca)$/.test(v.webContents.getURL()))
+      const sec = [...w2.contentView.children].find(v => v.getVisible() && /#(general|historial|marcadores|credenciales|extensiones|mocks|bloqueos|encabezados|acerca)$/.test(v.webContents.getURL()))
       key(sec.webContents, 'Escape'); await until(() => bar.getVisible(), 'la barra vuelve al cerrar los ajustes')
       // la paleta ofrece ir a la otra ventana, y al cerrarla vuelve la barra
       key(bar.webContents, 'P', ['control', 'shift']); const pal = await until(() => view('paleta', w2)?.getVisible() && view('paleta', w2), 'paleta')
@@ -586,7 +618,7 @@ web.on('listening', () => tls.on('listening', () => {
       await go(`${L}/entrar?u=zoe`, 'Entró'); await go(`${L}/quien`, 'Usuario zoe'); const h = new URL(L).host
       const ck = v => ({ name: 'u', value: v, domain: new URL(L).hostname, hostOnly: true, path: '/', secure: false, httpOnly: true, session: true })
       fs.writeFileSync(F, JSON.stringify({ [h]: { a: { cookies: [ck('ana')], local: [], session: [], fecha: new Date().toISOString() }, b: { cookies: [ck('beto')], local: [], session: [] } }, 'otro:1': { c: { cookies: [] } } }), { mode: 0o600 })
-      key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
+      key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
       await js(any.webContents, 'document.querySelector("nav [data-s=sesiones]")?.click(), 1')
       const sec = await until(() => win.contentView.children.find(v => v.webContents.getURL().endsWith('#sesiones') && v.getVisible()), 'sección Sesiones')
       await until(async () => (await js(sec.webContents, 'rows.textContent')).includes('esta ventana'), 'con el sitio de esta ventana')
@@ -860,7 +892,7 @@ web.on('listening', () => tls.on('listening', () => {
     await check('Ajustes › Acerca de: versión, autor y repositorio (el enlace se abre fuera)', async () => {
       const { shell } = require('electron'), opened = [], real = shell.openExternal; shell.openExternal = async u => { opened.push(u) }
       try {
-        key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
+        key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
         await js(any.webContents, 'document.querySelector("nav [data-s=acerca]")?.click(), 1')
         const sec = await until(() => view('acerca')?.getVisible() && view('acerca'), 'sección Acerca de'), ev = c => js(sec.webContents, c)
         const v = require('./package.json').version
@@ -878,13 +910,13 @@ web.on('listening', () => tls.on('listening', () => {
       const shown = n => until(() => view(n)?.getVisible(), `sección ${n} visible`), hidden = n => until(() => !view(n)?.getVisible(), `sección ${n} oculta`)
       const type = (n, sel, v) => ev(n, `{ const e = [...document.querySelectorAll(${JSON.stringify(sel)})].at(-1); e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('input')) }`)
       await go(`${L}/dos`, 'Dos'); key(wc(), ',', ['control']) // abre la última sección usada: de ahí, a General
-      const last = await until(() => win.contentView.children.find(v => /#(general|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
+      const last = await until(() => win.contentView.children.find(v => /#(general|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
       await last.webContents.executeJavaScript('document.querySelector("nav [data-s=general]")?.click(), 1'); await shown('general')
       await ev('general', 'document.querySelector("[data-v=nunca]").click()'); await until(() => read('ajustes.json').url === 'nunca', 'nunca en ajustes.json')
       await ev('general', 'document.querySelector("[data-v=siempre]").click()'); await until(() => read('ajustes.json').url === 'siempre', 'siempre')
       // avisos: un interruptor por tipo; apagar «Peticiones que fallan» los silencia, y se guarda en ajustes.json
       const sws = await ev('general', '[...document.querySelectorAll("#avisos .sw")].map(b => b.dataset.k + (b.classList.contains("on") ? "+" : "-")).join(" ")')
-      if (sws !== 'peticiones+ cors+ redir+ recargas+ sincache+ tam+') throw new Error(sws)
+      if (sws !== 'peticiones+ cors+ redir+ recargas+ sincache+ hmr+ tam+') throw new Error(sws)
       await ev('general', 'document.querySelector("#avisos [data-k=peticiones]").click()')
       await until(() => read('ajustes.json').avisos?.peticiones === false, 'peticiones apagado en ajustes.json')
       await until(async () => !(await ev('general', 'document.querySelector("#avisos [data-k=peticiones]").classList.contains("on")')), 'interruptor apagado')
@@ -893,7 +925,17 @@ web.on('listening', () => tls.on('listening', () => {
       await ev('general', 'document.querySelector("#avisos [data-k=peticiones] + span").click()') // el texto también lo cambia
       await until(() => read('ajustes.json').avisos?.peticiones === true, 'peticiones encendido de nuevo')
       js(wc(), 'fetch("/api/falla?encendido"), 1'); await until(async () => /encendido/.test(await avisos()), 'avisa de nuevo')
-      await ev('general', 'document.querySelector("nav [data-s=mocks]").click()'); await shown('mocks'); await hidden('general')
+      // Encabezados: con el host de la página, agregar uno lo guarda (600) y vale desde la próxima petición
+      await ev('general', 'document.querySelector("nav [data-s=encabezados]").click()'); await shown('encabezados')
+      if (await ev('encabezados', 'host.value') !== `localhost:${P}`) throw new Error('encabezados no abrió con el host de la página')
+      await ev('encabezados', 'document.querySelector(".add").click()'); await type('encabezados', '.k', 'X-Desde-Ajustes'); await type('encabezados', '.v', 'si')
+      const hf = path.join(dir, 'argonauta', 'encabezados.json')
+      await until(() => fs.existsSync(hf) && JSON.parse(fs.readFileSync(hf, 'utf8'))[`localhost:${P}`]?.['X-Desde-Ajustes'] === 'si', 'encabezado en encabezados.json')
+      if (process.platform !== 'win32' && (fs.statSync(hf).mode & 0o777) !== 0o600) throw new Error('encabezados.json sin 600')
+      if ((await js(wc(), 'fetch("/eco").then(r => r.json())'))['x-desde-ajustes'] !== 'si') throw new Error('el encabezado no llegó')
+      await ev('encabezados', 'document.querySelector(".r button[title=Borrar]").click()')
+      await until(() => !Object.keys(JSON.parse(fs.readFileSync(hf, 'utf8'))).length, 'encabezados.json vacío')
+      await ev('encabezados', 'document.querySelector("nav [data-s=mocks]").click()'); await shown('mocks'); await hidden('encabezados')
       if (await ev('mocks', 'host.value') !== `localhost:${P}`) throw new Error('no abrió con el host de la página')
       await ev('mocks', 'document.querySelector(".add").click()'); await type('mocks', '.ruta', '/api/panel'); await type('mocks', '.det textarea:not(.h)', '{"desde":"panel"}')
       await until(() => read('mocks.json')[`localhost:${P}`]?.[0]?.json?.desde === 'panel', 'regla en mocks.json')

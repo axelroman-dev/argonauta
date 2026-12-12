@@ -5,7 +5,7 @@ const { app, BaseWindow, WebContentsView, session, clipboard, ClipboardItem, nat
 const fs = require('fs'), os = require('os'), path = require('path'), net = require('net')
 const { DIR, home, fix, local, lanIp, readJson, wins, abrir } = require('./comun')
 const ajustes = require('./ajustes'), { MODES } = ajustes
-const { TITLE, HELP, BAR, FIND, TOAST, AUTH, PALETTE, MARKS, WELCOME, SECTIONS, SECTION, errorPage, why } = require('./vistas')
+const { TITLE, HELP, BAR, FIND, TOAST, DETAILS, AUTH, PALETTE, MARKS, WELCOME, SECTIONS, SECTION, errorPage, why } = require('./vistas')
 const { PERFILES, holder, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes } = require('./perfiles')
 const { HIST, visits, remember, forget, clear: clearHist, fresh } = require('./historial')
 const { ready, extList, extOp } = require('./extensiones')
@@ -59,8 +59,13 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   let wel = null // la bienvenida (showWelcome)
   // Avisos de desarrollo (toasts, solo en localhost y perfiles con nombre): mine, la recarga que viene la pidió argonauta
   // (las demás son de la página: location.reload, el HMR); fails, peticiones fallidas que se juntan en un aviso;
-  // redirs, las redirecciones de la navegación en curso; corsSeen, los orígenes con CORS ya avisados en esta página
-  let mine = false, selfNav = false, fails = [], failT = null, redirs = [], corsSeen = new Set(), corsUrls = new Set()
+  // redirs, las redirecciones de la navegación en curso; corsSeen, los orígenes con CORS ya avisados en esta página;
+  // reqs, las fetch/XHR en curso (CDP); failList, las últimas que fallaron (para «Detalles»); socks, los WebSocket
+  // abiertos; hmrDown, se cortó el del servidor de desarrollo; navSeq cuenta las navegaciones; loadT, cuánto tardó en
+  // cargar (localhost: [primera respuesta, DOM listo, load] en ms); hdrN y hdrHosts, peticiones con encabezados extra
+  let mine = false, selfNav = false, fails = [], failT = null, redirs = [], corsSeen = new Set()
+  let reqs = new Map(), failList = [], failN = 0, socks = new Map(), hmrDown = false, navSeq = 0, loadT = null
+  let hdrN = 0, hdrHosts = new Set(), det = null // det: la vista de los detalles de las peticiones que fallaron
   let tst = null, tstSize = null // el toast (toast()): se crea la primera vez; tstSize, lo que mide la tarjeta
   let border = false, helping = false, page, wc, ses, failed = null // failed: URL que no cargó (se muestra la página de error)
   let f11 = false, htmlFull = false, full = false // pantalla completa (F11 o un video): sin barra de título ni borde
@@ -82,7 +87,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     title.setVisible(!full); title.setBounds({ x: b, y: b, width: w - 2 * b, height: G + (two ? G2 : 0) })
     const r = area = { x: b, y: b + top, width: w - 2 * b, height: h - 2 * b - top }, pr = pageRect(r)
     dtv?.setBounds(r); page?.setBounds(pr) // page: aún no, al abrir
-    for (const v of [help, auth, bar, pal, mkv, wel, ...Object.values(secs).map(s => s.v)]) v?.setBounds(r)
+    for (const v of [help, auth, bar, pal, mkv, wel, det, ...Object.values(secs).map(s => s.v)]) v?.setBounds(r)
     find.setBounds({ x: pr.x + Math.max(0, pr.width - 380), y: pr.y, width: Math.min(380, pr.width), height: 58 }) // solo el rincón
     if (tstSize) { const w = Math.min(tstSize.w, pr.width), h = Math.min(tstSize.h, pr.height) // el toast: abajo a la derecha de la página
       tst.setBounds({ x: pr.x + pr.width - w, y: pr.y + pr.height - h, width: w, height: h }) }
@@ -99,13 +104,16 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   let errors = 0, lastErr = '', soon = null, netI = 0, device = '', status = 0, statusText = '' // device: '', 'móvil' o 'tablet'
   let mocks = [], mockBase = '', mockN = 0, noCors = false // reglas de mocks.json para esta página, respuestas falsas dadas; CORS desactivado
   let cpuI = 0, regionI = 0, blocked = [], blockN = 0 // CPU lenta, región; patrones de bloqueos.json para esta página, peticiones bloqueadas
-  const sim = () => ({ net: netI, cpu: cpuI, region: regionI, device, mocks, blocked })
+  let dev = false // página de desarrollo: el debugger queda conectado para escuchar la red
+  const sim = () => ({ net: netI, cpu: cpuI, region: regionI, device, mocks, blocked, dev })
   // Chips: [texto, clase, acción al hacer clic, ayuda, fila]. Fila 't': en la barra de título (lo que llega solo en
   // cualquier momento: errores, estado HTTP; así la página no cambia de tamaño). El resto, estados que se activan a
   // propósito, van en la segunda fila, que aparece solo si hay alguno; ✕: un clic lo quita
   const chips = () => {
     const c = [], z = Math.round(wc.getZoomFactor() * 100), t = nativeTheme.themeSource
     if (status >= 400) c.push([String(status), 'err', '', `El servidor respondió ${status} ${statusText}`.trim(), 't'])
+    if (loadT) { const [r, d, l] = loadT, f = x => x < 1000 ? `${x} ms` : `${(x / 1000).toFixed(1).replace('.', ',')} s`
+      c.push([f(l), l >= 2000 ? 'warn' : 'op', '', `Carga de la página: ${f(l)} (evento load)\nPrimera respuesta del servidor: ${f(r)}\nDOM listo: ${f(d)}`, 't']) }
     if (errors) c.push([`● ${errors}`, 'err', 'errs', `${errors} error${errors > 1 ? 'es' : ''} en la consola; clic abre las DevTools\n${lastErr}`, 't'])
     if (asking) { // ¿guardar el inicio de sesión? (guardar.js): la pregunta y sus botones
       const a = asking
@@ -127,6 +135,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       mocks.map(r => `${r.metodo ? String(r.metodo).toUpperCase() : '*'} ${r.ruta} → ${r.estado || 200}${r.retraso ? ` (${r.retraso} ms)` : ''}`).join('\n')])
     if (blocked.length) c.push([`Bloqueadas: ${blockN}`, 'warn', 'blocks', `${blockN} petici${blockN === 1 ? 'ón bloqueada' : 'ones bloqueadas'} en esta página; ` +
       `clic abre los ajustes\n${blocked.join('\n')}`])
+    if (hdrN) c.push([`Encabezados: ${hdrN}`, 'warn', 'headers', `${hdrN} petici${hdrN === 1 ? 'ón' : 'ones'} de esta página con encabezados extra; clic abre los ajustes\n` +
+      [...hdrHosts].map(h => `${h}: ${Object.keys(red.headersFor('http://' + h) || {}).join(', ')}`).join('\n')])
     if (device) c.push([`${device === 'móvil' ? 'Móvil' : 'Tablet'} ✕`, 'warn', 'device', `Simula ${device === 'móvil' ? 'un móvil' : 'una tablet'}: toque y user-agent de Android ` +
       '(la página ve el user-agent al recargar). Clic para volver a escritorio (Ctrl+Shift+M)'])
     if (netI) c.push([`Red: ${NETS[netI][0]} ✕`, 'warn', 'net', 'Red simulada en esta ventana: clic para quitarla (Ctrl+Shift+O)'])
@@ -229,6 +239,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     extensiones: () => run(name, `render(${JSON.stringify(extList())}, ${JSON.stringify(text)}, ${bad}, ${busy})`),
     mocks: () => fileLoad(name, readJson(MOCKS), MOCKS),
     bloqueos: () => fileLoad(name, readJson(BLOCKS), BLOCKS),
+    encabezados: () => fileLoad(name, readJson(red.HEADERS), red.HEADERS),
     historial: () => run(name, `load(${JSON.stringify({ list: fresh(), file: home(HIST), other: holder() })})`),
     acerca: () => { const p = require('../package.json')
       return run(name, `load(${JSON.stringify({ version: p.version, autor: p.author, repo: p.homepage, electron: process.versions.electron,
@@ -278,6 +289,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     else if (name === 'extensiones' && j[1] === 'ext') extDo(o)
     else if (name === 'mocks' && j[1] === 'mocks') saveIf(o, saveMocks, MOCKS) && rules(here) // en esta página, ya
     else if (name === 'bloqueos' && j[1] === 'bloqueos') saveIf(o, saveBlocks, BLOCKS) && rules(here)
+    else if (name === 'encabezados' && j[1] === 'encabezados') saveIf(o, red.saveHeaders, red.HEADERS) && paintTitle() // valen desde la próxima petición
     else if (name === 'general' && j[1] === 'general') general(o)
     else if (name === 'sesiones' && j[1] === 'sesiones') { // renombrar, borrar o usarla en esta ventana
       if (o.op === 'use' && typeof o.n === 'string') { closeSettings(); sesUrl = failed || wc.getURL(); return loadSession(o.n) }
@@ -366,9 +378,10 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, png); note(`${what} copiada y guardada en ${home(f)}`, 'ok') }
     catch (e) { note(`${what} copiada; no se pudo guardar: ${e.message}`, 'warn') }
   }
-  const rules = u => { // al empezar cada navegación: las reglas de mocks.json y bloqueos.json para esa URL
-    const l = mocksFor(u), b = blocksFor(u); mockN = blockN = 0; if (/^https?:/.test(u)) mockBase = new URL(u).origin
-    if (JSON.stringify([l, b]) !== JSON.stringify([mocks, blocked])) { mocks = l; blocked = b; emulate() }
+  const rules = u => { // al empezar cada navegación: las reglas de mocks.json y bloqueos.json para esa URL (y encabezados.json)
+    const l = mocksFor(u), b = blocksFor(u), d = devUrl(u); mockN = blockN = hdrN = 0; hdrHosts = new Set(); if (/^https?:/.test(u)) mockBase = new URL(u).origin
+    red.load()
+    if (JSON.stringify([l, b, d]) !== JSON.stringify([mocks, blocked, dev])) { mocks = l; blocked = b; dev = d; emulate() }
     paintTitle()
   }
   const mock = (w, p) => { // Fetch.requestPaused: responde con la regla que coincide, o deja seguir la petición
@@ -384,14 +397,17 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (!noCors && !local(u)) return note('Desactivar CORS solo se permite en páginas de localhost', 'warn')
     noCors = !noCors; mount(u); nav(u); note(noCors ? 'CORS desactivado en esta ventana (solo mientras siga en localhost)' : 'CORS activado', { tono: noCors ? 'warn' : 'ok', id: 'cors' })
   }
-  // También en la vista nueva que crea mount. Si la página cambia de proceso a mitad de camino (se aplica al empezar cada
-  // navegación), las órdenes fallan con "target closed": se reintenta.
   // También en la vista nueva que crea mount. Al empezar cada navegación cambian las reglas (mocks, bloqueos): si la página
-  // cambia de proceso mientras se aplican, las órdenes fallan con "target closed" y se reintenta.
-  const emulate = (n = 0) => cdp(wc.debugger, sim()).catch(e => {
-    if (n < 5 && !wc.isDestroyed()) return setTimeout(() => emulate(n + 1), 100)
-    note(`No se pudo simular: ${e.message}`, 'err')
-  })
+  // cambia de proceso mientras se aplican, las órdenes fallan con "target closed" y se reintenta. Si la ventana se cerró
+  // entretanto (la página ya no existe), no: wc.debugger lanzaría «Object has been destroyed»
+  const emulate = (n = 0) => {
+    const w = wc; if (w.isDestroyed()) return
+    cdp(w.debugger, sim()).catch(e => {
+      if (w.isDestroyed() || w !== wc) return
+      if (n < 5) return setTimeout(() => emulate(n + 1), 100)
+      note(`No se pudo simular: ${e.message}`, 'err')
+    })
+  }
   const setDevice = d => { device = d; emulate(); paintTitle() }
   const network = (n = (netI + 1) % NETS.length) => { // Ctrl+Shift+O: normal → 3G lento → sin conexión
     netI = n; emulate(); paintTitle(); note(n ? `Red simulada: ${NETS[n][0]}` : 'Red normal', { id: 'red-sim' })
@@ -419,7 +435,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   }
 
   // Avisos de desarrollo: peticiones fallidas, CORS, redirecciones y recargas que no pidió el usuario
-  const devPage = () => { const u = failed || wc.getURL(); return /^https?:/.test(u) && (local(u) || !!own) }
+  const devUrl = u => /^https?:/.test(u) && (local(u) || !!own) // localhost o un perfil con nombre (staging, paneles)
+  const devPage = () => devUrl(failed || wc.getURL())
   const netPanel = () => { // DevTools en el panel Red (solo muestra lo que pasa desde que se abren)
     const show = d => { if (!d || d.isDestroyed()) return
       const f = () => d.executeJavaScript("DevToolsAPI.showPanel('network')").catch(() => {})
@@ -428,21 +445,60 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (!wc.isDestroyed() && wc.isDevToolsOpened()) return show(wc.devToolsWebContents)
     const w = wc; w.once('devtools-opened', () => dtv || show(w.devToolsWebContents)); openDT(); if (dtv) show(dtv.webContents)
   }
-  const netEvent = (k, d) => {
+  const netEvent = (k, d) => { // de webRequest (red.js): redirecciones y peticiones con encabezados extra
+    if (k === 'encabezados') { try { hdrHosts.add(new URL(d.url).host) } catch {} hdrN++; return paintSoon() }
+    if (k === 'redir' && devPage()) redirs.push(d)
+  }
+  // Por CDP (en las páginas de desarrollo el debugger queda conectado: emulacion.js), las fetch y XHR de la página: si
+  // fallan, se guardan con su respuesta para «Detalles» y se avisa. Y los WebSocket del servidor de desarrollo (HMR)
+  const isHmr = (u, proto = '') => /vite-hmr|webpack|hmr/i.test(proto) || /[?&]token=|\/ws\/?(\?|$)|hmr|sockjs|_next\/|__vite/i.test(u)
+  const cdpNet = (w, method, p) => {
+    const id = p.requestId
+    if (method === 'Network.requestWillBeSent') {
+      if (p.type !== 'XHR' && p.type !== 'Fetch') return
+      if (reqs.size > 300) reqs.delete(reqs.keys().next().value) // las que nunca terminaron
+      reqs.set(id, { method: p.request.method, url: p.request.url, reqHeaders: p.request.headers, post: p.request.postData || '', page: w.getURL() })
+    } else if (method === 'Network.requestWillBeSentExtraInfo') { const r = reqs.get(id); if (r) r.reqHeaders = p.headers } // con las cookies
+    else if (method === 'Network.responseReceived') {
+      const r = reqs.get(id); if (!r) return
+      Object.assign(r, { status: p.response.status, statusText: p.response.statusText, resHeaders: p.response.headers, mime: p.response.mimeType })
+    } else if (method === 'Network.loadingFinished') {
+      const r = reqs.get(id); reqs.delete(id); if (!r || !(r.status >= 400)) return
+      w.debugger.sendCommand('Network.getResponseBody', { requestId: id }).then(b => {
+        r.body = b.base64Encoded ? (/json|text|xml|javascript/.test(r.mime || '') ? Buffer.from(b.body, 'base64').toString('utf8') : `(binario, ${Buffer.from(b.body, 'base64').length} bytes)`) : b.body
+      }).catch(() => { r.body = '' }).finally(() => w === wc && failure(r))
+    } else if (method === 'Network.loadingFailed') {
+      const r = reqs.get(id); reqs.delete(id)
+      if (!r || p.canceled || p.blockedReason || p.corsErrorStatus || red.ignore(p.errorText)) return // CORS tiene su aviso
+      r.error = p.errorText; w === wc && failure(r)
+    } else if (method === 'Network.webSocketWillSendHandshakeRequest') socks.set(id, { url: socks.get(id)?.url || '', proto: p.request.headers['Sec-WebSocket-Protocol'] || '' })
+    else if (method === 'Network.webSocketCreated') socks.set(id, { url: p.url, proto: socks.get(id)?.proto || '' })
+    else if (method === 'Network.webSocketHandshakeResponseReceived') {
+      const s = socks.get(id); if (!s || !hmrDown || !isHmr(s.url, s.proto)) return
+      hmrDown = false; note('Volvió el servidor de desarrollo', { tono: 'ok', id: 'hmr', tipo: 'hmr' })
+    } else if (method === 'Network.webSocketClosed') {
+      const s = socks.get(id); socks.delete(id); if (!s || !isHmr(s.url, s.proto) || !devPage()) return
+      const seq = navSeq // si la página navega o se recarga, el cierre es por eso: no se avisa
+      setTimeout(() => {
+        if (seq !== navSeq || w !== wc || w.isDestroyed() || w.isLoading()) return
+        hmrDown = true; let h = ''; try { h = new URL(s.url).host } catch {}
+        note(`Se cortó la conexión con el servidor de desarrollo${h ? ` (\`${h}\`)` : ''}: ¿se detuvo?`, { tono: 'warn', id: 'hmr', tipo: 'hmr', ms: 8000 })
+      }, 500)
+    }
+  }
+  const failure = r => {
     if (!devPage()) return
-    if (k === 'redir') return redirs.push(d)
-    if (d.resourceType !== 'xhr' || (k === 'error' && red.ignore(d))) return // solo fetch y XHR: lo que pide tu código
-    fails.push(d); clearTimeout(failT); failT = setTimeout(flushFails, 400) // las de un mismo momento, en un aviso
+    r.n = ++failN; r.t = Date.now(); failList.push(r); if (failList.length > 30) failList.shift()
+    fails.push(r); clearTimeout(failT); failT = setTimeout(flushFails, 400) // las de un mismo momento, en un aviso
   }
   const flushFails = () => {
-    const l = fails.filter(d => !corsUrls.has(d.url)); fails = [] // las de CORS ya tienen su aviso
+    const l = fails; fails = []
     if (!l.length || wc.isDestroyed()) return
     const base = wc.getURL(), last = l.at(-1), one = `\`${last.method} ${red.short(last.url, base)}\` → ${red.why(last)}`
     note(l.length === 1 ? one : `${l.length} peticiones fallaron · la última: ${one}`,
-      { tono: 'err', id: 'peticiones', tipo: 'peticiones', boton: 'Ver en Red', accion: netPanel })
+      { tono: 'err', id: 'peticiones', tipo: 'peticiones', boton: 'Detalles', accion: () => showDetails(last.n) })
   }
   const corsHit = (to, from, text) => { // «Access to fetch at '…' from origin '…' has been blocked by CORS policy: …»
-    corsUrls.add(to); setTimeout(() => corsUrls.delete(to), 2000)
     let host; try { host = new URL(to).host } catch { return }
     if (!devPage() || corsSeen.has(host)) return; corsSeen.add(host) // una vez por origen y por página
     const why = /preflight/i.test(text) ? ' · falló el preflight (`OPTIONS`)' : /Access-Control-Allow-Origin/.test(text) ? ' · falta `Access-Control-Allow-Origin`' : ''
@@ -457,11 +513,41 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (bare(from) === bare(u)) return // solo cambió el esquema o la barra final: no es interesante
     note(`Redirigida: \`${red.short(from, u)}\` → \`${red.short(u, u)}\` (${l.map(d => d.statusCode).join(' → ')})`, { id: 'redir', tipo: 'redir' })
   }
-  const selfReload = w => { // ¿la página se recargó sola? location.reload(): el HMR de Vite o webpack cuando no puede en caliente
-    if (selfNav || !devPage()) return
-    w.executeJavaScriptInIsolatedWorld(1001, [{ code: "performance.getEntriesByType('navigation')[0]?.type" }])
+  const loaded = w => { // al terminar de cargar: ¿se recargó sola? Y, en localhost, cuánto tardó (el chip de la barra)
+    const u = w.getURL()
+    if (!selfNav && devPage()) w.executeJavaScriptInIsolatedWorld(1001, [{ code: "performance.getEntriesByType('navigation')[0]?.type" }])
       .then(t => t === 'reload' && w === wc && note('La página se recargó sola (`location.reload()`, p. ej. el HMR)', { icono: 'recargar', id: 'recarga', tipo: 'recargas' })).catch(() => {})
+    if (!local(u)) return
+    const read = (n = 0) => w.isDestroyed() || w.executeJavaScriptInIsolatedWorld(1001, [{ code: `(() => { const e = performance.getEntriesByType('navigation')[0]
+      return e && e.loadEventEnd > 0 ? [e.responseStart, e.domContentLoadedEventEnd, e.loadEventEnd].map(Math.round) : null })()` }])
+      .then(m => { if (w !== wc || w.getURL() !== u) return; if (m) { loadT = m; paintTitle() } else if (n < 20) setTimeout(() => read(n + 1), 100) }).catch(() => {})
+    read()
   }
+  // Detalles de las peticiones que fallaron (desde el toast o la paleta): una vista superpuesta, creada la primera vez
+  const curl = r => { // la petición como curl, con sus encabezados (sin los de HTTP/2 ni Content-Length) y su cuerpo
+    const q = x => `'${String(x).replace(/'/g, "'\\''")}'`
+    const h = Object.entries(r.reqHeaders || {}).filter(([k]) => !k.startsWith(':') && !/^content-length$/i.test(k)).map(([k, v]) => ` \\\n  -H ${q(`${k}: ${v}`)}`).join('')
+    return `curl${r.method !== 'GET' ? ` -X ${r.method}` : ''} ${q(r.url)}${h}${r.post ? ` \\\n  --data-raw ${q(r.post)}` : ''}`
+  }
+  const showDetails = n => {
+    if (!det) {
+      det = new WebContentsView({ webPreferences: mem }); det.setBackgroundColor('#0000'); det.setVisible(false)
+      win.contentView.addChildView(det, win.contentView.children.indexOf(help)); det.webContents.loadURL(DETAILS); layout()
+      onEsc(det, hideDetails)
+      msg(det, m => {
+        if (m === 'arg:det-close') return hideDetails()
+        const a = /^arg:det:(\w+):(\d+)$/.exec(m), r = a && failList.find(x => x.n === +a[2]); if (!r) return
+        if (a[1] === 'curl') clipboard.writeText(curl(r)).then(() => note('Copiada como curl', 'ok')).catch(() => {})
+        else if (a[1] === 'copiar') clipboard.writeText(r.body || '').then(() => note('Respuesta copiada', 'ok')).catch(() => {})
+        else if (a[1] === 'red') { hideDetails(); netPanel() }
+      })
+    }
+    const list = failList.map(r => ({ ...r, why: red.why(r), short: red.short(r.url, r.page) })).reverse()
+    const go = () => det.webContents.executeJavaScript(`open(${JSON.stringify(list)}, ${n | 0})`).catch(() => {})
+    bar.setVisible(false); pal.setVisible(false); mkv.setVisible(false)
+    det.setVisible(true); det.webContents.focus(); det.webContents.isLoading() ? det.webContents.once('did-finish-load', go) : go()
+  }
+  const hideDetails = () => { if (det?.getVisible()) { det.setVisible(false); rest() } }
 
   // Atajos: llegan de la página (inPage) y de las vistas internas
   let pass = '' // Ctrl+B o Ctrl+U reenviado a un editor de la página: esa vez no es un atajo
@@ -573,10 +659,11 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     wc.debugger.on('message', (e, method, p) => {
       if (method === 'Fetch.requestPaused') mock(w, p)
       else if (method === 'Network.loadingFailed' && p.blockedReason === 'inspector') blockN++, paintSoon() // bloqueada por bloqueos.json
+      if (method.startsWith('Network.') && dev) cdpNet(w, method, p)
     })
     wc.on('did-start-navigation', (e, ...a) => { const url = e.url ?? a[0], same = e.isSameDocument ?? a[1], main = e.isMainFrame ?? a[2]
       if (main && !same && !url.startsWith('data:')) rules(url)
-      if (main && !same) { selfNav = mine; mine = false; redirs = []; corsSeen.clear() }
+      if (main && !same) { selfNav = mine; mine = false; redirs = []; corsSeen.clear(); navSeq++; reqs.clear(); socks.clear(); if (loadT) loadT = null, paintSoon() }
       if (main && !same) leave({ preventDefault() {} }, url) }) // atrás/adelante y las demás que no pasan por will-navigate: la vista se cierra igual
     const leave = (e, url, main = true) => { // sin CORS no se sale de localhost: al irse, se reactiva
       if (!noCors || !main || local(url) || url.startsWith('data:')) return
@@ -607,7 +694,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     wc.on('login', (e, d, a, cb) => { e.preventDefault(); askAuth(cb, a) })
     wc.on('zoom-changed', (e, d) => zoom(d === 'in' ? 1 : -1)) // Ctrl+rueda
     wc.on('found-in-page', (e, r) => r.matches !== undefined && find.webContents.executeJavaScript(`count(${r.activeMatchOrdinal | 0}, ${r.matches | 0})`).catch(() => {}))
-    wc.on('did-finish-load', () => { if (finding && findText) search(findText); if (!w.getURL().startsWith('data:')) selfReload(w) })
+    wc.on('did-finish-load', () => { if (finding && findText) search(findText); if (!w.getURL().startsWith('data:')) loaded(w) })
     wc.on('enter-html-full-screen', () => { htmlFull = true; fullscreen() })
     wc.on('leave-html-full-screen', () => { htmlFull = false; fullscreen() })
     wc.on('dom-ready', () => { users(false); watch() })
@@ -779,6 +866,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     ['Ajustes › Extensiones', 'Ctrl+Shift+K', () => openSettings('extensiones'), 'react vue redux devtools'],
     ['Ajustes › Mocks de API', '', () => openSettings('mocks'), 'respuestas falsas fetch'],
     ['Ajustes › URLs bloqueadas', '', () => openSettings('bloqueos'), 'bloquear peticiones'],
+    ['Ajustes › Encabezados extra por host', '', () => openSettings('encabezados'), 'headers authorization token tenant cabeceras'],
+    ['Peticiones que fallaron: detalles, respuesta y curl', '', () => showDetails(failList.at(-1)?.n), 'errores red api fetch xhr 500 respuesta'],
     ['Ajustes › Acerca de: versión y repositorio', '', () => openSettings('acerca'), 'informacion version autor github licencia'],
     ['Borrar los datos de este sitio', 'Ctrl+Shift+Supr', wipe, 'cookies storage cache limpiar'],
     ['Esquema de color: sistema, oscuro o claro', 'Ctrl+Shift+D', () => theme(), 'dark light modo prefers-color-scheme'],
@@ -966,8 +1055,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const ctl = { marcar: () => showMark(), nombre: () => nameIt(), back: () => hist(-1), fwd: () => hist(1), reload: () => reload(), hard, recmenu: () => (!blank() || failed) && reloadMenu(win, { reload, hard }), stop: () => wc.stop(), bar: () => showBar(), ajustes: () => toggleSettings(), min: () => win.minimize(),
     max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
   const chip = { gcred: () => answer('gcred'), gses: () => answer('gses'), gno: () => answer('gno'), gnunca: () => answer('gnunca'), opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => openSettings('mocks'), device: () => setDevice(''), errs: () => openDT(),
-    zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => openSettings('bloqueos'), theme: () => theme('system'), top }
-  msg(title, m => { const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(ajustes|bar|errs|mocks|blocks|opener|nombre|marcar|recmenu)$/.test(r[2]) || wc.focus() })
+    zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => openSettings('bloqueos'), headers: () => openSettings('encabezados'), theme: () => theme('system'), top }
+  msg(title, m => { const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(ajustes|bar|errs|mocks|blocks|headers|opener|nombre|marcar|recmenu)$/.test(r[2]) || wc.focus() })
 
   // La ventana
   win.on('resize', () => { layout(); if (!page) return; const b = page.getBounds(); note(`${b.width} × ${b.height}${device ? ` · ${device}` : ''}`, { id: 'tam', tipo: 'tam' }) }) // de la página
@@ -984,7 +1073,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   win.on('closed', () => { // BaseWindow no cierra sus vistas solo
     wins.delete(me); authCb?.(); authCb = null
     for (const w of wins) if (w.parent === me) w.paint() // su chip pasa a «↖ cerrada»
-    for (const v of [title, page, help, find, auth, bar, pal, mkv, wel, tst, dtv, ...Object.values(secs).map(s => s.v)])
+    for (const v of [title, page, help, find, auth, bar, pal, mkv, wel, tst, det, dtv, ...Object.values(secs).map(s => s.v)])
       if (v?.webContents && !v.webContents.isDestroyed()) v.webContents.close() // la página puede haberse cerrado sola (window.close)
   })
   if (adopt) mount('', adopt) // ya viene navegando
