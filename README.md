@@ -59,6 +59,7 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | `Ctrl+Shift+T`   | Reabrir la última ventana cerrada, con su historial (atrás y adelante); al empezar, las ventanas de la última vez |
 | `Ctrl+R`         | Recargar (también el botón junto a las flechas, que mientras carga detiene; su clic derecho o Shift+clic, sin caché). Mientras la página carga, una franja corre bajo la barra de título |
 | `Ctrl+Shift+R`   | Recargar sin caché (avisa con un toast abajo a la derecha; la normal no avisa) |
+| `Ctrl+Alt+R`     | Reporte de error: captura, información, errores y peticiones en Markdown, sin secretos |
 | `Ctrl+Alt+I`     | Información de la página: carga, Web Vitals, servidor, framework, almacenamiento (también el botón ⓘ) |
 | `Ctrl+F`         | Buscar en la página (Enter siguiente, Shift+Enter anterior, Esc cierra) |
 | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom (también `Ctrl`+rueda); fuera del 100 % se ve en la barra, clic lo restablece |
@@ -181,12 +182,23 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   - **Encabezados del documento** que importan (`Server`, `Cache-Control`, `Content-Security-Policy`, CORS…).
   - **Almacenamiento:** cookies (cuántas HttpOnly), localStorage y sessionStorage (claves y tamaño), IndexedDB,
     service workers (avisa: pueden servir versiones viejas) y Cache Storage.
-  - **Pantalla y ventana:** viewport, DPR, zoom, elementos del DOM, idioma, perfil, mocks, encabezados extra y CORS.
+  - **Pantalla y ventana:** viewport, DPR, zoom, elementos del DOM, perfil, mocks, encabezados extra y CORS.
+  - **Accesibilidad (revisión rápida):** imágenes sin `alt`, campos sin etiqueta (el placeholder no cuenta), botones o
+    enlaces sin texto, cuántos `h1` y si los encabezados saltan de nivel, `lang` y `<title>`. El tooltip da ejemplos.
+    Para una revisión completa, Lighthouse en las DevTools.
 
-  Con «Copiar como texto» (para un reporte), «Peticiones fallidas», «DevTools» y «Borrar datos del sitio». Si está
+  Con «Reporte de error», «Copiar como texto», «Peticiones fallidas», «DevTools» y «Borrar datos del sitio». Si está
   abierta, se pone al día cuando la página termina de cargar. Esc o un clic fuera la cierran.
 - **Errores:** la barra de título cuenta los errores de consola de la página (excepciones, `console.error`,
-  recursos que no cargaron): `● 3`. Se reinicia al navegar; el clic abre las DevTools y el tooltip muestra el último.
+  recursos que no cargaron): `● 3`. Se reinicia al navegar; el tooltip muestra el último y el clic abre la lista
+  (Problemas › Errores): cada uno con su tipo, de dónde viene (`archivo:línea:columna`) y su stack, los iguales juntos
+  (`× 5`), con «Copiar» y «Abrir DevTools (Consola)». En localhost y los perfiles con nombre el stack sale del
+  protocolo de las DevTools, así que no hace falta tenerlas abiertas.
+- **Reporte de error** (`Ctrl+Alt+R`, la paleta o el panel ⓘ): junta la captura, la información de la página, los
+  errores de la consola con su stack y las peticiones que fallaron (como curl, con la respuesta) en Markdown, al
+  portapapeles y en un `.md` junto a la captura (`~/Imágenes/argonauta/reporte-…`), para pegarlo en un ticket o
+  mandárselo a alguien. **Sin secretos:** `Authorization`, `Cookie`, los encabezados extra y las claves del cuerpo
+  (`password`, `token`, `clave`…) salen como `<oculto>`.
 - **Avisos (toasts):** abajo a la derecha de la página, hasta 3 a la vez, de 3 s (con el ratón encima no se van;
   un clic los cierra). Azul informa, verde confirma (captura guardada, sesión, marcador), amarillo advierte y rojo es
   un error. En localhost y en los perfiles con nombre avisan además de:
@@ -196,7 +208,8 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
     canceladas, las bloqueadas ni las de la red simulada sin conexión. **«Detalles»** abre las últimas que fallaron
     en esa ventana (también desde la paleta): la respuesta (el JSON con formato, o el stack del backend), el cuerpo
     de la petición y los encabezados de las dos, con «Copiar como curl» (con las cookies), «Copiar respuesta» y
-    «Abrir DevTools (Red)». No hace falta tener las DevTools abiertas cuando fallan.
+    «Abrir DevTools (Red)». No hace falta tener las DevTools abiertas cuando fallan. Es la misma ventana que la lista
+    de errores (Problemas), en otra pestaña.
   - **CORS:** cuando el navegador bloquea una petición a otro origen, dice cuál y por qué
     (`localhost:8080 no acepta peticiones desde localhost:5173 · falta Access-Control-Allow-Origin`, o que falló el
     preflight), una vez por origen y por página, con «Desactivar CORS» (como `Ctrl+Shift+X`).
@@ -205,6 +218,9 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   - **Servidor de desarrollo:** «Se cortó la conexión con el servidor de desarrollo (`localhost:5173`): ¿se detuvo?»
     cuando se cierra el WebSocket del HMR (Vite, webpack, Next) sin que la página navegue, y «Volvió el servidor de
     desarrollo» cuando se reconecta. Útil cuando el proceso muere en otra terminal y no lo ves.
+  - **Versión nueva de argonauta:** una vez al día (solo la versión instalada, no desde el repo) mira el último release
+    en GitHub y, si hay uno más nuevo, avisa con «Descargar», que abre su página. Como mucho un aviso al día. Si se
+    apaga en los ajustes, no pregunta nada.
   - **Recargas que no hiciste tú:** «La página se recargó sola» cuando la página llama a `location.reload()` (el HMR de
     Vite o webpack cuando no puede cambiar en caliente) y «Recargada por `argo --reload`». Las de `Ctrl+R` no avisan;
     las de `Ctrl+Shift+R`, sí («Recargada sin caché»).
@@ -243,8 +259,9 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
 
   <img src="docs/capturas/movil.png" width="260" alt="Modo móvil (Ctrl+Shift+M): la página a 375 × 812, con el chip «Móvil ✕» en la segunda fila">
 
-- **URL de red** (`Ctrl+Shift+E`): copia la URL con la IP local (`http://192.168.1.5:5173/…`) para abrirla en el
-  celular, y avisa si el servidor no responde ahí (escucha solo en localhost: `vite --host`, `next dev -H 0.0.0.0`…).
+- **URL de red** (`Ctrl+Shift+E`): copia la URL con la IP local (`http://192.168.1.5:5173/…`) y la muestra como
+  **código QR** en un toast (20 s; con el ratón encima no se va), para abrirla en el celular con la cámara, y avisa si
+  el servidor no responde ahí (escucha solo en localhost: `vite --host`, `next dev -H 0.0.0.0`…).
 - **Ventana:** se recuerdan el tamaño y la posición de la última ventana que se cerró (en `ajustes.json`; la
   posición, solo para la primera ventana y donde el sistema lo permite: en Wayland no).
 

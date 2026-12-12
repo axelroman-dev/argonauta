@@ -120,7 +120,15 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   vuelve). **Información de la página** (diciembre de 2026, botón ⓘ, `Ctrl+Alt+I`, `info.html`, vista `inf`): el tiempo
   de carga empezó como chip de la barra y el usuario pidió sacarlo a un panel, «para no saturar la barra», con más datos
   de desarrollo (`pageInfo()`: `PERF` en el mundo aislado, `FRAMEWORK` en el de la página, `docs` del CDP). El `500` y
-  el `● 3` siguen en la barra: son alertas. **Encabezados extra** (`encabezados.json`, 600,
+  el `● 3` siguen en la barra: son alertas. Incluye una revisión rápida de **accesibilidad** (`a11y` en `PERF`).
+  **Problemas** (`detalle.html`): dos pestañas, peticiones que fallaron y errores de la consola; en las páginas de
+  desarrollo los errores salen del CDP (`Runtime.exceptionThrown`, `consoleAPICalled`, `Log.entryAdded`: `dev` en
+  `emulacion.js` habilita `Runtime` y `Log` una vez por conexión y después de la emulación: antes la retrasaban y la red
+  simulada fallaba), con su stack; en las demás, del evento `console-message`. El clic en `● 3`
+  abre esa lista (antes, las DevTools). **Reporte de error** (`Ctrl+Alt+R`, `report()`): Markdown al portapapeles y
+  `.md` + captura en `~/Imágenes/argonauta`; quita los secretos (`redact`). **Versión nueva** (`version.js`): el último
+  release de GitHub, una vez al día, solo empaquetado (`ARGONAUTA_RELEASES` para las pruebas), tipo de aviso
+  `version`. **QR** de la URL de red (`qr.js`, sin dependencias, nivel M; verificado con zxing): una imagen en el toast. **Encabezados extra** (`encabezados.json`, 600,
   `red.js`): por host **de la petición**, con `webRequest.onBeforeSendHeaders` (filtro por hostname; el puerto se mira
   en la función); sin `"*"` (un token no debe salir a cualquier sitio); Ajustes › Encabezados.
   Los que llegan solos se apagan por tipo en Ajustes › General (`ajustes.AVISOS`, la opción `tipo` de `note()`); los
@@ -204,6 +212,8 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   menú de lado de las DevTools, restaurar las ventanas al volver a abrir argo y los toasts. Sin probar a mano: los
   detalles de las peticiones, el aviso del HMR con Vite de verdad y los encabezados extra.
 - **Descartada** (diciembre de 2026): redirigir peticiones de un host a otro (staging → `localhost:8080`).
+- **Sugerencia que el usuario no eligió** (diciembre de 2026): hacer lenta una sola ruta (retraso por patrón contra el
+  backend real, sin mockear).
 - `/tmp/argonauta-<pid>` sobrevive al cierre: Chromium escribe `Local State`/`Preferences` después del `exit` de Node (se limpia al arrancar).
 
 - El usuario confirmó a mano (diciembre de 2026) que funcionan los botones laterales del ratón (`app-command`, no se

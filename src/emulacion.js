@@ -16,10 +16,16 @@ const REGIONS = [['', '', ''], ['en-US', 'America/New_York', 'Nueva York'], ['es
 // para los avisos y los detalles de las peticiones que fallan). Sin nada, suelta el debugger (Chromium quita entonces
 // todas las simulaciones); con dev y nada más, queda conectado y todo en sus valores normales.
 const active = o => !!(o.net || o.cpu || o.region || o.device || o.mocks.length || o.blocked.length || o.dev)
+const logs = new WeakSet() // los debuggers con Runtime y Log activos: una vez por conexión (Log.enable repite lo que ya mandó)
 const emulate = async (d, o) => {
+  await apply(d, o)
+  // los errores con su stack (la lista de errores), después de la emulación: antes, la retrasaban
+  if (o.dev && d.isAttached() && !logs.has(d)) { logs.add(d); try { await d.sendCommand('Runtime.enable'); await d.sendCommand('Log.enable') } catch (e) { logs.delete(d); throw e } }
+}
+const apply = async (d, o) => {
   const { net, cpu, region, device, mocks, blocked } = o, send = (c, p) => d.sendCommand(c, p)
-  if (!active(o)) return d.isAttached() && d.detach()
-  if (!d.isAttached()) d.attach('1.3')
+  if (!active(o)) return logs.delete(d), d.isAttached() && d.detach()
+  if (!d.isAttached()) logs.delete(d), d.attach('1.3')
   if (mocks.length) await send('Fetch.enable', { patterns: [...new Set(mocks.map(mockPattern))].map(urlPattern => ({ urlPattern })) })
   else await send('Fetch.disable')
   await send('Network.enable')

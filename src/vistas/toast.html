@@ -1,8 +1,9 @@
 <!--
   Toasts: avisos discretos abajo a la derecha de la página, hasta 3 apilados. La vista mide solo las tarjetas (con margen
-  para la sombra). main llama a show({ n, t, tono, icono, boton, id, ms, mw }): n, su número; tono: info, ok, err o warn;
+  para la sombra). main llama a show({ n, t, tono, icono, boton, id, ms, mw, img }): n, su número; tono: info, ok, err o warn;
   icono: el del tono o 'recargar'; boton: texto de la acción; id: si ya hay uno con ese id, lo reemplaza (p. ej. las
-  peticiones fallidas, que se agrupan); ms: cuánto dura; mw: el ancho máximo (el de la página).
+  peticiones fallidas, que se agrupan); ms: cuánto dura; mw: el ancho máximo (el de la página); img: una imagen arriba
+  (data: URL; el QR de la URL de red).
   Avisa arg:toast:<ancho>x<alto> (main la ubica y la muestra), arg:toast-fin (no queda ninguno: main la oculta),
   arg:toast-act:<n> (el botón) y arg:toast-off:<n> (se fue). Con el ratón encima no se van.
 -->
@@ -16,6 +17,7 @@
     opacity: 0; transform: translateY(8px); transition: opacity .18s, transform .18s; --a: #8ab4f8; cursor: default
   }
   .c.on { opacity: 1; transform: none }
+  .c.img { flex-wrap: wrap } .c.img > .im { flex-basis: 100%; display: flex; justify-content: center; margin: 2px 0 6px } .im img { width: 180px; image-rendering: pixelated; border-radius: 4px }
   .ok { --a: #81c995 } .err { --a: #f28b82 } .warn { --a: #e3c47d }
   .c > svg { flex: none; color: var(--a) }
   .t { line-height: 1.35; overflow-wrap: anywhere }
@@ -51,9 +53,10 @@
     if (c) console.log('arg:toast-off:' + c.dataset.n) // el anterior con ese id: su acción ya no vale
     else { c = document.createElement('div'); w.append(c); if (o.id) c.dataset.id = o.id }
     c.dataset.n = o.n; c.ms = o.ms || 3000
-    c.className = 'c ' + (o.tono || 'info') + (c.classList.contains('on') ? ' on' : '')
+    c.className = 'c ' + (o.tono || 'info') + (o.img ? ' img' : '') + (c.classList.contains('on') ? ' on' : '')
     c.style.setProperty('--mw', Math.max(160, Math.min(460, (o.mw || 9999) - 26)) + 'px')
-    c.innerHTML = (ICONS[o.icono] || ICONS[o.tono] || ICONS.info) + `<span class=t>${fmt(o.t)}</span>` + (o.boton ? `<button>${esc(o.boton)}</button>` : '')
+    c.innerHTML = (o.img ? `<div class=im><img src="${esc(o.img)}" alt=""></div>` : '') + (ICONS[o.icono] || ICONS[o.tono] || ICONS.info) + `<span class=t>${fmt(o.t)}</span>` + (o.boton ? `<button>${esc(o.boton)}</button>` : '')
+    const im = c.querySelector('img'); if (im) im.onload = size // la imagen llega después: vuelve a medir
     const b = c.querySelector('button'); if (b) b.onclick = () => { console.log('arg:toast-act:' + c.dataset.n); bye(c) }
     c.onclick = e => e.target === b || bye(c) // un clic en la tarjeta la cierra
     while (w.children.length > 3) { const x = w.firstElementChild; clearTimeout(x.tm); x.remove(); console.log('arg:toast-off:' + x.dataset.n) }

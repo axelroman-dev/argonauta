@@ -13,6 +13,7 @@ const AVISOS = [
   ['recargas', 'Recargas que no hiciste tú', 'location.reload() de la página (el HMR) y argo --reload'],
   ['sincache', 'Recarga sin caché', 'Ctrl+Shift+R, Shift+clic o el menú del botón de recargar'],
   ['hmr', 'Servidor de desarrollo', 'Cuando se corta (y cuando vuelve) la conexión del HMR: Vite, webpack, Next'],
+  ['version', 'Versión nueva de argonauta', 'Una vez al día mira el último release en GitHub (solo la versión instalada); apagado, no pregunta'],
   ['tam', 'Tamaño de la página', 'Al cambiar el tamaño de la ventana, unos segundos'],
 ]
 const read = (old = {}) => { try { return JSON.parse(fs.readFileSync(PREFS, 'utf8')) } catch { return old } } // si no se puede leer, lo que había

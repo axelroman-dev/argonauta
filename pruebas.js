@@ -23,6 +23,7 @@ const html = (t, body = '') => `<!doctype html><meta charset=utf-8><title>${t}</
 const routes = {
   '/': html('Inicio', 'hola mundo, hola'),
   '/dos': html('Dos', '<a id=a href="/destino" style="display:block;padding:20px">enlace</a>'),
+  '/a11y': html('Accesible', '<img src="/x.png"><img src="/d.png" alt=""><input id=sin><label>Con <input></label><button></button><button aria-label="Cerrar"></button><h1>Uno</h1><h3>Salto</h3>'),
   '/errores': html('Errores', '<script>console.error("a"); console.error("b"); setTimeout(() => { throw new Error("c") })</script>'),
   '/500': html('Falla'),
   '/larga': html('Larga', '<body style="margin:0"><div style="height:3000px;background:linear-gradient(#f00,#00f)"></div>'),
@@ -37,6 +38,7 @@ const routes = {
   '/editor': html('Editor', '<div id=e contenteditable>texto</div><input id=n>' +
     '<script>window.k = []; addEventListener("keydown", e => e.ctrlKey && k.push(e.key))</script>'),
 }
+let releases = 0 // las veces que se pidió /releases (el aviso de versión nueva)
 const reports = [] // lo que manda /perfil desde otros procesos
 const PDF = '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF'
 const handler = (q, r) => {
@@ -46,6 +48,7 @@ const handler = (q, r) => {
   if (q.url === '/reporte.pdf') return r.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline' }).end(PDF)
   if (q.url === '/post') { let b = ''; return q.on('data', d => b += d).on('end', () => r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html(`${q.method} ${b}`))) }
   if (q.url.startsWith('/api/falla')) return r.writeHead(500, { 'Content-Type': 'application/json' }).end('{"error":"boom"}')
+  if (q.url === '/releases') return releases++, r.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ tag_name: 'v99.1.0', html_url: 'https://github.com/axelroman-dev/argonauta/releases/tag/v99.1.0' }))
   if (q.url === '/eco') return r.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }).end(JSON.stringify(q.headers))
   if (q.url === '/viejo') return r.writeHead(302, { Location: '/dos' }).end()
   if (q.url === '/lenta') return setTimeout(() => r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html('Lenta')), 1500)
@@ -495,7 +498,8 @@ web.on('listening', () => tls.on('listening', () => {
       const ip = Object.values(os.networkInterfaces()).flat().find(a => a.family === 'IPv4' && !a.internal)
       if (!ip) return console.log('  (sin red local: se omite)')
       const before = await clipboard.readText(); shift('E')
-      await until(async () => /Copiada: http:\/\/[\d.]+:\d+\/dos$/m.test(await avisos()), 'aviso sin advertencia')
+      await until(async () => /Copiada: http:\/\/[\d.]+:\d+\/dos · escanéala con el celular$/m.test(await avisos()), 'aviso sin advertencia')
+      if (!await js(view('toast').webContents, '!!document.querySelector(".c.img .im img")?.src.startsWith("data:image/svg+xml")')) throw new Error('sin el QR')
       const got = await clipboard.readText(); clipboard.writeText(before)
       if (!new RegExp(`^http://[\\d.]+:${P}/dos$`).test(got)) throw new Error(`portapapeles: ${got}`)
     })
@@ -526,7 +530,50 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('errores de consola: se cuentan en la barra y se reinician al navegar', async () => {
       await go(`${L}/errores`, 'Errores'); await has('● 3')
+      // el clic muestra la lista (Problemas › Errores): la excepción con su stack y los console.error
+      await js(title.webContents, '[...k.children].find(c => c.textContent.startsWith("●")).click(), 1'); await until(() => view('detalle')?.getVisible(), 'lista de errores')
+      const d = view('detalle').webContents
+      await until(async () => (await js(d, 'document.querySelector("#tabs .on").dataset.tab')) === 'errores', 'pestaña de errores')
+      const items = await js(d, '[...document.querySelectorAll("#l .p")].map(p => p.innerText.replace(/\\n/g, " ")).join(" | ")')
+      if (!/excepción Uncaught Error: c/.test(items) || !/console\.error a hace/.test(items)) throw new Error(items)
+      await js(d, '[...document.querySelectorAll("#l .p")].find(p => p.textContent.includes("Uncaught")).click(), 1')
+      if (!/Error: c\n\s+at /.test(await js(d, 'b.textContent'))) throw new Error('sin el stack: ' + await js(d, 'b.textContent'))
+      // Ctrl+Alt+R: el reporte, con el error, las peticiones (como curl, sin secretos), la captura y el .md
+      key(d, 'Escape'); await until(() => !view('detalle').getVisible(), 'lista cerrada')
+      await js(wc(), 'fetch("/api/falla", { method: "POST", headers: { Authorization: "Bearer secreto1", "Content-Type": "application/json" }, body: JSON.stringify({ usuario: "ana", password: "secreto2" }) }), 1'); await wait(800)
+      await clipboard.writeText('-') // el portapapeles sobrevive entre corridas: que no valga el reporte de la anterior
+      key(wc(), 'R', ['control', 'alt']); await until(async () => /^# Reporte: Errores/.test(await clipboard.readText()), 'reporte en el portapapeles')
+      const rep = await clipboard.readText()
+      for (const re of [/## Errores de la consola \(4\)/, /Uncaught Error: c/, /### 1\. a\n\nconsole\.error · `http:[^`]+`\n\n```text\na\n {4}at /, /red · `http:\/\/localhost:\d+\/api\/falla`/, /## Peticiones que fallaron \(1\)/, /curl -X POST/, /Authorization: <oculto>/, /"usuario":"ana"/, /"error":"boom"/, /## Información de la página/, /Captura:.*reporte-.*\.png/])
+        if (!re.test(rep)) throw new Error(`falta ${re}`)
+      if (/secreto/.test(rep)) throw new Error('el reporte lleva secretos')
+      const shots = fs.readdirSync(path.join(dir, 'argonauta')).filter(f => /^reporte-.*\.(png|md)$/.test(f))
+      if (shots.length !== 2) throw new Error("sin la captura o el .md: " + shots + " · " + fs.readdirSync(path.join(dir, "argonauta")) + " · " + (rep.match(/Captura:.*/) || [""])[0])
       await go(`${L}/dos`, 'Dos'); await hasnt('●')
+    })
+    await check('información de la página: revisión rápida de accesibilidad', async () => {
+      await go(`${L}/a11y`, 'Accesible'); key(wc(), 'I', ['control', 'alt']); await until(() => view('info')?.getVisible(), 'panel')
+      await until(async () => /Accesibilidad/i.test(await js(view('info').webContents, 'c.innerText')), 'sección de accesibilidad')
+      const t = await js(view('info').webContents, 'c.innerText')
+      for (const re of [/Imágenes sin alt\s+1\b/, /Campos sin etiqueta\s+1\b/, /Botones o enlaces sin texto\s+1\b/, /Encabezados\s+1 h1 · 1 salto de nivel/, /Idioma \(lang\)\s+falta/])
+        if (!re.test(t)) throw new Error(`falta ${re}:\n${t.slice(t.search(/Accesibilidad/i), t.search(/Accesibilidad/i) + 400)}`)
+      key(view('info').webContents, 'Escape'); await until(() => !view('info').getVisible(), 'cerrado')
+      await go(`${L}/dos`, 'Dos') // las que siguen empiezan ahí
+    })
+    await check('versión nueva: aviso con Descargar, como mucho uno al día; apagado, no pregunta', async () => {
+      const version = require('./src/version'), { shell } = require('electron'), real = shell.openExternal, opened = []
+      if (!version.newer('v0.10.0', '0.9.9') || version.newer('0.4.8', '0.4.8') || version.newer('0.4.7', '0.4.8')) throw new Error('newer() compara mal')
+      process.env.ARGONAUTA_RELEASES = `${L}/releases`; shell.openExternal = async u => { opened.push(u) }
+      try {
+        await version.check(true); await until(async () => /Hay una versión nueva de argonauta: 99\.1\.0 \(tienes \d+\.\d+\.\d+\)/.test(await avisos()), 'aviso')
+        await js(view('toast').webContents, '[...document.querySelectorAll(".c button")].find(b => b.textContent === "Descargar").click(), 1')
+        await until(() => opened[0] === 'https://github.com/axelroman-dev/argonauta/releases/tag/v99.1.0', 'abre la página del release')
+        const n = releases; await js(view('toast').webContents, 'w.replaceChildren(), 1')
+        await version.check(); await wait(500) // ya revisó y avisó hoy: ni pide ni avisa
+        if (releases !== n || /versión nueva/.test(await avisos())) throw new Error('volvió a preguntar o a avisar el mismo día')
+        require('./src/ajustes').setAviso('version', false); await version.check(true); await wait(500)
+        if (releases !== n) throw new Error('preguntó con el aviso apagado')
+      } finally { shell.openExternal = real; delete process.env.ARGONAUTA_RELEASES; require('./src/ajustes').setAviso('version', true) }
     })
     await check('Ctrl+Shift+N abre la página en una ventana aislada', async () => {
       await js(wc(), 'localStorage.x = "1"'); shift('N')
@@ -932,7 +979,7 @@ web.on('listening', () => tls.on('listening', () => {
       await ev('general', 'document.querySelector("[data-v=siempre]").click()'); await until(() => read('ajustes.json').url === 'siempre', 'siempre')
       // avisos: un interruptor por tipo; apagar «Peticiones que fallan» los silencia, y se guarda en ajustes.json
       const sws = await ev('general', '[...document.querySelectorAll("#avisos .sw")].map(b => b.dataset.k + (b.classList.contains("on") ? "+" : "-")).join(" ")')
-      if (sws !== 'peticiones+ cors+ redir+ recargas+ sincache+ hmr+ tam+') throw new Error(sws)
+      if (sws !== 'peticiones+ cors+ redir+ recargas+ sincache+ hmr+ version+ tam+') throw new Error(sws)
       await ev('general', 'document.querySelector("#avisos [data-k=peticiones]").click()')
       await until(() => read('ajustes.json').avisos?.peticiones === false, 'peticiones apagado en ajustes.json')
       await until(async () => !(await ev('general', 'document.querySelector("#avisos [data-k=peticiones]").classList.contains("on")')), 'interruptor apagado')

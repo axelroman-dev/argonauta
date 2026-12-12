@@ -18,7 +18,7 @@ const { desktopInstalled, installDesktop, removeDesktop } = require('./comandos'
 const { NETS, SIZES, CPUS, REGIONS, active, emulate: cdp, fullShot } = require('./emulacion')
 const { contextMenu, reloadMenu } = require('./menu')
 const sesiones = require('./sesiones'), ventanas = require('./ventanas'), marcadores = require('./marcadores')
-const red = require('./red')
+const red = require('./red'), qr = require('./qr')
 
 const G = 32, G2 = 26 // alto de la barra de título y de su segunda fila (los estados, si hay)
 const APP_ICON = path.join(__dirname, '..', 'build', 'icon.png') // para X11; en Wayland el ícono sale del .desktop (argo --escritorio)
@@ -66,6 +66,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   let mine = false, selfNav = false, fails = [], failT = null, redirs = [], corsSeen = new Set()
   let reqs = new Map(), failList = [], failN = 0, socks = new Map(), hmrDown = false, navSeq = 0, docs = new Map()
   let hdrN = 0, hdrHosts = new Set(), det = null, inf = null // det, inf: las vistas de los detalles y de la información
+  let errList = [], errN = 0 // los errores de la página (con su stack en las de desarrollo, por CDP), para la lista de Problemas
   let tst = null, tstSize = null // el toast (toast()): se crea la primera vez; tstSize, lo que mide la tarjeta
   let border = false, helping = false, page, wc, ses, failed = null // failed: URL que no cargó (se muestra la página de error)
   let f11 = false, htmlFull = false, full = false // pantalla completa (F11 o un video): sin barra de título ni borde
@@ -112,7 +113,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const chips = () => {
     const c = [], z = Math.round(wc.getZoomFactor() * 100), t = nativeTheme.themeSource
     if (status >= 400) c.push([String(status), 'err', '', `El servidor respondió ${status} ${statusText}`.trim(), 't'])
-    if (errors) c.push([`● ${errors}`, 'err', 'errs', `${errors} error${errors > 1 ? 'es' : ''} en la consola; clic abre las DevTools\n${lastErr}`, 't'])
+    if (errors) c.push([`● ${errors}`, 'err', 'errs', `${errors} error${errors > 1 ? 'es' : ''} en la consola; clic muestra la lista, con su stack\n${lastErr}`, 't'])
     if (asking) { // ¿guardar el inicio de sesión? (guardar.js): la pregunta y sus botones
       const a = asking
       c.push([`¿Guardar el inicio de sesión${a.u ? ` de «${a.u}»` : ''}?`, 'ask', '', `En ${a.host}`])
@@ -177,13 +178,13 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       })
     }
     const n = ++tstN; if (o.accion) tstActs.set(n, o.accion)
-    const x = { n, t, tono: o.tono, icono: o.icono, id: o.id, boton: o.accion && o.boton, ms: o.ms || (o.accion ? 7000 : 3000), mw: area ? pageRect(area).width : 0 }
+    const x = { n, t, tono: o.tono, icono: o.icono, id: o.id, img: o.img, boton: o.accion && o.boton, ms: o.ms || (o.accion ? 7000 : 3000), mw: area ? pageRect(area).width : 0 }
     const run = () => tst.webContents.isDestroyed() || tst.webContents.executeJavaScript(`show(${JSON.stringify(x)})`).catch(() => {})
     tst.webContents.isLoading() ? tst.webContents.once('did-finish-load', run) : run()
   }
   const note = (t, o = {}) => toast(t, typeof o === 'string' ? { tono: o } : o) // o: el tono, o las opciones de toast()
   const paintAll = () => { for (const w of wins) w.paint() }
-  const me = { paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle,
+  const me = { paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle, note: (t, o) => note(t, o), focused: () => !win.isDestroyed() && win.isFocused(),
     state: () => { // para reabrirla: URL, perfil e historial (no las aisladas: su sesión se borra; ni las en blanco)
       if (iso || !wc || wc.isDestroyed() || (blank() && !failed)) return null
       const h = wc.navigationHistory
@@ -424,7 +425,9 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const x = new URL(u); x.hostname = ip; clipboard.writeText(x.href).catch(() => {})
     let done = false; const c = net.connect({ host: ip, port: +x.port || (x.protocol === 'https:' ? 443 : 80), timeout: 500 })
     const say = up => { if (done) return; done = true; c.destroy()
-      note(`Copiada: ${x.href}${up ? '' : ' · no responde en la red: ¿escucha solo en localhost? (p. ej. vite --host)'}`, up ? 'ok' : 'warn') }
+      let img = ''; try { img = 'data:image/svg+xml;base64,' + Buffer.from(qr.svg(x.href)).toString('base64') } catch {} // para abrirla con la cámara del celular
+      note(`Copiada: ${x.href}${up ? ' · escanéala con el celular' : ' · no responde en la red: ¿escucha solo en localhost? (p. ej. vite --host)'}`,
+        { tono: up ? 'ok' : 'warn', id: 'lan', img, ms: 20000 }) }
     c.once('connect', () => say(true)).once('timeout', () => say(false)).once('error', () => say(false))
   }
   const top = () => {
@@ -435,9 +438,9 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   // Avisos de desarrollo: peticiones fallidas, CORS, redirecciones y recargas que no pidió el usuario
   const devUrl = u => /^https?:/.test(u) && (local(u) || !!own) // localhost o un perfil con nombre (staging, paneles)
   const devPage = () => devUrl(failed || wc.getURL())
-  const netPanel = () => { // DevTools en el panel Red (solo muestra lo que pasa desde que se abren)
+  const netPanel = (panel = 'network') => { // DevTools en el panel Red (solo muestra lo que pasa desde que se abren) o en otro
     const show = d => { if (!d || d.isDestroyed()) return
-      const f = () => d.executeJavaScript("DevToolsAPI.showPanel('network')").catch(() => {})
+      const f = () => d.executeJavaScript(`DevToolsAPI.showPanel(${JSON.stringify(panel)})`).catch(() => {})
       d.isLoading() ? d.once('did-finish-load', f) : f() }
     if (dtv) return show(dtv.webContents)
     if (!wc.isDestroyed() && wc.isDevToolsOpened()) return show(wc.devToolsWebContents)
@@ -488,6 +491,27 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       }, 500)
     }
   }
+  const frameAt = f => `${f.functionName || '(anónima)'} (${f.url || '?'}:${f.lineNumber + 1}:${f.columnNumber + 1})`
+  const cdpErr = (method, p) => { // excepciones, console.error/assert y los errores del navegador (red, seguridad), con su stack
+    const frames = s => (s?.callFrames || []).map(f => '    at ' + frameAt(f)).join('\n')
+    if (method === 'Runtime.exceptionThrown') {
+      const d = p.exceptionDetails, desc = d.exception?.description || d.exception?.value || d.text || 'Excepción'
+      const stack = /\n\s+at /.test(desc) ? desc : `${desc}${d.stackTrace ? '\n' + frames(d.stackTrace) : ''}`
+      addErr({ tipo: 'excepción', msg: 'Uncaught ' + String(desc).split('\n')[0], src: d.url ? `${d.url}:${d.lineNumber + 1}:${d.columnNumber + 1}` : '', stack })
+    } else if (method === 'Runtime.consoleAPICalled') {
+      if (p.type !== 'error' && p.type !== 'assert') return
+      const v = a => a.type === 'string' ? a.value : a.description ?? (a.value !== undefined ? JSON.stringify(a.value) : a.unserializableValue ?? a.type)
+      const msg = (p.type === 'assert' ? 'Assertion failed: ' : '') + (p.args || []).map(v).join(' '), f = p.stackTrace?.callFrames?.[0]
+      addErr({ tipo: 'console.' + p.type, msg, src: f ? `${f.url}:${f.lineNumber + 1}:${f.columnNumber + 1}` : '', stack: frames(p.stackTrace) })
+    } else if (p.entry?.level === 'error') {
+      const e = p.entry; addErr({ tipo: { network: 'red', security: 'seguridad', javascript: 'javascript' }[e.source] || e.source, msg: e.text, src: e.url ? `${e.url}${e.lineNumber != null ? ':' + (e.lineNumber + 1) : ''}` : '', stack: frames(e.stackTrace) })
+    }
+  }
+  const addErr = e => { // los iguales se juntan (× N); como mucho 50
+    const same = errList.find(x => x.msg === e.msg && x.src === e.src)
+    if (same) { same.count++; same.t = Date.now(); return }
+    errList.push({ ...e, n: ++errN, t: Date.now(), count: 1, page: wc.getURL() }); if (errList.length > 50) errList.shift()
+  }
   const failure = r => {
     if (!devPage()) return
     r.n = ++failN; r.t = Date.now(); failList.push(r); if (failList.length > 30) failList.shift()
@@ -526,21 +550,24 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const h = Object.entries(r.reqHeaders || {}).filter(([k]) => !k.startsWith(':') && !/^content-length$/i.test(k)).map(([k, v]) => ` \\\n  -H ${q(`${k}: ${v}`)}`).join('')
     return `curl${r.method !== 'GET' ? ` -X ${r.method}` : ''} ${q(r.url)}${h}${r.post ? ` \\\n  --data-raw ${q(r.post)}` : ''}`
   }
-  const showDetails = n => {
+  const showDetails = (n, tab = 'peticiones') => {
     if (!det) {
       det = new WebContentsView({ webPreferences: mem }); det.setBackgroundColor('#0000'); det.setVisible(false)
       win.contentView.addChildView(det, win.contentView.children.indexOf(help)); det.webContents.loadURL(DETAILS); layout()
       onEsc(det, hideDetails)
       msg(det, m => {
         if (m === 'arg:det-close') return hideDetails()
-        const a = /^arg:det:(\w+):(\d+)$/.exec(m), r = a && failList.find(x => x.n === +a[2]); if (!r) return
+        const a = /^arg:det:(\w+):(\d+)$/.exec(m); if (!a) return
+        if (a[1] === 'errcopiar') { const e = errList.find(x => x.n === +a[2]); return e && clipboard.writeText(`${e.msg}\n${e.src}\n${e.stack}`.trim()).then(() => note('Error copiado', 'ok')).catch(() => {}) }
+        if (a[1] === 'consola') { hideDetails(); return netPanel('console') }
+        const r = failList.find(x => x.n === +a[2]); if (!r) return
         if (a[1] === 'curl') clipboard.writeText(curl(r)).then(() => note('Copiada como curl', 'ok')).catch(() => {})
         else if (a[1] === 'copiar') clipboard.writeText(r.body || '').then(() => note('Respuesta copiada', 'ok')).catch(() => {})
         else if (a[1] === 'red') { hideDetails(); netPanel() }
       })
     }
     const list = failList.map(r => ({ ...r, why: red.why(r), short: red.short(r.url, r.page) })).reverse()
-    const go = () => det.webContents.executeJavaScript(`open(${JSON.stringify(list)}, ${n | 0})`).catch(() => {})
+    const go = () => det.webContents.executeJavaScript(`open(${JSON.stringify({ tab, peticiones: list, errores: [...errList].reverse() })}, ${n | 0})`).catch(() => {})
     bar.setVisible(false); pal.setVisible(false); mkv.setVisible(false)
     det.setVisible(true); det.webContents.focus(); det.webContents.isLoading() ? det.webContents.once('did-finish-load', go) : go()
   }
@@ -564,6 +591,18 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       idb: (await (indexedDB.databases?.() || Promise.resolve([])).catch(() => [])).map(d => d.name),
       sw: (await (navigator.serviceWorker?.getRegistrations() || Promise.resolve([])).catch(() => [])).map(r => r.scope),
       caches: await (self.caches?.keys() || Promise.resolve([])).catch(() => []),
+      a11y: (() => { // revisión rápida: lo que más se olvida (para una completa, Lighthouse)
+        const d = document, vis = e => e.getClientRects().length > 0
+        const desc = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/).slice(0, 2).join('.') : '')
+        const imgs = [...d.images].filter(i => !i.hasAttribute('alt') && vis(i))
+        const named = e => e.getAttribute('aria-label')?.trim() || e.getAttribute('aria-labelledby') || e.title?.trim()
+        const inputs = [...d.querySelectorAll('input, select, textarea')].filter(e => !['hidden', 'submit', 'button', 'reset', 'image'].includes(e.type) && vis(e) && !e.labels?.length && !named(e))
+        const btns = [...d.querySelectorAll('button, a[href], [role=button]')].filter(e => vis(e) && !e.textContent.trim() && !named(e) && !e.querySelector('img[alt]:not([alt=""]), svg title'))
+        const hs = [...d.querySelectorAll('h1, h2, h3, h4, h5, h6')].filter(vis).map(h => +h.tagName[1])
+        return { img: imgs.length, imgs: imgs.slice(0, 3).map(i => (i.getAttribute('src') || '').split('/').pop().slice(0, 50)),
+          inputs: inputs.length, inputsEj: inputs.slice(0, 3).map(desc), btns: btns.length, btnsEj: btns.slice(0, 3).map(desc),
+          h1: hs.filter(l => l === 1).length, jumps: hs.filter((l, i) => i && l > hs[i - 1] + 1).length, title: !!d.title.trim() }
+      })(),
     }
   })()`
   const FRAMEWORK = `(() => { const w = window, d = document, f = []
@@ -631,14 +670,22 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (p) secs.push({ t: 'Pantalla', filas: [
       ['Viewport', `${p.vw} × ${p.vh} · DPR ${String(p.dpr).replace('.', ',')}${Math.round(w.getZoomFactor() * 100) !== 100 ? ` · zoom ${Math.round(w.getZoomFactor() * 100)} %` : ''}${device ? ` · ${device}` : ''}`],
       ['Elementos del DOM', p.dom.toLocaleString('es'), p.dom > 1500 ? 'warn' : '', 'Más de 1500 hace lento el estilo y el layout'],
-      ...(p.lang ? [['Idioma', p.lang]] : []),
     ] })
+    if (p) { const a = p.a11y, n = (x, una, varias) => x === 1 ? una : `${x} ${varias}`, w = x => x ? 'warn' : 'ok', ej = l => l.length ? 'Por ejemplo: ' + l.join(', ') : ''
+      secs.push({ t: 'Accesibilidad (revisión rápida)', filas: [
+        ['Imágenes sin alt', String(a.img), w(a.img), ej(a.imgs) || 'Las decorativas llevan alt=""'],
+        ['Campos sin etiqueta', String(a.inputs), w(a.inputs), ej(a.inputsEj) || 'Con <label>, aria-label o title (el placeholder no cuenta)'],
+        ['Botones o enlaces sin texto', String(a.btns), w(a.btns), ej(a.btnsEj) || 'Un ícono solo necesita aria-label'],
+        ['Encabezados', `${n(a.h1, '1 h1', 'h1')}${a.jumps ? ` · ${n(a.jumps, '1 salto de nivel', 'saltos de nivel')}` : ''}`, a.h1 !== 1 || a.jumps ? 'warn' : 'ok', 'Uno solo h1, y sin saltar niveles (h2 → h4)'],
+        ['Idioma (lang)', p.lang || 'falta en <html>', p.lang ? 'ok' : 'warn', 'Los lectores de pantalla lo usan para pronunciar'],
+        ...(a.title ? [] : [['Título', 'falta <title>', 'warn']]),
+      ] }) }
     const prof = iso ? 'Ventana aislada (sesión propia, se borra al cerrar)' : own ? `Perfil «${perfil}» (persistente)` : isLocalSes(ses) ? 'Perfil de localhost (persistente)' : 'Temporal (se borra al salir)'
     secs.push({ t: 'Esta ventana', filas: [['Perfil', prof],
       ...(mocks.length ? [['Mocks', `${mocks.length} regla${mocks.length === 1 ? '' : 's'} · ${mockN} respuesta${mockN === 1 ? '' : 's'}`, 'warn']] : []),
       ...(hdrN ? [['Encabezados extra', `${hdrN} petici${hdrN === 1 ? 'ón' : 'ones'} · ${[...hdrHosts].join(', ')}`, 'warn']] : []),
       ...(noCors ? [['CORS', 'desactivado', 'err']] : [])] })
-    const acc = [...(nFail ? [['det', 'Peticiones fallidas']] : []), ['copiar', 'Copiar como texto'], ['dt', 'DevTools'], ...(live ? [['borrar', 'Borrar datos del sitio']] : [])]
+    const acc = [['reporte', 'Reporte de error'], ...(nFail ? [['det', 'Peticiones fallidas']] : []), ['copiar', 'Copiar como texto'], ['dt', 'DevTools'], ...(live ? [['borrar', 'Borrar datos del sitio']] : [])]
     return { url: u, secs, acc }
   }
   const showInfo = async x => {
@@ -652,7 +699,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
         if (a === 'copiar') return pageInfo().then(o => clipboard.writeText(`${o.url}\n` + o.secs.map(s => `\n${s.t}\n` + s.filas.map(([k, v]) => `  ${k}: ${v}`).join('\n')).join('\n'))
           .then(() => note('Información copiada', 'ok'))).catch(() => {})
         hideInfo()
-        if (a === 'det') showDetails(failList.at(-1)?.n); else if (a === 'dt') openDT(); else if (a === 'borrar') wipe()
+        if (a === 'det') showDetails(failList.at(-1)?.n); else if (a === 'dt') openDT(); else if (a === 'borrar') wipe(); else if (a === 'reporte') report()
       })
     }
     if (x == null) x = await title.webContents.executeJavaScript('Math.round(inf.getBoundingClientRect().left)').catch(() => 8)
@@ -662,6 +709,48 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     inf.webContents.isLoading() ? inf.webContents.once('did-finish-load', go) : go()
   }
   const hideInfo = () => { if (inf?.getVisible()) { inf.setVisible(false); rest() } }
+  // Reporte de error (Ctrl+Alt+R, la paleta o el panel ⓘ): captura, información de la página, errores con su stack y
+  // peticiones que fallaron (como curl, sin secretos), en Markdown al portapapeles y en un .md junto a la captura
+  const SECRET = /^(authorization|proxy-authorization|cookie|set-cookie|x-api-key|x-auth-token|x-csrf-token|x-xsrf-token)$/i
+  const SECRET_KEY = /pass|clave|contraseña|token|secret|api.?key/i
+  const redact = r => { // los encabezados con credenciales (y los extra de encabezados.json) y las claves del cuerpo
+    const extra = Object.keys(red.headersFor(r.url) || {}).map(k => k.toLowerCase())
+    const reqHeaders = Object.fromEntries(Object.entries(r.reqHeaders || {}).map(([k, v]) => [k, SECRET.test(k) || extra.includes(k.toLowerCase()) ? '<oculto>' : v]))
+    let post = r.post || ''
+    try { post = JSON.stringify(JSON.parse(post), (k, v) => SECRET_KEY.test(k) && typeof v !== 'object' ? '<oculto>' : v) }
+    catch { if (/^[^=&\s]+=/.test(post)) post = post.split('&').map(x => { const [k] = x.split('='); return SECRET_KEY.test(decodeURIComponent(k)) ? `${k}=<oculto>` : x }).join('&') }
+    return { ...r, reqHeaders, post }
+  }
+  const report = async () => {
+    if (blank() && !failed) return note('No hay una página para reportar', 'warn')
+    const u = failed || wc.getURL(), pkg = require('../package.json'), when = new Date()
+    const stamp = when.toLocaleString('sv-SE').replace(' ', '_').replace(/:/g, '')
+    const dirShot = path.join(app.getPath('pictures'), 'argonauta'), png = path.join(dirShot, `reporte-${stamp}.png`), md = png.replace(/\.png$/, '.md')
+    let shotOk = true
+    try { fs.mkdirSync(dirShot, { recursive: true }); fs.writeFileSync(png, (await wc.capturePage()).toPNG()) } catch { shotOk = false }
+    const o = await pageInfo().catch(() => ({ secs: [] })), pr = page.getBounds(), fence = (lang, t) => '```' + lang + '\n' + String(t).replace(/```/g, '``​`') + '\n```'
+    const states = chips().filter(c => c[4] !== 't' && !['ask', 'btn'].includes(c[1])).map(c => c[0].replace(/ ✕$/, ''))
+    const errs = errList.filter(e => e.page === wc.getURL()), fails = failList.filter(r => r.page === wc.getURL()).map(redact)
+    const out = [`# Reporte: ${pageTitle || u}`, '',
+      `- **URL:** ${u}`, `- **Fecha:** ${when.toLocaleString('es')}`,
+      `- **Navegador:** argonauta ${pkg.version} · Electron ${process.versions.electron} · Chromium ${process.versions.chrome} · ${os.type()} ${os.release()}`,
+      `- **Página:** ${pr.width} × ${pr.height}${states.length ? ` · ${states.join(' · ')}` : ''}`,
+      ...(shotOk ? [`- **Captura:** ${home(png)}`] : []), '']
+    out.push(`## Errores de la consola (${errs.length})`, '')
+    if (!errs.length) out.push('Ninguno.', '')
+    errs.forEach((e, i) => out.push(`### ${i + 1}. ${e.msg.split('\n')[0].slice(0, 200)}${e.count > 1 ? ` (× ${e.count})` : ''}`, '',
+      `${e.tipo}${e.src ? ` · \`${e.src}\`` : ''}`, '', fence('text', e.stack && e.stack.startsWith(e.msg.replace(/^Uncaught /, '')) ? e.stack : [e.msg, e.stack].filter(Boolean).join('\n')), ''))
+    out.push(`## Peticiones que fallaron (${fails.length})`, '')
+    if (!fails.length) out.push('Ninguna.', '')
+    fails.forEach((r, i) => out.push(`### ${i + 1}. \`${r.method} ${red.short(r.url, u)}\` → ${red.why(r)}`, '', fence('bash', curl(r)), '',
+      ...(r.body ? ['Respuesta' + (r.body.length > 3000 ? ' (los primeros 3000 caracteres)' : '') + ':', '', fence(/json/.test(r.mime || '') ? 'json' : 'text', r.body.slice(0, 3000)), ''] : [])))
+    out.push('## Información de la página', '', ...o.secs.flatMap(s => [`**${s.t}**`, '', ...s.filas.map(([k, v]) => `- ${k}: ${v}`), '']))
+    const text = out.join('\n')
+    try { fs.writeFileSync(md, text) } catch {}
+    await clipboard.writeText(text).catch(() => {})
+    note(`Reporte copiado en Markdown (${errs.length} error${errs.length === 1 ? '' : 'es'}, ${fails.length} petici${fails.length === 1 ? 'ón' : 'ones'})${shotOk ? ` · captura y .md en ${home(dirShot)}` : ''}`,
+      { tono: 'ok', id: 'reporte', ...(shotOk && { boton: 'Abrir carpeta', accion: () => shell.showItemInFolder(png) }) })
+  }
   const toggleInfo = x => inf?.getVisible() ? hideInfo() : (!blank() || failed) && showInfo(x)
 
   // Atajos: llegan de la página (inPage) y de las vistas internas
@@ -676,6 +765,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     else if (c && i.alt && k === 'n') dup()
     else if (c && i.alt && k === 'u') showSessions()
     else if (c && i.alt && k === 'i') toggleInfo()
+    else if (c && i.alt && k === 'r') report()
     else if (c && i.key === 'Tab') step(i.shift ? -1 : 1)
     else if (c && i.shift && k === 'p') pal.getVisible() ? hidePalette() : showPalette()
     else if (c && i.shift && k === 'n') blank() && !failed ? open('about:blank', true, { iso: true }) : open(failed || wc.getURL(), false, { iso: true })
@@ -776,6 +866,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       if (method === 'Fetch.requestPaused') mock(w, p)
       else if (method === 'Network.loadingFailed' && p.blockedReason === 'inspector') blockN++, paintSoon() // bloqueada por bloqueos.json
       if (method.startsWith('Network.') && dev) cdpNet(w, method, p)
+      else if (dev && /^(Runtime\.(exceptionThrown|consoleAPICalled)|Log\.entryAdded)$/.test(method)) w === wc && cdpErr(method, p)
     })
     wc.on('did-start-navigation', (e, ...a) => { const url = e.url ?? a[0], same = e.isSameDocument ?? a[1], main = e.isMainFrame ?? a[2]
       if (main && !same && !url.startsWith('data:')) rules(url)
@@ -791,7 +882,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       const t = wc.getTitle(); if (isLocalSes(ses) && local(u)) remember(u, /^(https?:\/\/)?(localhost|127\.|0\.0\.0\.0|\[::1\])/i.test(t) ? '' : t)
     }
     wc.on('did-navigate', (e, u, code, text) => {
-      const data = u.startsWith('data:'); failed = data ? errs.get(u) ?? failed : null; errors = 0
+      const data = u.startsWith('data:'); failed = data ? errs.get(u) ?? failed : null; errors = 0; errList = []
       status = data ? 0 : code; statusText = text || ''; keep(u)
       if (asking && !data && (!/^https?:/.test(u) || new URL(u).host !== asking.host)) asking = null // se fue del sitio: ya no pregunta
       if (!data) showRedirs(u)
@@ -815,7 +906,10 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     wc.on('leave-html-full-screen', () => { htmlFull = false; fullscreen() })
     wc.on('dom-ready', () => { users(false); watch() })
     wc.on('console-message', (e, ...a) => { // arg:login:<i>[:s] = el usuario eligió (y :s, enviar el formulario)
-      if ((e.level ?? a[0]) === 'error' || a[0] === 3) { errors++; lastErr = String(e.message ?? a[1]).slice(0, 300); paintSoon() } // se cuentan en la barra
+      if ((e.level ?? a[0]) === 'error' || a[0] === 3) { // se cuentan en la barra; sin CDP (no es de desarrollo), van así a la lista
+        errors++; lastErr = String(e.message ?? a[1]).slice(0, 300); paintSoon()
+        if (!dev) addErr({ tipo: 'consola', msg: String(e.message ?? a[1]), src: (e.sourceId ?? a[3]) ? `${e.sourceId ?? a[3]}:${e.lineNumber ?? a[2]}` : '', stack: '' })
+      }
       if ((e.message ?? a[1]) === 'arg:enviado') return sent() // un login enviado (guardar.js)
       const c = /^Access to (?:fetch|XMLHttpRequest) at '([^']+)' from origin '([^']+)' has been blocked by CORS policy: ?(.*)/s.exec(e.message ?? a[1])
       if (c) return corsHit(c[1], c[2], c[3])
@@ -956,6 +1050,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     ['Abrir una URL', 'Ctrl+L', showBar, 'barra direccion ir navegar'],
     ['Atrás', 'Alt+←', () => hist(-1), 'volver'], ['Adelante', 'Alt+→', () => hist(1), ''],
     ['Información de la página: carga, Web Vitals, servidor, framework, almacenamiento', 'Ctrl+Alt+I', () => toggleInfo(), 'rendimiento tiempo lcp cls cookies storage react vue'],
+    ['Reporte de error: captura, información, errores y peticiones en Markdown', 'Ctrl+Alt+R', () => report(), 'bug ticket issue copiar compartir'],
     ['Recargar', 'Ctrl+R', reload, 'refrescar'], ['Recargar sin caché', 'Ctrl+Shift+R', hard, 'refrescar forzar'],
     ['Buscar en la página', 'Ctrl+F', showFind, 'texto encontrar'],
     ['Ventana nueva en blanco', 'Ctrl+N', () => open('about:blank', true), ''],
@@ -984,7 +1079,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     ['Ajustes › Mocks de API', '', () => openSettings('mocks'), 'respuestas falsas fetch'],
     ['Ajustes › URLs bloqueadas', '', () => openSettings('bloqueos'), 'bloquear peticiones'],
     ['Ajustes › Encabezados extra por host', '', () => openSettings('encabezados'), 'headers authorization token tenant cabeceras'],
-    ['Peticiones que fallaron: detalles, respuesta y curl', '', () => showDetails(failList.at(-1)?.n), 'errores red api fetch xhr 500 respuesta'],
+    ['Problemas: peticiones que fallaron (respuesta y curl) y errores de la consola (con su stack)', '', () => showDetails(failList.at(-1)?.n), 'errores red api fetch xhr 500 respuesta excepciones consola stack'],
     ['Ajustes › Acerca de: versión y repositorio', '', () => openSettings('acerca'), 'informacion version autor github licencia'],
     ['Borrar los datos de este sitio', 'Ctrl+Shift+Supr', wipe, 'cookies storage cache limpiar'],
     ['Esquema de color: sistema, oscuro o claro', 'Ctrl+Shift+D', () => theme(), 'dark light modo prefers-color-scheme'],
@@ -1171,7 +1266,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   msg(auth, m => { if (m.startsWith('arg:auth:')) try { endAuth(JSON.parse(m.slice(9))) } catch {} })
   const ctl = { marcar: () => showMark(), nombre: () => nameIt(), back: () => hist(-1), fwd: () => hist(1), reload: () => reload(), hard, recmenu: () => (!blank() || failed) && reloadMenu(win, { reload, hard }), stop: () => wc.stop(), bar: () => showBar(), ajustes: () => toggleSettings(), min: () => win.minimize(),
     max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
-  const chip = { gcred: () => answer('gcred'), gses: () => answer('gses'), gno: () => answer('gno'), gnunca: () => answer('gnunca'), opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => openSettings('mocks'), device: () => setDevice(''), errs: () => openDT(),
+  const chip = { gcred: () => answer('gcred'), gses: () => answer('gses'), gno: () => answer('gno'), gnunca: () => answer('gnunca'), opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => openSettings('mocks'), device: () => setDevice(''), errs: () => showDetails(errList.at(-1)?.n, 'errores'),
     zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => openSettings('bloqueos'), headers: () => openSettings('encabezados'), theme: () => theme('system'), top }
   msg(title, m => { const x = /^arg:info:(\d+)$/.exec(m); if (x) return toggleInfo(+x[1])
     const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(ajustes|bar|errs|mocks|blocks|headers|opener|nombre|marcar|recmenu)$/.test(r[2]) || wc.focus() })

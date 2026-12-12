@@ -22,6 +22,7 @@ const arg = process.argv.slice(app.isPackaged ? 1 : 2).find(a => !a.startsWith('
 
 app.on('window-all-closed', () => app.quit())
 app.whenReady().then(() => { // sin URL: ventana en blanco con la barra lista (y el historial de localhost)
+  setTimeout(() => require('./version').check(), 5000) // ¿hay una versión nueva? (una vez al día, solo la instalada)
   const perfil = /^--perfil=(.*)$/.exec(process.argv.find(a => a.startsWith('--perfil=')) || '')?.[1]
   if (perfil !== undefined && !/^[\w.-]+$/.test(perfil)) { console.error('argonauta: el nombre del perfil solo puede tener letras, números, ., _ y -'); return app.exit(2) }
   const u = arg ? fix(arg) : 'about:blank', mine = () => open(u, !arg, perfil ? { perfil } : {}), d = perfil ? path.join(PERFILES, perfil) : LOCAL
