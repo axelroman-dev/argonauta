@@ -436,8 +436,9 @@ web.on('listening', () => tls.on('listening', () => {
       const eq = (a, b) => { if (a !== b) throw new Error(`${a} !== ${b}`) }
       eq(fix(f), pathToFileURL(f).href); eq(fix(d), pathToFileURL(d).href); eq(fix('~'), pathToFileURL(require('os').homedir()).href)
       const cwd = process.cwd(); process.chdir(d)
-      try { eq(fix('index.html', true), pathToFileURL(f).href); eq(fix('index.html'), 'https://index.html') } finally { process.chdir(cwd) }
-      eq(fix('localhost:5173', true), 'http://localhost:5173'); eq(fix(path.join(d, 'no-existe.html')), 'https://' + path.join(d, 'no-existe.html'))
+      try { eq(fix('index.html', true), pathToFileURL(f).href); eq(fix('index.html'), 'https://index.html'); eq(fix('no-existe.html', true), 'https://no-existe.html') }
+      finally { process.chdir(cwd) }
+      eq(fix('localhost:5173', true), 'http://localhost:5173')
       // desde la barra de URL, con la ruta absoluta
       const bar = await until(() => view('barra'), 'barra')
       key(wc(), 'L', ['control']); await until(() => bar.getVisible(), 'barra visible')
