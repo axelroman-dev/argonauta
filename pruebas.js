@@ -429,6 +429,23 @@ web.on('listening', () => tls.on('listening', () => {
       key(bar.webContents, 'Backspace'); await until(async () => (await val())[0] === `localhost:${P}/e`, 'Retroceso quita lo completado')
       key(bar.webContents, 'Escape'); await until(() => !bar.getVisible(), 'barra oculta')
     })
+    await check('archivos locales: una ruta que existe se abre como file:// (relativa, solo en la línea de comandos)', async () => {
+      const { fix } = require('./src/comun'), { pathToFileURL } = require('url')
+      const d = path.join(dir, 'archivos con espacio'), f = path.join(d, 'index.html'); fs.mkdirSync(d, { recursive: true })
+      fs.writeFileSync(f, '<!DOCTYPE html><title>Archivo</title><p>local')
+      const eq = (a, b) => { if (a !== b) throw new Error(`${a} !== ${b}`) }
+      eq(fix(f), pathToFileURL(f).href); eq(fix(d), pathToFileURL(d).href); eq(fix('~'), pathToFileURL(require('os').homedir()).href)
+      const cwd = process.cwd(); process.chdir(d)
+      try { eq(fix('index.html', true), pathToFileURL(f).href); eq(fix('index.html'), 'https://index.html') } finally { process.chdir(cwd) }
+      eq(fix('localhost:5173', true), 'http://localhost:5173'); eq(fix(path.join(d, 'no-existe.html')), 'https://' + path.join(d, 'no-existe.html'))
+      // desde la barra de URL, con la ruta absoluta
+      const bar = await until(() => view('barra'), 'barra')
+      key(wc(), 'L', ['control']); await until(() => bar.getVisible(), 'barra visible')
+      await until(async () => { if (await js(bar.webContents, 'i.selectionStart === 0 && i.selectionEnd === i.value.length')) return true
+        key(bar.webContents, 'A', ['control']); await wait(100) }, 'Ctrl+A')
+      bar.webContents.insertText(f); key(bar.webContents, 'Return'); await titled('Archivo')
+      eq(wc().getURL(), pathToFileURL(f).href)
+    })
     await check('cookies de sesión de localhost: al salir se guardan con caducidad, sin cambiar el resto', async () => {
       await go(`${L}/dos`, 'Dos'); const s = wc().session
       await s.cookies.set({ url: `${L}/`, name: 'sesion', value: 'abc', httpOnly: true, sameSite: 'lax' })

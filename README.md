@@ -23,6 +23,7 @@ argo --escritorio            # lo agrega al menú de aplicaciones, con su ícono
 argo                         # ventana en blanco con la barra de URL y lo último de localhost
 argo localhost:5173          # -> http://localhost:5173
 argo github.com              # -> https://github.com
+argo docs/index.html         # -> file:///…/docs/index.html (un archivo o carpeta que exista)
 ```
 
 `argo --escritorio` instala `argonauta.desktop` y el ícono (la vela) en `~/.local/share`, para que argonauta aparezca
@@ -39,6 +40,8 @@ Si una URL no carga (host inexistente, servidor caído), se muestra una página 
 `argo 'localhost:8080/app?id=5&debug=true'`.
 
 Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo demás.
+Una ruta a un archivo o carpeta que existe se abre como `file://`: relativa a la carpeta actual en la línea de
+comandos; en la barra de URL, absoluta o con `~` (`~/proyecto/index.html`). Se abre en el perfil temporal.
 
 ## Atajos
 

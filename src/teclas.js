@@ -44,7 +44,7 @@ const KEYS = [
   ['F1', 'Esta ayuda'],
 ]
 
-const USO = "uso: argo [--temp] [--fg] [--url=modo] [--cdp[=puerto]] ['url']   sin url, ventana en blanco con la barra de URL\n" +
+const USO = "uso: argo [--temp] [--fg] [--url=modo] [--cdp[=puerto]] ['url' | archivo]   sin url, ventana en blanco con la barra de URL\n" +
   "     argo --reload ['url']  |  argo --instalar [react|vue|redux|<id>…]  |  argo --quitar <nombre>…  |  argo --escritorio [quitar]\n" +
   '  --temp   no usar el perfil persistente de localhost\n' +
   '  --perfil=nombre  perfil persistente con nombre (~/.config/argonauta/perfiles/nombre), p. ej. para staging\n' +

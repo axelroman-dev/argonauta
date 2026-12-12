@@ -1,6 +1,6 @@
 // Rutas y utilidades compartidas por la parte de Electron.
 const { app } = require('electron')
-const fs = require('fs'), os = require('os'), path = require('path')
+const fs = require('fs'), os = require('os'), path = require('path'), url = require('url')
 
 // ARGONAUTA_APPDATA: otra carpeta de configuración (para las pruebas; en Windows Electron no mira XDG_CONFIG_HOME ni APPDATA)
 if (process.env.ARGONAUTA_APPDATA) app.setPath('appData', process.env.ARGONAUTA_APPDATA)
@@ -13,9 +13,16 @@ const wait = ms => new Promise(r => setTimeout(r, ms))
 const home = p => p.replace(os.homedir(), '~')
 const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
 
+// Una ruta a un archivo o carpeta que existe -> file://. Absoluta o con ~; relativa solo si rel (la de la línea de
+// comandos, contra la carpeta desde donde se corrió argo: OWD en el AppImage, cuyo AppRun cambia de carpeta)
+const archivo = (u, rel) => {
+  const p = /^~([/\\]|$)/.test(u) ? path.join(os.homedir(), u.slice(1)) : path.isAbsolute(u) ? u
+    : rel ? path.resolve(process.env.OWD || process.cwd(), u) : null
+  try { return p && fs.existsSync(p) ? url.pathToFileURL(p).href : null } catch { return null }
+}
 // "localhost:5173" -> "http://localhost:5173"; "github.com" -> "https://github.com"; con esquema, tal cual
-const fix = u => /^[a-z][\w+.-]*:(\/\/|\D)/i.test(u) ? u
-  : (/^(localhost|127\.|0\.0\.0\.0|\[::1\])/i.test(u) ? 'http://' : 'https://') + u
+const fix = (u, rel) => archivo(u, rel) || (/^[a-z][\w+.-]*:(\/\/|\D)/i.test(u) ? u
+  : (/^(localhost|127\.|0\.0\.0\.0|\[::1\])/i.test(u) ? 'http://' : 'https://') + u)
 const local = u => /^https?:\/\/(localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1\])(:\d+)?([/?#]|$)/i.test(u)
 const persist = u => !process.argv.includes('--temp') && local(u) // va al perfil persistente de localhost
 
