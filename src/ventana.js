@@ -84,6 +84,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     return { x: r.x + h.x, y: r.y + h.y, width: Math.max(0, Math.min(h.width, r.width - h.x)), height: Math.max(0, Math.min(h.height, r.height - h.y)) }
   }
   const layout = () => {
+    if (win.isDestroyed()) return // p. ej. la imagen de un toast que termina de cargar con la ventana ya cerrada
     const { width: w, height: h } = win.getContentBounds(), b = border && !full ? 1 : 0, top = full ? 0 : G + (two ? G2 : 0)
     title.setVisible(!full); title.setBounds({ x: b, y: b, width: w - 2 * b, height: G + (two ? G2 : 0) })
     const r = area = { x: b, y: b + top, width: w - 2 * b, height: h - 2 * b - top }, pr = pageRect(r)
@@ -208,8 +209,9 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     while (failed && h.getEntryAtIndex(j)?.url === failed) j += d
     if (j >= 0 && j < h.length()) h.goToIndex(j)
   }
-  const reload = () => { if (failed) return nav(failed); mine = true; wc.reload() }
-  const hard = () => { if (failed) return nav(failed); mine = true; wc.reloadIgnoringCache(); toast('Recargada sin caché', { icono: 'recargar', id: 'recarga', tipo: 'sincache' }) } // la normal no avisa
+  const reload = () => settled(() => { if (failed) return nav(failed); mine = true; wc.reload() })
+  const hard = () => settled(() => hard1())
+  const hard1 = () => { if (failed) return nav(failed); mine = true; wc.reloadIgnoringCache(); toast('Recargada sin caché', { icono: 'recargar', id: 'recarga', tipo: 'sincache' }) } // la normal no avisa
   const errs = new Map() // página de error (data:) -> URL que falló, para volver a ella con atrás/adelante
   const showError = (u, h1, why, detail) => { const d = errorPage(u, h1, why, detail); failed = u; errs.set(d, u); wc.loadURL(d).catch(() => {}) }
 
@@ -399,14 +401,16 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   // También en la vista nueva que crea mount. Al empezar cada navegación cambian las reglas (mocks, bloqueos): si la página
   // cambia de proceso mientras se aplican, las órdenes fallan con "target closed" y se reintenta. Si la ventana se cerró
   // entretanto (la página ya no existe), no: wc.debugger lanzaría «Object has been destroyed»
+  let emuP = Promise.resolve() // la última emulación pedida: recargar la espera (si no, apagar «sin conexión» y recargar al instante fallaba)
   const emulate = (n = 0) => {
     const w = wc; if (w.isDestroyed()) return
-    cdp(w.debugger, sim()).catch(e => {
+    emuP = cdp(w.debugger, sim()).catch(e => {
       if (w.isDestroyed() || w !== wc) return
       if (n < 5) return setTimeout(() => emulate(n + 1), 100)
       note(`No se pudo simular: ${e.message}`, 'err')
     })
   }
+  const settled = f => { const w = wc; Promise.race([emuP, new Promise(r => setTimeout(r, 1000))]).then(() => !w.isDestroyed() && w === wc && f()) }
   const setDevice = d => { device = d; emulate(); paintTitle() }
   const network = (n = (netI + 1) % NETS.length) => { // Ctrl+Shift+O: normal → 3G lento → sin conexión
     netI = n; emulate(); paintTitle(); note(n ? `Red simulada: ${NETS[n][0]}` : 'Red normal', { id: 'red-sim' })
