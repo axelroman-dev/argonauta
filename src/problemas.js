@@ -4,7 +4,7 @@
 // consola (● 3 en la barra, con su stack por CDP), la información de la página (ⓘ, info.js) y el reporte (reporte.js).
 // x: lo de la ventana que hace falta, leído en el momento (wc y ses cambian con mount): win, mem, title, help, bar, pal,
 // mkv, wc, ses, page, failed, own, iso, perfil, pageTitle, status, statusText, device, mocks, mockN, noCors, blank,
-// chips, note, paintSoon, layout, rest, onEsc, msg, dt (devtools.js), wipe, cors, isLocal (la sesión es la de localhost)
+// chips, note, paintSoon, layout, rest, onEsc, msg, dt (devtools.js), wipe, cors, storage (almacen.js), isLocal (la sesión es la de localhost)
 const { app, WebContentsView, clipboard, shell } = require('electron')
 const fs = require('fs'), path = require('path')
 const { local, home } = require('./comun')
@@ -186,7 +186,7 @@ module.exports = x => {
       const a = /^arg:info:act:(\w+)$/.exec(m)?.[1]; if (!a) return
       if (a === 'copiar') return pageInfo().then(o => clipboard.writeText(info.texto(o)).then(() => note('Información copiada', 'ok'))).catch(() => {})
       hideInfo()
-      if (a === 'det') showDetails(); else if (a === 'dt') x.dt.open(); else if (a === 'borrar') x.wipe(); else if (a === 'reporte') report()
+      if (a === 'det') showDetails(); else if (a === 'dt') x.dt.open(); else if (a === 'borrar') x.wipe(); else if (a === 'reporte') report(); else if (a === 'almacen') x.storage()
     }); x.layout() }
     if (pos == null) pos = await x.title.webContents.executeJavaScript('Math.round(inf.getBoundingClientRect().left)').catch(() => 8)
     infX = pos; const o = await pageInfo().catch(e => ({ url: x.wc.getURL(), secs: [{ t: 'Error', filas: [['No se pudo leer', e.message, 'err']] }], acc: [] }))

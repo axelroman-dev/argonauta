@@ -59,6 +59,7 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | `Ctrl+Shift+T`   | Reabrir la última ventana cerrada, con su historial (atrás y adelante); al empezar, las ventanas de la última vez |
 | `Ctrl+R`         | Recargar (también el botón junto a las flechas, que mientras carga detiene; su clic derecho o Shift+clic, sin caché). Mientras la página carga, una franja corre bajo la barra de título |
 | `Ctrl+Shift+R`   | Recargar sin caché (avisa con un toast abajo a la derecha; la normal no avisa) |
+| `Ctrl+Alt+S`     | Almacenamiento: ver y editar localStorage, sessionStorage y cookies |
 | `Ctrl+Alt+R`     | Reporte de error: captura, información, errores y peticiones en Markdown, sin secretos |
 | `Ctrl+Alt+I`     | Información de la página: carga, Web Vitals, servidor, framework, almacenamiento (también el botón ⓘ) |
 | `Ctrl+F`         | Buscar en la página (Enter siguiente, Shift+Enter anterior, Esc cierra) |
@@ -75,6 +76,7 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | `Ctrl+Shift+M`   | Tamaño de la página: móvil 375×812 → tablet 768×1024 → 1280×800 → 1440×900 |
 | `Ctrl+Shift+S`   | Captura de lo visible (portapapeles y `~/Imágenes/argonauta`) |
 | `Ctrl+Shift+Alt+S` | Captura de la página entera, con scroll incluido |
+| `Ctrl+Alt+M`     | Capturas de lo visible en móvil, tablet y escritorio, de una vez |
 | `Ctrl+Shift+O`   | Red simulada: normal → 3G lento → sin conexión |
 | `Ctrl+Shift+C`   | CPU más lenta: normal → 4× → 6× |
 | `Ctrl+Shift+G`   | Región (idioma y zona horaria): sistema → Nueva York → Madrid → UTC → Tokio → Calcuta → El Cairo |
@@ -93,8 +95,8 @@ Dentro de un editor de la página (`contenteditable` o un iframe), `Ctrl+B` y `C
 
 ## La primera vez
 
-Al abrir argonauta por primera vez (sin `ajustes.json`) aparece una bienvenida de tres pasos: qué es, los atajos
-esenciales y una configuración inicial de un clic (agregarlo al menú de aplicaciones, instalar React, Vue o Redux
+Al abrir argonauta por primera vez (sin `ajustes.json`) aparece una bienvenida de cuatro pasos: qué es, los atajos
+esenciales, lo que avisa y revisa mientras desarrollas, y una configuración inicial de un clic (agregarlo al menú de aplicaciones, instalar React, Vue o Redux
 DevTools y el modo de la URL). Se puede saltar (Esc) y volver a ver desde la paleta: «Bienvenida».
 
 ## Páginas y permisos
@@ -187,7 +189,8 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
     enlaces sin texto, cuántos `h1` y si los encabezados saltan de nivel, `lang` y `<title>`. El tooltip da ejemplos.
     Para una revisión completa, Lighthouse en las DevTools.
 
-  Con «Reporte de error», «Copiar como texto», «Peticiones fallidas», «DevTools» y «Borrar datos del sitio». Si está
+  Con «Reporte de error», «Copiar como texto», «Peticiones fallidas», «DevTools», «Ver y editar el almacenamiento» y
+  «Borrar datos del sitio». Si está
   abierta, se pone al día cuando la página termina de cargar. Esc o un clic fuera la cierran.
 - **Errores:** la barra de título cuenta los errores de consola de la página (excepciones, `console.error`,
   recursos que no cargaron): `● 3`. Se reinicia al navegar; el tooltip muestra el último y el clic abre la lista
@@ -219,8 +222,11 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
     cuando se cierra el WebSocket del HMR (Vite, webpack, Next) sin que la página navegue, y «Volvió el servidor de
     desarrollo» cuando se reconecta. Útil cuando el proceso muere en otra terminal y no lo ves.
   - **Versión nueva de argonauta:** una vez al día (solo la versión instalada, no desde el repo) mira el último release
-    en GitHub y, si hay uno más nuevo, avisa con «Descargar», que abre su página. Como mucho un aviso al día. Si se
-    apaga en los ajustes, no pregunta nada.
+    en GitHub y, si hay uno más nuevo, avisa. Como mucho un aviso al día; si se apaga en los ajustes, no pregunta nada.
+    Con el instalador de Windows o el AppImage, **«Actualizar y reiniciar»** la baja (se ve el avance), comprueba que
+    sea la del release (tamaño y sha256) y reinicia con ella: en Windows corre el instalador en silencio; en Linux pone
+    el AppImage nuevo en lugar del actual (hace falta poder escribir en su carpeta). Las ventanas de localhost se
+    ofrecen al volver, como siempre. Instalado de otra forma, «Descargar» abre la página del release.
   - **Recargas que no hiciste tú:** «La página se recargó sola» cuando la página llama a `location.reload()` (el HMR de
     Vite o webpack cuando no puede cambiar en caliente) y «Recargada por `argo --reload`». Las de `Ctrl+R` no avisan;
     las de `Ctrl+Shift+R`, sí («Recargada sin caché»).
@@ -252,6 +258,15 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   se escribe de derecha a izquierda (árabe). `Intl` y `Date` cambian al instante; `navigator.language`, al recargar.
 - **Captura** (`Ctrl+Shift+S`): lo visible, al portapapeles y a `~/Imágenes/argonauta`. Con `Alt`, la página entera
   (hasta 16384 px de alto). Si la página hace scroll dentro de un contenedor y no en el documento, sale solo lo visible.
+- **Capturas responsive** (`Ctrl+Alt+M`): lo visible en móvil (375 × 812), tablet (768 × 1024) y escritorio
+  (1440 × 900), en tres archivos en `~/Imágenes/argonauta` (`responsive-…-movil-375x812.png`…), sin cambiar el tamaño
+  de la ventana ni de la página. Solo el tamaño y el modo móvil del viewport, sin barras de desplazamiento: si la página
+  elige el diseño por el user-agent, usa `Ctrl+Shift+M` y recarga.
+- **Almacenamiento** (`Ctrl+Alt+S`, la paleta o el panel ⓘ): localStorage, sessionStorage y las cookies del sitio
+  (también las HttpOnly), cada una en su pestaña, con un filtro. Se puede editar un valor (el JSON se puede formatear),
+  renombrar la clave, agregar una nueva, borrar una o vaciar la pestaña. Las cookies conservan sus atributos (dominio,
+  ruta, HttpOnly, Secure, SameSite, caducidad), que se ven debajo; una nueva es solo de ese host, de sesión. La página
+  ve los cambios cuando vuelve a leerlos: «Recargar la página» está a mano. `Ctrl+Enter` guarda.
 - **Tamaños y móvil** (`Ctrl+Shift+M`): en móvil y tablet, además del tamaño, se simulan el toque, el modo
   móvil del viewport (`<meta name=viewport>`) y el user-agent y los client hints de Android; la página ve el
   user-agent al recargar. El chip `Móvil ✕`/`Tablet ✕` vuelve a escritorio con un clic. Al cambiar el tamaño de la

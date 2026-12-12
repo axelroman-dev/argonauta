@@ -1,0 +1,138 @@
+<!--
+  Almacenamiento de la página (Ctrl+Alt+S, la paleta o el panel ⓘ): pestañas localStorage, sessionStorage y cookies; a la
+  izquierda las claves (con un filtro y «+ Nueva»), a la derecha la elegida para editarla (JSON con formato si lo es).
+  main llama a load({ origin, host, local: [[k, v]], session: [[k, v]], cookies: [{ name, value, domain, path, hostOnly,
+  secure, httpOnly, sameSite, session, expira }] } o { error }, mensaje, error?): se queda en la pestaña y la clave elegidas.
+  Avisa arg:alm:{ op: set|del|clear|copiar|recargar, t: local|session|cookie, k, v, old (la clave antes de renombrarla),
+  id (la cookie: name, domain, path) } y arg:alm-close (clic fuera o ✕; Esc lo maneja main). Ctrl+Enter guarda.
+-->
+<style>
+  :root { color-scheme: dark } /* barras de desplazamiento oscuras */
+  body { margin: 0; height: 100vh; overflow: hidden; background: #0006; font: 13px system-ui; color: #ccc }
+  #c {
+    position: relative; box-sizing: border-box; display: grid; grid-template-columns: 270px 1fr; grid-template-rows: auto auto 1fr;
+    width: min(1000px, calc(100% - 48px)); height: min(640px, calc(100% - 48px)); margin: 24px auto; background: #1c1c1f;
+    border: 1px solid #3a3a40; border-radius: 12px; box-shadow: 0 16px 40px #000a; overflow: hidden
+  }
+  #top { grid-column: 1 / -1; padding: 12px 16px 0; display: flex; align-items: baseline; gap: 10px; background: #19191b }
+  #top b { color: #eee; font-weight: 600 } #o { font: 12px ui-monospace, monospace; color: #8a8a92 }
+  #tabs { grid-column: 1 / -1; display: flex; gap: 2px; padding: 8px 10px 0; border-bottom: 1px solid #2a2a2e; background: #19191b }
+  #tabs button { all: unset; padding: 7px 14px; border-radius: 7px 7px 0 0; color: #999; cursor: pointer; font-size: 13px }
+  #tabs button.on { background: #1c1c1f; color: #eee; box-shadow: inset 0 2px 0 #8ab4f8 }
+  #tabs button i { font-style: normal; color: #77777d; margin-left: 5px }
+  #side { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #2a2a2e; background: #19191b }
+  #tools { display: flex; gap: 6px; padding: 8px 8px 4px }
+  #q { flex: 1; min-width: 0; padding: 5px 8px; border-radius: 6px; border: 1px solid #333338; background: #141416; color: #ddd; font: 12px system-ui; outline: none }
+  #q:focus { border-color: #8ab4f8 }
+  #l { overflow: auto; padding: 4px 6px 6px; flex: 1 }
+  .p { padding: 6px 9px; border-radius: 7px; cursor: pointer; display: grid; gap: 1px }
+  .p:hover { background: #242428 } .p.s { background: #2b4f80; color: #fff }
+  .p b { font: 600 12px ui-monospace, monospace; color: #e4e4e4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .p span { font: 11px ui-monospace, monospace; color: #8a8a92; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .p.s span { color: #cde }
+  #d { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 14px 18px }
+  label { font: 600 11px system-ui; color: #77777d; text-transform: uppercase; letter-spacing: .05em; margin: 0 0 4px }
+  #k, #v { box-sizing: border-box; width: 100%; border-radius: 7px; border: 1px solid #333338; background: #141416; color: #e4e4e4;
+    font: 12px/1.45 ui-monospace, "JetBrains Mono", monospace; outline: none; padding: 7px 10px }
+  #k:focus, #v:focus { border-color: #8ab4f8 }
+  #k { margin-bottom: 12px } #v { flex: 1; resize: none; min-height: 120px }
+  #attr { margin-top: 8px; font: 12px system-ui; color: #8a8a92; line-height: 1.6 }
+  #attr code { font: 11px ui-monospace, monospace; color: #bbb; background: #26262a; padding: 1px 5px; border-radius: 4px; margin-right: 4px }
+  #acc { display: flex; gap: 6px; margin-top: 10px; align-items: center }
+  button.b { all: unset; padding: 5px 11px; border-radius: 6px; background: #2a2a2f; color: #ddd; cursor: pointer; font-size: 12px; white-space: nowrap }
+  button.b:hover { background: #34343a; color: #fff } button.b.pri { background: #2b4f80; color: #fff } button.b.pri:hover { background: #335d96 }
+  button.b.del:hover { background: #5c2b2b }
+  #msg { margin-left: auto; font-size: 12px; color: #81c995; text-align: right } #msg.bad { color: #f28b82 }
+  #foot { display: flex; gap: 6px; padding: 6px 8px 8px; border-top: 1px solid #2a2a2e }
+  #x { all: unset; position: absolute; right: 14px; top: 9px; color: #888; font-size: 16px; padding: 2px 6px; cursor: pointer }
+  .vacio { color: #66666e; font-style: italic; padding: 8px 4px }
+</style>
+<div id=c>
+  <div id=top><b>Almacenamiento</b><span id=o></span></div>
+  <div id=tabs></div>
+  <div id=side>
+    <div id=tools><input id=q placeholder="Filtrar" spellcheck=false><button class=b id=nueva title="Agregar una clave">+ Nueva</button></div>
+    <div id=l></div>
+    <div id=foot><button class="b del" id=vaciar></button><button class=b id=recargar title="Para que la página lea los valores nuevos">Recargar la página</button></div>
+  </div>
+  <div id=d></div>
+  <button id=x title="Cerrar (Esc)">✕</button>
+</div>
+<script>
+  const TABS = [['local', 'localStorage'], ['session', 'sessionStorage'], ['cookie', 'Cookies']]
+  let D = { local: [], session: [], cookies: [] }, tab = 'local', sel = null, msgText = '', msgBad = false // sel: la clave elegida (o '' si es nueva)
+  const el = (t, p = {}) => Object.assign(document.createElement(t), p)
+  const say = (t, o) => console.log('arg:alm:' + JSON.stringify({ t: tab, ...o, op: t }))
+  const items = () => tab === 'cookie' ? D.cookies.map(c => ({ k: c.name, v: c.value, c })) : D[tab].map(([k, v]) => ({ k, v }))
+  const keyOf = i => tab === 'cookie' ? `${i.c.name}|${i.c.domain}|${i.c.path}` : i.k
+  const pretty = s => { if (!/^\s*[[{]/.test(s)) return null; try { return JSON.stringify(JSON.parse(s), null, 2) } catch { return null } }
+  const when = ms => new Date(ms).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' })
+
+  function load(d, m = '', bad = false) {
+    if (d.error) { msgText = d.error; msgBad = true; return render() }
+    D = d; msgText = m; msgBad = bad; o.textContent = d.origin
+    if (sel && sel !== '' && !items().some(i => keyOf(i) === sel)) sel = null // ya no está (borrada o renombrada)
+    render()
+  }
+  function render() {
+    tabs.replaceChildren(...TABS.map(([k, t]) => {
+      const n = k === 'cookie' ? D.cookies.length : D[k].length, b = el('button', { className: k === tab ? 'on' : '', onclick: () => { tab = k; sel = null; q.value = ''; render() } })
+      b.append(t, el('i', { textContent: n })); b.dataset.tab = k; return b
+    }))
+    vaciar.textContent = tab === 'cookie' ? 'Borrar todas' : 'Vaciar'
+    const f = q.value.toLowerCase(), list = items().filter(i => !f || i.k.toLowerCase().includes(f) || i.v.toLowerCase().includes(f))
+    if (sel == null && list.length) sel = keyOf(list[0])
+    l.replaceChildren(...(list.length ? list.map(i => {
+      const p = el('div', { className: 'p' + (keyOf(i) === sel ? ' s' : ''), onclick: () => { sel = keyOf(i); msgText = ''; render() } })
+      p.append(el('b', { textContent: i.k || '(vacía)', title: i.k }), el('span', { textContent: i.v.slice(0, 120) || '""' }))
+      if (tab === 'cookie' && D.cookies.filter(c => c.name === i.k).length > 1) p.lastChild.textContent = `${i.c.domain}${i.c.path} · ` + p.lastChild.textContent
+      return p
+    }) : [el('div', { className: 'vacio', textContent: f ? 'Nada coincide' : tab === 'cookie' ? 'Sin cookies' : 'Vacío' })]))
+    vaciar.disabled = !items().length
+    editor(sel === '' ? { k: '', v: '' } : items().find(i => keyOf(i) === sel))
+    l.querySelector('.s')?.scrollIntoView({ block: 'nearest' })
+  }
+  function editor(i) {
+    const m = el('div', { id: 'msg', className: msgBad ? 'bad' : '', textContent: msgText })
+    if (!i) return d.replaceChildren(el('div', { className: 'vacio', textContent: 'Elige una clave, o agrega una con «+ Nueva».' }), m)
+    const k = el('input', { id: 'k', value: i.k, spellcheck: false, placeholder: 'Clave' }), v = el('textarea', { id: 'v', value: i.v, spellcheck: false, placeholder: 'Valor' })
+    const isNew = sel === '', acc = el('div', { id: 'acc' }), save = () => {
+      if (!k.value) return k.focus()
+      sel = tab !== 'cookie' ? k.value : i.c ? `${k.value}|${i.c.domain}|${i.c.path}` : `${k.value}|${D.host}|/` // queda elegida
+      say('set', { k: k.value, v: v.value, old: isNew ? null : i.k, id: i.c && { name: i.c.name, domain: i.c.domain, path: i.c.path } })
+    }
+    acc.append(el('button', { className: 'b pri', textContent: 'Guardar', title: 'Ctrl+Enter', onclick: save }))
+    if (pretty(v.value) !== null) acc.append(el('button', { className: 'b', textContent: 'Formatear JSON', onclick: () => { v.value = pretty(v.value) ?? v.value } }))
+    acc.append(el('button', { className: 'b', textContent: 'Copiar valor', onclick: () => say('copiar', { v: v.value }) }))
+    if (i.k || i.c) acc.append(el('button', { className: 'b del', textContent: 'Borrar', onclick: () => { say('del', { k: i.k, id: i.c && { name: i.c.name, domain: i.c.domain, path: i.c.path } }); sel = null } }))
+    acc.append(m)
+    v.onkeydown = k.onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save() } }
+    const parts = [el('label', { textContent: tab === 'cookie' ? 'Nombre' : 'Clave' }), k, el('label', { textContent: 'Valor' }), v]
+    if (tab === 'cookie') {
+      const c = i.c, a = el('div', { id: 'attr' })
+      if (c) a.append(...[c.hostOnly ? c.domain : c.domain + ' y subdominios', `ruta ${c.path}`, c.httpOnly && 'HttpOnly', c.secure && 'Secure',
+        c.sameSite && c.sameSite !== 'unspecified' && `SameSite=${c.sameSite.replace('no_restriction', 'None')}`].filter(Boolean).map(t => el('code', { textContent: t })),
+        c.session ? 'de sesión (se borra al cerrar el navegador)' : `caduca el ${when(c.expira)}`)
+      else a.textContent = `Nueva: solo para ${D.host}, ruta /, de sesión${D.origin.startsWith('https:') ? ', Secure' : ''}`
+      if (D.host === 'localhost') a.append(el('div', { textContent: 'Las cookies de localhost son de todos los puertos.' }))
+      parts.push(a)
+    }
+    d.replaceChildren(...parts, acc)
+  }
+  q.oninput = () => { sel = null; render() }
+  nueva.onclick = () => { sel = ''; msgText = ''; render(); document.getElementById('k').focus() }
+  vaciar.onclick = () => {
+    const n = items().length, what = tab === 'cookie' ? `las ${n} cookies de ${D.host}` : `las ${n} claves de ${tab === 'local' ? 'localStorage' : 'sessionStorage'}`
+    if (vaciar.dataset.ok !== '1') { vaciar.dataset.ok = '1'; vaciar.textContent = `¿Borrar ${what}?`; return setTimeout(() => { vaciar.dataset.ok = ''; render() }, 3000) }
+    vaciar.dataset.ok = ''; sel = null; say('clear')
+  }
+  recargar.onclick = () => say('recargar')
+  addEventListener('keydown', e => {
+    if (e.target.matches('input, textarea')) return
+    const list = [...l.querySelectorAll('.p')], i = list.findIndex(p => p.classList.contains('s'))
+    if (e.key === 'ArrowDown' && i < list.length - 1) list[i + 1].click(), e.preventDefault()
+    else if (e.key === 'ArrowUp' && i > 0) list[i - 1].click(), e.preventDefault()
+  })
+  document.body.onclick = e => e.target === document.body && console.log('arg:alm-close')
+  x.onclick = () => console.log('arg:alm-close')
+</script>

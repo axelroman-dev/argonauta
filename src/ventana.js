@@ -1,7 +1,7 @@
 // Una ventana = una página. BaseWindow con varias WebContentsView: barra de título (32 px), página, ayuda (F1), credenciales,
 // extensiones, buscar, autenticación y barra de URL flotante. Ctrl+N abre otra en blanco, Ctrl+Shift+N una aislada y
 // Ctrl+Alt+N otra con la misma página (como el clic con la rueda en un enlace), con el mismo perfil o sesión aislada.
-const { app, BaseWindow, WebContentsView, session, clipboard, ClipboardItem, nativeTheme, screen } = require('electron')
+const { app, BaseWindow, WebContentsView, session, clipboard, ClipboardItem, nativeTheme, screen, shell } = require('electron')
 const fs = require('fs'), path = require('path'), net = require('net')
 const { home, fix, local, lanIp, wins, abrir } = require('./comun')
 const ajustes = require('./ajustes'), { MODES } = ajustes
@@ -15,11 +15,11 @@ const { usersFor, loose } = require('./usuarios')
 const { picker } = require('./selector')
 const { blocksFor } = require('./bloqueos')
 const { desktopInstalled, installDesktop } = require('./comandos')
-const { NETS, SIZES, CPUS, REGIONS, active, emulate: cdp, fullShot } = require('./emulacion')
+const { NETS, SIZES, CPUS, REGIONS, active, emulate: cdp, fullShot, responsive } = require('./emulacion')
 const { contextMenu, reloadMenu } = require('./menu')
 const sesiones = require('./sesiones'), ventanas = require('./ventanas'), marcadores = require('./marcadores')
 const red = require('./red'), qr = require('./qr')
-const problemas = require('./problemas'), devtools = require('./devtools'), ajustesPanel = require('./panel')
+const problemas = require('./problemas'), devtools = require('./devtools'), ajustesPanel = require('./panel'), almacen = require('./almacen')
 
 const G = 32, G2 = 26 // alto de la barra de título y de su segunda fila (los estados, si hay)
 const APP_ICON = path.join(__dirname, '..', 'build', 'icon.png') // para X11; en Wayland el ícono sale del .desktop (argo --escritorio)
@@ -72,15 +72,15 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     isLocal: () => isLocalSes(ses), blank: () => blank(), chips: () => chips(), note: (t, o) => note(t, o), paintSoon: () => paintSoon(),
     paintTitle: () => paintTitle(), paintAll: () => paintAll(), layout: () => layout(), rest: () => rest(), onEsc: (v, f) => onEsc(v, f),
     msg: (v, f) => msg(v, f), wipe: () => wipe(), cors: () => cors(), users: show => users(show), rules: u => rules(u), twin: u => twin(u),
-    nav: u => nav(u), useSession: n => { sesUrl = failed || wc.getURL(); loadSession(n) } }
-  const dv = problemas(ctx), dt = devtools(ctx), panel = ajustesPanel(ctx)
+    nav: u => nav(u), useSession: n => { sesUrl = failed || wc.getURL(); loadSession(n) }, reload: () => reload(), storage: () => alm.toggle() }
+  const dv = problemas(ctx), dt = devtools(ctx), panel = ajustesPanel(ctx), alm = almacen(ctx)
   const layout = () => {
     if (win.isDestroyed()) return // p. ej. la imagen de un toast que termina de cargar con la ventana ya cerrada
     const { width: w, height: h } = win.getContentBounds(), b = border && !full ? 1 : 0, top = full ? 0 : G + (two ? G2 : 0)
     title.setVisible(!full); title.setBounds({ x: b, y: b, width: w - 2 * b, height: G + (two ? G2 : 0) })
     const r = area = { x: b, y: b + top, width: w - 2 * b, height: h - 2 * b - top }, pr = dt.pageRect(r)
     dt.view?.setBounds(r); page?.setBounds(pr) // page: aún no, al abrir
-    for (const v of [help, auth, bar, pal, mkv, wel, ...dv.views(), ...panel.views()]) v?.setBounds(r)
+    for (const v of [help, auth, bar, pal, mkv, wel, ...dv.views(), ...alm.views(), ...panel.views()]) v?.setBounds(r)
     find.setBounds({ x: pr.x + Math.max(0, pr.width - 380), y: pr.y, width: Math.min(380, pr.width), height: 58 }) // solo el rincón
     if (tstSize) { const w = Math.min(tstSize.w, pr.width), h = Math.min(tstSize.h, pr.height) // el toast: abajo a la derecha de la página
       tst.setBounds({ x: pr.x + pr.width - w, y: pr.y + pr.height - h, width: w, height: h }) }
@@ -269,6 +269,21 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, png); note(`${what} copiada y guardada en ${home(f)}`, 'ok') }
     catch (e) { note(`${what} copiada; no se pudo guardar: ${e.message}`, 'warn') }
   }
+  // Ctrl+Alt+M: lo visible de la página en móvil, tablet y escritorio, en tres archivos (en ~/Imágenes/argonauta)
+  const SHOTS = [[...SIZES[0], 'movil'], [...SIZES[1], 'tablet'], [1440, 900, '', 'escritorio']]
+  const shots = async () => {
+    if (blank() || failed) return note('No hay una página para capturar', 'warn')
+    note('Capturando en móvil, tablet y escritorio…', { id: 'responsive', ms: 6000 })
+    let pngs; try { pngs = await responsive(wc.debugger, SHOTS.map(([w, h, d]) => [w, h, d])) }
+    catch (e) { return note(`No se pudieron hacer las capturas: ${e.message}`, { tono: 'err', id: 'responsive' }) }
+    finally { if (active(sim())) emulate() } // vuelve la emulación de la ventana (móvil, tablet, red…)
+    const stamp = new Date().toLocaleString('sv-SE').replace(' ', '_').replace(/:/g, ''), dir = path.join(app.getPath('pictures'), 'argonauta')
+    const files = SHOTS.map(([w, h, , n]) => path.join(dir, `responsive-${stamp}-${n}-${w}x${h}.png`))
+    try { fs.mkdirSync(dir, { recursive: true }); files.forEach((f, i) => fs.writeFileSync(f, pngs[i])) }
+    catch (e) { return note(`No se pudieron guardar: ${e.message}`, { tono: 'err', id: 'responsive' }) }
+    note(`Capturas en móvil, tablet y escritorio (${SHOTS.map(([w, h]) => `${w}×${h}`).join(', ')}) en ${home(dir)}`,
+      { tono: 'ok', id: 'responsive', boton: 'Abrir carpeta', accion: () => shell.showItemInFolder(files[0]) })
+  }
   const rules = u => { // al empezar cada navegación: las reglas de mocks.json y bloqueos.json para esa URL (y encabezados.json)
     const l = mocksFor(u), b = blocksFor(u), d = dv.devUrl(u); mockN = blockN = 0; dv.rulesChanged(); if (/^https?:/.test(u)) mockBase = new URL(u).origin
     red.load()
@@ -342,6 +357,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     else if (c && i.alt && k === 'u') showSessions()
     else if (c && i.alt && k === 'i') dv.toggleInfo()
     else if (c && i.alt && k === 'r') dv.report()
+    else if (c && i.alt && !i.shift && k === 's') alm.toggle()
+    else if (c && i.alt && !i.shift && k === 'm') shots()
     else if (c && i.key === 'Tab') step(i.shift ? -1 : 1)
     else if (c && i.shift && k === 'p') pal.getVisible() ? hidePalette() : showPalette()
     else if (c && i.shift && k === 'n') blank() && !failed ? open('about:blank', true, { iso: true }) : open(failed || wc.getURL(), false, { iso: true })
@@ -475,7 +492,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     wc.on('login', (e, d, a, cb) => { e.preventDefault(); askAuth(cb, a) })
     wc.on('zoom-changed', (e, d) => zoom(d === 'in' ? 1 : -1)) // Ctrl+rueda
     wc.on('found-in-page', (e, r) => r.matches !== undefined && find.webContents.executeJavaScript(`count(${r.activeMatchOrdinal | 0}, ${r.matches | 0})`).catch(() => {}))
-    wc.on('did-finish-load', () => { if (finding && findText) search(findText); if (!w.getURL().startsWith('data:')) dv.loaded(w) })
+    wc.on('did-finish-load', () => { if (finding && findText) search(findText); if (!w.getURL().startsWith('data:')) dv.loaded(w), alm.loaded() })
     wc.on('enter-html-full-screen', () => { htmlFull = true; fullscreen() })
     wc.on('leave-html-full-screen', () => { htmlFull = false; fullscreen() })
     wc.on('dom-ready', () => { users(false); watch() })
@@ -583,11 +600,13 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     ['Ajustes › Encabezados extra por host', '', () => panel.open('encabezados'), 'headers authorization token tenant cabeceras'],
     ['Problemas: peticiones que fallaron (respuesta y curl) y errores de la consola (con su stack)', '', () => dv.showDetails(), 'errores red api fetch xhr 500 respuesta excepciones consola stack'],
     ['Ajustes › Acerca de: versión y repositorio', '', () => panel.open('acerca'), 'informacion version autor github licencia'],
+    ['Almacenamiento: ver y editar localStorage, sessionStorage y cookies', 'Ctrl+Alt+S', () => alm.toggle(), 'storage cookies localstorage sessionstorage editar valores token'],
     ['Borrar los datos de este sitio', 'Ctrl+Shift+Supr', wipe, 'cookies storage cache limpiar'],
     ['Esquema de color: sistema, oscuro o claro', 'Ctrl+Shift+D', () => theme(), 'dark light modo prefers-color-scheme'],
     ['Tamaño: móvil, tablet o escritorio', 'Ctrl+Shift+M', nextSize, 'movil celular responsive dispositivo'],
     ['Captura de lo visible', 'Ctrl+Shift+S', () => shot(false), 'screenshot pantallazo imagen'],
     ['Captura de la página entera', 'Ctrl+Shift+Alt+S', () => shot(true), 'screenshot pantallazo imagen completa'],
+    ['Capturas en móvil, tablet y escritorio', 'Ctrl+Alt+M', () => shots(), 'responsive screenshot pantallazo tamaños diseño'],
     ['Red: normal, 3G lento o sin conexión', 'Ctrl+Shift+O', () => network(), 'offline lenta conexion'],
     ['CPU lenta: normal, 4× o 6×', 'Ctrl+Shift+C', () => cpu(), 'procesador rendimiento'],
     ['Región: idioma y zona horaria', 'Ctrl+Shift+G', () => region(), 'locale hora pais'],
@@ -788,7 +807,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   win.on('closed', () => { // BaseWindow no cierra sus vistas solo
     wins.delete(me); authCb?.(); authCb = null
     for (const w of wins) if (w.parent === me) w.paint() // su chip pasa a «↖ cerrada»
-    for (const v of [title, page, help, find, auth, bar, pal, mkv, wel, tst, ...dv.views(), dt.view, ...panel.views()])
+    for (const v of [title, page, help, find, auth, bar, pal, mkv, wel, tst, ...dv.views(), ...alm.views(), dt.view, ...panel.views()])
       if (v?.webContents && !v.webContents.isDestroyed()) v.webContents.close() // la página puede haberse cerrado sola (window.close)
   })
   if (adopt) mount('', adopt) // ya viene navegando

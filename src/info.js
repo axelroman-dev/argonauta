@@ -110,7 +110,7 @@ const secciones = d => {
     ...(d.mocks ? [['Mocks', `${d.mocks} regla${d.mocks === 1 ? '' : 's'} · ${d.mockN} respuesta${d.mockN === 1 ? '' : 's'}`, 'warn']] : []),
     ...(d.hdrN ? [['Encabezados extra', `${d.hdrN} petici${d.hdrN === 1 ? 'ón' : 'ones'} · ${d.hdrHosts.join(', ')}`, 'warn']] : []),
     ...(d.noCors ? [['CORS', 'desactivado', 'err']] : [])] })
-  const acc = [['reporte', 'Reporte de error'], ...(d.nFail ? [['det', 'Peticiones fallidas']] : []), ['copiar', 'Copiar como texto'], ['dt', 'DevTools'], ...(d.live ? [['borrar', 'Borrar datos del sitio']] : [])]
+  const acc = [['reporte', 'Reporte de error'], ...(d.nFail ? [['det', 'Peticiones fallidas']] : []), ['copiar', 'Copiar como texto'], ['dt', 'DevTools'], ...(d.live ? [['almacen', 'Ver y editar el almacenamiento'], ['borrar', 'Borrar datos del sitio']] : [])]
   return { url: u, secs, acc }
 }
 const texto = o => `${o.url}\n` + o.secs.map(s => `\n${s.t}\n` + s.filas.map(([k, v]) => `  ${k}: ${v}`).join('\n')).join('\n') // «Copiar como texto»

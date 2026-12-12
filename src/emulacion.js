@@ -61,4 +61,24 @@ const fullShot = async d => {
   } finally { if (mine) d.detach() }
 }
 
-module.exports = { NETS, SIZES, CPUS, REGIONS, active, emulate, fullShot }
+// Capturas responsive: lo visible de la página en cada tamaño ([ancho, alto, dispositivo]), sin tocar la ventana. Al
+// terminar quita el tamaño simulado: quien llama vuelve a aplicar su emulación (la de móvil o tablet, si la había)
+const responsive = async (d, sizes) => {
+  const mine = !d.isAttached(), send = (c, p) => d.sendCommand(c, p), out = []
+  if (mine) d.attach('1.3')
+  try {
+    await send('Emulation.setScrollbarsHidden', { hidden: true }).catch(() => {}) // como en el dispositivo: sin barras
+    for (const [width, height, device] of sizes) {
+      await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 0, mobile: !!device })
+      await send('Runtime.evaluate', { expression: 'new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))', awaitPromise: true }).catch(() => {})
+      await new Promise(r => setTimeout(r, 350)) // lo que depende del tamaño: imágenes de srcset, transiciones
+      out.push(Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'))
+    }
+  } finally {
+    await send('Emulation.clearDeviceMetricsOverride').catch(() => {}); await send('Emulation.setScrollbarsHidden', { hidden: false }).catch(() => {})
+    if (mine) d.detach()
+  }
+  return out
+}
+
+module.exports = { NETS, SIZES, CPUS, REGIONS, active, emulate, fullShot, responsive }

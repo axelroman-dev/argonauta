@@ -1,6 +1,6 @@
 <!--
-  Bienvenida (la primera vez que se abre argonauta, o desde la paleta): tres pasos, qué es, los atajos clave y la
-  configuración inicial (menú de aplicaciones, DevTools de frameworks, URL junto al título). → / Enter avanzan, ← vuelve,
+  Bienvenida (la primera vez que se abre argonauta, o desde la paleta): cuatro pasos, qué es, los atajos clave, lo que
+  avisa y revisa mientras se desarrolla, y la configuración inicial (menú de aplicaciones, DevTools de frameworks, URL junto al título). → / Enter avanzan, ← vuelve,
   Esc la cierra (lo maneja main). main llama a load({ version, desk (null en Windows), url, exts: [dir instaladas] }) y
   responde done(clave, mensaje, ok) a cada acción. Avisa arg:bienvenida:{"op":"fin"} | {"op":"escritorio"} |
   {"op":"ext","dir"} | {"op":"url","v"}.
@@ -24,6 +24,8 @@
   .ks { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: center }
   kbd { justify-self: start; font: 11px ui-monospace, monospace; color: #bbb; background: #26262a; border: 1px solid #36363c; border-radius: 5px; padding: 2px 6px; white-space: nowrap }
   .ks span { color: #aaa }
+  kbd.a { color: #e3c47d; border-color: #4a4130; background: #2a2620 } kbd.e { color: #f28b82; border-color: #4a2f2f; background: #2b2020 } /* un aviso, ● de la barra */
+  .nota { margin-top: 14px; font-size: 12px; color: #707078 }
   .op { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: center; padding: 13px 0; border-bottom: 1px solid #26262a }
   .op:last-child { border-bottom: 0 }
   .op small { grid-column: 1; color: #707078; font-size: 12px }
@@ -73,6 +75,25 @@
     </div>
   </section>
   <section class=paso id=p3>
+    <h1>Mientras desarrollas</h1>
+    <p>En localhost argonauta mira la página por ti y avisa abajo a la derecha, sin tener las DevTools abiertas.</p>
+    <h2>Te avisa solo</h2>
+    <div class=ks>
+      <kbd class=a>Aviso</kbd><span>Peticiones que fallan, con <b>«Detalles»</b>: la respuesta, los encabezados y el curl</span>
+      <kbd class=e>● 3</kbd><span>Errores de la consola: un clic en la barra los muestra con su stack</span>
+      <kbd class=a>Aviso</kbd><span>CORS, redirecciones, recargas que no pediste y el servidor de desarrollo caído</span>
+    </div>
+    <h2>Cuando lo necesitas</h2>
+    <div class=ks>
+      <kbd>Ctrl+Alt+I</kbd><span>Información de la página (el botón ⓘ): carga, Web Vitals, accesibilidad</span>
+      <kbd>Ctrl+Alt+S</kbd><span>Almacenamiento: editar localStorage, sessionStorage y cookies</span>
+      <kbd>Ctrl+Alt+R</kbd><span>Reporte de error en Markdown, con captura y sin secretos</span>
+      <kbd>Ctrl+Alt+M</kbd><span>Capturas en móvil, tablet y escritorio de una vez</span>
+      <kbd>Ctrl+Shift+E</kbd><span>La URL de red con un QR, para abrirla en el celular</span>
+    </div>
+    <p class=nota>Los avisos se apagan por tipo en Ajustes › General. Y cuando salga una versión nueva, se actualiza desde su aviso.</p>
+  </section>
+  <section class=paso id=p4>
     <h1>Configurar</h1>
     <p>Todo se puede cambiar después en los ajustes (<b>Ctrl+,</b>).</p>
     <div class=op id=om>
@@ -89,7 +110,7 @@
     </div>
   </section>
   <div id=st></div>
-  <nav><span id=dots><i></i><i></i><i></i></span><button id=salir>Saltar</button><button id=atras>Atrás</button><button id=sig>Siguiente</button></nav>
+  <nav><span id=dots><i></i><i></i><i></i><i></i></span><button id=salir>Saltar</button><button id=atras>Atrás</button><button id=sig>Siguiente</button></nav>
 </div>
 <script>
   const ask = o => console.log('arg:bienvenida:' + JSON.stringify(o))

@@ -39,6 +39,7 @@ const routes = {
     '<script>window.k = []; addEventListener("keydown", e => e.ctrlKey && k.push(e.key))</script>'),
 }
 let releases = 0 // las veces que se pidió /releases (el aviso de versión nueva)
+const NUEVO = Buffer.from('#!/bin/sh\necho argonauta 99.1.0\n'.repeat(4000)) // el «AppImage» del release nuevo
 const reports = [] // lo que manda /perfil desde otros procesos
 const PDF = '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF'
 const handler = (q, r) => {
@@ -48,7 +49,13 @@ const handler = (q, r) => {
   if (q.url === '/reporte.pdf') return r.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline' }).end(PDF)
   if (q.url === '/post') { let b = ''; return q.on('data', d => b += d).on('end', () => r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html(`${q.method} ${b}`))) }
   if (q.url.startsWith('/api/falla')) return r.writeHead(500, { 'Content-Type': 'application/json' }).end('{"error":"boom"}')
-  if (q.url === '/releases') return releases++, r.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ tag_name: 'v99.1.0', html_url: 'https://github.com/axelroman-dev/argonauta/releases/tag/v99.1.0' }))
+  if (q.url.startsWith('/releases')) { // el último release (version.js); con ?mal, el sha256 del AppImage no coincide
+    releases++; const at = `http://${q.headers.host}/descarga/`, sha = require('crypto').createHash('sha256').update(NUEVO).digest('hex')
+    return r.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ tag_name: 'v99.1.0', html_url: 'https://github.com/axelroman-dev/argonauta/releases/tag/v99.1.0', assets: [
+      { name: 'argonauta-99.1.0-setup.exe', browser_download_url: at + 'setup.exe', size: 1, digest: '' },
+      { name: 'argonauta-99.1.0.AppImage', browser_download_url: at + 'argonauta.AppImage', size: NUEVO.length, digest: 'sha256:' + (q.url.includes('mal') ? '0'.repeat(64) : sha) }] }))
+  }
+  if (q.url === '/descarga/argonauta.AppImage') return r.writeHead(200, { 'Content-Length': NUEVO.length }).end(NUEVO)
   if (q.url === '/eco') return r.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }).end(JSON.stringify(q.headers))
   if (q.url === '/viejo') return r.writeHead(302, { Location: '/dos' }).end()
   if (q.url === '/lenta') return setTimeout(() => r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html('Lenta')), 1500)
@@ -560,6 +567,56 @@ web.on('listening', () => tls.on('listening', () => {
       key(view('info').webContents, 'Escape'); await until(() => !view('info').getVisible(), 'cerrado')
       await go(`${L}/dos`, 'Dos') // las que siguen empiezan ahí
     })
+    await check('almacenamiento (Ctrl+Alt+S): editar, agregar y borrar en localStorage, y una cookie HttpOnly', async () => {
+      await js(wc(), 'localStorage.clear(); localStorage.a = "1"; localStorage.b = JSON.stringify({ x: 1 }); sessionStorage.s = "ses", 1')
+      await wc().session.cookies.set({ url: `${L}/`, name: 'sid', value: 'viejo', httpOnly: true })
+      key(wc(), 'S', ['control', 'alt']); await until(() => view('almacen')?.getVisible(), 'panel')
+      const a = view('almacen').webContents, txt = () => js(a, 'document.getElementById("c").innerText')
+      await until(async () => /localStorage\s*2/.test(await txt()), 'las dos claves')
+      const pick = k => js(a, `[...document.querySelectorAll("#l .p")].find(p => p.querySelector("b").textContent === ${JSON.stringify(k)}).click(), 1`)
+      const save = (k, v) => js(a, `document.getElementById("k").value = ${JSON.stringify(k)}; document.getElementById("v").value = ${JSON.stringify(v)}; [...document.querySelectorAll("#acc button")].find(b => b.textContent === "Guardar").click(), 1`)
+      await pick('a'); await save('a', 'dos')
+      await until(async () => (await js(wc(), 'localStorage.a')) === 'dos', 'editado en la página')
+      await js(a, 'nueva.click(), 1'); await save('nuevo', '42')
+      await until(async () => (await js(wc(), 'localStorage.nuevo')) === '42', 'agregado')
+      await pick('b'); await js(a, '[...document.querySelectorAll("#acc button")].find(b => b.textContent === "Borrar").click(), 1')
+      await until(async () => (await js(wc(), 'localStorage.b ?? "no"')) === 'no', 'borrado')
+      await js(a, '[...tabs.children].find(b => b.dataset.tab === "cookie").click(), 1'); await pick('sid')
+      if (!/HttpOnly/.test(await txt())) throw new Error('sin los atributos de la cookie')
+      await save('sid', 'nuevo')
+      await until(async () => (await wc().session.cookies.get({ url: `${L}/`, name: 'sid' }))[0]?.value === 'nuevo', 'cookie editada')
+      if (!(await wc().session.cookies.get({ url: `${L}/`, name: 'sid' }))[0].httpOnly) throw new Error('la cookie perdió HttpOnly')
+      key(a, 'Escape'); await until(() => !view('almacen').getVisible(), 'cerrado')
+      await wc().session.cookies.remove(`${L}/`, 'sid'); await js(wc(), 'localStorage.clear(), sessionStorage.clear(), 1')
+    })
+    await check('Ctrl+Alt+M: capturas en móvil, tablet y escritorio, sin cambiar la página', async () => {
+      const before = JSON.stringify(win.contentView.children[1].getBounds())
+      key(wc(), 'M', ['control', 'alt']); await until(async () => /Capturas en móvil, tablet y escritorio/.test(await avisos()), 'aviso')
+      const files = fs.readdirSync(path.join(dir, 'argonauta')).filter(f => /^responsive-/.test(f)).sort()
+      const size = f => { const b = fs.readFileSync(path.join(dir, 'argonauta', f)); return `${b.readUInt32BE(16)}x${b.readUInt32BE(20)}` }
+      const got = files.map(f => `${f.replace(/^responsive-[\d-]+_\d+-/, '')}=${size(f)}`).join(' ')
+      for (const re of [/escritorio-1440x900\.png=1440x900/, /movil-375x812\.png=375x812/, /tablet-768x1024\.png=768x1024/]) if (!re.test(got)) throw new Error(got)
+      if (JSON.stringify(win.contentView.children[1].getBounds()) !== before) throw new Error('cambió el tamaño de la página')
+      if ((await js(wc(), 'innerWidth')) !== win.contentView.children[1].getBounds().width) throw new Error('quedó el tamaño simulado')
+    })
+    await check('versión nueva: «Actualizar y reiniciar» reemplaza el AppImage (si su sha256 coincide) y reinicia', async () => {
+      if (process.platform !== 'linux') return console.log('  (solo con AppImage: se omite)')
+      const version = require('./src/version'), file = path.join(dir, 'argonauta.AppImage'), restarts = [], real = version.restart
+      fs.writeFileSync(file, 'viejo', { mode: 0o755 })
+      process.env.ARGONAUTA_RELEASES = `${L}/releases?mal`; process.env.APPIMAGE = file; version.restart = (t, f) => restarts.push(t.kind)
+      const act = async () => {
+        await js(view('toast').webContents, 'w.replaceChildren(), 1'); await version.check(true)
+        await until(async () => /al actualizar se reinicia/.test(await avisos()), 'aviso con Actualizar')
+        await js(view('toast').webContents, '[...document.querySelectorAll(".c button")].find(b => b.textContent === "Actualizar y reiniciar").click(), 1')
+      }
+      try {
+        await act(); await until(async () => /No se pudo actualizar: el archivo no coincide/.test(await avisos()), 'rechaza el sha256 distinto')
+        if (fs.readFileSync(file, 'utf8') !== 'viejo' || fs.existsSync(file + '.nuevo') || restarts.length) throw new Error('tocó el AppImage con un archivo que no coincide')
+        process.env.ARGONAUTA_RELEASES = `${L}/releases`; await act()
+        await until(() => restarts.length, 'reinicia')
+        if (!fs.readFileSync(file).equals(NUEVO) || !(fs.statSync(file).mode & 0o111) || restarts[0] !== 'appimage') throw new Error('no reemplazó el AppImage')
+      } finally { version.restart = real; delete process.env.ARGONAUTA_RELEASES; delete process.env.APPIMAGE }
+    })
     await check('versión nueva: aviso con Descargar, como mucho uno al día; apagado, no pregunta', async () => {
       const version = require('./src/version'), { shell } = require('electron'), real = shell.openExternal, opened = []
       if (!version.newer('v0.10.0', '0.9.9') || version.newer('0.4.8', '0.4.8') || version.newer('0.4.7', '0.4.8')) throw new Error('newer() compara mal')
@@ -938,14 +995,16 @@ web.on('listening', () => tls.on('listening', () => {
         for (const [f, v] of [['usuarios.json', before.u], ['sesiones.json', before.s]]) v ? fs.writeFileSync(path.join(A, f), v) : fs.rmSync(path.join(A, f), { force: true })
       }
     })
-    await check('bienvenida: tres pasos, desde la paleta; Esc la cierra y queda anotada en ajustes.json', async () => {
+    await check('bienvenida: cuatro pasos, desde la paleta; Esc la cierra y queda anotada en ajustes.json', async () => {
       if (require('./src/ajustes').firstRun) throw new Error('con ajustes.json no es la primera vez')
       const pal = view('paleta'); shift('P'); await until(() => pal.getVisible(), 'paleta')
       await js(pal.webContents, 'i.value = "bienvenida"; i.oninput(), 1'); key(pal.webContents, 'Return')
       const w = await until(() => view('bienvenida')?.getVisible() && view('bienvenida'), 'bienvenida visible'), ev = c => js(w.webContents, c)
       await until(async () => /versión \d/.test(await ev('ver.textContent')) && await ev('document.querySelector(".paso.on").id') === 'p1', 'primer paso')
       await ev('sig.click(), 1'); if (await ev('document.querySelector(".paso.on").id') !== 'p2') throw new Error('Siguiente')
-      key(w.webContents, 'Right'); await until(async () => await ev('document.querySelector(".paso.on").id + sig.textContent') === 'p3Empezar', 'último paso: Empezar')
+      key(w.webContents, 'Right'); await until(async () => await ev('document.querySelector(".paso.on").id') === 'p3', 'mientras desarrollas')
+      if (!/Ctrl\+Alt\+S[\s\S]*Ctrl\+Alt\+M/.test(await ev('p3.innerText'))) throw new Error('sin lo nuevo')
+      key(w.webContents, 'Right'); await until(async () => await ev('document.querySelector(".paso.on").id + sig.textContent') === 'p4Empezar', 'último paso: Empezar')
       await ev('document.querySelector("#url [data-v=cambio]").click(), 1'); await until(() => require('./src/ajustes').urlMode === 'cambio', 'modo de la URL')
       await ev('document.querySelector("#url [data-v=siempre]").click(), 1'); await until(() => require('./src/ajustes').urlMode === 'siempre', 'de vuelta a siempre')
       key(w.webContents, 'Escape'); await until(() => !w.getVisible(), 'Esc la cierra')

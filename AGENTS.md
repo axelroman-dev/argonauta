@@ -69,7 +69,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   (sesiones.json, con el usuario como nombre), «No», «Nunca en este sitio» (`noGuardar`). Solo localhost y perfiles
   con nombre (elección del usuario: los externos no, por la clave en texto plano).
 - **Bienvenida** (diciembre de 2026, `bienvenida.html`, vista `wel`): la primera vez (`ajustes.firstRun`: no había
-  `ajustes.json`), en la primera ventana; tres pasos (qué es, atajos, configuración de un clic). Al cerrarla anota
+  `ajustes.json`), en la primera ventana; cuatro pasos (qué es, atajos, lo que avisa y revisa al desarrollar, configuración de un clic). Al cerrarla anota
   `bienvenida: <versión>`. `pruebas.js` y `capturas.js` crean `ajustes.json` antes para que no aparezca.
 - **Credenciales de prueba:** `usuarios.json` por host; desplegable en los login (mundo aislado 1001) y editor en
   Ajustes › Credenciales (`Ctrl+Shift+U`).
@@ -128,7 +128,13 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   abre esa lista (antes, las DevTools). **Reporte de error** (`Ctrl+Alt+R`, `report()`): Markdown al portapapeles y
   `.md` + captura en `~/Imágenes/argonauta`; quita los secretos (`redact`). **Versión nueva** (`version.js`): el último
   release de GitHub, una vez al día, solo empaquetado (`ARGONAUTA_RELEASES` para las pruebas), tipo de aviso
-  `version`. **QR** de la URL de red (`qr.js`, sin dependencias, nivel M; verificado con zxing): una imagen en el toast. **Encabezados extra** (`encabezados.json`, 600,
+  `version`; con el instalador de Windows (NSIS `/S --updated --force-run`, como electron-updater) o el AppImage
+  (`APPIMAGE`: el nuevo se baja junto al actual y se renombra encima), «Actualizar y reiniciar» (`update()`, sin
+  dependencias): solo URLs de descarga del repo, tamaño y `digest` sha256 del release; `restart` se reemplaza en las
+  pruebas. **Almacenamiento** (`Ctrl+Alt+S`, `almacen.js`): storage por el mundo aislado 1001 y cookies por la sesión
+  (conservan sus atributos; `hostOnly` decide si se pasa `domain`). **Capturas responsive** (`Ctrl+Alt+M`,
+  `responsive` en `emulacion.js`): `setDeviceMetricsOverride` por tamaño, sin barras; después, `emulate()` repone lo
+  de la ventana. **QR** de la URL de red (`qr.js`, sin dependencias, nivel M; verificado con zxing): una imagen en el toast. **Encabezados extra** (`encabezados.json`, 600,
   `red.js`): por host **de la petición**, con `webRequest.onBeforeSendHeaders` (filtro por hostname; el puerto se mira
   en la función); sin `"*"` (un token no debe salir a cualquier sitio); Ajustes › Encabezados.
   Los que llegan solos se apagan por tipo en Ajustes › General (`ajustes.AVISOS`, la opción `tipo` de `note()`); los
