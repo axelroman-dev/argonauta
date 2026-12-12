@@ -171,6 +171,14 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   por el workflow `version` (al subir una etiqueta `v*`). Lo que cambia está en `src/rutas.js` (`%APPDATA%`, named pipe
   en lugar del socket) y en `perfiles.js` (`tasklist` en lugar de `/proc`). El canal entre instancias responde al llegar
   el salto de línea: los named pipes no admiten cerrar un solo lado. CI corre las pruebas también en `windows-latest`.
+- **Nombre y web** (diciembre de 2026): «argonauta» está muy usado en dominios; se miraron otros nombres (puerto,
+  muelle…) y se decidió **no renombrar**. La web es `argonauta.axelroman.dev`: GitHub Pages desde `main:/docs`
+  (`docs/index.html`, sin compilar; `CNAME`, `.nojekyll`; reutiliza `docs/capturas/`). Los botones de descarga piden
+  el último release a la API de GitHub, así que no se tocan al sacar una versión. DNS en Cloudflare con la nube
+  naranja (elección del usuario): el HTTPS lo pone Cloudflare y GitHub no tiene certificado; no activar «Enforce
+  HTTPS» en GitHub con el SSL de Cloudflare en «Flexible» (bucle de redirecciones).
+- **Archivos locales:** `fix()` convierte en `file://` una ruta que existe: absoluta o con `~` (también en la barra) y
+  relativa solo en la línea de comandos (`fix(arg, true)`, contra `OWD` o `cwd`). Se abren en el perfil temporal.
 
 ## Arquitectura
 - Antes era un solo `main.js`; se partió en módulos (diciembre de 2026) cuando pasó las 900 líneas:
@@ -203,6 +211,8 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   batería entera: tarda varios minutos. Elegirlas por lo que se cambió (la función, la vista y las que la usan, como
   las listas de secciones de los ajustes). La batería completa la corre CI en cada push, o si el usuario la pide.
 - En el sandbox de Claude, Electron solo arranca con `--no-sandbox --no-zygote --disable-gpu --in-process-gpu`.
+  Los flags van **después** del script (`electron pruebas.js --no-sandbox …`): antes, el script se toma como la URL
+  de inicio (con los archivos locales, `pruebas.js` se abriría como `file://`) y la batería falla al arrancar.
 - Método: un script que hace `require('./main.js')`, simula teclas con `sendInputEvent`, captura con `capturePage`
   y redirige `appData` a un directorio temporal para no tocar `~/.config`.
 - Para buscar procesos no usar `pgrep -f` con la ruta del proyecto: también encuentra al propio shell.
