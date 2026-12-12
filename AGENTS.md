@@ -173,8 +173,15 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   - `src/navegador.js`: arranque (perfil temporal, `--cdp`, `whenReady`). `src/ventana.js`: `open()`, una ventana con
     todo su estado en un cierre (atajos, chips, `mount()`, herramientas). `src/comun.js`: rutas, `fix`/`local`, y `wins` y
     `abrir.open` para que `perfiles.js` abra ventanas sin depender de `ventana.js`.
+  - `ventana.js` también se partió (diciembre de 2026, pasaba las 1300 líneas; quedó en ~800): `problemas.js` (avisos de
+    desarrollo, Problemas, el panel ⓘ y el reporte), `devtools.js` (las DevTools dentro de la ventana) y `panel.js` (el
+    panel de ajustes) son fábricas, una por ventana, que reciben `ctx`: lo que necesitan de la ventana, con getters
+    para lo que cambia (`wc` y `ses` cambian con `mount()`) y funciones envueltas (se declaran más abajo). Sin efectos:
+    `info.js` (lo que se mide en la página y las secciones del panel ⓘ) y `reporte.js` (curl, `redact`, el Markdown).
+    Lo nuevo de una ventana va en su módulo si es una función entera (una vista con su estado), no en `ventana.js`.
   - Datos: `perfiles.js` (dueño único, socket, sesiones, permisos), `extensiones.js`, `mocks.js`, `usuarios.js`,
-    `historial.js`, `ajustes.js` (se lee `ajustes.prefs`: `save()` lo reemplaza). `emulacion.js` (CDP), `menu.js`,
+    `historial.js`, `ajustes.js` (se lee `ajustes.prefs`: `save()` lo reemplaza), `red.js` (`webRequest` por sesión,
+    encabezados extra), `version.js`, `qr.js`. `emulacion.js` (CDP), `menu.js`,
     `selector.js` (el desplegable de usuarios: corre en la página, serializado), `teclas.js` (atajos y `--help`).
   - `src/vistas/*.html`: las vistas internas. `vistas.js` las lee y las convierte en `data:` URLs (con `charset=utf-8`
     y el nombre en el fragmento, `#barra`, para reconocerlas). Las secciones de los ajustes (`ajustes-*.html`) van dentro

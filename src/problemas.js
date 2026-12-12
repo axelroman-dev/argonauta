@@ -1,0 +1,224 @@
+// Avisos de desarrollo y Problemas de una ventana (ventana.js crea uno por ventana con su contexto x). Solo en localhost y
+// en los perfiles con nombre (devPage): peticiones fetch/XHR que fallan (por CDP, con su respuesta: «Detalles»), CORS,
+// redirecciones, recargas que no pidió argonauta y el WebSocket del servidor de desarrollo (HMR). Los errores de la
+// consola (● 3 en la barra, con su stack por CDP), la información de la página (ⓘ, info.js) y el reporte (reporte.js).
+// x: lo de la ventana que hace falta, leído en el momento (wc y ses cambian con mount): win, mem, title, help, bar, pal,
+// mkv, wc, ses, page, failed, own, iso, perfil, pageTitle, status, statusText, device, mocks, mockN, noCors, blank,
+// chips, note, paintSoon, layout, rest, onEsc, msg, dt (devtools.js), wipe, cors, isLocal (la sesión es la de localhost)
+const { app, WebContentsView, clipboard, shell } = require('electron')
+const fs = require('fs'), path = require('path')
+const { local, home } = require('./comun')
+const { DETAILS, INFO } = require('./vistas')
+const red = require('./red'), info = require('./info'), reporte = require('./reporte')
+
+const isHmr = (u, proto = '') => /vite-hmr|webpack|hmr/i.test(proto) || /[?&]token=|\/ws\/?(\?|$)|hmr|sockjs|_next\/|__vite/i.test(u)
+const frameAt = f => `${f.functionName || '(anónima)'} (${f.url || '?'}:${f.lineNumber + 1}:${f.columnNumber + 1})`
+const frames = s => (s?.callFrames || []).map(f => '    at ' + frameAt(f)).join('\n')
+
+module.exports = x => {
+  // mine, la recarga que viene la pidió argonauta (las demás son de la página: location.reload, el HMR); fails,
+  // peticiones fallidas que se juntan en un aviso; redirs, las redirecciones de la navegación en curso; corsSeen, los
+  // orígenes con CORS ya avisados en esta página; reqs, las fetch/XHR en curso; failList, las últimas que fallaron;
+  // socks, los WebSocket abiertos; hmrDown, se cortó el del servidor de desarrollo; navSeq cuenta las navegaciones;
+  // docs, la respuesta de los documentos (por URL: para la información); hdrN y hdrHosts, peticiones con encabezados extra
+  let mine = false, selfNav = false, fails = [], failT = null, redirs = [], corsSeen = new Set()
+  let reqs = new Map(), failList = [], failN = 0, socks = new Map(), hmrDown = false, navSeq = 0, docs = new Map()
+  let hdrN = 0, hdrHosts = new Set(), det = null, inf = null, infX = 0 // det, inf: las vistas de Problemas y de la información
+  let errors = 0, lastErr = '', errList = [], errN = 0 // los errores de la página: cuántos (la barra), el último y la lista
+  const note = (t, o) => x.note(t, o)
+  const devUrl = u => /^https?:/.test(u) && (local(u) || !!x.own) // localhost o un perfil con nombre (staging, paneles)
+  const devPage = () => devUrl(x.failed || x.wc.getURL())
+
+  const netEvent = (k, d) => { // de webRequest (red.js): redirecciones y peticiones con encabezados extra
+    if (k === 'encabezados') { try { hdrHosts.add(new URL(d.url).host) } catch {} hdrN++; return x.paintSoon() }
+    if (k === 'redir' && devPage()) redirs.push(d)
+  }
+  // Por CDP (en las páginas de desarrollo el debugger queda conectado: emulacion.js), las fetch y XHR de la página: si
+  // fallan, se guardan con su respuesta para «Detalles» y se avisa. Y los WebSocket del servidor de desarrollo (HMR)
+  const cdpNet = (w, method, p) => {
+    const id = p.requestId
+    if (method === 'Network.responseReceived' && p.type === 'Document') { // para la información de la página
+      const r = p.response; docs.set(r.url, { status: r.status, statusText: r.statusText, proto: r.protocol, ip: r.remoteIPAddress, port: r.remotePort,
+        headers: r.headers, tls: r.securityDetails?.protocol }); if (docs.size > 20) docs.delete(docs.keys().next().value)
+    }
+    if (method === 'Network.requestWillBeSent') {
+      if (p.type !== 'XHR' && p.type !== 'Fetch') return
+      if (reqs.size > 300) reqs.delete(reqs.keys().next().value) // las que nunca terminaron
+      reqs.set(id, { method: p.request.method, url: p.request.url, reqHeaders: p.request.headers, post: p.request.postData || '', page: w.getURL() })
+    } else if (method === 'Network.requestWillBeSentExtraInfo') { const r = reqs.get(id); if (r) r.reqHeaders = p.headers } // con las cookies
+    else if (method === 'Network.responseReceived') {
+      const r = reqs.get(id); if (!r) return
+      Object.assign(r, { status: p.response.status, statusText: p.response.statusText, resHeaders: p.response.headers, mime: p.response.mimeType })
+    } else if (method === 'Network.loadingFinished') {
+      const r = reqs.get(id); reqs.delete(id); if (!r || !(r.status >= 400)) return
+      w.debugger.sendCommand('Network.getResponseBody', { requestId: id }).then(b => {
+        r.body = b.base64Encoded ? (/json|text|xml|javascript/.test(r.mime || '') ? Buffer.from(b.body, 'base64').toString('utf8') : `(binario, ${Buffer.from(b.body, 'base64').length} bytes)`) : b.body
+      }).catch(() => { r.body = '' }).finally(() => w === x.wc && failure(r))
+    } else if (method === 'Network.loadingFailed') {
+      const r = reqs.get(id); reqs.delete(id)
+      if (!r || p.canceled || p.blockedReason || p.corsErrorStatus || red.ignore(p.errorText)) return // CORS tiene su aviso
+      r.error = p.errorText; w === x.wc && failure(r)
+    } else if (method === 'Network.webSocketWillSendHandshakeRequest') socks.set(id, { url: socks.get(id)?.url || '', proto: p.request.headers['Sec-WebSocket-Protocol'] || '' })
+    else if (method === 'Network.webSocketCreated') socks.set(id, { url: p.url, proto: socks.get(id)?.proto || '' })
+    else if (method === 'Network.webSocketHandshakeResponseReceived') {
+      const s = socks.get(id); if (!s || !hmrDown || !isHmr(s.url, s.proto)) return
+      hmrDown = false; note('Volvió el servidor de desarrollo', { tono: 'ok', id: 'hmr', tipo: 'hmr' })
+    } else if (method === 'Network.webSocketClosed') {
+      const s = socks.get(id); socks.delete(id); if (!s || !isHmr(s.url, s.proto) || !devPage()) return
+      const seq = navSeq // si la página navega o se recarga, el cierre es por eso: no se avisa
+      setTimeout(() => {
+        if (seq !== navSeq || w !== x.wc || w.isDestroyed() || w.isLoading()) return
+        hmrDown = true; let h = ''; try { h = new URL(s.url).host } catch {}
+        note(`Se cortó la conexión con el servidor de desarrollo${h ? ` (\`${h}\`)` : ''}: ¿se detuvo?`, { tono: 'warn', id: 'hmr', tipo: 'hmr', ms: 8000 })
+      }, 500)
+    }
+  }
+  const cdpErr = (method, p) => { // excepciones, console.error/assert y los errores del navegador (red, seguridad), con su stack
+    if (method === 'Runtime.exceptionThrown') {
+      const d = p.exceptionDetails, desc = d.exception?.description || d.exception?.value || d.text || 'Excepción'
+      const stack = /\n\s+at /.test(desc) ? desc : `${desc}${d.stackTrace ? '\n' + frames(d.stackTrace) : ''}`
+      addErr({ tipo: 'excepción', msg: 'Uncaught ' + String(desc).split('\n')[0], src: d.url ? `${d.url}:${d.lineNumber + 1}:${d.columnNumber + 1}` : '', stack })
+    } else if (method === 'Runtime.consoleAPICalled') {
+      if (p.type !== 'error' && p.type !== 'assert') return
+      const v = a => a.type === 'string' ? a.value : a.description ?? (a.value !== undefined ? JSON.stringify(a.value) : a.unserializableValue ?? a.type)
+      const msg = (p.type === 'assert' ? 'Assertion failed: ' : '') + (p.args || []).map(v).join(' '), f = p.stackTrace?.callFrames?.[0]
+      addErr({ tipo: 'console.' + p.type, msg, src: f ? `${f.url}:${f.lineNumber + 1}:${f.columnNumber + 1}` : '', stack: frames(p.stackTrace) })
+    } else if (p.entry?.level === 'error') {
+      const e = p.entry; addErr({ tipo: { network: 'red', security: 'seguridad', javascript: 'javascript' }[e.source] || e.source, msg: e.text, src: e.url ? `${e.url}${e.lineNumber != null ? ':' + (e.lineNumber + 1) : ''}` : '', stack: frames(e.stackTrace) })
+    }
+  }
+  const cdp = (w, method, p) => { // los mensajes del debugger de una página de desarrollo
+    if (method.startsWith('Network.')) cdpNet(w, method, p)
+    else if (/^(Runtime\.(exceptionThrown|consoleAPICalled)|Log\.entryAdded)$/.test(method) && w === x.wc) cdpErr(method, p)
+  }
+  const addErr = e => { // los iguales se juntan (× N); como mucho 50
+    const same = errList.find(y => y.msg === e.msg && y.src === e.src)
+    if (same) { same.count++; same.t = Date.now(); return }
+    errList.push({ ...e, n: ++errN, t: Date.now(), count: 1, page: x.wc.getURL() }); if (errList.length > 50) errList.shift()
+  }
+  // Mensajes de la consola de la página: los errores se cuentan en la barra (y sin CDP, en las que no son de desarrollo,
+  // van así a la lista); los de CORS avisan. Devuelve true si era de CORS
+  const consoleMsg = (text, isErr, src, viaCdp) => {
+    if (isErr) {
+      errors++; lastErr = text.slice(0, 300); x.paintSoon()
+      if (!viaCdp) addErr({ tipo: 'consola', msg: text, src, stack: '' })
+    }
+    const c = /^Access to (?:fetch|XMLHttpRequest) at '([^']+)' from origin '([^']+)' has been blocked by CORS policy: ?(.*)/s.exec(text)
+    return !!c && (corsHit(c[1], c[2], c[3]), true)
+  }
+  const failure = r => {
+    if (!devPage()) return
+    r.n = ++failN; r.t = Date.now(); failList.push(r); if (failList.length > 30) failList.shift()
+    fails.push(r); clearTimeout(failT); failT = setTimeout(flushFails, 400) // las de un mismo momento, en un aviso
+  }
+  const flushFails = () => {
+    const l = fails; fails = []
+    if (!l.length || x.wc.isDestroyed()) return
+    const base = x.wc.getURL(), last = l.at(-1), one = `\`${last.method} ${red.short(last.url, base)}\` → ${red.why(last)}`
+    note(l.length === 1 ? one : `${l.length} peticiones fallaron · la última: ${one}`,
+      { tono: 'err', id: 'peticiones', tipo: 'peticiones', boton: 'Detalles', accion: () => showDetails(last.n) })
+  }
+  const corsHit = (to, from, text) => { // «Access to fetch at '…' from origin '…' has been blocked by CORS policy: …»
+    let host; try { host = new URL(to).host } catch { return }
+    if (!devPage() || corsSeen.has(host)) return; corsSeen.add(host) // una vez por origen y por página
+    const why = /preflight/i.test(text) ? ' · falló el preflight (`OPTIONS`)' : /Access-Control-Allow-Origin/.test(text) ? ' · falta `Access-Control-Allow-Origin`' : ''
+    const off = local(x.failed || x.wc.getURL()) && !x.noCors
+    note(`CORS: \`${host}\` no acepta peticiones desde \`${from.replace(/^https?:\/\//, '')}\`${why}`,
+      { tono: 'warn', id: 'cors', tipo: 'cors', ms: 8000, ...(off && { boton: 'Desactivar CORS', accion: () => x.cors() }) })
+  }
+  const showRedirs = u => { // al terminar de navegar: de dónde a dónde, con los códigos (302, 301…)
+    const l = redirs; redirs = []
+    if (!l.length || !devPage()) return
+    const from = l[0].url, bare = y => y.replace(/^https?:\/\//, '').replace(/\/$/, '')
+    if (bare(from) === bare(u)) return // solo cambió el esquema o la barra final: no es interesante
+    note(`Redirigida: \`${red.short(from, u)}\` → \`${red.short(u, u)}\` (${l.map(d => d.statusCode).join(' → ')})`, { id: 'redir', tipo: 'redir' })
+  }
+  // La navegación: empieza (lo de la anterior ya no vale), llega (did-navigate: los errores vuelven a cero) y termina
+  const navStart = () => { selfNav = mine; mine = false; redirs = []; corsSeen.clear(); navSeq++; reqs.clear(); socks.clear() }
+  const navigated = (u, data) => { errors = 0; errList = []; if (!data) showRedirs(u) }
+  const loaded = w => { // al terminar de cargar: ¿se recargó sola? (y la información de la página, si está abierta, se pone al día)
+    if (!selfNav && devPage()) w.executeJavaScriptInIsolatedWorld(1001, [{ code: "performance.getEntriesByType('navigation')[0]?.type" }])
+      .then(t => t === 'reload' && w === x.wc && note('La página se recargó sola (`location.reload()`, p. ej. el HMR)', { icono: 'recargar', id: 'recarga', tipo: 'recargas' })).catch(() => {})
+    if (inf?.getVisible()) setTimeout(() => inf.getVisible() && showInfo(infX), 300) // con el load ya medido
+  }
+
+  // Una vista superpuesta (Problemas, información), creada la primera vez, sobre la página y debajo de la ayuda
+  const overlay = (url, hide, onMsg) => {
+    const v = new WebContentsView({ webPreferences: x.mem }); v.setBackgroundColor('#0000'); v.setVisible(false)
+    x.win.contentView.addChildView(v, x.win.contentView.children.indexOf(x.help)); v.webContents.loadURL(url)
+    x.onEsc(v, hide); x.msg(v, onMsg); return v
+  }
+  const raise = v => { x.bar.setVisible(false); x.pal.setVisible(false); x.mkv.setVisible(false); v.setVisible(true); v.webContents.focus() }
+  const whenLoaded = (v, f) => v.webContents.isLoading() ? v.webContents.once('did-finish-load', f) : f()
+  // Problemas (el toast de las peticiones, ● de la barra o la paleta): peticiones que fallaron y errores de la consola
+  const showDetails = (n = failList.at(-1)?.n, tab = 'peticiones') => {
+    if (!det) { det = overlay(DETAILS, hideDetails, m => {
+      if (m === 'arg:det-close') return hideDetails()
+      const a = /^arg:det:(\w+):(\d+)$/.exec(m); if (!a) return
+      if (a[1] === 'errcopiar') { const e = errList.find(y => y.n === +a[2]); return e && clipboard.writeText(`${e.msg}\n${e.src}\n${e.stack}`.trim()).then(() => note('Error copiado', 'ok')).catch(() => {}) }
+      if (a[1] === 'consola') { hideDetails(); return x.dt.panel('console') }
+      const r = failList.find(y => y.n === +a[2]); if (!r) return
+      if (a[1] === 'curl') clipboard.writeText(reporte.curl(r)).then(() => note('Copiada como curl', 'ok')).catch(() => {})
+      else if (a[1] === 'copiar') clipboard.writeText(r.body || '').then(() => note('Respuesta copiada', 'ok')).catch(() => {})
+      else if (a[1] === 'red') { hideDetails(); x.dt.panel() }
+    }); x.layout() }
+    const list = failList.map(r => ({ ...r, why: red.why(r), short: red.short(r.url, r.page) })).reverse()
+    raise(det); whenLoaded(det, () => det.webContents.executeJavaScript(`open(${JSON.stringify({ tab, peticiones: list, errores: [...errList].reverse() })}, ${n | 0})`).catch(() => {}))
+  }
+  const hideDetails = () => { if (det?.getVisible()) { det.setVisible(false); x.rest() } }
+
+  // Información de la página (el botón ⓘ o Ctrl+Alt+I): en una tarjeta debajo del botón (x, su posición)
+  const pageInfo = async () => {
+    const w = x.wc, u = x.failed || w.getURL(), live = !x.failed && /^https?:/.test(u)
+    const [p, fw, ck] = live ? await Promise.all([
+      w.executeJavaScriptInIsolatedWorld(1001, [{ code: info.PERF }]).catch(() => null),
+      w.executeJavaScript(info.FRAMEWORK).catch(() => []),
+      x.ses.cookies.get({ url: u }).catch(() => []),
+    ]) : [null, [], []]
+    const prof = x.iso ? 'Ventana aislada (sesión propia, se borra al cerrar)' : x.own ? `Perfil «${x.perfil}» (persistente)` : x.isLocal() ? 'Perfil de localhost (persistente)' : 'Temporal (se borra al salir)'
+    return info.secciones({ u, failed: x.failed, live, p, fw, ck, doc: docs.get(u) || docs.get(u.replace(/#.*/, '')), status: x.status, statusText: x.statusText,
+      nFail: failList.filter(r => r.page === u).length, errors, lastErr, zoom: Math.round(w.getZoomFactor() * 100), device: x.device, prof,
+      mocks: x.mocks.length, mockN: x.mockN, hdrN, hdrHosts: [...hdrHosts], noCors: x.noCors })
+  }
+  const showInfo = async pos => {
+    if (!inf) { inf = overlay(INFO, hideInfo, m => {
+      if (m === 'arg:info-close') return hideInfo()
+      const a = /^arg:info:act:(\w+)$/.exec(m)?.[1]; if (!a) return
+      if (a === 'copiar') return pageInfo().then(o => clipboard.writeText(info.texto(o)).then(() => note('Información copiada', 'ok'))).catch(() => {})
+      hideInfo()
+      if (a === 'det') showDetails(); else if (a === 'dt') x.dt.open(); else if (a === 'borrar') x.wipe(); else if (a === 'reporte') report()
+    }); x.layout() }
+    if (pos == null) pos = await x.title.webContents.executeJavaScript('Math.round(inf.getBoundingClientRect().left)').catch(() => 8)
+    infX = pos; const o = await pageInfo().catch(e => ({ url: x.wc.getURL(), secs: [{ t: 'Error', filas: [['No se pudo leer', e.message, 'err']] }], acc: [] }))
+    if (!inf.getVisible()) raise(inf)
+    whenLoaded(inf, () => inf.webContents.executeJavaScript(`open(${JSON.stringify({ ...o, x: Math.max(0, pos - 8) })})`).catch(() => {}))
+  }
+  const hideInfo = () => { if (inf?.getVisible()) { inf.setVisible(false); x.rest() } }
+  const toggleInfo = pos => inf?.getVisible() ? hideInfo() : (!x.blank() || x.failed) && showInfo(pos)
+
+  // Reporte de error (Ctrl+Alt+R, la paleta o el panel ⓘ): captura, información de la página, errores con su stack y
+  // peticiones que fallaron (como curl, sin secretos), en Markdown al portapapeles y en un .md junto a la captura
+  const report = async () => {
+    if (x.blank() && !x.failed) return note('No hay una página para reportar', 'warn')
+    const w = x.wc, u = x.failed || w.getURL(), when = new Date(), stamp = when.toLocaleString('sv-SE').replace(' ', '_').replace(/:/g, '')
+    const dir = path.join(app.getPath('pictures'), 'argonauta'), png = path.join(dir, `reporte-${stamp}.png`)
+    let shotOk = true
+    try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(png, (await w.capturePage()).toPNG()) } catch { shotOk = false }
+    const o = await pageInfo().catch(() => ({ secs: [] })), b = x.page.getBounds()
+    const errs = errList.filter(e => e.page === w.getURL()), fails = failList.filter(r => r.page === w.getURL()).map(reporte.redact)
+    const text = reporte.markdown({ titulo: x.pageTitle, u, when, size: [b.width, b.height], png: shotOk ? png : '', errs, fails, secs: o.secs,
+      states: x.chips().filter(c => c[4] !== 't' && !['ask', 'btn'].includes(c[1])).map(c => c[0].replace(/ ✕$/, '')) })
+    try { fs.writeFileSync(png.replace(/\.png$/, '.md'), text) } catch {}
+    await clipboard.writeText(text).catch(() => {})
+    note(`Reporte copiado en Markdown (${errs.length} error${errs.length === 1 ? '' : 'es'}, ${fails.length} petici${fails.length === 1 ? 'ón' : 'ones'})${shotOk ? ` · captura y .md en ${home(dir)}` : ''}`,
+      { tono: 'ok', id: 'reporte', ...(shotOk && { boton: 'Abrir carpeta', accion: () => shell.showItemInFolder(png) }) })
+  }
+
+  return {
+    devUrl, netEvent, cdp, consoleMsg, navStart, navigated, loaded, showDetails, showErrors: () => showDetails(errList.at(-1)?.n, 'errores'),
+    toggleInfo, report, views: () => [det, inf],
+    ours: () => { mine = true }, // la recarga que viene la pidió argonauta (Ctrl+R, argo --reload, una sesión…): no avisa
+    rulesChanged: () => { hdrN = 0; hdrHosts = new Set() }, // otra página: las peticiones con encabezados extra se cuentan de nuevo
+    get errors() { return errors }, get lastErr() { return lastErr }, get hdrN() { return hdrN }, get hdrHosts() { return hdrHosts },
+  }
+}

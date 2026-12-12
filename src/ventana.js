@@ -1,24 +1,25 @@
 // Una ventana = una página. BaseWindow con varias WebContentsView: barra de título (32 px), página, ayuda (F1), credenciales,
 // extensiones, buscar, autenticación y barra de URL flotante. Ctrl+N abre otra en blanco, Ctrl+Shift+N una aislada y
 // Ctrl+Alt+N otra con la misma página (como el clic con la rueda en un enlace), con el mismo perfil o sesión aislada.
-const { app, BaseWindow, WebContentsView, session, clipboard, ClipboardItem, nativeTheme, screen, shell } = require('electron')
-const fs = require('fs'), os = require('os'), path = require('path'), net = require('net')
-const { DIR, home, fix, local, lanIp, readJson, wins, abrir } = require('./comun')
+const { app, BaseWindow, WebContentsView, session, clipboard, ClipboardItem, nativeTheme, screen } = require('electron')
+const fs = require('fs'), path = require('path'), net = require('net')
+const { home, fix, local, lanIp, wins, abrir } = require('./comun')
 const ajustes = require('./ajustes'), { MODES } = ajustes
-const { TITLE, HELP, BAR, FIND, TOAST, DETAILS, INFO, AUTH, PALETTE, MARKS, WELCOME, SECTIONS, SECTION, errorPage, why } = require('./vistas')
-const { PERFILES, holder, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes } = require('./perfiles')
-const { HIST, visits, remember, forget, clear: clearHist, fresh } = require('./historial')
+const { TITLE, HELP, BAR, FIND, TOAST, AUTH, PALETTE, MARKS, WELCOME, errorPage, why } = require('./vistas')
+const { PERFILES, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes } = require('./perfiles')
+const { visits, remember, forget } = require('./historial')
 const { ready, extList, extOp } = require('./extensiones')
 const guardar = require('./guardar')
-const { MOCKS, mocksFor, mockHit, fulfill, saveMocks } = require('./mocks')
-const { USERS, readUsers, usersFor, saveUsers, loose } = require('./usuarios')
+const { mocksFor, mockHit, fulfill } = require('./mocks')
+const { usersFor, loose } = require('./usuarios')
 const { picker } = require('./selector')
-const { BLOCKS, blocksFor, saveBlocks } = require('./bloqueos')
-const { desktopInstalled, installDesktop, removeDesktop } = require('./comandos')
+const { blocksFor } = require('./bloqueos')
+const { desktopInstalled, installDesktop } = require('./comandos')
 const { NETS, SIZES, CPUS, REGIONS, active, emulate: cdp, fullShot } = require('./emulacion')
 const { contextMenu, reloadMenu } = require('./menu')
 const sesiones = require('./sesiones'), ventanas = require('./ventanas'), marcadores = require('./marcadores')
 const red = require('./red'), qr = require('./qr')
+const problemas = require('./problemas'), devtools = require('./devtools'), ajustesPanel = require('./panel')
 
 const G = 32, G2 = 26 // alto de la barra de título y de su segunda fila (los estados, si hay)
 const APP_ICON = path.join(__dirname, '..', 'build', 'icon.png') // para X11; en Wayland el ícono sale del .desktop (argo --escritorio)
@@ -54,42 +55,32 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const v = new WebContentsView({ webPreferences: mem }); win.contentView.addChildView(v); v.webContents.loadURL(u)
     if (u !== TITLE) v.setBackgroundColor('#0000'), v.setVisible(false)
     return v
-  }) // la página se agrega después, en el índice 1 (mount); las secciones de los ajustes, al abrirlas (secView)
+  }) // la página se agrega después, en el índice 1 (mount); las secciones de los ajustes, al abrirlas (panel.js)
 
   let wel = null // la bienvenida (showWelcome)
-  // Avisos de desarrollo (toasts, solo en localhost y perfiles con nombre): mine, la recarga que viene la pidió argonauta
-  // (las demás son de la página: location.reload, el HMR); fails, peticiones fallidas que se juntan en un aviso;
-  // redirs, las redirecciones de la navegación en curso; corsSeen, los orígenes con CORS ya avisados en esta página;
-  // reqs, las fetch/XHR en curso (CDP); failList, las últimas que fallaron (para «Detalles»); socks, los WebSocket
-  // abiertos; hmrDown, se cortó el del servidor de desarrollo; navSeq cuenta las navegaciones; docs, la respuesta de los
-  // documentos (CDP, por URL: para la información de la página); hdrN y hdrHosts, peticiones con encabezados extra
-  let mine = false, selfNav = false, fails = [], failT = null, redirs = [], corsSeen = new Set()
-  let reqs = new Map(), failList = [], failN = 0, socks = new Map(), hmrDown = false, navSeq = 0, docs = new Map()
-  let hdrN = 0, hdrHosts = new Set(), det = null, inf = null // det, inf: las vistas de los detalles y de la información
-  let errList = [], errN = 0 // los errores de la página (con su stack en las de desarrollo, por CDP), para la lista de Problemas
   let tst = null, tstSize = null // el toast (toast()): se crea la primera vez; tstSize, lo que mide la tarjeta
   let border = false, helping = false, page, wc, ses, failed = null // failed: URL que no cargó (se muestra la página de error)
   let f11 = false, htmlFull = false, full = false // pantalla completa (F11 o un video): sin barra de título ni borde
-  // DevTools dentro de la ventana (F12): una vista propia (setDevToolsWebContents) que ocupa todo el área, acoplada
-  // como en Chrome (su menú de lado y su divisor funcionan); la página va encima, en el hueco que el frontend pide con
-  // setInspectedPageBounds (se intercepta en su DevToolsAPI). «Undocked» en su menú, o Alt+F12, las pasa a otra ventana
-  const SIDES = ['right', 'bottom', 'left', 'detach'], DT = ajustes.prefs.devtools || {}
   let two = false // la segunda fila de la barra de título (estados) está visible
-  let dtv = null, hole = null, area = null // hole: el hueco de la página dentro de las DevTools (relativo a ellas)
-  let side = SIDES.includes(DT.lado) ? DT.lado : 'right'
-  let docked = ['right', 'bottom', 'left'].includes(DT.acoplado) ? DT.acoplado : side === 'detach' ? 'right' : side // el último lado acoplado
-  const pageRect = r => { // dónde va la página: todo el área, o el hueco que dejan las DevTools
-    if (!dtv) return r
-    const h = hole || (side === 'bottom' ? { x: 0, y: 0, width: r.width, height: Math.round(r.height * 0.6) } : { x: 0, y: 0, width: Math.round(r.width * 0.55), height: r.height })
-    return { x: r.x + h.x, y: r.y + h.y, width: Math.max(0, Math.min(h.width, r.width - h.x)), height: Math.max(0, Math.min(h.height, r.height - h.y)) }
-  }
+  let area = null // el área de la página (y de las DevTools, si están dentro)
+  // Lo que los módulos de la ventana (problemas.js, devtools.js, panel.js) leen de ella, siempre en el momento: wc y ses
+  // cambian con mount. Las funciones van envueltas porque se declaran más abajo
+  const ctx = { win, mem, title, help, bar, pal, mkv, own, iso, perfil,
+    get wc() { return wc }, get ses() { return ses }, get page() { return page }, get failed() { return failed }, get area() { return area },
+    get pageTitle() { return pageTitle }, get status() { return status }, get statusText() { return statusText }, get device() { return device },
+    get mocks() { return mocks }, get mockN() { return mockN }, get noCors() { return noCors }, get dt() { return dt },
+    isLocal: () => isLocalSes(ses), blank: () => blank(), chips: () => chips(), note: (t, o) => note(t, o), paintSoon: () => paintSoon(),
+    paintTitle: () => paintTitle(), paintAll: () => paintAll(), layout: () => layout(), rest: () => rest(), onEsc: (v, f) => onEsc(v, f),
+    msg: (v, f) => msg(v, f), wipe: () => wipe(), cors: () => cors(), users: show => users(show), rules: u => rules(u), twin: u => twin(u),
+    nav: u => nav(u), useSession: n => { sesUrl = failed || wc.getURL(); loadSession(n) } }
+  const dv = problemas(ctx), dt = devtools(ctx), panel = ajustesPanel(ctx)
   const layout = () => {
     if (win.isDestroyed()) return // p. ej. la imagen de un toast que termina de cargar con la ventana ya cerrada
     const { width: w, height: h } = win.getContentBounds(), b = border && !full ? 1 : 0, top = full ? 0 : G + (two ? G2 : 0)
     title.setVisible(!full); title.setBounds({ x: b, y: b, width: w - 2 * b, height: G + (two ? G2 : 0) })
-    const r = area = { x: b, y: b + top, width: w - 2 * b, height: h - 2 * b - top }, pr = pageRect(r)
-    dtv?.setBounds(r); page?.setBounds(pr) // page: aún no, al abrir
-    for (const v of [help, auth, bar, pal, mkv, wel, det, inf, ...Object.values(secs).map(s => s.v)]) v?.setBounds(r)
+    const r = area = { x: b, y: b + top, width: w - 2 * b, height: h - 2 * b - top }, pr = dt.pageRect(r)
+    dt.view?.setBounds(r); page?.setBounds(pr) // page: aún no, al abrir
+    for (const v of [help, auth, bar, pal, mkv, wel, ...dv.views(), ...panel.views()]) v?.setBounds(r)
     find.setBounds({ x: pr.x + Math.max(0, pr.width - 380), y: pr.y, width: Math.min(380, pr.width), height: 58 }) // solo el rincón
     if (tstSize) { const w = Math.min(tstSize.w, pr.width), h = Math.min(tstSize.h, pr.height) // el toast: abajo a la derecha de la página
       tst.setBounds({ x: pr.x + pr.width - w, y: pr.y + pr.height - h, width: w, height: h }) }
@@ -103,7 +94,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   // Barra de título: título, URL y chips de estado
   let pageTitle = 'argonauta', shownUrl = ''
   let asking = null, askT = null, pend = null, pendT = null // guardar el login: la pregunta en la barra; lo enviado, mientras se ve si funcionó
-  let errors = 0, lastErr = '', soon = null, netI = 0, device = '', status = 0, statusText = '' // device: '', 'móvil' o 'tablet'
+  let soon = null, netI = 0, device = '', status = 0, statusText = '' // device: '', 'móvil' o 'tablet'
   let mocks = [], mockBase = '', mockN = 0, noCors = false // reglas de mocks.json para esta página, respuestas falsas dadas; CORS desactivado
   let cpuI = 0, regionI = 0, blocked = [], blockN = 0 // CPU lenta, región; patrones de bloqueos.json para esta página, peticiones bloqueadas
   let dev = false // página de desarrollo: el debugger queda conectado para escuchar la red
@@ -114,7 +105,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const chips = () => {
     const c = [], z = Math.round(wc.getZoomFactor() * 100), t = nativeTheme.themeSource
     if (status >= 400) c.push([String(status), 'err', '', `El servidor respondió ${status} ${statusText}`.trim(), 't'])
-    if (errors) c.push([`● ${errors}`, 'err', 'errs', `${errors} error${errors > 1 ? 'es' : ''} en la consola; clic muestra la lista, con su stack\n${lastErr}`, 't'])
+    const { errors, hdrN } = dv; if (errors) c.push([`● ${errors}`, 'err', 'errs', `${errors} error${errors > 1 ? 'es' : ''} en la consola; clic muestra la lista, con su stack\n${dv.lastErr}`, 't'])
     if (asking) { // ¿guardar el inicio de sesión? (guardar.js): la pregunta y sus botones
       const a = asking
       c.push([`¿Guardar el inicio de sesión${a.u ? ` de «${a.u}»` : ''}?`, 'ask', '', `En ${a.host}`])
@@ -136,7 +127,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (blocked.length) c.push([`Bloqueadas: ${blockN}`, 'warn', 'blocks', `${blockN} petici${blockN === 1 ? 'ón bloqueada' : 'ones bloqueadas'} en esta página; ` +
       `clic abre los ajustes\n${blocked.join('\n')}`])
     if (hdrN) c.push([`Encabezados: ${hdrN}`, 'warn', 'headers', `${hdrN} petici${hdrN === 1 ? 'ón' : 'ones'} de esta página con encabezados extra; clic abre los ajustes\n` +
-      [...hdrHosts].map(h => `${h}: ${Object.keys(red.headersFor('http://' + h) || {}).join(', ')}`).join('\n')])
+      [...dv.hdrHosts].map(h => `${h}: ${Object.keys(red.headersFor('http://' + h) || {}).join(', ')}`).join('\n')])
     if (device) c.push([`${device === 'móvil' ? 'Móvil' : 'Tablet'} ✕`, 'warn', 'device', `Simula ${device === 'móvil' ? 'un móvil' : 'una tablet'}: toque y user-agent de Android ` +
       '(la página ve el user-agent al recargar). Clic para volver a escritorio (Ctrl+Shift+M)'])
     if (netI) c.push([`Red: ${NETS[netI][0]} ✕`, 'warn', 'net', 'Red simulada en esta ventana: clic para quitarla (Ctrl+Shift+O)'])
@@ -179,7 +170,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       })
     }
     const n = ++tstN; if (o.accion) tstActs.set(n, o.accion)
-    const x = { n, t, tono: o.tono, icono: o.icono, id: o.id, img: o.img, boton: o.accion && o.boton, ms: o.ms || (o.accion ? 7000 : 3000), mw: area ? pageRect(area).width : 0 }
+    const x = { n, t, tono: o.tono, icono: o.icono, id: o.id, img: o.img, boton: o.accion && o.boton, ms: o.ms || (o.accion ? 7000 : 3000), mw: area ? dt.pageRect(area).width : 0 }
     const run = () => tst.webContents.isDestroyed() || tst.webContents.executeJavaScript(`show(${JSON.stringify(x)})`).catch(() => {})
     tst.webContents.isLoading() ? tst.webContents.once('did-finish-load', run) : run()
   }
@@ -194,7 +185,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     focus: () => { if (win.isMinimized()) win.restore(); win.show(); win.focus() }, reload: o => { // argo --reload: o es un origen, o '' para todas
     const u = failed || wc.getURL()
     if ((blank() && !failed) || (o && u !== o && !u.startsWith(o + '/'))) return false
-    if (failed) nav(failed); else { mine = true; wc.reload(); note('Recargada por `argo --reload`', { icono: 'recargar', id: 'recarga', tipo: 'recargas' }) } return true
+    if (failed) nav(failed); else { dv.ours(); wc.reload(); note('Recargada por `argo --reload`', { icono: 'recargar', id: 'recarga', tipo: 'recargas' }) } return true
   } }
   wins.add(me)
   title.webContents.on('did-finish-load', () => paintTitle()) // por si la página navegó antes de que cargara la barra
@@ -209,115 +200,14 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     while (failed && h.getEntryAtIndex(j)?.url === failed) j += d
     if (j >= 0 && j < h.length()) h.goToIndex(j)
   }
-  const reload = () => settled(() => { if (failed) return nav(failed); mine = true; wc.reload() })
+  const reload = () => settled(() => { if (failed) return nav(failed); dv.ours(); wc.reload() })
   const hard = () => settled(() => hard1())
-  const hard1 = () => { if (failed) return nav(failed); mine = true; wc.reloadIgnoringCache(); toast('Recargada sin caché', { icono: 'recargar', id: 'recarga', tipo: 'sincache' }) } // la normal no avisa
+  const hard1 = () => { if (failed) return nav(failed); dv.ours(); wc.reloadIgnoringCache(); toast('Recargada sin caché', { icono: 'recargar', id: 'recarga', tipo: 'sincache' }) } // la normal no avisa
   const errs = new Map() // página de error (data:) -> URL que falló, para volver a ella con atrás/adelante
   const showError = (u, h1, why, detail) => { const d = errorPage(u, h1, why, detail); failed = u; errs.set(d, u); wc.loadURL(d).catch(() => {}) }
 
   // Vistas superpuestas: ayuda, credenciales, extensiones, barra de URL, buscar y autenticación
   const toggleHelp = () => { helping = !helping; if (helping) mkv.setVisible(false); help.setVisible(helping); helping ? help.webContents.focus() : rest() }
-  // Panel de ajustes (Ctrl+, o el botón de la barra): una vista por sección, creada al abrirla por primera vez
-  const secs = {} // sección -> { v, ready }
-  let shownSec = '', lastSec = 'general'
-  const secView = name => secs[name] ||= (() => {
-    const v = new WebContentsView({ webPreferences: mem }); v.setBackgroundColor('#0000'); v.setVisible(false)
-    win.contentView.addChildView(v, win.contentView.children.indexOf(help)) // sobre la página; debajo de la ayuda, buscar, auth y la barra
-    const ready = new Promise(r => v.webContents.once('did-finish-load', r))
-    v.webContents.loadURL(SECTION[name]); onEsc(v, closeSettings); msg(v, m => onSection(name, m))
-    secs[name] = { v, ready }; layout()
-    return secs[name]
-  })()
-  const run = (name, code) => secs[name]?.v.webContents.executeJavaScript(code).catch(() => {})
-  const hostOf = () => { const u = failed || wc.getURL(); return /^https?:/.test(u) ? new URL(u).host : '' } // la sección abre con este host
-  const fileLoad = (name, { all, err }, file) => { // credenciales, mocks y bloqueos: load(datos, host, archivo, error)
-    const short = home(file), why = err ? `${err.replace(file, short)}. Corrígelo a mano: así no se sobrescribe` : ''
-    return run(name, `load(${[all, hostOf(), short, why].map(v => JSON.stringify(v))})`)
-  }
-  const fill = (name, text = '', bad = false, busy = false) => ({ // le pasa a la sección sus datos (y un mensaje para el pie)
-    general: () => run(name, `load(${JSON.stringify({ url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })), dir: home(DIR), desk: desktopInstalled(), msg: text, bad })})`),
-    credenciales: () => fileLoad(name, readUsers(), USERS),
-    extensiones: () => run(name, `render(${JSON.stringify(extList())}, ${JSON.stringify(text)}, ${bad}, ${busy})`),
-    mocks: () => fileLoad(name, readJson(MOCKS), MOCKS),
-    bloqueos: () => fileLoad(name, readJson(BLOCKS), BLOCKS),
-    encabezados: () => fileLoad(name, readJson(red.HEADERS), red.HEADERS),
-    historial: () => run(name, `load(${JSON.stringify({ list: fresh(), file: home(HIST), other: holder() })})`),
-    acerca: () => { const p = require('../package.json')
-      return run(name, `load(${JSON.stringify({ version: p.version, autor: p.author, repo: p.homepage, electron: process.versions.electron,
-        chrome: process.versions.chrome, plataforma: `${os.type()} ${os.release()} (${process.arch})` })})`) },
-    marcadores: () => { const { list, err } = marcadores.read(), f = home(marcadores.MARCADORES)
-      return run(name, `load(${JSON.stringify({ list, file: f, err: err && `${err.replace(marcadores.MARCADORES, f)}. Corrígelo a mano: así no se sobrescribe`, msg: text })})`) },
-    sesiones: () => { const { all, err } = sesiones.summary(), f = home(sesiones.SESIONES)
-      return run(name, `load(${JSON.stringify({ all, host: hostOf(), file: f, err: err && `${err.replace(sesiones.SESIONES, f)}. Corrígelo a mano: así no se sobrescribe`, msg: text })})`) },
-  })[name]()
-  const openSettings = async name => { // muestra la nueva antes de ocultar la anterior: sin parpadeo
-    const prev = shownSec && shownSec !== name && secs[shownSec]; shownSec = lastSec = name
-    const s = secView(name); await s.ready
-    if (shownSec !== name) return
-    bar.setVisible(false); pal.setVisible(false); mkv.setVisible(false) // desde la barra de URL, la paleta o el buscador de marcadores: quedan encima
-    await fill(name); s.v.setVisible(true); s.v.webContents.focus()
-    if (prev) prev.v.setVisible(false)
-  }
-  const closeSettings = () => { if (!shownSec) return; secs[shownSec].v.setVisible(false); shownSec = ''; rest() }
-  // Ctrl+, abre la última sección; Ctrl+Shift+U y Ctrl+Shift+K, la suya. Con el panel abierto en esa sección (o con Ctrl+,), lo cierran
-  const toggleSettings = name => shownSec && (!name || name === shownSec) ? closeSettings() : openSettings(name || lastSec)
-  const saveIf = (o, save, file) => { // { host: [...] } desde una sección
-    if (!o || typeof o !== 'object' || Array.isArray(o)) return false
-    try { save(o); return true } catch (e) { console.error(`argonauta: no se pudo guardar ${file}: ${e.message}`); return false }
-  }
-  const extDo = async o => { // una operación del gestor de extensiones; mientras tanto, los botones quedan desactivados
-    const name = o.dir; fill('extensiones', { install: `Instalando ${name}…`, update: `Actualizando ${name}…` }[o.op] || '', false, true)
-    try { fill('extensiones', await extOp(o)) } catch (e) { fill('extensiones', `${name}: ${e.message}`, true) }
-  }
-  const general = async o => {
-    let text = '', bad = false
-    try {
-      if (o.op === 'url' && MODES.includes(o.v)) ajustes.setUrlMode(o.v)
-      else if (o.op === 'aviso') ajustes.setAviso(o.k, o.on)
-      else if (o.op === 'carpeta') { fs.mkdirSync(DIR, { recursive: true }); text = await shell.openPath(DIR); bad = !!text }
-      else if (o.op === 'escritorio') text = o.on ? installDesktop(app.isPackaged) : removeDesktop()
-    } catch (e) { text = e.message; bad = true }
-    fill('general', text && text[0].toUpperCase() + text.slice(1), bad)
-  }
-  const onSection = (name, m) => {
-    if (m === 'arg:ajustes-close') return closeSettings()
-    const s = /^arg:ajustes:(\w+)$/.exec(m)
-    if (s) return SECTIONS.includes(s[1]) && openSettings(s[1])
-    const j = /^arg:(\w+):([\s\S]*)$/.exec(m); if (!j) return
-    let o; try { o = JSON.parse(j[2]) } catch { return }
-    const here = failed || wc.getURL()
-    if (name === 'credenciales' && j[1] === 'creds') saveIf(o, saveUsers, USERS) && users(false)
-    else if (name === 'extensiones' && j[1] === 'ext') extDo(o)
-    else if (name === 'mocks' && j[1] === 'mocks') saveIf(o, saveMocks, MOCKS) && rules(here) // en esta página, ya
-    else if (name === 'bloqueos' && j[1] === 'bloqueos') saveIf(o, saveBlocks, BLOCKS) && rules(here)
-    else if (name === 'encabezados' && j[1] === 'encabezados') saveIf(o, red.saveHeaders, red.HEADERS) && paintTitle() // valen desde la próxima petición
-    else if (name === 'general' && j[1] === 'general') general(o)
-    else if (name === 'sesiones' && j[1] === 'sesiones') { // renombrar, borrar o usarla en esta ventana
-      if (o.op === 'use' && typeof o.n === 'string') { closeSettings(); sesUrl = failed || wc.getURL(); return loadSession(o.n) }
-      let text = ''
-      try {
-        if (o.op === 'rename' && typeof o.to === 'string' && o.to.trim()) { sesiones.rename(o.h, o.from, o.to.trim()); text = `«${o.from}» ahora es «${o.to.trim()}»` }
-        else if (o.op === 'del') { sesiones.remove(o.h, o.n); text = `Sesión «${o.n}» borrada` }
-      } catch (e) { text = `No se pudo: ${e.message}` }
-      fill('sesiones', text)
-    }
-    else if (name === 'acerca' && j[1] === 'acerca') { // solo los enlaces del autor y el repositorio, en el navegador del sistema
-      const p = require('../package.json')
-      if (o.op === 'link' && typeof o.u === 'string' && [p.homepage, `https://github.com/${p.author}`].some(x => o.u === x || o.u.startsWith(p.homepage + '/')))
-        shell.openExternal(o.u).catch(() => {})
-    }
-    else if (name === 'marcadores' && j[1] === 'marcadores') { // abrir uno (aquí, o en otra ventana) o guardar el árbol entero
-      if (o.op === 'go' && typeof o.u === 'string' && o.u.trim()) return o.nueva ? twin(fix(o.u.trim())) : (closeSettings(), nav(o.u.trim()))
-      if (o.op === 'save' && Array.isArray(o.list)) try { marcadores.write(o.list); paintAll() } catch (e) { fill('marcadores', `No se pudo guardar: ${e.message}`) }
-    }
-    else if (name === 'historial' && j[1] === 'historial') { // abrir una entrada, borrarla o vaciarlo (si no lo usa otro proceso)
-      if (o.op === 'go' && typeof o.u === 'string') return closeSettings(), nav(o.u)
-      if (holder()) return
-      if (o.op === 'del' && typeof o.u === 'string') forget(o.u)
-      else if (o.op === 'clear') clearHist()
-      fill('historial')
-    }
-  }
   // Ventana en blanco (sin página ni error): la barra no se cierra, para que no quede un hueco negro. Al cerrar algo
   // encima (ajustes, paleta, ayuda) se vuelve a ella; navegar sí la quita (nav)
   const idle = () => blank() && !failed
@@ -366,7 +256,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (d !== device) setDevice(d)
     if (full) { f11 = htmlFull = false; fullscreen() }
     if (win.isMaximized()) win.unmaximize()
-    const pr = pageRect(area), dw = area.width - pr.width, dh = area.height - pr.height // lo que ocupan las DevTools
+    const pr = dt.pageRect(area), dw = area.width - pr.width, dh = area.height - pr.height // lo que ocupan las DevTools
     win.setContentSize(w + b + dw, h + topH() + b + dh)
   }
   const shot = async whole => { // Ctrl+Shift+S: lo visible de la página (con Alt, la página entera), al portapapeles y a ~/Imágenes/argonauta
@@ -380,7 +270,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     catch (e) { note(`${what} copiada; no se pudo guardar: ${e.message}`, 'warn') }
   }
   const rules = u => { // al empezar cada navegación: las reglas de mocks.json y bloqueos.json para esa URL (y encabezados.json)
-    const l = mocksFor(u), b = blocksFor(u), d = devUrl(u); mockN = blockN = hdrN = 0; hdrHosts = new Set(); if (/^https?:/.test(u)) mockBase = new URL(u).origin
+    const l = mocksFor(u), b = blocksFor(u), d = dv.devUrl(u); mockN = blockN = 0; dv.rulesChanged(); if (/^https?:/.test(u)) mockBase = new URL(u).origin
     red.load()
     if (JSON.stringify([l, b, d]) !== JSON.stringify([mocks, blocked, dev])) { mocks = l; blocked = b; dev = d; emulate() }
     paintTitle()
@@ -439,324 +329,6 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     win.setAlwaysOnTop(!win.isAlwaysOnTop()); paintTitle(); note(win.isAlwaysOnTop() ? 'Siempre encima' : 'Ya no está siempre encima', { id: 'top' })
   }
 
-  // Avisos de desarrollo: peticiones fallidas, CORS, redirecciones y recargas que no pidió el usuario
-  const devUrl = u => /^https?:/.test(u) && (local(u) || !!own) // localhost o un perfil con nombre (staging, paneles)
-  const devPage = () => devUrl(failed || wc.getURL())
-  const netPanel = (panel = 'network') => { // DevTools en el panel Red (solo muestra lo que pasa desde que se abren) o en otro
-    const show = d => { if (!d || d.isDestroyed()) return
-      const f = () => d.executeJavaScript(`DevToolsAPI.showPanel(${JSON.stringify(panel)})`).catch(() => {})
-      d.isLoading() ? d.once('did-finish-load', f) : f() }
-    if (dtv) return show(dtv.webContents)
-    if (!wc.isDestroyed() && wc.isDevToolsOpened()) return show(wc.devToolsWebContents)
-    const w = wc; w.once('devtools-opened', () => dtv || show(w.devToolsWebContents)); openDT(); if (dtv) show(dtv.webContents)
-  }
-  const netEvent = (k, d) => { // de webRequest (red.js): redirecciones y peticiones con encabezados extra
-    if (k === 'encabezados') { try { hdrHosts.add(new URL(d.url).host) } catch {} hdrN++; return paintSoon() }
-    if (k === 'redir' && devPage()) redirs.push(d)
-  }
-  // Por CDP (en las páginas de desarrollo el debugger queda conectado: emulacion.js), las fetch y XHR de la página: si
-  // fallan, se guardan con su respuesta para «Detalles» y se avisa. Y los WebSocket del servidor de desarrollo (HMR)
-  const isHmr = (u, proto = '') => /vite-hmr|webpack|hmr/i.test(proto) || /[?&]token=|\/ws\/?(\?|$)|hmr|sockjs|_next\/|__vite/i.test(u)
-  const cdpNet = (w, method, p) => {
-    const id = p.requestId
-    if (method === 'Network.responseReceived' && p.type === 'Document') { // para la información de la página
-      const r = p.response; docs.set(r.url, { status: r.status, statusText: r.statusText, proto: r.protocol, ip: r.remoteIPAddress, port: r.remotePort,
-        headers: r.headers, tls: r.securityDetails?.protocol }); if (docs.size > 20) docs.delete(docs.keys().next().value)
-    }
-    if (method === 'Network.requestWillBeSent') {
-      if (p.type !== 'XHR' && p.type !== 'Fetch') return
-      if (reqs.size > 300) reqs.delete(reqs.keys().next().value) // las que nunca terminaron
-      reqs.set(id, { method: p.request.method, url: p.request.url, reqHeaders: p.request.headers, post: p.request.postData || '', page: w.getURL() })
-    } else if (method === 'Network.requestWillBeSentExtraInfo') { const r = reqs.get(id); if (r) r.reqHeaders = p.headers } // con las cookies
-    else if (method === 'Network.responseReceived') {
-      const r = reqs.get(id); if (!r) return
-      Object.assign(r, { status: p.response.status, statusText: p.response.statusText, resHeaders: p.response.headers, mime: p.response.mimeType })
-    } else if (method === 'Network.loadingFinished') {
-      const r = reqs.get(id); reqs.delete(id); if (!r || !(r.status >= 400)) return
-      w.debugger.sendCommand('Network.getResponseBody', { requestId: id }).then(b => {
-        r.body = b.base64Encoded ? (/json|text|xml|javascript/.test(r.mime || '') ? Buffer.from(b.body, 'base64').toString('utf8') : `(binario, ${Buffer.from(b.body, 'base64').length} bytes)`) : b.body
-      }).catch(() => { r.body = '' }).finally(() => w === wc && failure(r))
-    } else if (method === 'Network.loadingFailed') {
-      const r = reqs.get(id); reqs.delete(id)
-      if (!r || p.canceled || p.blockedReason || p.corsErrorStatus || red.ignore(p.errorText)) return // CORS tiene su aviso
-      r.error = p.errorText; w === wc && failure(r)
-    } else if (method === 'Network.webSocketWillSendHandshakeRequest') socks.set(id, { url: socks.get(id)?.url || '', proto: p.request.headers['Sec-WebSocket-Protocol'] || '' })
-    else if (method === 'Network.webSocketCreated') socks.set(id, { url: p.url, proto: socks.get(id)?.proto || '' })
-    else if (method === 'Network.webSocketHandshakeResponseReceived') {
-      const s = socks.get(id); if (!s || !hmrDown || !isHmr(s.url, s.proto)) return
-      hmrDown = false; note('Volvió el servidor de desarrollo', { tono: 'ok', id: 'hmr', tipo: 'hmr' })
-    } else if (method === 'Network.webSocketClosed') {
-      const s = socks.get(id); socks.delete(id); if (!s || !isHmr(s.url, s.proto) || !devPage()) return
-      const seq = navSeq // si la página navega o se recarga, el cierre es por eso: no se avisa
-      setTimeout(() => {
-        if (seq !== navSeq || w !== wc || w.isDestroyed() || w.isLoading()) return
-        hmrDown = true; let h = ''; try { h = new URL(s.url).host } catch {}
-        note(`Se cortó la conexión con el servidor de desarrollo${h ? ` (\`${h}\`)` : ''}: ¿se detuvo?`, { tono: 'warn', id: 'hmr', tipo: 'hmr', ms: 8000 })
-      }, 500)
-    }
-  }
-  const frameAt = f => `${f.functionName || '(anónima)'} (${f.url || '?'}:${f.lineNumber + 1}:${f.columnNumber + 1})`
-  const cdpErr = (method, p) => { // excepciones, console.error/assert y los errores del navegador (red, seguridad), con su stack
-    const frames = s => (s?.callFrames || []).map(f => '    at ' + frameAt(f)).join('\n')
-    if (method === 'Runtime.exceptionThrown') {
-      const d = p.exceptionDetails, desc = d.exception?.description || d.exception?.value || d.text || 'Excepción'
-      const stack = /\n\s+at /.test(desc) ? desc : `${desc}${d.stackTrace ? '\n' + frames(d.stackTrace) : ''}`
-      addErr({ tipo: 'excepción', msg: 'Uncaught ' + String(desc).split('\n')[0], src: d.url ? `${d.url}:${d.lineNumber + 1}:${d.columnNumber + 1}` : '', stack })
-    } else if (method === 'Runtime.consoleAPICalled') {
-      if (p.type !== 'error' && p.type !== 'assert') return
-      const v = a => a.type === 'string' ? a.value : a.description ?? (a.value !== undefined ? JSON.stringify(a.value) : a.unserializableValue ?? a.type)
-      const msg = (p.type === 'assert' ? 'Assertion failed: ' : '') + (p.args || []).map(v).join(' '), f = p.stackTrace?.callFrames?.[0]
-      addErr({ tipo: 'console.' + p.type, msg, src: f ? `${f.url}:${f.lineNumber + 1}:${f.columnNumber + 1}` : '', stack: frames(p.stackTrace) })
-    } else if (p.entry?.level === 'error') {
-      const e = p.entry; addErr({ tipo: { network: 'red', security: 'seguridad', javascript: 'javascript' }[e.source] || e.source, msg: e.text, src: e.url ? `${e.url}${e.lineNumber != null ? ':' + (e.lineNumber + 1) : ''}` : '', stack: frames(e.stackTrace) })
-    }
-  }
-  const addErr = e => { // los iguales se juntan (× N); como mucho 50
-    const same = errList.find(x => x.msg === e.msg && x.src === e.src)
-    if (same) { same.count++; same.t = Date.now(); return }
-    errList.push({ ...e, n: ++errN, t: Date.now(), count: 1, page: wc.getURL() }); if (errList.length > 50) errList.shift()
-  }
-  const failure = r => {
-    if (!devPage()) return
-    r.n = ++failN; r.t = Date.now(); failList.push(r); if (failList.length > 30) failList.shift()
-    fails.push(r); clearTimeout(failT); failT = setTimeout(flushFails, 400) // las de un mismo momento, en un aviso
-  }
-  const flushFails = () => {
-    const l = fails; fails = []
-    if (!l.length || wc.isDestroyed()) return
-    const base = wc.getURL(), last = l.at(-1), one = `\`${last.method} ${red.short(last.url, base)}\` → ${red.why(last)}`
-    note(l.length === 1 ? one : `${l.length} peticiones fallaron · la última: ${one}`,
-      { tono: 'err', id: 'peticiones', tipo: 'peticiones', boton: 'Detalles', accion: () => showDetails(last.n) })
-  }
-  const corsHit = (to, from, text) => { // «Access to fetch at '…' from origin '…' has been blocked by CORS policy: …»
-    let host; try { host = new URL(to).host } catch { return }
-    if (!devPage() || corsSeen.has(host)) return; corsSeen.add(host) // una vez por origen y por página
-    const why = /preflight/i.test(text) ? ' · falló el preflight (`OPTIONS`)' : /Access-Control-Allow-Origin/.test(text) ? ' · falta `Access-Control-Allow-Origin`' : ''
-    const off = local(failed || wc.getURL()) && !noCors
-    note(`CORS: \`${host}\` no acepta peticiones desde \`${from.replace(/^https?:\/\//, '')}\`${why}`,
-      { tono: 'warn', id: 'cors', tipo: 'cors', ms: 8000, ...(off && { boton: 'Desactivar CORS', accion: cors }) })
-  }
-  const showRedirs = u => { // al terminar de navegar: de dónde a dónde, con los códigos (302, 301…)
-    const l = redirs; redirs = []
-    if (!l.length || !devPage()) return
-    const from = l[0].url, bare = x => x.replace(/^https?:\/\//, '').replace(/\/$/, '')
-    if (bare(from) === bare(u)) return // solo cambió el esquema o la barra final: no es interesante
-    note(`Redirigida: \`${red.short(from, u)}\` → \`${red.short(u, u)}\` (${l.map(d => d.statusCode).join(' → ')})`, { id: 'redir', tipo: 'redir' })
-  }
-  const loaded = w => { // al terminar de cargar: ¿se recargó sola? (y la información de la página, si está abierta, se pone al día)
-    if (!selfNav && devPage()) w.executeJavaScriptInIsolatedWorld(1001, [{ code: "performance.getEntriesByType('navigation')[0]?.type" }])
-      .then(t => t === 'reload' && w === wc && note('La página se recargó sola (`location.reload()`, p. ej. el HMR)', { icono: 'recargar', id: 'recarga', tipo: 'recargas' })).catch(() => {})
-    if (inf?.getVisible()) setTimeout(() => inf.getVisible() && showInfo(infX), 300) // con el load ya medido
-  }
-  // Detalles de las peticiones que fallaron (desde el toast o la paleta): una vista superpuesta, creada la primera vez
-  const curl = r => { // la petición como curl, con sus encabezados (sin los de HTTP/2 ni Content-Length) y su cuerpo
-    const q = x => `'${String(x).replace(/'/g, "'\\''")}'`
-    const h = Object.entries(r.reqHeaders || {}).filter(([k]) => !k.startsWith(':') && !/^content-length$/i.test(k)).map(([k, v]) => ` \\\n  -H ${q(`${k}: ${v}`)}`).join('')
-    return `curl${r.method !== 'GET' ? ` -X ${r.method}` : ''} ${q(r.url)}${h}${r.post ? ` \\\n  --data-raw ${q(r.post)}` : ''}`
-  }
-  const showDetails = (n, tab = 'peticiones') => {
-    if (!det) {
-      det = new WebContentsView({ webPreferences: mem }); det.setBackgroundColor('#0000'); det.setVisible(false)
-      win.contentView.addChildView(det, win.contentView.children.indexOf(help)); det.webContents.loadURL(DETAILS); layout()
-      onEsc(det, hideDetails)
-      msg(det, m => {
-        if (m === 'arg:det-close') return hideDetails()
-        const a = /^arg:det:(\w+):(\d+)$/.exec(m); if (!a) return
-        if (a[1] === 'errcopiar') { const e = errList.find(x => x.n === +a[2]); return e && clipboard.writeText(`${e.msg}\n${e.src}\n${e.stack}`.trim()).then(() => note('Error copiado', 'ok')).catch(() => {}) }
-        if (a[1] === 'consola') { hideDetails(); return netPanel('console') }
-        const r = failList.find(x => x.n === +a[2]); if (!r) return
-        if (a[1] === 'curl') clipboard.writeText(curl(r)).then(() => note('Copiada como curl', 'ok')).catch(() => {})
-        else if (a[1] === 'copiar') clipboard.writeText(r.body || '').then(() => note('Respuesta copiada', 'ok')).catch(() => {})
-        else if (a[1] === 'red') { hideDetails(); netPanel() }
-      })
-    }
-    const list = failList.map(r => ({ ...r, why: red.why(r), short: red.short(r.url, r.page) })).reverse()
-    const go = () => det.webContents.executeJavaScript(`open(${JSON.stringify({ tab, peticiones: list, errores: [...errList].reverse() })}, ${n | 0})`).catch(() => {})
-    bar.setVisible(false); pal.setVisible(false); mkv.setVisible(false)
-    det.setVisible(true); det.webContents.focus(); det.webContents.isLoading() ? det.webContents.once('did-finish-load', go) : go()
-  }
-  const hideDetails = () => { if (det?.getVisible()) { det.setVisible(false); rest() } }
-  // Información de la página (el botón ⓘ o Ctrl+Alt+I): lo que sirve al desarrollar, en una tarjeta debajo del botón.
-  // Se mide en el mundo aislado (rendimiento, almacenamiento) y en el de la página (el framework, por sus globales)
-  const PERF = `(async () => {
-    const n = performance.getEntriesByType('navigation')[0], res = performance.getEntriesByType('resource')
-    const obs = type => new Promise(r => { setTimeout(() => r([]), 200)
-      try { new PerformanceObserver(l => r(l.getEntries())).observe({ type, buffered: true }) } catch { r([]) } })
-    const [lcp, ls] = await Promise.all([obs('largest-contentful-paint'), obs('layout-shift')])
-    const store = s => { try { let b = 0; for (let i = 0; i < s.length; i++) { const k = s.key(i); b += k.length + (s.getItem(k) || '').length } return [s.length, b * 2] } catch { return null } }
-    const by = t => res.filter(e => t.includes(e.initiatorType)).length
-    return {
-      nav: n && { type: n.type, ttfb: n.responseStart, dcl: n.domContentLoadedEventEnd, load: n.loadEventEnd, size: n.transferSize, body: n.decodedBodySize, proto: n.nextHopProtocol },
-      res: { n: res.length, size: res.reduce((a, e) => a + (e.transferSize || 0), 0), js: by(['script']), css: by(['link', 'css']), img: by(['img', 'image']), api: by(['fetch', 'xmlhttprequest']) },
-      fcp: performance.getEntriesByName('first-contentful-paint')[0]?.startTime, lcp: lcp.at(-1)?.startTime,
-      cls: ls.filter(e => !e.hadRecentInput).reduce((a, e) => a + e.value, 0),
-      dom: document.getElementsByTagName('*').length, vw: innerWidth, vh: innerHeight, dpr: devicePixelRatio, lang: document.documentElement.lang,
-      ls: store(localStorage), ss: store(sessionStorage),
-      idb: (await (indexedDB.databases?.() || Promise.resolve([])).catch(() => [])).map(d => d.name),
-      sw: (await (navigator.serviceWorker?.getRegistrations() || Promise.resolve([])).catch(() => [])).map(r => r.scope),
-      caches: await (self.caches?.keys() || Promise.resolve([])).catch(() => []),
-      a11y: (() => { // revisión rápida: lo que más se olvida (para una completa, Lighthouse)
-        const d = document, vis = e => e.getClientRects().length > 0
-        const desc = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/).slice(0, 2).join('.') : '')
-        const imgs = [...d.images].filter(i => !i.hasAttribute('alt') && vis(i))
-        const named = e => e.getAttribute('aria-label')?.trim() || e.getAttribute('aria-labelledby') || e.title?.trim()
-        const inputs = [...d.querySelectorAll('input, select, textarea')].filter(e => !['hidden', 'submit', 'button', 'reset', 'image'].includes(e.type) && vis(e) && !e.labels?.length && !named(e))
-        const btns = [...d.querySelectorAll('button, a[href], [role=button]')].filter(e => vis(e) && !e.textContent.trim() && !named(e) && !e.querySelector('img[alt]:not([alt=""]), svg title'))
-        const hs = [...d.querySelectorAll('h1, h2, h3, h4, h5, h6')].filter(vis).map(h => +h.tagName[1])
-        return { img: imgs.length, imgs: imgs.slice(0, 3).map(i => (i.getAttribute('src') || '').split('/').pop().slice(0, 50)),
-          inputs: inputs.length, inputsEj: inputs.slice(0, 3).map(desc), btns: btns.length, btnsEj: btns.slice(0, 3).map(desc),
-          h1: hs.filter(l => l === 1).length, jumps: hs.filter((l, i) => i && l > hs[i - 1] + 1).length, title: !!d.title.trim() }
-      })(),
-    }
-  })()`
-  const FRAMEWORK = `(() => { const w = window, d = document, f = []
-    const hook = w.__REACT_DEVTOOLS_GLOBAL_HOOK__, rv = hook?.renderers?.size ? [...hook.renderers.values()].map(r => r.version).find(Boolean) : ''
-    const fiber = [d.getElementById('root'), d.getElementById('app'), d.getElementById('__next'), d.body?.firstElementChild].some(e => e && Object.keys(e).some(k => k.startsWith('__react')))
-    if (w.next?.version || w.__NEXT_DATA__) f.push('Next.js' + (w.next?.version ? ' ' + w.next.version : ''))
-    if (rv || fiber) f.push('React' + (rv ? ' ' + rv : ''))
-    if (w.__NUXT__ || w.useNuxtApp) f.push('Nuxt')
-    const vue = d.querySelector('[data-v-app]')?.__vue_app__?.version || w.Vue?.version || ([...d.querySelectorAll('body *')].slice(0, 200).find(e => e.__vue__)?.__vue__?.constructor?.version)
-    if (vue || w.__VUE__) f.push('Vue' + (vue ? ' ' + vue : ''))
-    const ng = d.querySelector('[ng-version]')?.getAttribute('ng-version'); if (ng) f.push('Angular ' + ng)
-    if (d.querySelector('[class*="svelte-"]') || w.__svelte) f.push('Svelte')
-    if (w.jQuery?.fn?.jquery) f.push('jQuery ' + w.jQuery.fn.jquery)
-    if (d.querySelector('script[src*="/@vite/client"]')) f.push('Vite (dev)')
-    else if (d.querySelector('script[src*="webpack"], script[src*="/_next/static/chunks/webpack"]')) f.push('webpack')
-    return f })()`
-  let infX = 0
-  const ms = x => x == null || !(x >= 0) ? '—' : x < 1000 ? `${Math.round(x)} ms` : `${(x / 1000).toFixed(2).replace('.', ',')} s`
-  const kb = b => b == null ? '—' : b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(1).replace('.', ',')} KB` : `${(b / 1048576).toFixed(1).replace('.', ',')} MB`
-  const vital = (x, ok, mal) => x == null ? '' : x <= ok ? 'ok' : x <= mal ? 'warn' : 'err' // como web.dev: bueno, a mejorar, malo
-  const pageInfo = async () => {
-    const w = wc, u = failed || w.getURL(), live = !failed && /^https?:/.test(u)
-    const [p, fw, ck] = live ? await Promise.all([
-      w.executeJavaScriptInIsolatedWorld(1001, [{ code: PERF }]).catch(() => null),
-      w.executeJavaScript(FRAMEWORK).catch(() => []),
-      ses.cookies.get({ url: u }).catch(() => []),
-    ]) : [null, [], []]
-    const doc = docs.get(u) || docs.get(u.replace(/#.*/, '')), n = p?.nav, secs = []
-    const st = doc?.status || status, stt = doc?.statusText || statusText
-    secs.push({ t: 'Página', filas: [
-      ...(failed ? [['Estado', 'No se pudo abrir (página de error)', 'err']] : []),
-      ...(fw?.length ? [['Framework', fw.join(' · ')]] : []),
-      ...(st ? [['Estado HTTP', `${st} ${stt || ''}`.trim(), st >= 400 ? 'err' : st >= 300 ? 'warn' : 'ok']] : []),
-      ...(n?.proto || doc?.proto ? [['Protocolo', (n?.proto || doc.proto) + (doc?.tls ? ` · ${doc.tls}` : '')]] : []),
-      ...(doc?.ip ? [['Servidor', `${doc.ip.includes(':') && !doc.ip.startsWith('[') ? `[${doc.ip}]` : doc.ip}:${doc.port}`]] : []),
-      ...(n ? [['Navegación', { navigate: 'normal', reload: 'recarga', back_forward: 'atrás/adelante', prerender: 'prerender' }[n.type] || n.type]] : []),
-    ] })
-    if (n) secs.push({ t: 'Carga', filas: [
-      ['Primera respuesta', ms(n.ttfb), n.ttfb > 800 ? 'warn' : '', 'TTFB: cuánto tardó el servidor en empezar a responder el documento'],
-      ['DOM listo', ms(n.dcl), '', 'DOMContentLoaded'],
-      ['Carga completa', ms(n.load), n.load > 3000 ? 'warn' : '', 'Evento load: la página y sus recursos'],
-      ['FCP', ms(p.fcp), vital(p.fcp, 1800, 3000), 'First Contentful Paint: el primer contenido pintado (bueno: ≤ 1,8 s)'],
-      ['LCP', ms(p.lcp), vital(p.lcp, 2500, 4000), 'Largest Contentful Paint: el elemento más grande pintado (bueno: ≤ 2,5 s)'],
-      ['CLS', (p.cls || 0).toFixed(3).replace('.', ','), vital(p.cls || 0, 0.1, 0.25), 'Cumulative Layout Shift: cuánto se movió el contenido (bueno: ≤ 0,1)'],
-      ['Documento', `${kb(n.size)} transferidos · ${kb(n.body)} de HTML`],
-    ] })
-    const nFail = failList.filter(r => r.page === u).length
-    if (p) secs.push({ t: 'Recursos', filas: [
-      ['Peticiones', `${p.res.n} · ${kb(p.res.size)} transferidos`],
-      ['Por tipo', `${p.res.js} scripts · ${p.res.css} estilos · ${p.res.img} imágenes · ${p.res.api} fetch/XHR`],
-      ...(nFail ? [['Fallidas', String(nFail), 'err']] : []),
-      ...(errors ? [['Errores de consola', String(errors), 'err', lastErr]] : []),
-    ] })
-    const H = ['server', 'x-powered-by', 'content-type', 'cache-control', 'content-security-policy', 'strict-transport-security', 'access-control-allow-origin', 'set-cookie']
-    const hs = doc?.headers ? Object.entries(doc.headers).filter(([k]) => H.includes(k.toLowerCase())) : []
-    if (hs.length) secs.push({ t: 'Encabezados del documento', filas: hs.map(([k, v]) => [k, v.length > 160 ? v.slice(0, 159) + '…' : v, '', v]) })
-    if (p) secs.push({ t: 'Almacenamiento', filas: [
-      ['Cookies', `${ck.length}${ck.length ? ` (${ck.filter(c => c.httpOnly).length} HttpOnly)` : ''}`, '', ck.map(c => c.name).join(', ')],
-      ['localStorage', p.ls ? `${p.ls[0]} clave${p.ls[0] === 1 ? '' : 's'} · ${kb(p.ls[1])}` : '—'],
-      ['sessionStorage', p.ss ? `${p.ss[0]} clave${p.ss[0] === 1 ? '' : 's'} · ${kb(p.ss[1])}` : '—'],
-      ['IndexedDB', p.idb.length ? p.idb.join(', ') : 'ninguna'],
-      ['Service workers', p.sw.length ? p.sw.join(', ') : 'ninguno', p.sw.length ? 'warn' : '', p.sw.length ? 'Un service worker puede servir versiones viejas: Ctrl+Shift+Supr lo borra' : ''],
-      ['Cache Storage', p.caches.length ? p.caches.join(', ') : 'nada'],
-    ] })
-    if (p) secs.push({ t: 'Pantalla', filas: [
-      ['Viewport', `${p.vw} × ${p.vh} · DPR ${String(p.dpr).replace('.', ',')}${Math.round(w.getZoomFactor() * 100) !== 100 ? ` · zoom ${Math.round(w.getZoomFactor() * 100)} %` : ''}${device ? ` · ${device}` : ''}`],
-      ['Elementos del DOM', p.dom.toLocaleString('es'), p.dom > 1500 ? 'warn' : '', 'Más de 1500 hace lento el estilo y el layout'],
-    ] })
-    if (p) { const a = p.a11y, n = (x, una, varias) => x === 1 ? una : `${x} ${varias}`, w = x => x ? 'warn' : 'ok', ej = l => l.length ? 'Por ejemplo: ' + l.join(', ') : ''
-      secs.push({ t: 'Accesibilidad (revisión rápida)', filas: [
-        ['Imágenes sin alt', String(a.img), w(a.img), ej(a.imgs) || 'Las decorativas llevan alt=""'],
-        ['Campos sin etiqueta', String(a.inputs), w(a.inputs), ej(a.inputsEj) || 'Con <label>, aria-label o title (el placeholder no cuenta)'],
-        ['Botones o enlaces sin texto', String(a.btns), w(a.btns), ej(a.btnsEj) || 'Un ícono solo necesita aria-label'],
-        ['Encabezados', `${n(a.h1, '1 h1', 'h1')}${a.jumps ? ` · ${n(a.jumps, '1 salto de nivel', 'saltos de nivel')}` : ''}`, a.h1 !== 1 || a.jumps ? 'warn' : 'ok', 'Uno solo h1, y sin saltar niveles (h2 → h4)'],
-        ['Idioma (lang)', p.lang || 'falta en <html>', p.lang ? 'ok' : 'warn', 'Los lectores de pantalla lo usan para pronunciar'],
-        ...(a.title ? [] : [['Título', 'falta <title>', 'warn']]),
-      ] }) }
-    const prof = iso ? 'Ventana aislada (sesión propia, se borra al cerrar)' : own ? `Perfil «${perfil}» (persistente)` : isLocalSes(ses) ? 'Perfil de localhost (persistente)' : 'Temporal (se borra al salir)'
-    secs.push({ t: 'Esta ventana', filas: [['Perfil', prof],
-      ...(mocks.length ? [['Mocks', `${mocks.length} regla${mocks.length === 1 ? '' : 's'} · ${mockN} respuesta${mockN === 1 ? '' : 's'}`, 'warn']] : []),
-      ...(hdrN ? [['Encabezados extra', `${hdrN} petici${hdrN === 1 ? 'ón' : 'ones'} · ${[...hdrHosts].join(', ')}`, 'warn']] : []),
-      ...(noCors ? [['CORS', 'desactivado', 'err']] : [])] })
-    const acc = [['reporte', 'Reporte de error'], ...(nFail ? [['det', 'Peticiones fallidas']] : []), ['copiar', 'Copiar como texto'], ['dt', 'DevTools'], ...(live ? [['borrar', 'Borrar datos del sitio']] : [])]
-    return { url: u, secs, acc }
-  }
-  const showInfo = async x => {
-    if (!inf) {
-      inf = new WebContentsView({ webPreferences: mem }); inf.setBackgroundColor('#0000'); inf.setVisible(false)
-      win.contentView.addChildView(inf, win.contentView.children.indexOf(help)); inf.webContents.loadURL(INFO); layout()
-      onEsc(inf, hideInfo)
-      msg(inf, m => {
-        if (m === 'arg:info-close') return hideInfo()
-        const a = /^arg:info:act:(\w+)$/.exec(m)?.[1]; if (!a) return
-        if (a === 'copiar') return pageInfo().then(o => clipboard.writeText(`${o.url}\n` + o.secs.map(s => `\n${s.t}\n` + s.filas.map(([k, v]) => `  ${k}: ${v}`).join('\n')).join('\n'))
-          .then(() => note('Información copiada', 'ok'))).catch(() => {})
-        hideInfo()
-        if (a === 'det') showDetails(failList.at(-1)?.n); else if (a === 'dt') openDT(); else if (a === 'borrar') wipe(); else if (a === 'reporte') report()
-      })
-    }
-    if (x == null) x = await title.webContents.executeJavaScript('Math.round(inf.getBoundingClientRect().left)').catch(() => 8)
-    infX = x; const o = await pageInfo().catch(e => ({ url: wc.getURL(), secs: [{ t: 'Error', filas: [['No se pudo leer', e.message, 'err']] }], acc: [] }))
-    const go = () => inf.webContents.executeJavaScript(`open(${JSON.stringify({ ...o, x: Math.max(0, x - 8) })})`).catch(() => {})
-    if (!inf.getVisible()) { bar.setVisible(false); pal.setVisible(false); mkv.setVisible(false); inf.setVisible(true); inf.webContents.focus() }
-    inf.webContents.isLoading() ? inf.webContents.once('did-finish-load', go) : go()
-  }
-  const hideInfo = () => { if (inf?.getVisible()) { inf.setVisible(false); rest() } }
-  // Reporte de error (Ctrl+Alt+R, la paleta o el panel ⓘ): captura, información de la página, errores con su stack y
-  // peticiones que fallaron (como curl, sin secretos), en Markdown al portapapeles y en un .md junto a la captura
-  const SECRET = /^(authorization|proxy-authorization|cookie|set-cookie|x-api-key|x-auth-token|x-csrf-token|x-xsrf-token)$/i
-  const SECRET_KEY = /pass|clave|contraseña|token|secret|api.?key/i
-  const redact = r => { // los encabezados con credenciales (y los extra de encabezados.json) y las claves del cuerpo
-    const extra = Object.keys(red.headersFor(r.url) || {}).map(k => k.toLowerCase())
-    const reqHeaders = Object.fromEntries(Object.entries(r.reqHeaders || {}).map(([k, v]) => [k, SECRET.test(k) || extra.includes(k.toLowerCase()) ? '<oculto>' : v]))
-    let post = r.post || ''
-    try { post = JSON.stringify(JSON.parse(post), (k, v) => SECRET_KEY.test(k) && typeof v !== 'object' ? '<oculto>' : v) }
-    catch { if (/^[^=&\s]+=/.test(post)) post = post.split('&').map(x => { const [k] = x.split('='); return SECRET_KEY.test(decodeURIComponent(k)) ? `${k}=<oculto>` : x }).join('&') }
-    return { ...r, reqHeaders, post }
-  }
-  const report = async () => {
-    if (blank() && !failed) return note('No hay una página para reportar', 'warn')
-    const u = failed || wc.getURL(), pkg = require('../package.json'), when = new Date()
-    const stamp = when.toLocaleString('sv-SE').replace(' ', '_').replace(/:/g, '')
-    const dirShot = path.join(app.getPath('pictures'), 'argonauta'), png = path.join(dirShot, `reporte-${stamp}.png`), md = png.replace(/\.png$/, '.md')
-    let shotOk = true
-    try { fs.mkdirSync(dirShot, { recursive: true }); fs.writeFileSync(png, (await wc.capturePage()).toPNG()) } catch { shotOk = false }
-    const o = await pageInfo().catch(() => ({ secs: [] })), pr = page.getBounds(), fence = (lang, t) => '```' + lang + '\n' + String(t).replace(/```/g, '``​`') + '\n```'
-    const states = chips().filter(c => c[4] !== 't' && !['ask', 'btn'].includes(c[1])).map(c => c[0].replace(/ ✕$/, ''))
-    const errs = errList.filter(e => e.page === wc.getURL()), fails = failList.filter(r => r.page === wc.getURL()).map(redact)
-    const out = [`# Reporte: ${pageTitle || u}`, '',
-      `- **URL:** ${u}`, `- **Fecha:** ${when.toLocaleString('es')}`,
-      `- **Navegador:** argonauta ${pkg.version} · Electron ${process.versions.electron} · Chromium ${process.versions.chrome} · ${os.type()} ${os.release()}`,
-      `- **Página:** ${pr.width} × ${pr.height}${states.length ? ` · ${states.join(' · ')}` : ''}`,
-      ...(shotOk ? [`- **Captura:** ${home(png)}`] : []), '']
-    out.push(`## Errores de la consola (${errs.length})`, '')
-    if (!errs.length) out.push('Ninguno.', '')
-    errs.forEach((e, i) => out.push(`### ${i + 1}. ${e.msg.split('\n')[0].slice(0, 200)}${e.count > 1 ? ` (× ${e.count})` : ''}`, '',
-      `${e.tipo}${e.src ? ` · \`${e.src}\`` : ''}`, '', fence('text', e.stack && e.stack.startsWith(e.msg.replace(/^Uncaught /, '')) ? e.stack : [e.msg, e.stack].filter(Boolean).join('\n')), ''))
-    out.push(`## Peticiones que fallaron (${fails.length})`, '')
-    if (!fails.length) out.push('Ninguna.', '')
-    fails.forEach((r, i) => out.push(`### ${i + 1}. \`${r.method} ${red.short(r.url, u)}\` → ${red.why(r)}`, '', fence('bash', curl(r)), '',
-      ...(r.body ? ['Respuesta' + (r.body.length > 3000 ? ' (los primeros 3000 caracteres)' : '') + ':', '', fence(/json/.test(r.mime || '') ? 'json' : 'text', r.body.slice(0, 3000)), ''] : [])))
-    out.push('## Información de la página', '', ...o.secs.flatMap(s => [`**${s.t}**`, '', ...s.filas.map(([k, v]) => `- ${k}: ${v}`), '']))
-    const text = out.join('\n')
-    try { fs.writeFileSync(md, text) } catch {}
-    await clipboard.writeText(text).catch(() => {})
-    note(`Reporte copiado en Markdown (${errs.length} error${errs.length === 1 ? '' : 'es'}, ${fails.length} petici${fails.length === 1 ? 'ón' : 'ones'})${shotOk ? ` · captura y .md en ${home(dirShot)}` : ''}`,
-      { tono: 'ok', id: 'reporte', ...(shotOk && { boton: 'Abrir carpeta', accion: () => shell.showItemInFolder(png) }) })
-  }
-  const toggleInfo = x => inf?.getVisible() ? hideInfo() : (!blank() || failed) && showInfo(x)
-
   // Atajos: llegan de la página (inPage) y de las vistas internas
   let pass = '' // Ctrl+B o Ctrl+U reenviado a un editor de la página: esa vez no es un atajo
   const world = code => wc.executeJavaScriptInIsolatedWorld(1001, [{ code }]).catch(() => {})
@@ -765,11 +337,11 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (i.type !== 'keyDown') return
     const c = i.control || i.meta, k = i.key.toLowerCase()
     if (inPage && c && k === pass) { pass = ''; return }
-    if (i.key === 'F12' || (c && i.shift && k === 'i')) toggleDT(i.alt)
+    if (i.key === 'F12' || (c && i.shift && k === 'i')) dt.toggle(i.alt)
     else if (c && i.alt && k === 'n') dup()
     else if (c && i.alt && k === 'u') showSessions()
-    else if (c && i.alt && k === 'i') toggleInfo()
-    else if (c && i.alt && k === 'r') report()
+    else if (c && i.alt && k === 'i') dv.toggleInfo()
+    else if (c && i.alt && k === 'r') dv.report()
     else if (c && i.key === 'Tab') step(i.shift ? -1 : 1)
     else if (c && i.shift && k === 'p') pal.getVisible() ? hidePalette() : showPalette()
     else if (c && i.shift && k === 'n') blank() && !failed ? open('about:blank', true, { iso: true }) : open(failed || wc.getURL(), false, { iso: true })
@@ -784,11 +356,11 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     else if (c && i.shift && k === 'a') top()
     else if (c && i.shift && k === 'e') lan()
     else if (c && i.shift && k === 'x') cors()
-    else if (c && i.shift && k === 'k') toggleSettings('extensiones')
+    else if (c && i.shift && k === 'k') panel.toggle('extensiones')
     else if (c && i.shift && k === 'b') mkv.getVisible() ? hideMarks() : showMarks()
     else if (c && !i.shift && k === 'd') showMark()
-    else if (c && k === ',') toggleSettings()
-    else if (c && !i.shift && k === 'h') toggleSettings('historial')
+    else if (c && k === ',') panel.toggle()
+    else if (c && !i.shift && k === 'h') panel.toggle('historial')
     else if (i.alt && !c && (i.key === 'ArrowLeft' || i.key === 'ArrowRight')) hist(i.key === 'ArrowLeft' ? -1 : 1)
     else if (c && k === 'r') i.shift ? hard() : reload()
     else if (c && !i.shift && (k === 'b' || k === 'u')) { // en un editor (contenteditable o iframe) son negrita y subrayado
@@ -805,7 +377,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     else if (c && k === 'f') showFind()
     else if (c && k === 'n') open('about:blank', true)
     else if (c && k === 'w') win.close()
-    else if (c && k === 'u') toggleSettings('credenciales') // Ctrl+Shift+U
+    else if (c && k === 'u') panel.toggle('credenciales') // Ctrl+Shift+U
     else if (c && (k === '=' || k === '+' || k === '-' || k === '0')) zoom(k === '0' ? 0 : k === '-' ? -1 : 1)
     else if (i.key === 'F11') { f11 = !f11; fullscreen() }
     else if (i.key === 'F1') toggleHelp() // Ctrl+/ se quitó: queda para la página (comentar en editores web)
@@ -857,24 +429,23 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
 
   // La página: se vuelve a crear al cambiar de perfil (ventana en blanco -> localhost) o al activar/desactivar CORS
   const mount = (u, adopted) => {
-    const had = dtv ? side : ''; if (dtv) closeDT() // las DevTools de la página vieja: se vuelven a abrir en la nueva
+    const had = dt.inside(); if (had) dt.close() // las DevTools de la página vieja: se vuelven a abrir en la nueva
     if (page) { endAuth(); win.contentView.removeChildView(page); wc.close() }
     if (adopted) { ses = adoptSes; page = new WebContentsView({ webContents: adopted }) }
     else { ses = iso || own || sessionFor(u); page = new WebContentsView({ webPreferences: { session: ses, webSecurity: !noCors } }) }
     const w = wc = page.webContents, wid = w.id
-    red.watch(ses, wid, (k, d) => w === wc && netEvent(k, d)); w.once('destroyed', () => red.unwatch(wid))
+    red.watch(ses, wid, (k, d) => w === wc && dv.netEvent(k, d)); w.once('destroyed', () => red.unwatch(wid))
     w.on('destroyed', () => { if (w === wc && !win.isDestroyed()) win.close() }) // window.close() desde la página
     win.contentView.addChildView(page, 1); page.setBackgroundColor(u === 'about:blank' ? '#161618' : '#fff')
     wc.on('before-input-event', (e, i) => keys(e, i, true)); if (active(sim())) emulate()
     wc.debugger.on('message', (e, method, p) => {
       if (method === 'Fetch.requestPaused') mock(w, p)
       else if (method === 'Network.loadingFailed' && p.blockedReason === 'inspector') blockN++, paintSoon() // bloqueada por bloqueos.json
-      if (method.startsWith('Network.') && dev) cdpNet(w, method, p)
-      else if (dev && /^(Runtime\.(exceptionThrown|consoleAPICalled)|Log\.entryAdded)$/.test(method)) w === wc && cdpErr(method, p)
+      if (dev) dv.cdp(w, method, p) // peticiones, WebSocket y errores con su stack (problemas.js)
     })
     wc.on('did-start-navigation', (e, ...a) => { const url = e.url ?? a[0], same = e.isSameDocument ?? a[1], main = e.isMainFrame ?? a[2]
       if (main && !same && !url.startsWith('data:')) rules(url)
-      if (main && !same) { selfNav = mine; mine = false; redirs = []; corsSeen.clear(); navSeq++; reqs.clear(); socks.clear() }
+      if (main && !same) dv.navStart()
       if (main && !same) leave({ preventDefault() {} }, url) }) // atrás/adelante y las demás que no pasan por will-navigate: la vista se cierra igual
     const leave = (e, url, main = true) => { // sin CORS no se sale de localhost: al irse, se reactiva
       if (!noCors || !main || local(url) || url.startsWith('data:')) return
@@ -886,10 +457,9 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       const t = wc.getTitle(); if (isLocalSes(ses) && local(u)) remember(u, /^(https?:\/\/)?(localhost|127\.|0\.0\.0\.0|\[::1\])/i.test(t) ? '' : t)
     }
     wc.on('did-navigate', (e, u, code, text) => {
-      const data = u.startsWith('data:'); failed = data ? errs.get(u) ?? failed : null; errors = 0; errList = []
+      const data = u.startsWith('data:'); failed = data ? errs.get(u) ?? failed : null; dv.navigated(u, data)
       status = data ? 0 : code; statusText = text || ''; keep(u)
       if (asking && !data && (!/^https?:/.test(u) || new URL(u).host !== asking.host)) asking = null // se fue del sitio: ya no pregunta
-      if (!data) showRedirs(u)
       paintTitle()
     })
     wc.on('did-navigate-in-page', (e, u, main) => main && (keep(u), paintTitle())) // rutas de SPA (pushState) y #hash
@@ -905,19 +475,15 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     wc.on('login', (e, d, a, cb) => { e.preventDefault(); askAuth(cb, a) })
     wc.on('zoom-changed', (e, d) => zoom(d === 'in' ? 1 : -1)) // Ctrl+rueda
     wc.on('found-in-page', (e, r) => r.matches !== undefined && find.webContents.executeJavaScript(`count(${r.activeMatchOrdinal | 0}, ${r.matches | 0})`).catch(() => {}))
-    wc.on('did-finish-load', () => { if (finding && findText) search(findText); if (!w.getURL().startsWith('data:')) loaded(w) })
+    wc.on('did-finish-load', () => { if (finding && findText) search(findText); if (!w.getURL().startsWith('data:')) dv.loaded(w) })
     wc.on('enter-html-full-screen', () => { htmlFull = true; fullscreen() })
     wc.on('leave-html-full-screen', () => { htmlFull = false; fullscreen() })
     wc.on('dom-ready', () => { users(false); watch() })
     wc.on('console-message', (e, ...a) => { // arg:login:<i>[:s] = el usuario eligió (y :s, enviar el formulario)
-      if ((e.level ?? a[0]) === 'error' || a[0] === 3) { // se cuentan en la barra; sin CDP (no es de desarrollo), van así a la lista
-        errors++; lastErr = String(e.message ?? a[1]).slice(0, 300); paintSoon()
-        if (!dev) addErr({ tipo: 'consola', msg: String(e.message ?? a[1]), src: (e.sourceId ?? a[3]) ? `${e.sourceId ?? a[3]}:${e.lineNumber ?? a[2]}` : '', stack: '' })
-      }
-      if ((e.message ?? a[1]) === 'arg:enviado') return sent() // un login enviado (guardar.js)
-      const c = /^Access to (?:fetch|XMLHttpRequest) at '([^']+)' from origin '([^']+)' has been blocked by CORS policy: ?(.*)/s.exec(e.message ?? a[1])
-      if (c) return corsHit(c[1], c[2], c[3])
-      const m = /^arg:login:(\d+)(:s)?$/.exec(e.message ?? a[1]), x = m && usersFor(wc.getURL())[m[1]]
+      const text = String(e.message ?? a[1]), src = (e.sourceId ?? a[3]) ? `${e.sourceId ?? a[3]}:${e.lineNumber ?? a[2]}` : ''
+      if (dv.consoleMsg(text, (e.level ?? a[0]) === 'error' || a[0] === 3, src, dev)) return // los errores se cuentan; los de CORS avisan
+      if (text === 'arg:enviado') return sent() // un login enviado (guardar.js)
+      const m = /^arg:login:(\d+)(:s)?$/.exec(text), x = m && usersFor(wc.getURL())[m[1]]
       if (x) world(`__arg.fill(${JSON.stringify(String(x.usuario ?? ''))}, ${JSON.stringify(String(x.clave ?? ''))}, ${!!m[2]})`)
     })
     // window.open con tamaño (OAuth, pagos…): un popup de verdad, que se cierra con esta ventana. Lo demás (window.open sin
@@ -937,9 +503,9 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       } }
     })
     wc.on('did-create-window', p => win.once('closed', () => p.isDestroyed() || p.close()))
-    wc.on('context-menu', (e, p) => contextMenu(win, wc, p, { hist, reload, twin, devtools: () => openDT() }))
+    wc.on('context-menu', (e, p) => contextMenu(win, wc, p, { hist, reload, twin, devtools: () => dt.open() }))
     wc.on('page-title-updated', (e, t) => { win.setTitle(t); pageTitle = t; keep(wc.getURL()); paintTitle() })
-    layout(); if (had) openDT(had)
+    layout(); if (had) dt.open(had)
   }
   const nav = u => { // desde una ventana en blanco, cambia de perfil si la URL lo pide (p. ej. localhost)
     u = fix(u); failed = null
@@ -969,73 +535,6 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   })
   const msg = (v, f) => v.webContents.on('console-message', (e, ...a) => f(e.message ?? a[1]))
 
-  // DevTools (ver layout): abrir, cerrar y cambiar de lado. HOOK envuelve el canal del frontend hacia Electron para
-  // enterarse de dónde quiere la página, de su lado y de su botón de cerrar (con las de una vista propia, Electron no
-  // los aplica: con mode 'undocked' además abría una ventana vacía)
-  // En las flotantes (las de Electron, mode 'undocked': con 'detach' su menú no ofrece volver), el pedido de acoplarse no
-  // llega a Electron (las acoplaría dentro de la vista de la página): argonauta las cierra y las abre dentro
-  const HOOK = floating => `(() => { const api = window.DevToolsAPI; if (!api || api.__arg) return; api.__arg = true
-    const send = api.sendMessageToEmbedder.bind(api)
-    api.sendMessageToEmbedder = (m, a, cb) => {
-      if (m === 'setInspectedPageBounds' || m === 'setIsDocked' || m === 'closeWindow') console.log('arg:dt:' + m + ' ' + JSON.stringify(a))
-      if (${floating} && m === 'setIsDocked' && a[0]) return cb && cb()
-      return send(m, a, cb)
-    } })()`
-  const saveDT = () => ajustes.save({ devtools: { lado: side, acoplado: docked } })
-  const dtMsg = (text, f) => { const m = /^arg:dt:(\w+) (.*)$/.exec(text); if (m) try { f(m[1], JSON.parse(m[2])[0]) } catch {} }
-  const dtOpen = () => !!dtv || (!wc.isDestroyed() && wc.isDevToolsOpened()) // las de dentro no cuentan en isDevToolsOpened()
-  const openDT = (mode = side) => {
-    if (dtOpen()) return
-    if (mode === 'detach') { // flotantes: con el gancho, para poder volver a acoplarlas desde su menú
-      const w = wc
-      w.once('devtools-opened', () => { // antes, devToolsWebContents todavía no existe
-        const d = w.devToolsWebContents; if (!d || d.__arg) return; d.__arg = true
-        const hook = () => d.isDestroyed() || d.executeJavaScript(HOOK(true)).catch(() => {})
-        d.on('dom-ready', hook); d.on('did-finish-load', hook); hook()
-        d.on('console-message', (e, ...a) => dtMsg(e.message ?? a[1], (m, x) => {
-          if (m !== 'setIsDocked' || !x || w !== wc) return
-          side = docked; saveDT() // al último lado acoplado; fuera del evento: cerrarlas dentro de él tumba a Electron
-          setTimeout(() => { closeDT(); setTimeout(() => openDT(side), 50) }, 0)
-        }))
-      })
-      w.openDevTools({ mode: 'undocked' })
-      return
-    }
-    const v = dtv = new WebContentsView({ webPreferences: { session: ses } }); v.setBackgroundColor('#282828') // en la sesión de la página: con los paneles de las extensiones
-    hole = null; win.contentView.addChildView(v, win.contentView.children.indexOf(page)) // debajo de la página
-    v.webContents.on('dom-ready', () => v.webContents.executeJavaScript(HOOK(false)).catch(() => {}))
-    v.webContents.on('console-message', (e, ...a) => dtMsg(e.message ?? a[1], (m, x) => {
-      if (v !== dtv) return
-      if (m === 'setInspectedPageBounds' && x) {
-        hole = x; layout()
-        const now = x.x > 0 ? 'left' : x.height < area.height - 2 ? 'bottom' : 'right' // el lado que eligió (menú o Ctrl+Shift+D)
-        if (x.width > 0 && x.height > 0 && (now !== side || now !== docked)) { side = docked = now; saveDT() }
-      } else if (m === 'setIsDocked' && x === false) { side = 'detach'; saveDT(); setTimeout(() => { closeDT(); setTimeout(() => openDT('detach'), 50) }, 0) }
-      else if (m === 'closeWindow') setTimeout(closeDT, 0) // fuera del evento de las propias DevTools
-    }))
-    v.webContents.on('before-input-event', (e, i) => { // dentro de las DevTools, solo F12 y Ctrl+Shift+I (el resto son suyos)
-      if (i.type === 'keyDown' && (i.key === 'F12' || ((i.control || i.meta) && i.shift && i.key.toLowerCase() === 'i'))) { e.preventDefault(); toggleDT(i.alt) }
-    })
-    side = docked = mode; wc.setDevToolsWebContents(v.webContents); wc.openDevTools({ mode, activate: false })
-    layout()
-  }
-  const closeDT = () => {
-    if (dtv) {
-      const v = dtv; dtv = null; hole = null
-      if (!wc.isDestroyed()) wc.closeDevTools()
-      if (!win.isDestroyed()) win.contentView.removeChildView(v)
-      if (v.webContents && !v.webContents.isDestroyed()) v.webContents.close() // con su ✕, Electron puede haberla cerrado ya
-      layout(); if (!wc.isDestroyed()) wc.focus()
-    } else if (!wc.isDestroyed() && wc.isDevToolsOpened()) wc.closeDevTools()
-  }
-  const sideDT = () => { // Alt+F12: derecha → abajo → izquierda → otra ventana, y las deja abiertas ahí
-    const now = dtv ? side : wc.isDevToolsOpened() ? 'detach' : side
-    side = SIDES[(SIDES.indexOf(now) + 1) % SIDES.length]; saveDT()
-    closeDT(); setTimeout(() => openDT(side), 50) // closeDevTools de las de otra ventana no es inmediato
-    note({ right: 'DevTools a la derecha', bottom: 'DevTools abajo', left: 'DevTools a la izquierda', detach: 'DevTools en otra ventana' }[side] + ' · Alt+F12 cambia', { id: 'dt' })
-  }
-  const toggleDT = alt => alt ? sideDT() : dtOpen() ? closeDT() : openDT()
-
   // Paleta de comandos (Ctrl+Shift+P): [nombre, atajo, acción, otras palabras para encontrarla]. Lo último usado, primero
   // Otras ventanas de argonauta (de este proceso): Ctrl+Tab / Ctrl+Shift+Tab, o «Ir a» en la paleta
   const tree = () => { // [ventana, profundidad]: cada una seguida de las que abrió su página (si la madre se cerró, va suelta)
@@ -1048,13 +547,12 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const l = tree().map(([w]) => w); if (l.length < 2) return note('No hay otra ventana')
     l[(l.indexOf(me) + d + l.length) % l.length].focus()
   }
-  const devtools = () => toggleDT()
   const isoWin = () => blank() && !failed ? open('about:blank', true, { iso: true }) : open(failed || wc.getURL(), false, { iso: true })
   const CMDS = [
     ['Abrir una URL', 'Ctrl+L', showBar, 'barra direccion ir navegar'],
     ['Atrás', 'Alt+←', () => hist(-1), 'volver'], ['Adelante', 'Alt+→', () => hist(1), ''],
-    ['Información de la página: carga, Web Vitals, servidor, framework, almacenamiento', 'Ctrl+Alt+I', () => toggleInfo(), 'rendimiento tiempo lcp cls cookies storage react vue'],
-    ['Reporte de error: captura, información, errores y peticiones en Markdown', 'Ctrl+Alt+R', () => report(), 'bug ticket issue copiar compartir'],
+    ['Información de la página: carga, Web Vitals, servidor, framework, almacenamiento', 'Ctrl+Alt+I', () => dv.toggleInfo(), 'rendimiento tiempo lcp cls cookies storage react vue'],
+    ['Reporte de error: captura, información, errores y peticiones en Markdown', 'Ctrl+Alt+R', () => dv.report(), 'bug ticket issue copiar compartir'],
     ['Recargar', 'Ctrl+R', reload, 'refrescar'], ['Recargar sin caché', 'Ctrl+Shift+R', hard, 'refrescar forzar'],
     ['Buscar en la página', 'Ctrl+F', showFind, 'texto encontrar'],
     ['Ventana nueva en blanco', 'Ctrl+N', () => open('about:blank', true), ''],
@@ -1071,20 +569,20 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     ['Borde fino', 'Ctrl+B', () => { border = !border; layout() }, 'marco'],
     ['URL junto al título: siempre, al cambiar o nunca', 'Ctrl+Shift+L', () => ajustes.setUrlMode(MODES[(MODES.indexOf(ajustes.urlMode) + 1) % 3]), 'barra titulo'],
     ['Usuarios de prueba del login', 'Ctrl+U', () => users(true), 'credenciales rellenar entrar'],
-    ['Ajustes', 'Ctrl+,', () => openSettings(lastSec), 'configuracion preferencias'],
-    ['Ajustes › General', '', () => openSettings('general'), 'configuracion escritorio carpeta'],
+    ['Ajustes', 'Ctrl+,', () => panel.open(panel.last), 'configuracion preferencias'],
+    ['Ajustes › General', '', () => panel.open('general'), 'configuracion escritorio carpeta'],
     ['Guardar en marcadores, moverlo o quitarlo', 'Ctrl+D', () => showMark(), 'marcador favorito bookmark carpeta estrella'],
-    ['Ajustes › Historial', 'Ctrl+H', () => openSettings('historial'), 'visitas'],
+    ['Ajustes › Historial', 'Ctrl+H', () => panel.open('historial'), 'visitas'],
     ['Buscar en marcadores', 'Ctrl+Shift+B', () => showMarks(), 'favoritos bookmarks abrir'],
-    ['Ajustes › Marcadores: organizar en carpetas', '', () => openSettings('marcadores'), 'favoritos bookmarks carpetas renombrar'],
-    ['Ajustes › Credenciales', 'Ctrl+Shift+U', () => openSettings('credenciales'), 'usuarios claves login'],
-    ['Ajustes › Sesiones guardadas: renombrar o borrar', '', () => openSettings('sesiones'), 'usuarios cookies login administrar'],
-    ['Ajustes › Extensiones', 'Ctrl+Shift+K', () => openSettings('extensiones'), 'react vue redux devtools'],
-    ['Ajustes › Mocks de API', '', () => openSettings('mocks'), 'respuestas falsas fetch'],
-    ['Ajustes › URLs bloqueadas', '', () => openSettings('bloqueos'), 'bloquear peticiones'],
-    ['Ajustes › Encabezados extra por host', '', () => openSettings('encabezados'), 'headers authorization token tenant cabeceras'],
-    ['Problemas: peticiones que fallaron (respuesta y curl) y errores de la consola (con su stack)', '', () => showDetails(failList.at(-1)?.n), 'errores red api fetch xhr 500 respuesta excepciones consola stack'],
-    ['Ajustes › Acerca de: versión y repositorio', '', () => openSettings('acerca'), 'informacion version autor github licencia'],
+    ['Ajustes › Marcadores: organizar en carpetas', '', () => panel.open('marcadores'), 'favoritos bookmarks carpetas renombrar'],
+    ['Ajustes › Credenciales', 'Ctrl+Shift+U', () => panel.open('credenciales'), 'usuarios claves login'],
+    ['Ajustes › Sesiones guardadas: renombrar o borrar', '', () => panel.open('sesiones'), 'usuarios cookies login administrar'],
+    ['Ajustes › Extensiones', 'Ctrl+Shift+K', () => panel.open('extensiones'), 'react vue redux devtools'],
+    ['Ajustes › Mocks de API', '', () => panel.open('mocks'), 'respuestas falsas fetch'],
+    ['Ajustes › URLs bloqueadas', '', () => panel.open('bloqueos'), 'bloquear peticiones'],
+    ['Ajustes › Encabezados extra por host', '', () => panel.open('encabezados'), 'headers authorization token tenant cabeceras'],
+    ['Problemas: peticiones que fallaron (respuesta y curl) y errores de la consola (con su stack)', '', () => dv.showDetails(), 'errores red api fetch xhr 500 respuesta excepciones consola stack'],
+    ['Ajustes › Acerca de: versión y repositorio', '', () => panel.open('acerca'), 'informacion version autor github licencia'],
     ['Borrar los datos de este sitio', 'Ctrl+Shift+Supr', wipe, 'cookies storage cache limpiar'],
     ['Esquema de color: sistema, oscuro o claro', 'Ctrl+Shift+D', () => theme(), 'dark light modo prefers-color-scheme'],
     ['Tamaño: móvil, tablet o escritorio', 'Ctrl+Shift+M', nextSize, 'movil celular responsive dispositivo'],
@@ -1096,8 +594,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     ['Activar o desactivar CORS', 'Ctrl+Shift+X', cors, 'seguridad'],
     ['Siempre encima', 'Ctrl+Shift+A', top, 'fijar'],
     ['Copiar la URL de red', 'Ctrl+Shift+E', lan, 'ip celular otro dispositivo'],
-    ['DevTools', 'F12', devtools, 'inspeccionar consola herramientas'],
-    ['DevTools: a la derecha, abajo, a la izquierda o en otra ventana', 'Alt+F12', () => sideDT(), 'acoplar lado dock'],
+    ['DevTools', 'F12', () => dt.toggle(), 'inspeccionar consola herramientas'],
+    ['DevTools: a la derecha, abajo, a la izquierda o en otra ventana', 'Alt+F12', () => dt.nextSide(), 'acoplar lado dock'],
     ['Ayuda: los atajos', 'F1', toggleHelp, 'teclas'],
     ['Bienvenida: el recorrido inicial y la configuración', '', () => showWelcome(), 'tour inicio primeros pasos ayuda'],
   ]
@@ -1105,7 +603,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   let others = [] // las ventanas que se ofrecen en la paleta, en el orden en que se mostraron
   let palMode = '', sesList = [], sesUrl = '' // palMode 'ses': la paleta muestra las sesiones guardadas del sitio
   const showPalette = () => {
-    palMode = ''; bar.setVisible(false); mkv.setVisible(false); if (shownSec) { secs[shownSec].v.setVisible(false); shownSec = '' }
+    palMode = ''; bar.setVisible(false); mkv.setVisible(false); panel.hide()
     const order = [...used, ...CMDS.keys()].filter((x, j, l) => l.indexOf(x) === j)
     const t = tree().filter(([w]) => w !== me); others = t.map(([w]) => w) // primero, para saltar rápido; en árbol
     const go = t.map(([w, d], j) => ({ i: 'w' + j, n: `Ir a: ${w.title() || 'ventana en blanco'}`, k: '', a: `ventana ${w.url()}`, d }))
@@ -1118,7 +616,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const u = failed || blank() ? '' : wc.getURL()
     if (!/^https?:/.test(u)) return note('Las sesiones son de un sitio: abre primero la página', 'warn')
     palMode = 'ses'; sesUrl = u; sesList = sesiones.listFor(u)
-    bar.setVisible(false); mkv.setVisible(false); if (shownSec) { secs[shownSec].v.setVisible(false); shownSec = '' }
+    bar.setVisible(false); mkv.setVisible(false); panel.hide()
     const host = new URL(u).host, items = sesList.map((n, j) => ({ i: 'z' + j, n: `Cambiar a «${n}»`, nombre: n, k: '', a: n, del: true }))
     pal.setVisible(true); pal.webContents.focus()
     pal.webContents.executeJavaScript(`open(${JSON.stringify(items)}, ${JSON.stringify({
@@ -1132,7 +630,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     .then(n => note(`Sesión «${name}» guardada: ${n} cookie${n === 1 ? '' : 's'} y el storage · Ctrl+Alt+U para volver a ella`, 'ok'))
     .catch(e => note(`No se pudo guardar la sesión: ${e.message}`, 'err'))
   const loadSession = name => { const w = wc
-    sesiones.load(w, ses, sesUrl, name).then(() => { if (!w.isDestroyed()) mine = true, w.reload(); note(`Sesión «${name}»`, 'ok') })
+    sesiones.load(w, ses, sesUrl, name).then(() => { if (!w.isDestroyed()) dv.ours(), w.reload(); note(`Sesión «${name}»`, 'ok') })
       .catch(e => note(`No se pudo cambiar de sesión: ${e.message}`, 'err')) }
   const restoreLast = () => { // las ventanas de la última vez; la ventana en blanco desde la que se pidió, se cierra
     const s = !restored && ventanas.last(); restored = true
@@ -1155,7 +653,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const u = failed || (blank() ? '' : wc.getURL())
     if (!local(u)) return note('El nombre es para los puertos de localhost', 'warn')
     nameHost = new URL(u).host; palMode = 'nombre'; const now = portName(u)
-    bar.setVisible(false); mkv.setVisible(false); if (shownSec) { secs[shownSec].v.setVisible(false); shownSec = '' }
+    bar.setVisible(false); mkv.setVisible(false); panel.hide()
     pal.setVisible(true); pal.webContents.focus()
     pal.webContents.executeJavaScript(`open(${JSON.stringify(now ? [{ i: 'q', n: `Quitar el nombre «${now}»`, k: '', a: 'borrar' }] : [])}, ${JSON.stringify({
       ph: `Nombre para ${nameHost} (p. ej. Panel, API, Facturación)`, nuevo: `Llamar «%» a ${nameHost}`, reemplazar: `Llamar «%» a ${nameHost}`,
@@ -1175,7 +673,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const { err } = marcadores.read(); if (err) return note('marcadores.json tiene un error: corrígelo a mano (Ctrl+Shift+B lo muestra)', 'err')
     const now = marcadores.find(u), name = now?.n || (failed ? '' : pageTitle) || u.replace(/^https?:\/\//, '')
     markUrl = u; markDirs = marcadores.folders(); palMode = 'marcar'
-    bar.setVisible(false); mkv.setVisible(false); if (shownSec) { secs[shownSec].v.setVisible(false); shownSec = '' }
+    bar.setVisible(false); mkv.setVisible(false); panel.hide()
     const to = now ? 'Mover a' : 'Guardar en', items = [
       ...(now ? [{ i: 'q', n: 'Quitar de marcadores', k: '', a: 'borrar eliminar' }] : []),
       ...(now && !now.f ? [] : [{ i: 'r', n: `${to} Marcadores, sin carpeta`, nombre: '', k: '', a: 'raiz' }]),
@@ -1197,12 +695,12 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       if (id === 'q') { marcadores.remove(markUrl); note('Quitada de marcadores', 'ok') }
       else if (dir) { marcadores.add(markUrl, name, dir); note(`${now ? 'Movida' : 'Guardada'} en «${dir.join(' › ') || 'Marcadores'}» · Ctrl+Shift+B para organizarlos`, 'ok') }
     } catch (e) { note(`No se pudo: ${e.message}`, 'err') }
-    paintAll(); if (shownSec === 'marcadores') fill('marcadores')
+    paintAll(); if (panel.shown === 'marcadores') panel.fill('marcadores')
   }
   // Buscador de marcadores (Ctrl+Shift+B): solo marcadores, por carpeta; Enter abre aquí y Ctrl+Enter en otra ventana
   const showMarks = () => {
-    const { err } = marcadores.read(); if (err) return openSettings('marcadores') // ahí se ve el error
-    bar.setVisible(false); pal.setVisible(false); if (shownSec) { secs[shownSec].v.setVisible(false); shownSec = '' }
+    const { err } = marcadores.read(); if (err) return panel.open('marcadores') // ahí se ve el error
+    bar.setVisible(false); pal.setVisible(false); panel.hide()
     mkv.setVisible(true); mkv.webContents.focus()
     mkv.webContents.executeJavaScript(`open(${JSON.stringify(marcadores.flat())}, ${JSON.stringify(failed || (blank() ? '' : wc.getURL()))})`).catch(() => {})
   }
@@ -1212,7 +710,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (m === 'arg:mk-close') return hideMarks()
     if (!m.startsWith('arg:mk:')) return
     let o; try { o = JSON.parse(m.slice(7)) } catch { return }
-    if (o.op === 'org') return openSettings('marcadores')
+    if (o.op === 'org') return panel.open('marcadores')
     if (o.op !== 'go' || typeof o.u !== 'string') return
     if (o.nueva) { hideMarks(); twin(fix(o.u)) } else { mkv.setVisible(false); nav(o.u); wc.focus() }
   })
@@ -1268,11 +766,11 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     : m.startsWith('arg:forget:') && forget(JSON.parse(m.slice(11))))
   msg(find, m => m.startsWith('arg:find:') && search(JSON.parse(m.slice(9))))
   msg(auth, m => { if (m.startsWith('arg:auth:')) try { endAuth(JSON.parse(m.slice(9))) } catch {} })
-  const ctl = { marcar: () => showMark(), nombre: () => nameIt(), back: () => hist(-1), fwd: () => hist(1), reload: () => reload(), hard, recmenu: () => (!blank() || failed) && reloadMenu(win, { reload, hard }), stop: () => wc.stop(), bar: () => showBar(), ajustes: () => toggleSettings(), min: () => win.minimize(),
+  const ctl = { marcar: () => showMark(), nombre: () => nameIt(), back: () => hist(-1), fwd: () => hist(1), reload: () => reload(), hard, recmenu: () => (!blank() || failed) && reloadMenu(win, { reload, hard }), stop: () => wc.stop(), bar: () => showBar(), ajustes: () => panel.toggle(), min: () => win.minimize(),
     max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
-  const chip = { gcred: () => answer('gcred'), gses: () => answer('gses'), gno: () => answer('gno'), gnunca: () => answer('gnunca'), opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => openSettings('mocks'), device: () => setDevice(''), errs: () => showDetails(errList.at(-1)?.n, 'errores'),
-    zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => openSettings('bloqueos'), headers: () => openSettings('encabezados'), theme: () => theme('system'), top }
-  msg(title, m => { const x = /^arg:info:(\d+)$/.exec(m); if (x) return toggleInfo(+x[1])
+  const chip = { gcred: () => answer('gcred'), gses: () => answer('gses'), gno: () => answer('gno'), gnunca: () => answer('gnunca'), opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => panel.open('mocks'), device: () => setDevice(''), errs: () => dv.showErrors(),
+    zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => panel.open('bloqueos'), headers: () => panel.open('encabezados'), theme: () => theme('system'), top }
+  msg(title, m => { const x = /^arg:info:(\d+)$/.exec(m); if (x) return dv.toggleInfo(+x[1])
     const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(ajustes|bar|errs|mocks|blocks|headers|opener|nombre|marcar|recmenu)$/.test(r[2]) || wc.focus() })
 
   // La ventana
@@ -1290,12 +788,12 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   win.on('closed', () => { // BaseWindow no cierra sus vistas solo
     wins.delete(me); authCb?.(); authCb = null
     for (const w of wins) if (w.parent === me) w.paint() // su chip pasa a «↖ cerrada»
-    for (const v of [title, page, help, find, auth, bar, pal, mkv, wel, tst, det, inf, dtv, ...Object.values(secs).map(s => s.v)])
+    for (const v of [title, page, help, find, auth, bar, pal, mkv, wel, tst, ...dv.views(), dt.view, ...panel.views()])
       if (v?.webContents && !v.webContents.isDestroyed()) v.webContents.close() // la página puede haberse cerrado sola (window.close)
   })
   if (adopt) mount('', adopt) // ya viene navegando
   else if (restore) { // una ventana cerrada: con su historial (atrás y adelante)
-    mount(url); page.setBackgroundColor('#fff'); const w = wc; mine = true
+    mount(url); page.setBackgroundColor('#fff'); const w = wc; dv.ours()
     ready(ses).then(() => w.isDestroyed() || w.navigationHistory.restore({ entries: restore.entries, index: restore.index })).catch(() => w.isDestroyed() || nav(url))
   }
   else mount(url), url === 'about:blank' ? wc.loadURL(url) : nav(url) // about:blank se carga igual: sin documento no llegan las teclas
