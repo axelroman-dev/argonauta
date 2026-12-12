@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>argonauta: un navegador minimalista para desarrollar en localhost</title>
+<meta name="description" content="Navegador minimalista para Linux y Windows: una ventana, una página. Pensado para desarrollar en localhost: avisos de peticiones que fallan, errores con su stack, mocks, red simulada, DevTools dentro de la ventana.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta property="og:title" content="argonauta">
+<meta property="og:description" content="Navegador minimalista para desarrollar en localhost.">
+<meta property="og:image" content="https://argonauta.axelroman.dev/capturas/principal.png">
+<style>
+  :root { color-scheme: dark; --bg: #121214; --card: #1c1c1f; --line: #2e2e33; --txt: #e6e6ea; --dim: #8b8b96; --azul: #8ab4f8; --azul2: #5b8def }
+  * { box-sizing: border-box }
+  img { max-width: 100%; height: auto }
+  body { margin: 0; background: var(--bg); color: var(--txt); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif }
+  a { color: var(--azul) }
+  code, kbd { font: 0.88em ui-monospace, "JetBrains Mono", monospace }
+  kbd { background: var(--card); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; color: #fff; white-space: nowrap }
+  .w { max-width: 1040px; margin: 0 auto; padding: 0 24px }
+  header { padding: 72px 0 40px; text-align: center }
+  .logo { width: 88px; height: 88px }
+  h1 { margin: 12px 0 4px; font-size: 44px; letter-spacing: -0.02em; font-weight: 650 }
+  .lema { margin: 0 auto; max-width: 620px; color: var(--dim); font-size: 19px }
+  .bajar { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 32px 0 10px }
+  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 12px 20px; border-radius: 10px; text-decoration: none; font-weight: 600;
+    background: var(--card); color: var(--txt); border: 1px solid var(--line) }
+  .btn:hover { border-color: #4a4a52 }
+  .btn.prim { background: var(--azul2); border-color: var(--azul2); color: #fff }
+  .btn.prim:hover { background: #4f7fe0 }
+  .btn small { font-weight: 400; opacity: 0.75 }
+  .nota { color: var(--dim); font-size: 14px }
+  .shot { margin: 40px auto 0; display: block; width: 100%; border-radius: 12px; border: 1px solid var(--line); box-shadow: 0 24px 60px #000a }
+  section { padding: 56px 0 8px }
+  h2 { font-size: 26px; margin: 0 0 20px; letter-spacing: -0.01em }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px }
+  .c { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px }
+  .c h3 { margin: 0 0 6px; font-size: 16px }
+  .c p { margin: 0; color: var(--dim); font-size: 15px }
+  .par { display: grid; grid-template-columns: 1fr 1fr; gap: 16px }
+  .par img { width: 100%; border-radius: 10px; border: 1px solid var(--line) }
+  figure { margin: 0 } figcaption { color: var(--dim); font-size: 14px; margin-top: 6px }
+  pre { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; overflow-x: auto; line-height: 1.5 }
+  pre .co { color: #66666e }
+  table { border-collapse: collapse; width: 100% } td { padding: 7px 10px; border-top: 1px solid var(--line); vertical-align: top } td:first-child { width: 190px }
+  footer { margin: 72px 0 40px; padding-top: 24px; border-top: 1px solid var(--line); color: var(--dim); font-size: 14px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px }
+  @media (max-width: 720px) { h1 { font-size: 34px } .par { grid-template-columns: 1fr } td:first-child { width: auto } }
+</style>
+</head>
+<body>
+<div class="w">
+  <header>
+    <img class="logo" src="icon.svg" alt="">
+    <h1>argonauta</h1>
+    <p class="lema">Un navegador minimalista para desarrollar en localhost. Una ventana, una página y lo que necesitas mientras programas: nada más.</p>
+    <div class="bajar">
+      <a class="btn prim" id="win" href="https://github.com/axelroman-dev/argonauta/releases/latest">Descargar para Windows <small>.exe</small></a>
+      <a class="btn" id="lin" href="https://github.com/axelroman-dev/argonauta/releases/latest">Descargar para Linux <small>AppImage</small></a>
+    </div>
+    <p class="nota"><span id="ver">Última versión</span> · <a href="https://github.com/axelroman-dev/argonauta">Código en GitHub</a> · Licencia MIT</p>
+    <img class="shot" src="capturas/principal.png" alt="argonauta con una app en localhost: título y URL en la barra, y los estados activos como chips" width="1282" height="802">
+  </header>
+
+  <section>
+    <h2>Pensado para desarrollar</h2>
+    <div class="grid">
+      <div class="c"><h3>Te avisa lo que falla</h3><p>Peticiones que fallan, CORS, redirecciones y recargas inesperadas aparecen como avisos, con la respuesta y «copiar como curl».</p></div>
+      <div class="c"><h3>Errores con su stack</h3><p>El contador de errores en la barra abre la lista de la consola y de la red, sin tener que abrir las DevTools.</p></div>
+      <div class="c"><h3>DevTools dentro de la ventana</h3><p>Acopladas como en Chrome, con los paneles de React DevTools, Vue o Redux (<code>argo --instalar react</code>).</p></div>
+      <div class="c"><h3>Mocks y simulaciones</h3><p>Respuestas falsas por URL, red lenta o sin conexión, CPU lenta, región, móvil y tablet, URLs bloqueadas.</p></div>
+      <div class="c"><h3>Tu sesión de localhost se queda</h3><p>Perfil persistente para localhost (con el login de tu backend) y temporal para todo lo demás: los sitios externos no dejan rastro.</p></div>
+      <div class="c"><h3>Usuarios de prueba</h3><p>Credenciales y sesiones guardadas por puerto, para entrar con otro usuario en un clic.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Sin pestañas, sin ruido</h2>
+    <div class="par">
+      <figure><img src="capturas/barra.png" alt="La barra de URL con el historial de localhost" loading="lazy" width="1282" height="802"><figcaption><kbd>Ctrl+L</kbd>: la barra de URL con lo último de localhost.</figcaption></figure>
+      <figure><img src="capturas/ajustes.png" alt="El panel de ajustes" loading="lazy" width="1282" height="802"><figcaption><kbd>Ctrl+,</kbd>: los ajustes, en un solo lugar.</figcaption></figure>
+    </div>
+    <p class="nota" style="margin-top:18px"><kbd>Ctrl+N</kbd> abre otra ventana y tu gestor de ventanas hace el resto. ¿No recuerdas un atajo? <kbd>Ctrl+Shift+P</kbd> busca cualquier acción por su nombre.</p>
+  </section>
+
+  <section>
+    <h2>Instalar</h2>
+    <table>
+      <tr><td><b>Windows</b></td><td>Descarga el <code>-setup.exe</code> y ábrelo. Se instala para tu usuario, sin permisos de administrador. Como no está firmado, SmartScreen avisa de un «editor desconocido»: «Más información» › «Ejecutar de todas formas».</td></tr>
+      <tr><td><b>Linux</b></td><td>Descarga el <code>.AppImage</code>, dale permiso de ejecución (<code>chmod +x</code>) y ábrelo.</td></tr>
+      <tr><td><b>Desde el código</b></td><td>Con <a href="https://bun.sh">bun</a>:</td></tr>
+    </table>
+<pre>git clone https://github.com/axelroman-dev/argonauta && cd argonauta
+bun install && bun link      <span class="co"># instala los comandos argonauta y argo</span>
+argo --escritorio            <span class="co"># lo agrega al menú de aplicaciones</span>
+argo localhost:5173</pre>
+    <p class="nota">Se actualiza solo: cuando hay una versión nueva, un aviso ofrece «Actualizar y reiniciar».</p>
+  </section>
+
+  <footer>
+    <span>argonauta, por <a href="https://github.com/axelroman-dev">axelroman-dev</a></span>
+    <span><a href="https://github.com/axelroman-dev/argonauta#readme">Documentación completa</a> · <a href="https://github.com/axelroman-dev/argonauta/releases">Versiones</a></span>
+  </footer>
+</div>
+<script>
+  // Enlaces directos a los archivos de la última versión (los nombres llevan la versión); si falla, quedan los de la página de versiones.
+  fetch('https://api.github.com/repos/axelroman-dev/argonauta/releases/latest').then(r => r.ok ? r.json() : Promise.reject()).then(rel => {
+    const a = n => rel.assets.find(x => n.test(x.name))
+    const mb = x => ' · ' + Math.round(x.size / 1048576) + ' MB'
+    const w = a(/-setup\.exe$/), l = a(/\.AppImage$/)
+    if (w) { win.href = w.browser_download_url; win.querySelector('small').textContent = '.exe' + mb(w) }
+    if (l) { lin.href = l.browser_download_url; lin.querySelector('small').textContent = 'AppImage' + mb(l) }
+    ver.textContent = 'Versión ' + rel.tag_name.replace(/^v/, '')
+  }).catch(() => {})
+  if (/Linux/.test(navigator.platform) && !/Android/.test(navigator.userAgent)) { win.classList.remove('prim'); lin.classList.add('prim'); lin.parentNode.prepend(lin) }
+</script>
+</body>
+</html>
