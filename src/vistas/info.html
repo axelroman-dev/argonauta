@@ -1,0 +1,43 @@
+<!--
+  Información de la página (el botón ⓘ de la barra de título o Ctrl+Alt+I): una tarjeta anclada debajo del botón con
+  lo que sirve al desarrollar (carga, Web Vitals, servidor, framework, almacenamiento, esta ventana). La vista ocupa el
+  área de la página; un clic fuera de la tarjeta la cierra. main llama a
+  open({ x, url, secs: [{ t, filas: [[clave, valor, tono?, ayuda?]] }], acc: [[id, texto]] }) (tono: ok, warn o err).
+  Avisa arg:info-close (clic fuera; Esc lo maneja main) y arg:info:act:<id> (un botón).
+-->
+<style>
+  :root { color-scheme: dark } /* barras de desplazamiento oscuras */
+  body { margin: 0; height: 100vh; overflow: hidden; background: #0000; font: 13px system-ui; color: #ccc }
+  #c {
+    position: absolute; top: 4px; box-sizing: border-box; width: 440px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px);
+    display: flex; flex-direction: column; background: #1c1c1f; border: 1px solid #3a3a40; border-radius: 10px;
+    box-shadow: 0 14px 36px #000b; overflow: hidden
+  }
+  #h { padding: 12px 14px 10px; border-bottom: 1px solid #2a2a2e }
+  #h b { display: block; color: #eee; font-weight: 600 }
+  #u { margin-top: 3px; font: 12px ui-monospace, "JetBrains Mono", monospace; color: #8a8a92; word-break: break-all }
+  #b { overflow: auto; padding: 2px 14px 10px }
+  h3 { margin: 12px 0 4px; font: 600 11px system-ui; color: #77777d; text-transform: uppercase; letter-spacing: .05em }
+  .f { display: grid; grid-template-columns: 150px 1fr; gap: 12px; padding: 3px 0; align-items: baseline }
+  .f span:first-child { color: #9a9aa2 }
+  .f span:last-child { color: #e4e4e4; font: 12px ui-monospace, "JetBrains Mono", monospace; word-break: break-word }
+  .ok { color: #81c995 !important } .warn { color: #e3c47d !important } .err { color: #f28b82 !important }
+  .vacio { color: #66666e; padding: 3px 0 }
+  #a { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px; border-top: 1px solid #2a2a2e }
+  button { all: unset; padding: 4px 10px; border-radius: 6px; background: #2a2a2f; color: #ddd; cursor: pointer; font-size: 12px }
+  button:hover { background: #34343a; color: #fff }
+</style>
+<div id=c><div id=h><b>Información de la página</b><div id=u></div></div><div id=b></div><div id=a></div></div>
+<script>
+  const el = (t, p = {}) => Object.assign(document.createElement(t), p)
+  function open(o) {
+    c.style.left = Math.max(8, Math.min(o.x, innerWidth - c.offsetWidth - 8)) + 'px'
+    u.textContent = o.url
+    b.replaceChildren(...o.secs.flatMap(s => [el('h3', { textContent: s.t }), ...(s.filas.length ? s.filas.map(([k, v, tono, tip]) => {
+      const f = el('div', { className: 'f', title: tip || '' }); f.append(el('span', { textContent: k }), el('span', { textContent: v, className: tono || '' })); return f
+    }) : [el('div', { className: 'vacio', textContent: 'Nada' })])]))
+    a.replaceChildren(...o.acc.map(([id, t]) => el('button', { textContent: t, onclick: () => console.log('arg:info:act:' + id) })))
+    a.hidden = !o.acc.length; b.scrollTop = 0
+  }
+  document.body.onclick = e => e.target === document.body && console.log('arg:info-close')
+</script>

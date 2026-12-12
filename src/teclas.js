@@ -11,6 +11,7 @@ const KEYS = [
   ['Ctrl+Shift+T', 'Reabrir la última ventana cerrada, con su historial'],
   ['Ctrl+R', 'Recargar'],
   ['Ctrl+Shift+R', 'Recargar sin caché'],
+  ['Ctrl+Alt+I', 'Información de la página: carga, Web Vitals, servidor, framework, almacenamiento (también el botón ⓘ)'],
   ['Ctrl+F', 'Buscar en la página (Enter siguiente, Shift+Enter anterior)'],
   ['Ctrl+= / Ctrl+- / Ctrl+0', 'Zoom (también Ctrl+rueda)'],
   ['F11', 'Pantalla completa'],

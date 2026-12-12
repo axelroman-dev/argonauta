@@ -117,7 +117,10 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   Las peticiones que fallan salen del **CDP** de la página (en las páginas de desarrollo el debugger queda conectado:
   `dev` en `emulacion.js`), que da su respuesta: «Detalles» (`detalle.html`, vista `det`) la muestra con copiar como
   curl; antes salían de `webRequest`, que no da el cuerpo. También por CDP, el WebSocket del HMR (`isHmr`: se corta,
-  vuelve). Tiempo de carga: chip de arriba (`loadT`), solo localhost. **Encabezados extra** (`encabezados.json`, 600,
+  vuelve). **Información de la página** (diciembre de 2026, botón ⓘ, `Ctrl+Alt+I`, `info.html`, vista `inf`): el tiempo
+  de carga empezó como chip de la barra y el usuario pidió sacarlo a un panel, «para no saturar la barra», con más datos
+  de desarrollo (`pageInfo()`: `PERF` en el mundo aislado, `FRAMEWORK` en el de la página, `docs` del CDP). El `500` y
+  el `● 3` siguen en la barra: son alertas. **Encabezados extra** (`encabezados.json`, 600,
   `red.js`): por host **de la petición**, con `webRequest.onBeforeSendHeaders` (filtro por hostname; el puerto se mira
   en la función); sin `"*"` (un token no debe salir a cualquier sitio); Ajustes › Encabezados.
   Los que llegan solos se apagan por tipo en Ajustes › General (`ajustes.AVISOS`, la opción `tipo` de `note()`); los

@@ -197,8 +197,6 @@ web.on('listening', () => tls.on('listening', () => {
       key(wc(), 'R', ['control']); await titled('Dos'); await wait(1000)
       if (/recargó sola/.test(await avisos())) throw new Error('Ctrl+R avisó como recarga de la página')
       js(wc(), 'location.reload(), 1'); await wait4(/La página se recargó sola \(location\.reload\(\), p\. ej\. el HMR\)/, 'aviso de la recarga de la página')
-      // en localhost, el tiempo de carga en la barra de título
-      await until(async () => /\d+ ms|\d+,\d s/.test((await chips()).split(' | ')[0]), 'chip del tiempo de carga')
       // el WebSocket del servidor de desarrollo: se corta (el servidor se detuvo) y vuelve
       await titled('Dos'); await wait(300); socks.length = 0
       await js(wc(), `window.ws = new WebSocket("ws://localhost:${P}/ws"), 1`); await until(() => socks.length, 'WebSocket abierto')
@@ -214,6 +212,24 @@ web.on('listening', () => tls.on('listening', () => {
       if ((await eco(`http://127.0.0.1:${P}/eco`))['x-prueba']) throw new Error('el encabezado fue a otro host')
       fs.rmSync(f); await go(`${L}/dos`, 'Dos'); await hasnt('Encabezados')
       if ((await eco('/eco'))['x-prueba']) throw new Error('siguió sin el archivo')
+    })
+    await check('información de la página (ⓘ o Ctrl+Alt+I): carga, Web Vitals, servidor, almacenamiento y acciones', async () => {
+      await go(`${L}/dos`, 'Dos'); await js(wc(), 'localStorage.x = "1"; document.cookie = "c=1"; 1')
+      if (/\d+ ms/.test(await chips())) throw new Error('el tiempo de carga sigue en la barra')
+      await js(title.webContents, 'inf.click()'); await until(() => view('info')?.getVisible(), 'panel visible')
+      const txt = () => js(view('info').webContents, 'c.innerText')
+      await until(async () => /Estado HTTP\s+200 OK/.test(await txt()), 'estado HTTP')
+      const t = await txt()
+      for (const re of [/Primera respuesta\s+\d+ ms/, /Carga completa\s+\d+ ms/, /LCP/, /CLS\s+0,\d{3}/, /Peticiones\s+\d+ ·/, /localStorage\s+1 clave/,
+        /Cookies\s+1/, /Viewport\s+\d+ × \d+/, /Perfil\s+\S/, /Servidor\s+[\d.:\[\]]+:\d+/, /content-type\s+text\/html/i])
+        if (!re.test(t)) throw new Error(`falta ${re}:\n${t.slice(0, 600)}`)
+      // Esc lo cierra; Ctrl+Alt+I lo abre; «Copiar como texto»; un clic fuera lo cierra
+      key(view('info').webContents, 'Escape'); await until(() => !view('info').getVisible(), 'cerrado con Esc')
+      key(wc(), 'I', ['control', 'alt']); await until(() => view('info').getVisible(), 'abierto con Ctrl+Alt+I')
+      await js(view('info').webContents, '[...document.querySelectorAll("button")].find(b => b.textContent === "Copiar como texto").click(), 1')
+      await until(async () => /Carga\n  Primera respuesta: \d+ ms/.test(await clipboard.readText()), 'texto copiado')
+      await js(view('info').webContents, 'document.body.click(), 1'); await until(() => !view('info').getVisible(), 'cerrado con clic fuera')
+      await js(wc(), 'localStorage.clear(); document.cookie = "c=; max-age=0"; 1')
     })
     await check('zoom con Ctrl+= y Ctrl+0, con el porcentaje en la barra', async () => {
       key(wc(), '=', ['control']); await until(() => wc().getZoomFactor() > 1.09, 'zoom 110 %')

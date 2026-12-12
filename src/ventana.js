@@ -5,7 +5,7 @@ const { app, BaseWindow, WebContentsView, session, clipboard, ClipboardItem, nat
 const fs = require('fs'), os = require('os'), path = require('path'), net = require('net')
 const { DIR, home, fix, local, lanIp, readJson, wins, abrir } = require('./comun')
 const ajustes = require('./ajustes'), { MODES } = ajustes
-const { TITLE, HELP, BAR, FIND, TOAST, DETAILS, AUTH, PALETTE, MARKS, WELCOME, SECTIONS, SECTION, errorPage, why } = require('./vistas')
+const { TITLE, HELP, BAR, FIND, TOAST, DETAILS, INFO, AUTH, PALETTE, MARKS, WELCOME, SECTIONS, SECTION, errorPage, why } = require('./vistas')
 const { PERFILES, holder, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes } = require('./perfiles')
 const { HIST, visits, remember, forget, clear: clearHist, fresh } = require('./historial')
 const { ready, extList, extOp } = require('./extensiones')
@@ -61,11 +61,11 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   // (las demás son de la página: location.reload, el HMR); fails, peticiones fallidas que se juntan en un aviso;
   // redirs, las redirecciones de la navegación en curso; corsSeen, los orígenes con CORS ya avisados en esta página;
   // reqs, las fetch/XHR en curso (CDP); failList, las últimas que fallaron (para «Detalles»); socks, los WebSocket
-  // abiertos; hmrDown, se cortó el del servidor de desarrollo; navSeq cuenta las navegaciones; loadT, cuánto tardó en
-  // cargar (localhost: [primera respuesta, DOM listo, load] en ms); hdrN y hdrHosts, peticiones con encabezados extra
+  // abiertos; hmrDown, se cortó el del servidor de desarrollo; navSeq cuenta las navegaciones; docs, la respuesta de los
+  // documentos (CDP, por URL: para la información de la página); hdrN y hdrHosts, peticiones con encabezados extra
   let mine = false, selfNav = false, fails = [], failT = null, redirs = [], corsSeen = new Set()
-  let reqs = new Map(), failList = [], failN = 0, socks = new Map(), hmrDown = false, navSeq = 0, loadT = null
-  let hdrN = 0, hdrHosts = new Set(), det = null // det: la vista de los detalles de las peticiones que fallaron
+  let reqs = new Map(), failList = [], failN = 0, socks = new Map(), hmrDown = false, navSeq = 0, docs = new Map()
+  let hdrN = 0, hdrHosts = new Set(), det = null, inf = null // det, inf: las vistas de los detalles y de la información
   let tst = null, tstSize = null // el toast (toast()): se crea la primera vez; tstSize, lo que mide la tarjeta
   let border = false, helping = false, page, wc, ses, failed = null // failed: URL que no cargó (se muestra la página de error)
   let f11 = false, htmlFull = false, full = false // pantalla completa (F11 o un video): sin barra de título ni borde
@@ -87,7 +87,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     title.setVisible(!full); title.setBounds({ x: b, y: b, width: w - 2 * b, height: G + (two ? G2 : 0) })
     const r = area = { x: b, y: b + top, width: w - 2 * b, height: h - 2 * b - top }, pr = pageRect(r)
     dtv?.setBounds(r); page?.setBounds(pr) // page: aún no, al abrir
-    for (const v of [help, auth, bar, pal, mkv, wel, det, ...Object.values(secs).map(s => s.v)]) v?.setBounds(r)
+    for (const v of [help, auth, bar, pal, mkv, wel, det, inf, ...Object.values(secs).map(s => s.v)]) v?.setBounds(r)
     find.setBounds({ x: pr.x + Math.max(0, pr.width - 380), y: pr.y, width: Math.min(380, pr.width), height: 58 }) // solo el rincón
     if (tstSize) { const w = Math.min(tstSize.w, pr.width), h = Math.min(tstSize.h, pr.height) // el toast: abajo a la derecha de la página
       tst.setBounds({ x: pr.x + pr.width - w, y: pr.y + pr.height - h, width: w, height: h }) }
@@ -112,8 +112,6 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const chips = () => {
     const c = [], z = Math.round(wc.getZoomFactor() * 100), t = nativeTheme.themeSource
     if (status >= 400) c.push([String(status), 'err', '', `El servidor respondió ${status} ${statusText}`.trim(), 't'])
-    if (loadT) { const [r, d, l] = loadT, f = x => x < 1000 ? `${x} ms` : `${(x / 1000).toFixed(1).replace('.', ',')} s`
-      c.push([f(l), l >= 2000 ? 'warn' : 'op', '', `Carga de la página: ${f(l)} (evento load)\nPrimera respuesta del servidor: ${f(r)}\nDOM listo: ${f(d)}`, 't']) }
     if (errors) c.push([`● ${errors}`, 'err', 'errs', `${errors} error${errors > 1 ? 'es' : ''} en la consola; clic abre las DevTools\n${lastErr}`, 't'])
     if (asking) { // ¿guardar el inicio de sesión? (guardar.js): la pregunta y sus botones
       const a = asking
@@ -454,6 +452,10 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const isHmr = (u, proto = '') => /vite-hmr|webpack|hmr/i.test(proto) || /[?&]token=|\/ws\/?(\?|$)|hmr|sockjs|_next\/|__vite/i.test(u)
   const cdpNet = (w, method, p) => {
     const id = p.requestId
+    if (method === 'Network.responseReceived' && p.type === 'Document') { // para la información de la página
+      const r = p.response; docs.set(r.url, { status: r.status, statusText: r.statusText, proto: r.protocol, ip: r.remoteIPAddress, port: r.remotePort,
+        headers: r.headers, tls: r.securityDetails?.protocol }); if (docs.size > 20) docs.delete(docs.keys().next().value)
+    }
     if (method === 'Network.requestWillBeSent') {
       if (p.type !== 'XHR' && p.type !== 'Fetch') return
       if (reqs.size > 300) reqs.delete(reqs.keys().next().value) // las que nunca terminaron
@@ -513,15 +515,10 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (bare(from) === bare(u)) return // solo cambió el esquema o la barra final: no es interesante
     note(`Redirigida: \`${red.short(from, u)}\` → \`${red.short(u, u)}\` (${l.map(d => d.statusCode).join(' → ')})`, { id: 'redir', tipo: 'redir' })
   }
-  const loaded = w => { // al terminar de cargar: ¿se recargó sola? Y, en localhost, cuánto tardó (el chip de la barra)
-    const u = w.getURL()
+  const loaded = w => { // al terminar de cargar: ¿se recargó sola? (y la información de la página, si está abierta, se pone al día)
     if (!selfNav && devPage()) w.executeJavaScriptInIsolatedWorld(1001, [{ code: "performance.getEntriesByType('navigation')[0]?.type" }])
       .then(t => t === 'reload' && w === wc && note('La página se recargó sola (`location.reload()`, p. ej. el HMR)', { icono: 'recargar', id: 'recarga', tipo: 'recargas' })).catch(() => {})
-    if (!local(u)) return
-    const read = (n = 0) => w.isDestroyed() || w.executeJavaScriptInIsolatedWorld(1001, [{ code: `(() => { const e = performance.getEntriesByType('navigation')[0]
-      return e && e.loadEventEnd > 0 ? [e.responseStart, e.domContentLoadedEventEnd, e.loadEventEnd].map(Math.round) : null })()` }])
-      .then(m => { if (w !== wc || w.getURL() !== u) return; if (m) { loadT = m; paintTitle() } else if (n < 20) setTimeout(() => read(n + 1), 100) }).catch(() => {})
-    read()
+    if (inf?.getVisible()) setTimeout(() => inf.getVisible() && showInfo(infX), 300) // con el load ya medido
   }
   // Detalles de las peticiones que fallaron (desde el toast o la paleta): una vista superpuesta, creada la primera vez
   const curl = r => { // la petición como curl, con sus encabezados (sin los de HTTP/2 ni Content-Length) y su cuerpo
@@ -548,6 +545,124 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     det.setVisible(true); det.webContents.focus(); det.webContents.isLoading() ? det.webContents.once('did-finish-load', go) : go()
   }
   const hideDetails = () => { if (det?.getVisible()) { det.setVisible(false); rest() } }
+  // Información de la página (el botón ⓘ o Ctrl+Alt+I): lo que sirve al desarrollar, en una tarjeta debajo del botón.
+  // Se mide en el mundo aislado (rendimiento, almacenamiento) y en el de la página (el framework, por sus globales)
+  const PERF = `(async () => {
+    const n = performance.getEntriesByType('navigation')[0], res = performance.getEntriesByType('resource')
+    const obs = type => new Promise(r => { setTimeout(() => r([]), 200)
+      try { new PerformanceObserver(l => r(l.getEntries())).observe({ type, buffered: true }) } catch { r([]) } })
+    const [lcp, ls] = await Promise.all([obs('largest-contentful-paint'), obs('layout-shift')])
+    const store = s => { try { let b = 0; for (let i = 0; i < s.length; i++) { const k = s.key(i); b += k.length + (s.getItem(k) || '').length } return [s.length, b * 2] } catch { return null } }
+    const by = t => res.filter(e => t.includes(e.initiatorType)).length
+    return {
+      nav: n && { type: n.type, ttfb: n.responseStart, dcl: n.domContentLoadedEventEnd, load: n.loadEventEnd, size: n.transferSize, body: n.decodedBodySize, proto: n.nextHopProtocol },
+      res: { n: res.length, size: res.reduce((a, e) => a + (e.transferSize || 0), 0), js: by(['script']), css: by(['link', 'css']), img: by(['img', 'image']), api: by(['fetch', 'xmlhttprequest']) },
+      fcp: performance.getEntriesByName('first-contentful-paint')[0]?.startTime, lcp: lcp.at(-1)?.startTime,
+      cls: ls.filter(e => !e.hadRecentInput).reduce((a, e) => a + e.value, 0),
+      dom: document.getElementsByTagName('*').length, vw: innerWidth, vh: innerHeight, dpr: devicePixelRatio, lang: document.documentElement.lang,
+      ls: store(localStorage), ss: store(sessionStorage),
+      idb: (await (indexedDB.databases?.() || Promise.resolve([])).catch(() => [])).map(d => d.name),
+      sw: (await (navigator.serviceWorker?.getRegistrations() || Promise.resolve([])).catch(() => [])).map(r => r.scope),
+      caches: await (self.caches?.keys() || Promise.resolve([])).catch(() => []),
+    }
+  })()`
+  const FRAMEWORK = `(() => { const w = window, d = document, f = []
+    const hook = w.__REACT_DEVTOOLS_GLOBAL_HOOK__, rv = hook?.renderers?.size ? [...hook.renderers.values()].map(r => r.version).find(Boolean) : ''
+    const fiber = [d.getElementById('root'), d.getElementById('app'), d.getElementById('__next'), d.body?.firstElementChild].some(e => e && Object.keys(e).some(k => k.startsWith('__react')))
+    if (w.next?.version || w.__NEXT_DATA__) f.push('Next.js' + (w.next?.version ? ' ' + w.next.version : ''))
+    if (rv || fiber) f.push('React' + (rv ? ' ' + rv : ''))
+    if (w.__NUXT__ || w.useNuxtApp) f.push('Nuxt')
+    const vue = d.querySelector('[data-v-app]')?.__vue_app__?.version || w.Vue?.version || ([...d.querySelectorAll('body *')].slice(0, 200).find(e => e.__vue__)?.__vue__?.constructor?.version)
+    if (vue || w.__VUE__) f.push('Vue' + (vue ? ' ' + vue : ''))
+    const ng = d.querySelector('[ng-version]')?.getAttribute('ng-version'); if (ng) f.push('Angular ' + ng)
+    if (d.querySelector('[class*="svelte-"]') || w.__svelte) f.push('Svelte')
+    if (w.jQuery?.fn?.jquery) f.push('jQuery ' + w.jQuery.fn.jquery)
+    if (d.querySelector('script[src*="/@vite/client"]')) f.push('Vite (dev)')
+    else if (d.querySelector('script[src*="webpack"], script[src*="/_next/static/chunks/webpack"]')) f.push('webpack')
+    return f })()`
+  let infX = 0
+  const ms = x => x == null || !(x >= 0) ? '—' : x < 1000 ? `${Math.round(x)} ms` : `${(x / 1000).toFixed(2).replace('.', ',')} s`
+  const kb = b => b == null ? '—' : b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(1).replace('.', ',')} KB` : `${(b / 1048576).toFixed(1).replace('.', ',')} MB`
+  const vital = (x, ok, mal) => x == null ? '' : x <= ok ? 'ok' : x <= mal ? 'warn' : 'err' // como web.dev: bueno, a mejorar, malo
+  const pageInfo = async () => {
+    const w = wc, u = failed || w.getURL(), live = !failed && /^https?:/.test(u)
+    const [p, fw, ck] = live ? await Promise.all([
+      w.executeJavaScriptInIsolatedWorld(1001, [{ code: PERF }]).catch(() => null),
+      w.executeJavaScript(FRAMEWORK).catch(() => []),
+      ses.cookies.get({ url: u }).catch(() => []),
+    ]) : [null, [], []]
+    const doc = docs.get(u) || docs.get(u.replace(/#.*/, '')), n = p?.nav, secs = []
+    const st = doc?.status || status, stt = doc?.statusText || statusText
+    secs.push({ t: 'Página', filas: [
+      ...(failed ? [['Estado', 'No se pudo abrir (página de error)', 'err']] : []),
+      ...(fw?.length ? [['Framework', fw.join(' · ')]] : []),
+      ...(st ? [['Estado HTTP', `${st} ${stt || ''}`.trim(), st >= 400 ? 'err' : st >= 300 ? 'warn' : 'ok']] : []),
+      ...(n?.proto || doc?.proto ? [['Protocolo', (n?.proto || doc.proto) + (doc?.tls ? ` · ${doc.tls}` : '')]] : []),
+      ...(doc?.ip ? [['Servidor', `${doc.ip.includes(':') && !doc.ip.startsWith('[') ? `[${doc.ip}]` : doc.ip}:${doc.port}`]] : []),
+      ...(n ? [['Navegación', { navigate: 'normal', reload: 'recarga', back_forward: 'atrás/adelante', prerender: 'prerender' }[n.type] || n.type]] : []),
+    ] })
+    if (n) secs.push({ t: 'Carga', filas: [
+      ['Primera respuesta', ms(n.ttfb), n.ttfb > 800 ? 'warn' : '', 'TTFB: cuánto tardó el servidor en empezar a responder el documento'],
+      ['DOM listo', ms(n.dcl), '', 'DOMContentLoaded'],
+      ['Carga completa', ms(n.load), n.load > 3000 ? 'warn' : '', 'Evento load: la página y sus recursos'],
+      ['FCP', ms(p.fcp), vital(p.fcp, 1800, 3000), 'First Contentful Paint: el primer contenido pintado (bueno: ≤ 1,8 s)'],
+      ['LCP', ms(p.lcp), vital(p.lcp, 2500, 4000), 'Largest Contentful Paint: el elemento más grande pintado (bueno: ≤ 2,5 s)'],
+      ['CLS', (p.cls || 0).toFixed(3).replace('.', ','), vital(p.cls || 0, 0.1, 0.25), 'Cumulative Layout Shift: cuánto se movió el contenido (bueno: ≤ 0,1)'],
+      ['Documento', `${kb(n.size)} transferidos · ${kb(n.body)} de HTML`],
+    ] })
+    const nFail = failList.filter(r => r.page === u).length
+    if (p) secs.push({ t: 'Recursos', filas: [
+      ['Peticiones', `${p.res.n} · ${kb(p.res.size)} transferidos`],
+      ['Por tipo', `${p.res.js} scripts · ${p.res.css} estilos · ${p.res.img} imágenes · ${p.res.api} fetch/XHR`],
+      ...(nFail ? [['Fallidas', String(nFail), 'err']] : []),
+      ...(errors ? [['Errores de consola', String(errors), 'err', lastErr]] : []),
+    ] })
+    const H = ['server', 'x-powered-by', 'content-type', 'cache-control', 'content-security-policy', 'strict-transport-security', 'access-control-allow-origin', 'set-cookie']
+    const hs = doc?.headers ? Object.entries(doc.headers).filter(([k]) => H.includes(k.toLowerCase())) : []
+    if (hs.length) secs.push({ t: 'Encabezados del documento', filas: hs.map(([k, v]) => [k, v.length > 160 ? v.slice(0, 159) + '…' : v, '', v]) })
+    if (p) secs.push({ t: 'Almacenamiento', filas: [
+      ['Cookies', `${ck.length}${ck.length ? ` (${ck.filter(c => c.httpOnly).length} HttpOnly)` : ''}`, '', ck.map(c => c.name).join(', ')],
+      ['localStorage', p.ls ? `${p.ls[0]} clave${p.ls[0] === 1 ? '' : 's'} · ${kb(p.ls[1])}` : '—'],
+      ['sessionStorage', p.ss ? `${p.ss[0]} clave${p.ss[0] === 1 ? '' : 's'} · ${kb(p.ss[1])}` : '—'],
+      ['IndexedDB', p.idb.length ? p.idb.join(', ') : 'ninguna'],
+      ['Service workers', p.sw.length ? p.sw.join(', ') : 'ninguno', p.sw.length ? 'warn' : '', p.sw.length ? 'Un service worker puede servir versiones viejas: Ctrl+Shift+Supr lo borra' : ''],
+      ['Cache Storage', p.caches.length ? p.caches.join(', ') : 'nada'],
+    ] })
+    if (p) secs.push({ t: 'Pantalla', filas: [
+      ['Viewport', `${p.vw} × ${p.vh} · DPR ${String(p.dpr).replace('.', ',')}${Math.round(w.getZoomFactor() * 100) !== 100 ? ` · zoom ${Math.round(w.getZoomFactor() * 100)} %` : ''}${device ? ` · ${device}` : ''}`],
+      ['Elementos del DOM', p.dom.toLocaleString('es'), p.dom > 1500 ? 'warn' : '', 'Más de 1500 hace lento el estilo y el layout'],
+      ...(p.lang ? [['Idioma', p.lang]] : []),
+    ] })
+    const prof = iso ? 'Ventana aislada (sesión propia, se borra al cerrar)' : own ? `Perfil «${perfil}» (persistente)` : isLocalSes(ses) ? 'Perfil de localhost (persistente)' : 'Temporal (se borra al salir)'
+    secs.push({ t: 'Esta ventana', filas: [['Perfil', prof],
+      ...(mocks.length ? [['Mocks', `${mocks.length} regla${mocks.length === 1 ? '' : 's'} · ${mockN} respuesta${mockN === 1 ? '' : 's'}`, 'warn']] : []),
+      ...(hdrN ? [['Encabezados extra', `${hdrN} petici${hdrN === 1 ? 'ón' : 'ones'} · ${[...hdrHosts].join(', ')}`, 'warn']] : []),
+      ...(noCors ? [['CORS', 'desactivado', 'err']] : [])] })
+    const acc = [...(nFail ? [['det', 'Peticiones fallidas']] : []), ['copiar', 'Copiar como texto'], ['dt', 'DevTools'], ...(live ? [['borrar', 'Borrar datos del sitio']] : [])]
+    return { url: u, secs, acc }
+  }
+  const showInfo = async x => {
+    if (!inf) {
+      inf = new WebContentsView({ webPreferences: mem }); inf.setBackgroundColor('#0000'); inf.setVisible(false)
+      win.contentView.addChildView(inf, win.contentView.children.indexOf(help)); inf.webContents.loadURL(INFO); layout()
+      onEsc(inf, hideInfo)
+      msg(inf, m => {
+        if (m === 'arg:info-close') return hideInfo()
+        const a = /^arg:info:act:(\w+)$/.exec(m)?.[1]; if (!a) return
+        if (a === 'copiar') return pageInfo().then(o => clipboard.writeText(`${o.url}\n` + o.secs.map(s => `\n${s.t}\n` + s.filas.map(([k, v]) => `  ${k}: ${v}`).join('\n')).join('\n'))
+          .then(() => note('Información copiada', 'ok'))).catch(() => {})
+        hideInfo()
+        if (a === 'det') showDetails(failList.at(-1)?.n); else if (a === 'dt') openDT(); else if (a === 'borrar') wipe()
+      })
+    }
+    if (x == null) x = await title.webContents.executeJavaScript('Math.round(inf.getBoundingClientRect().left)').catch(() => 8)
+    infX = x; const o = await pageInfo().catch(e => ({ url: wc.getURL(), secs: [{ t: 'Error', filas: [['No se pudo leer', e.message, 'err']] }], acc: [] }))
+    const go = () => inf.webContents.executeJavaScript(`open(${JSON.stringify({ ...o, x: Math.max(0, x - 8) })})`).catch(() => {})
+    if (!inf.getVisible()) { bar.setVisible(false); pal.setVisible(false); mkv.setVisible(false); inf.setVisible(true); inf.webContents.focus() }
+    inf.webContents.isLoading() ? inf.webContents.once('did-finish-load', go) : go()
+  }
+  const hideInfo = () => { if (inf?.getVisible()) { inf.setVisible(false); rest() } }
+  const toggleInfo = x => inf?.getVisible() ? hideInfo() : (!blank() || failed) && showInfo(x)
 
   // Atajos: llegan de la página (inPage) y de las vistas internas
   let pass = '' // Ctrl+B o Ctrl+U reenviado a un editor de la página: esa vez no es un atajo
@@ -560,6 +675,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (i.key === 'F12' || (c && i.shift && k === 'i')) toggleDT(i.alt)
     else if (c && i.alt && k === 'n') dup()
     else if (c && i.alt && k === 'u') showSessions()
+    else if (c && i.alt && k === 'i') toggleInfo()
     else if (c && i.key === 'Tab') step(i.shift ? -1 : 1)
     else if (c && i.shift && k === 'p') pal.getVisible() ? hidePalette() : showPalette()
     else if (c && i.shift && k === 'n') blank() && !failed ? open('about:blank', true, { iso: true }) : open(failed || wc.getURL(), false, { iso: true })
@@ -663,7 +779,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     })
     wc.on('did-start-navigation', (e, ...a) => { const url = e.url ?? a[0], same = e.isSameDocument ?? a[1], main = e.isMainFrame ?? a[2]
       if (main && !same && !url.startsWith('data:')) rules(url)
-      if (main && !same) { selfNav = mine; mine = false; redirs = []; corsSeen.clear(); navSeq++; reqs.clear(); socks.clear(); if (loadT) loadT = null, paintSoon() }
+      if (main && !same) { selfNav = mine; mine = false; redirs = []; corsSeen.clear(); navSeq++; reqs.clear(); socks.clear() }
       if (main && !same) leave({ preventDefault() {} }, url) }) // atrás/adelante y las demás que no pasan por will-navigate: la vista se cierra igual
     const leave = (e, url, main = true) => { // sin CORS no se sale de localhost: al irse, se reactiva
       if (!noCors || !main || local(url) || url.startsWith('data:')) return
@@ -839,6 +955,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const CMDS = [
     ['Abrir una URL', 'Ctrl+L', showBar, 'barra direccion ir navegar'],
     ['Atrás', 'Alt+←', () => hist(-1), 'volver'], ['Adelante', 'Alt+→', () => hist(1), ''],
+    ['Información de la página: carga, Web Vitals, servidor, framework, almacenamiento', 'Ctrl+Alt+I', () => toggleInfo(), 'rendimiento tiempo lcp cls cookies storage react vue'],
     ['Recargar', 'Ctrl+R', reload, 'refrescar'], ['Recargar sin caché', 'Ctrl+Shift+R', hard, 'refrescar forzar'],
     ['Buscar en la página', 'Ctrl+F', showFind, 'texto encontrar'],
     ['Ventana nueva en blanco', 'Ctrl+N', () => open('about:blank', true), ''],
@@ -1056,7 +1173,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
   const chip = { gcred: () => answer('gcred'), gses: () => answer('gses'), gno: () => answer('gno'), gnunca: () => answer('gnunca'), opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => openSettings('mocks'), device: () => setDevice(''), errs: () => openDT(),
     zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => openSettings('bloqueos'), headers: () => openSettings('encabezados'), theme: () => theme('system'), top }
-  msg(title, m => { const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(ajustes|bar|errs|mocks|blocks|headers|opener|nombre|marcar|recmenu)$/.test(r[2]) || wc.focus() })
+  msg(title, m => { const x = /^arg:info:(\d+)$/.exec(m); if (x) return toggleInfo(+x[1])
+    const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(ajustes|bar|errs|mocks|blocks|headers|opener|nombre|marcar|recmenu)$/.test(r[2]) || wc.focus() })
 
   // La ventana
   win.on('resize', () => { layout(); if (!page) return; const b = page.getBounds(); note(`${b.width} × ${b.height}${device ? ` · ${device}` : ''}`, { id: 'tam', tipo: 'tam' }) }) // de la página
@@ -1073,7 +1191,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   win.on('closed', () => { // BaseWindow no cierra sus vistas solo
     wins.delete(me); authCb?.(); authCb = null
     for (const w of wins) if (w.parent === me) w.paint() // su chip pasa a «↖ cerrada»
-    for (const v of [title, page, help, find, auth, bar, pal, mkv, wel, tst, det, dtv, ...Object.values(secs).map(s => s.v)])
+    for (const v of [title, page, help, find, auth, bar, pal, mkv, wel, tst, det, inf, dtv, ...Object.values(secs).map(s => s.v)])
       if (v?.webContents && !v.webContents.isDestroyed()) v.webContents.close() // la página puede haberse cerrado sola (window.close)
   })
   if (adopt) mount('', adopt) // ya viene navegando

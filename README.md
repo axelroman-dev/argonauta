@@ -59,6 +59,7 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 | `Ctrl+Shift+T`   | Reabrir la última ventana cerrada, con su historial (atrás y adelante); al empezar, las ventanas de la última vez |
 | `Ctrl+R`         | Recargar (también el botón junto a las flechas, que mientras carga detiene; su clic derecho o Shift+clic, sin caché). Mientras la página carga, una franja corre bajo la barra de título |
 | `Ctrl+Shift+R`   | Recargar sin caché (avisa con un toast abajo a la derecha; la normal no avisa) |
+| `Ctrl+Alt+I`     | Información de la página: carga, Web Vitals, servidor, framework, almacenamiento (también el botón ⓘ) |
 | `Ctrl+F`         | Buscar en la página (Enter siguiente, Shift+Enter anterior, Esc cierra) |
 | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom (también `Ctrl`+rueda); fuera del 100 % se ve en la barra, clic lo restablece |
 | `F11`            | Pantalla completa                   |
@@ -170,9 +171,20 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   `[{ "nombre": "Panel", "url": "http://localhost:5173/" }, { "carpeta": "Cliente A", "marcadores": [ … ] }]`.
 - **Estado HTTP:** si el documento responde 4xx o 5xx, la barra de título lo muestra (`500`), aunque la página
   tenga contenido.
-- **Tiempo de carga** (solo localhost): la barra de título muestra cuánto tardó en cargar la página (`312 ms`, en
-  amarillo desde 2 s); el tooltip separa la primera respuesta del servidor, el DOM listo y el evento `load`. Se mide
-  de nuevo en cada carga (no en los cambios de ruta de una SPA).
+- **Información de la página** (el botón ⓘ junto a recargar, `Ctrl+Alt+I` o la paleta): una tarjeta con lo que sirve
+  al desarrollar, para no llenar la barra:
+  - **Página:** framework detectado (React, Vue, Angular, Next.js, Nuxt, Svelte, jQuery, Vite en desarrollo, con su
+    versión si la expone), estado HTTP, protocolo (`h2`, `http/1.1`, TLS), IP y puerto del servidor y tipo de navegación.
+  - **Carga:** primera respuesta (TTFB), DOM listo, `load` y las Web Vitals (FCP, LCP, CLS, en verde, amarillo o rojo
+    según los umbrales de web.dev), y el peso del documento.
+  - **Recursos:** cuántas peticiones y cuánto pesan, por tipo; las que fallaron y los errores de consola.
+  - **Encabezados del documento** que importan (`Server`, `Cache-Control`, `Content-Security-Policy`, CORS…).
+  - **Almacenamiento:** cookies (cuántas HttpOnly), localStorage y sessionStorage (claves y tamaño), IndexedDB,
+    service workers (avisa: pueden servir versiones viejas) y Cache Storage.
+  - **Pantalla y ventana:** viewport, DPR, zoom, elementos del DOM, idioma, perfil, mocks, encabezados extra y CORS.
+
+  Con «Copiar como texto» (para un reporte), «Peticiones fallidas», «DevTools» y «Borrar datos del sitio». Si está
+  abierta, se pone al día cuando la página termina de cargar. Esc o un clic fuera la cierran.
 - **Errores:** la barra de título cuenta los errores de consola de la página (excepciones, `console.error`,
   recursos que no cargaron): `● 3`. Se reinicia al navegar; el clic abre las DevTools y el tooltip muestra el último.
 - **Avisos (toasts):** abajo a la derecha de la página, hasta 3 a la vez, de 3 s (con el ratón encima no se van;
