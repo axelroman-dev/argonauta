@@ -19,7 +19,7 @@ const { NETS, SIZES, CPUS, REGIONS, active, emulate: cdp, fullShot, responsive }
 const { contextMenu, reloadMenu } = require('./menu')
 const sesiones = require('./sesiones'), ventanas = require('./ventanas'), marcadores = require('./marcadores')
 const red = require('./red'), qr = require('./qr')
-const problemas = require('./problemas'), devtools = require('./devtools'), ajustesPanel = require('./panel'), almacen = require('./almacen')
+const problemas = require('./problemas'), devtools = require('./devtools'), ajustesPanel = require('./panel'), almacen = require('./almacen'), cambiar = require('./cambiar')
 
 const G = 32, G2 = 26 // alto de la barra de título y de su segunda fila (los estados, si hay)
 const APP_ICON = path.join(__dirname, '..', 'build', 'icon.png') // para X11; en Wayland el ícono sale del .desktop (argo --escritorio)
@@ -98,8 +98,9 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     isLocal: () => isLocalSes(ses), blank: () => blank(), chips: () => chips(), note: (t, o) => note(t, o), paintSoon: () => paintSoon(),
     paintTitle: () => paintTitle(), paintAll: () => paintAll(), layout: () => layout(), rest: () => rest(), onEsc: (v, f) => onEsc(v, f),
     msg: (v, f) => msg(v, f), wipe: () => wipe(), cors: () => cors(), users: show => users(show), rules: u => rules(u), twin: u => twin(u),
-    nav: u => nav(u), useSession: n => { sesUrl = failed || wc.getURL(); loadSession(n) }, reload: () => reload(), storage: () => alm.toggle() }
-  const dv = problemas(ctx), dt = devtools(ctx), panel = ajustesPanel(ctx), alm = almacen(ctx)
+    nav: u => nav(u), useSession: n => { sesUrl = failed || wc.getURL(); loadSession(n) }, reload: () => reload(), storage: () => alm.toggle(),
+    get me() { return me }, snap: () => snap() }
+  const dv = problemas(ctx), dt = devtools(ctx), panel = ajustesPanel(ctx), alm = almacen(ctx), sw = cambiar(ctx)
   const layout = () => {
     if (win.isDestroyed()) return // p. ej. la imagen de un toast que termina de cargar con la ventana ya cerrada
     const { width: w, height: h } = win.getContentBounds(), b = border && !full ? 1 : 0, top = full ? 0 : G + (two ? G2 : 0)
@@ -107,6 +108,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const r = area = { x: b, y: b + top, width: w - 2 * b, height: h - 2 * b - top }, pr = dt.pageRect(r)
     dt.view?.setBounds(r); page?.setBounds(pr) // page: aún no, al abrir
     for (const v of [help, auth, bar, pal, mkv, wel, ...dv.views(), ...alm.views(), ...panel.views()]) v?.setBounds(r)
+    sw.views()[0]?.setBounds({ x: 0, y: 0, width: w, height: h }) // el visor de ventanas, sobre toda la ventana
     find.setBounds({ x: pr.x + Math.max(0, pr.width - 380), y: pr.y, width: Math.min(380, pr.width), height: 58 }) // solo el rincón
     if (tstSize) { const w = Math.min(tstSize.w, pr.width), h = Math.min(tstSize.h, pr.height) // el toast: abajo a la derecha de la página
       tst.setBounds({ x: pr.x + pr.width - w, y: pr.y + pr.height - h, width: w, height: h }) }
@@ -210,17 +212,26 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const num = (() => { const used = new Set([...wins].map(w => w.n)); let n = 1; while (used.has(n)) n++; return n })()
   const numShown = () => wins.size > 1 ? num : 0
   let osTitle = ''
-  const me = { n: num, paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (t, o) => note(t, o), focused: () => !win.isDestroyed() && win.isFocused(),
+  const me = { n: num, used: Date.now(), thumb: null, label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (t, o) => note(t, o), focused: () => !win.isDestroyed() && win.isFocused(),
     state: () => { // para reabrirla: URL, perfil e historial (no las aisladas: su sesión se borra; ni las en blanco)
       if (iso || !wc || wc.isDestroyed() || (blank() && !failed)) return null
       const h = wc.navigationHistory
       return { url: failed || wc.getURL(), perfil: own ? perfil : '', entries: failed ? null : h.getAllEntries(), index: h.getActiveIndex() }
     }, url: () => failed || (blank() ? '' : wc.getURL()),
-    focus: () => { if (win.isMinimized()) win.restore(); win.show(); win.focus() }, reload: o => { // argo --reload: o es un origen, o '' para todas
+    focus: () => { me.used = Date.now(); if (win.isMinimized()) win.restore(); win.show(); win.focus() }, reload: o => { // argo --reload: o es un origen, o '' para todas
     const u = failed || wc.getURL()
     if ((blank() && !failed) || (o && u !== o && !u.startsWith(o + '/'))) return false
     if (failed) nav(failed); else { dv.ours(); wc.reload(); note('Recargada por `argo --reload`', { icono: 'recargar', id: 'recarga', tipo: 'recargas' }) } return true
   } }
+  // Para el visor de ventanas (cambiar.js): el host (con el nombre del puerto) y una miniatura de la página, que se toma al
+  // terminar de cargar, al perder el foco y al abrir el visor (de una ventana tapada o minimizada no se puede)
+  const label = () => { const u = me.url(); if (!u) return ''; try { const { host } = new URL(u), nm = local(u) && portName(u); return nm ? `${nm} · ${host}` : host || u } catch { return u } }
+  const snap = async () => {
+    if (win.isDestroyed() || !wc || wc.isDestroyed() || win.isMinimized()) return
+    if (idle()) { me.thumb = null; return }
+    try { const img = await wc.capturePage(); if (!img.isEmpty()) me.thumb = 'data:image/jpeg;base64,' + img.resize({ width: 320 }).toJPEG(70).toString('base64') } catch {}
+  }
+  win.on('focus', () => { me.used = Date.now() }); win.on('blur', () => snap())
   wins.add(me); for (const w of wins) if (w !== me) w.paint() // las otras muestran su número desde que hay dos
   title.webContents.on('did-finish-load', () => paintTitle()) // por si la página navegó antes de que cargara la barra
 
@@ -383,6 +394,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const world = code => wc.executeJavaScriptInIsolatedWorld(1001, [{ code }]).catch(() => {})
   const editing = () => world('const a = document.activeElement; !!a && (a.isContentEditable || a.tagName === "IFRAME")')
   const keys = (e, i, inPage) => {
+    if (sw.keyUp(i)) return // el Ctrl que se suelta con el visor abierto, si el foco aún no había pasado a él
     if (i.type !== 'keyDown') return
     const c = i.control || i.meta, k = i.key.toLowerCase()
     if (inPage && c && k === pass) { pass = ''; return }
@@ -393,7 +405,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     else if (c && i.alt && k === 'r') dv.report()
     else if (c && i.alt && !i.shift && k === 's') alm.toggle()
     else if (c && i.alt && !i.shift && k === 'm') shots()
-    else if (c && i.key === 'Tab') step(i.shift ? -1 : 1)
+    else if (c && i.key === 'Tab') sw.step(i.shift ? -1 : 1)
     else if (c && !i.shift && !i.alt && /^Digit[1-9]$/.test(i.code)) jump(+i.code[5]) // por la tecla, no el carácter
     else if (c && i.shift && k === 'p') pal.getVisible() ? hidePalette() : showPalette()
     else if (c && i.shift && k === 'n') blank() && !failed ? open('about:blank', true, { iso: true }) : open(failed || wc.getURL(), false, { iso: true })
@@ -557,6 +569,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     })
     wc.on('did-create-window', p => win.once('closed', () => p.isDestroyed() || p.close()))
     wc.on('context-menu', (e, p) => contextMenu(win, wc, p, { hist, reload, twin, devtools: () => dt.open() }))
+    wc.on('did-finish-load', () => setTimeout(snap, 800)) // la miniatura del visor de ventanas, ya pintada
     wc.on('page-title-updated', (e, t, explicit) => { pageTitle = explicit ? t : ''; keep(wc.getURL()); paintTitle() }) // sin <title>, Chromium da la URL
     layout(); if (had) dt.open(had)
   }
@@ -602,10 +615,6 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     for (const w of l) if (!w.parent || !wins.has(w.parent)) add(w, 0)
     return out
   }
-  const step = d => {
-    const l = tree().map(([w]) => w); if (l.length < 2) return note('No hay otra ventana')
-    l[(l.indexOf(me) + d + l.length) % l.length].focus()
-  }
   const jump = n => { const w = [...wins].find(x => x.n === n); if (!w) return note(`No hay ventana ${n}`); if (w !== me) w.focus() }
   const isoWin = () => blank() && !failed ? open('about:blank', true, { iso: true }) : open(failed || wc.getURL(), false, { iso: true })
   const CMDS = [
@@ -623,7 +632,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     ['Sesiones guardadas de este sitio: cambiar de usuario o guardar la actual', 'Ctrl+Alt+U', () => showSessions(), 'usuario login cuenta cookies rol perfil'],
     ['Restaurar las ventanas de la última vez', '', () => { restored = false; restoreLast() }, 'sesion anterior recuperar abrir'],
     ['Nombre de este puerto de localhost (en la marca verde)', '', () => nameIt(), 'alias proyecto etiqueta renombrar'],
-    ['Siguiente ventana', 'Ctrl+Tab', () => step(1), 'cambiar alternar'], ['Ventana anterior', 'Ctrl+Shift+Tab', () => step(-1), 'cambiar alternar'],
+    ['Siguiente ventana', 'Ctrl+Tab', () => sw.direct(1), 'cambiar alternar visor'], ['Ventana anterior', 'Ctrl+Shift+Tab', () => sw.direct(-1), 'cambiar alternar visor'],
     ['Acercar', 'Ctrl+=', () => zoom(1), 'zoom'], ['Alejar', 'Ctrl+-', () => zoom(-1), 'zoom'], ['Zoom al 100 %', 'Ctrl+0', () => zoom(0), 'restablecer'],
     ['Pantalla completa', 'F11', () => { f11 = !f11; fullscreen() }, ''],
     ['Borde fino', 'Ctrl+B', () => { border = !border; layout() }, 'marco'],
@@ -842,7 +851,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   win.on('closed', () => { // BaseWindow no cierra sus vistas solo
     wins.delete(me); authCb?.(); authCb = null
     for (const w of wins) w.paint() // su chip «↖» pasa a «cerrada»; con una sola ventana, sin número
-    for (const v of [title, page, ...OVER.map(o => o.made), wel, tst, ...dv.views(), ...alm.views(), dt.view, ...panel.views()])
+    for (const v of [title, page, ...OVER.map(o => o.made), wel, tst, ...dv.views(), ...alm.views(), dt.view, ...panel.views(), ...sw.views()])
       if (v?.webContents && !v.webContents.isDestroyed()) v.webContents.close() // la página puede haberse cerrado sola (window.close)
   })
   if (adopt) mount('', adopt) // ya viene navegando

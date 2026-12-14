@@ -26,6 +26,13 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   más de una: en el título del sistema (`2 · título`, para la barra de tareas y el Alt+Tab), en la barra de título
   (`#nu`) y en «Ir a» de la paleta, con su atajo. `Ctrl+1…9` va a esa ventana (por `i.code`, no por el carácter).
   Cada proceso numera las suyas: se aceptó que dos procesos tengan una «1» antes que coordinarlos por el socket.
+  **Visor de ventanas** (`Ctrl+Tab`, diciembre de 2026, `cambiar.js` + `cambiar.html`; antes, la siguiente en orden de
+  árbol): grid elegido frente a una lista, en orden de **uso reciente** (`me.used`, al tomar el foco o al ir con
+  `me.focus()`). Miniaturas en `me.thumb` (JPEG de 320 px: al terminar de cargar, al perder el foco y al abrir el visor).
+  La vista se muestra y toma el foco enseguida y las tarjetas aparecen a los 200 ms (CSS), así un toque rápido no
+  parpadea; soltar Ctrl llega como `keyUp` a la vista. **Sin `preventDefault`** en el `before-input-event` del visor:
+  si main consume un `keyDown`, Chromium descarta los `keyUp` hasta la próxima tecla, y el Ctrl que se suelta no llegaba.
+  La paleta sigue en árbol («Ir a»), y sus comandos de ventana siguiente/anterior van directo, sin el visor.
 - **Alias `argo`:** se descartó `ar` porque choca con binutils, y se probó `arg`.
 - **Perfiles:** los sitios externos usan un perfil temporal (`/tmp/argonauta-<pid>`, se borra al salir y se limpian
   los restos al arrancar). Localhost usa uno persistente en `~/.config/argonauta/localhost`, que solo un proceso a la vez

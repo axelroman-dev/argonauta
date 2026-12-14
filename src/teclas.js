@@ -5,7 +5,7 @@ const KEYS = [
   ['Ctrl+N', 'Ventana nueva en blanco'],
   ['Ctrl+Shift+N', 'Ventana aislada (sesión propia en memoria) con esta página'],
   ['Ctrl+Alt+N', 'Otra ventana con esta página (mismo perfil)'],
-  ['Ctrl+Tab / Ctrl+Shift+Tab', 'Siguiente / anterior ventana de argonauta (también «Ir a» en la paleta)'],
+  ['Ctrl+Tab / Ctrl+Shift+Tab', 'Visor de ventanas por uso reciente: con Ctrl apretado, Tab elige y soltar va; un toque vuelve a la anterior'],
   ['Ctrl+1 … Ctrl+9', 'Ir a la ventana con ese número (se ve en la barra si hay más de una)'],
   ['Rueda / Ctrl+clic', 'Abrir el enlace en otra ventana (también Shift+clic y el menú contextual)'],
   ['Ctrl+W', 'Cerrar la ventana'],
