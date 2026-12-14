@@ -118,7 +118,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const dup = () => twin(failed || (blank() ? 'about:blank' : wc.getURL()))
 
   // Barra de título: título, URL y chips de estado
-  let pageTitle = 'argonauta', shownUrl = ''
+  let pageTitle = '', shownUrl = '' // pageTitle: el <title> de la página; sin él, vacío (no «argonauta»)
   let asking = null, askT = null, pend = null, pendT = null // guardar el login: la pregunta en la barra; lo enviado, mientras se ve si funcionó
   let soon = null, netI = 0, device = '', status = 0, statusText = '' // device: '', 'móvil' o 'tablet'
   let mocks = [], mockBase = '', mockN = 0, noCors = false // reglas de mocks.json para esta página, respuestas falsas dadas; CORS desactivado
@@ -172,9 +172,10 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const h = wc.navigationHistory
     const c = chips(), t2 = topH(c) > G; if (t2 !== two) { two = t2; layout() }
     const m = u && marcadores.find(u) // la estrella: ☆ o ★ (con la carpeta en la ayuda)
-    const n = numShown(), t = `${n ? n + ' · ' : ''}${pageTitle || 'argonauta'}` // en la barra de tareas y el Alt+Tab del escritorio
+    const n = numShown(), shown = idle() ? 'argonauta' : pageTitle // «argonauta» solo en la ventana en blanco
+    const t = `${n ? n + ' · ' : ''}${shown || u.replace(/^https?:\/\//, '')}` // en la barra de tareas y el Alt+Tab: sin título, la URL
     if (t !== osTitle) { osTitle = t; win.setTitle(t) }
-    const o = { num: n, title: pageTitle, url: u, local: local(u), name: local(u) ? portName(u) : '', mode: ajustes.urlMode, changed: changed && !!u, chips: c, back: h.canGoBack(), fwd: h.canGoForward(),
+    const o = { num: n, title: shown, url: u, local: local(u), name: local(u) ? portName(u) : '', mode: ajustes.urlMode, changed: changed && !!u, chips: c, back: h.canGoBack(), fwd: h.canGoForward(),
       loading: wc.isLoading() && !wc.getURL().startsWith('data:'), page: !!u,
       mark: m ? m.f || 'Marcadores' : u ? '' : null }
     title.webContents.executeJavaScript(`state(${JSON.stringify(o)})`).catch(() => {})
@@ -209,7 +210,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const num = (() => { const used = new Set([...wins].map(w => w.n)); let n = 1; while (used.has(n)) n++; return n })()
   const numShown = () => wins.size > 1 ? num : 0
   let osTitle = ''
-  const me = { n: num, paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle, note: (t, o) => note(t, o), focused: () => !win.isDestroyed() && win.isFocused(),
+  const me = { n: num, paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (t, o) => note(t, o), focused: () => !win.isDestroyed() && win.isFocused(),
     state: () => { // para reabrirla: URL, perfil e historial (no las aisladas: su sesión se borra; ni las en blanco)
       if (iso || !wc || wc.isDestroyed() || (blank() && !failed)) return null
       const h = wc.navigationHistory
@@ -509,6 +510,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     }
     wc.on('did-navigate', (e, u, code, text) => {
       const data = u.startsWith('data:'); failed = data ? errs.get(u) ?? failed : null; dv.navigated(u, data)
+      pageTitle = '' // si la página nueva tiene <title>, llega después (page-title-updated)
       status = data ? 0 : code; statusText = text || ''; keep(u)
       if (asking && !data && (!/^https?:/.test(u) || new URL(u).host !== asking.host)) asking = null // se fue del sitio: ya no pregunta
       paintTitle()
@@ -555,7 +557,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     })
     wc.on('did-create-window', p => win.once('closed', () => p.isDestroyed() || p.close()))
     wc.on('context-menu', (e, p) => contextMenu(win, wc, p, { hist, reload, twin, devtools: () => dt.open() }))
-    wc.on('page-title-updated', (e, t) => { pageTitle = t; keep(wc.getURL()); paintTitle() })
+    wc.on('page-title-updated', (e, t, explicit) => { pageTitle = explicit ? t : ''; keep(wc.getURL()); paintTitle() }) // sin <title>, Chromium da la URL
     layout(); if (had) dt.open(had)
   }
   const nav = u => { // desde una ventana en blanco, cambia de perfil si la URL lo pide (p. ej. localhost)

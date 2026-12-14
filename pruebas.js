@@ -22,6 +22,7 @@ for (const [f, c] of Object.entries({
 const html = (t, body = '') => `<!doctype html><meta charset=utf-8><title>${t}</title>${body}`
 const routes = {
   '/': html('Inicio', 'hola mundo, hola'),
+  '/sintitulo': '<!doctype html><meta charset=utf-8><p>sin título',
   '/dos': html('Dos', '<a id=a href="/destino" style="display:block;padding:20px">enlace</a>'),
   '/a11y': html('Accesible', '<img src="/x.png"><img src="/d.png" alt=""><input id=sin><label>Con <input></label><button></button><button aria-label="Cerrar"></button><h1>Uno</h1><h3>Salto</h3>'),
   '/errores': html('Errores', '<script>console.error("a"); console.error("b"); setTimeout(() => { throw new Error("c") })</script>'),
@@ -523,6 +524,16 @@ web.on('listening', () => tls.on('listening', () => {
       await until(() => !bar.getVisible(), 'al navegar, la barra se va')
       key(wc2, 'W', ['control']); await until(() => w2.isDestroyed(), 'cerrada')
       await until(async () => await nu(win) === '' && win.getTitle() === 'Dos', 'con una sola ventana, sin número')
+    })
+    await check('título: sin <title>, vacío en la barra y la URL en el del sistema; «argonauta» solo en la ventana en blanco', async () => {
+      const ti = (w = win) => w.contentView.children[0].webContents.executeJavaScript('ti.textContent')
+      await go(`${L}/dos`, 'Dos'); await until(async () => await ti() === 'Dos', 'título «Dos»')
+      wc().loadURL(`${L}/sintitulo`).catch(() => {})
+      await until(async () => await ti() === '' && win.getTitle() === `localhost:${P}/sintitulo`, `sin título (hay «${await ti()}», «${win.getTitle()}»)`)
+      key(wc(), 'N', ['control'])
+      const w2 = await until(() => BaseWindow.getAllWindows().find(w => w !== win && !(w instanceof BrowserWindow)), 'ventana en blanco')
+      await until(async () => await ti(w2) === 'argonauta' && w2.getTitle() === '2 · argonauta', 'la ventana en blanco dice «argonauta»')
+      w2.close(); await until(() => w2.isDestroyed(), 'cerrada')
     })
     await check('estado HTTP 4xx/5xx del documento en la barra', async () => {
       await go(`${L}/500`, 'Falla'); await has('500')
