@@ -145,7 +145,7 @@ module.exports = x => {
   // Una vista superpuesta (Problemas, información), creada la primera vez, sobre la página y debajo de la ayuda
   const overlay = (url, hide, onMsg) => {
     const v = new WebContentsView({ webPreferences: x.mem }); v.setBackgroundColor('#0000'); v.setVisible(false)
-    x.win.contentView.addChildView(v, x.win.contentView.children.indexOf(x.help)); v.webContents.loadURL(url)
+    x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(url)
     x.onEsc(v, hide); x.msg(v, onMsg); return v
   }
   const raise = v => { x.bar.setVisible(false); x.pal.setVisible(false); x.mkv.setVisible(false); v.setVisible(true); v.webContents.focus() }

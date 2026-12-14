@@ -51,11 +51,37 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const win = new BaseWindow({ width: 1280, height: 800, ...(ok(v?.width) && ok(v?.height) && { width: v.width, height: v.height }),
     ...(at && { x: v.x, y: v.y }), icon: APP_ICON, frame: false, backgroundColor: '#666' })
   const mem = { session: session.fromPartition('vistas') } // las vistas internas, en memoria
-  const [title, help, find, auth, bar, pal, mkv] = [TITLE, HELP, FIND, AUTH, BAR, PALETTE, MARKS].map(u => {
-    const v = new WebContentsView({ webPreferences: mem }); win.contentView.addChildView(v); v.webContents.loadURL(u)
-    if (u !== TITLE) v.setBackgroundColor('#0000'), v.setVisible(false)
-    return v
-  }) // la página se agrega después, en el índice 1 (mount); las secciones de los ajustes, al abrirlas (panel.js)
+  const title = new WebContentsView({ webPreferences: mem }); win.contentView.addChildView(title); title.webContents.loadURL(TITLE)
+  // Las vistas superpuestas se crean la primera vez que se muestran: cada una es un proceso (~30 MB), y la mayoría de las
+  // ventanas no abre nunca la ayuda, buscar o la paleta. setVisible(false), getVisible y setBounds no las crean; webContents sí.
+  // setup(v) engancha sus mensajes y teclas al crearla. Van en este orden, encima de la página y de las secciones de los
+  // ajustes, y debajo de la bienvenida y el toast
+  const OVER = []
+  const over = after => { // dónde insertar: debajo de la siguiente superpuesta que exista, o de la bienvenida o el toast
+    const c = win.contentView.children
+    for (const v of [...OVER.slice(OVER.indexOf(after) + 1).map(o => o.made), wel, tst]) { const i = v ? c.indexOf(v) : -1; if (i >= 0) return i }
+    return c.length
+  }
+  const lazy = (u, setup) => {
+    let v = null
+    const o = {
+      get made() { return v },
+      get webContents() {
+        if (!v) {
+          v = new WebContentsView({ webPreferences: mem }); v.setBackgroundColor('#0000'); v.setVisible(false)
+          win.contentView.addChildView(v, over(o)); v.webContents.loadURL(u); setup(v); layout()
+        }
+        return v.webContents
+      },
+      setVisible: b => { if (b) o.webContents; v?.setVisible(b) },
+      getVisible: () => !!v?.getVisible(),
+      setBounds: r => v?.setBounds(r),
+    }
+    OVER.push(o); return o
+  }
+  const setups = new Map() // URL -> setup: se llenan más abajo, junto a lo que hace cada vista
+  const [help, find, auth, bar, pal, mkv] = [HELP, FIND, AUTH, BAR, PALETTE, MARKS].map(u => lazy(u, v => setups.get(u)(v)))
+  // la página se agrega después, en el índice 1 (mount); las secciones de los ajustes, al abrirlas (panel.js)
 
   let wel = null // la bienvenida (showWelcome)
   let tst = null, tstSize = null // el toast (toast()): se crea la primera vez; tstSize, lo que mide la tarjeta
@@ -65,7 +91,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   let area = null // el área de la página (y de las DevTools, si están dentro)
   // Lo que los módulos de la ventana (problemas.js, devtools.js, panel.js) leen de ella, siempre en el momento: wc y ses
   // cambian con mount. Las funciones van envueltas porque se declaran más abajo
-  const ctx = { win, mem, title, help, bar, pal, mkv, own, iso, perfil,
+  const ctx = { win, mem, title, help, bar, pal, mkv, own, iso, perfil, over: () => over(null),
     get wc() { return wc }, get ses() { return ses }, get page() { return page }, get failed() { return failed }, get area() { return area },
     get pageTitle() { return pageTitle }, get status() { return status }, get statusText() { return statusText }, get device() { return device },
     get mocks() { return mocks }, get mockN() { return mockN }, get noCors() { return noCors }, get dt() { return dt },
@@ -536,19 +562,25 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   // Mensajes y teclas de las vistas internas
   const onEsc = (v, close) => v.webContents.on('before-input-event', (e, i) => i.type === 'keyDown' && i.key === 'Escape' ? close() : keys(e, i))
   title.webContents.on('before-input-event', keys)
-  onEsc(help, toggleHelp); onEsc(auth, () => endAuth())
-  find.webContents.on('before-input-event', (e, i) => {
+  setups.set(HELP, v => { onEsc(v, toggleHelp); msg(v, m => m === 'arg:help' && toggleHelp()) })
+  setups.set(AUTH, v => { onEsc(v, () => endAuth()); msg(v, m => { if (m.startsWith('arg:auth:')) try { endAuth(JSON.parse(m.slice(9))) } catch {} }) })
+  setups.set(FIND, v => { msg(v, m => m.startsWith('arg:find:') && search(JSON.parse(m.slice(9)))); v.webContents.on('before-input-event', (e, i) => {
     if (i.type !== 'keyDown') return
     if (i.key === 'Escape') hideFind()
     else if (i.key === 'Enter') search(findText, true, i.shift)
     else return keys(e, i)
     e.preventDefault()
-  })
-  bar.webContents.on('before-input-event', (e, i) => {
-    if (i.type !== 'keyDown') return
-    if (i.key === 'Escape') hideBar()
-    else if (i.key === 'Enter') go()
-    else return keys(e, i)
+  }) })
+  setups.set(BAR, v => {
+    v.webContents.on('before-input-event', (e, i) => {
+      if (i.type !== 'keyDown') return
+      if (i.key === 'Escape') hideBar()
+      else if (i.key === 'Enter') go()
+      else return keys(e, i)
+    })
+    msg(v, m => m === 'arg:bar' ? idle() || hideBar() : m === 'arg:go' ? go() : m === 'arg:restaurar' ? restoreLast()
+      : m.startsWith('arg:nueva:') ? twin(fix(JSON.parse(m.slice(10))))
+      : m.startsWith('arg:forget:') && forget(JSON.parse(m.slice(11))))
   })
   const msg = (v, f) => v.webContents.on('console-message', (e, ...a) => f(e.message ?? a[1]))
 
@@ -724,15 +756,14 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     mkv.webContents.executeJavaScript(`open(${JSON.stringify(marcadores.flat())}, ${JSON.stringify(failed || (blank() ? '' : wc.getURL()))})`).catch(() => {})
   }
   const hideMarks = () => { mkv.setVisible(false); rest() }
-  onEsc(mkv, hideMarks)
-  msg(mkv, m => {
+  setups.set(MARKS, v => { onEsc(v, hideMarks); msg(v, m => {
     if (m === 'arg:mk-close') return hideMarks()
     if (!m.startsWith('arg:mk:')) return
     let o; try { o = JSON.parse(m.slice(7)) } catch { return }
     if (o.op === 'org') return panel.open('marcadores')
     if (o.op !== 'go' || typeof o.u !== 'string') return
     if (o.nueva) { hideMarks(); twin(fix(o.u)) } else { mkv.setVisible(false); nav(o.u); wc.focus() }
-  })
+  }) })
   // Bienvenida (la primera vez, o desde la paleta): una vista encima de todo, creada al abrirla (wel)
   const showWelcome = () => {
     if (!wel) {
@@ -768,23 +799,16 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (id[0] === 'w') { const w = others[j]; pal.setVisible(false); rest(); return w && wins.has(w) && w.focus() }
     if (!CMDS[j]) return; hidePalette(); used.splice(0, used.length, j, ...used.filter(x => x !== j)); CMDS[j][2]()
   }
-  pal.webContents.on('before-input-event', (e, i) => {
+  setups.set(PALETTE, v => { v.webContents.on('before-input-event', (e, i) => {
     if (i.type !== 'keyDown') return
     if (i.key === 'Escape') { hidePalette(); e.preventDefault() } else keys(e, i)
-  })
-  msg(pal, m => {
+  }); msg(v, m => {
     if (m === 'arg:paleta') hidePalette()
     else if (m.startsWith('arg:cmd:')) runCmd(m.slice(8))
     else if (m.startsWith('arg:del:') && palMode === 'ses') { // Shift+Supr: borrar una sesión guardada
       const n = sesList[+m.slice(9)]; if (n) { try { sesiones.remove(sesiones.key(sesUrl), n); note(`Sesión «${n}» borrada`, 'ok') } catch (e) { note(e.message, 'err') } showSessions() }
     }
-  })
-  msg(help, m => m === 'arg:help' && toggleHelp())
-  msg(bar, m => m === 'arg:bar' ? idle() || hideBar() : m === 'arg:go' ? go() : m === 'arg:restaurar' ? restoreLast()
-    : m.startsWith('arg:nueva:') ? twin(fix(JSON.parse(m.slice(10))))
-    : m.startsWith('arg:forget:') && forget(JSON.parse(m.slice(11))))
-  msg(find, m => m.startsWith('arg:find:') && search(JSON.parse(m.slice(9))))
-  msg(auth, m => { if (m.startsWith('arg:auth:')) try { endAuth(JSON.parse(m.slice(9))) } catch {} })
+  }) })
   const ctl = { marcar: () => showMark(), nombre: () => nameIt(), back: () => hist(-1), fwd: () => hist(1), reload: () => reload(), hard, recmenu: () => (!blank() || failed) && reloadMenu(win, { reload, hard }), stop: () => wc.stop(), bar: () => showBar(), ajustes: () => panel.toggle(), min: () => win.minimize(),
     max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
   const chip = { gcred: () => answer('gcred'), gses: () => answer('gses'), gno: () => answer('gno'), gnunca: () => answer('gnunca'), opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => panel.open('mocks'), device: () => setDevice(''), errs: () => dv.showErrors(),
@@ -807,7 +831,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   win.on('closed', () => { // BaseWindow no cierra sus vistas solo
     wins.delete(me); authCb?.(); authCb = null
     for (const w of wins) if (w.parent === me) w.paint() // su chip pasa a «↖ cerrada»
-    for (const v of [title, page, help, find, auth, bar, pal, mkv, wel, tst, ...dv.views(), ...alm.views(), dt.view, ...panel.views()])
+    for (const v of [title, page, ...OVER.map(o => o.made), wel, tst, ...dv.views(), ...alm.views(), dt.view, ...panel.views()])
       if (v?.webContents && !v.webContents.isDestroyed()) v.webContents.close() // la página puede haberse cerrado sola (window.close)
   })
   if (adopt) mount('', adopt) // ya viene navegando

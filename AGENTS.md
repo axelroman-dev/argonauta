@@ -202,6 +202,12 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
     de `marco.html`, que trae los estilos y utilidades comunes (`el`, `svg`, `confirmDel`, `others`).
 - `BaseWindow` con varias `WebContentsView`: barra de título (32 px), página (índice 1), ayuda (F1), buscar,
   autenticación y barra de URL flotante; las secciones de los ajustes se agregan al abrirlas, sobre la página.
+  Las superpuestas (ayuda, buscar, auth, barra de URL, paleta, marcadores) se crean **la primera vez que se muestran**
+  (`lazy()` en `ventana.js`; diciembre de 2026): cada vista es un proceso de ~30 MB y antes había 8 por ventana. Medido
+  con PSS: 3 ventanas en blanco pasaron de ~735 MB a ~435 MB. Se descartó migrar a Tauri u otro motor: WebKitGTK no
+  tiene CDP, DevTools de Chrome ni extensiones, y la RAM la ocupa sobre todo la página. Lo que necesite una de esas
+  vistas usa sus métodos (`setVisible(false)` y `getVisible` no la crean; `webContents` sí) y engancha sus eventos en
+  `setups`; para insertar algo debajo de ellas, `ctx.over()`.
 - Las vistas internas avisan a main con `console.log('arg:…')`: no hay preload ni IPC.
 - Si una ventana en blanco navega a localhost, `mount()` vuelve a crear la vista de la página con el perfil persistente.
 - Hay que cerrar a mano las vistas de una `BaseWindow` en `closed`, porque no se cierran solas.

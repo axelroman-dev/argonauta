@@ -58,7 +58,7 @@ module.exports = x => {
     if (!page()) return x.note('El almacenamiento es de un sitio: abre primero la página', 'warn')
     if (!v) {
       v = new WebContentsView({ webPreferences: x.mem }); v.setBackgroundColor('#0000'); v.setVisible(false)
-      x.win.contentView.addChildView(v, x.win.contentView.children.indexOf(x.help)); v.webContents.loadURL(ALMACEN); x.onEsc(v, hide)
+      x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(ALMACEN); x.onEsc(v, hide)
       x.msg(v, m => {
         if (m === 'arg:alm-close') return hide()
         if (!m.startsWith('arg:alm:')) return

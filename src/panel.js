@@ -27,7 +27,7 @@ module.exports = x => {
   let shown = '', last = 'general'
   const secView = name => secs[name] ||= (() => {
     const v = new WebContentsView({ webPreferences: x.mem }); v.setBackgroundColor('#0000'); v.setVisible(false)
-    x.win.contentView.addChildView(v, x.win.contentView.children.indexOf(x.help)) // sobre la página; debajo de la ayuda, buscar, auth y la barra
+    x.win.contentView.addChildView(v, x.over()) // sobre la página; debajo de la ayuda, buscar, auth y la barra (las que existan)
     const ready = new Promise(r => v.webContents.once('did-finish-load', r))
     v.webContents.loadURL(SECTION[name]); x.onEsc(v, close); x.msg(v, m => onSection(name, m))
     secs[name] = { v, ready }; x.layout()

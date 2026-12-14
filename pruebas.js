@@ -101,7 +101,7 @@ web.on('listening', () => tls.on('listening', () => {
     const win = await until(() => BaseWindow.getAllWindows()[0], 'ventana')
     // Las vistas internas, por el nombre en el fragmento de su URL (data:…#barra); la página es la 1
     const view = (name, w = win) => w.contentView.children.find(v => v.webContents.getURL().endsWith('#' + name))
-    let title, find, auth // se buscan cuando ya cargaron (antes, su URL está vacía)
+    let title, find, auth // se buscan cuando ya cargaron (antes, su URL está vacía); buscar y auth se crean al usarlas
     const pg = () => win.contentView.children[1], wc = () => pg().webContents
     const js = (w, code) => w.executeJavaScript(code, true)
     const titled = (t, w = wc()) => until(() => w.getTitle() === t, `título «${t}» (hay «${w.getTitle()}»)`)
@@ -118,7 +118,11 @@ web.on('listening', () => tls.on('listening', () => {
       await until(() => [u, 'data:'].some(x => wc().getURL().startsWith(x)), `URL ${u} (hay ${wc().getURL().slice(0, 60)})`)
     }
     await titled('Inicio'); await wait(300)
-    ;[title, find, auth] = await until(() => { const l = ['titulo', 'buscar', 'auth'].map(n => view(n)); return l.every(Boolean) && l }, 'vistas internas')
+    title = await until(() => view('titulo'), 'barra de título')
+    await check('vistas superpuestas: se crean al usarlas (cada una es un proceso)', async () => {
+      const l = ['ayuda', 'buscar', 'auth', 'barra', 'paleta', 'marcadores-buscar'].filter(n => win.contentView.children.some(v => v.webContents.getURL().endsWith('#' + n)))
+      if (l.length) throw new Error(`ya existen: ${l.join(', ')}`)
+    })
 
     await check('extensiones: scripts estático y del service worker desde la primera página', async () => {
       const d = await js(wc(), 'JSON.stringify(document.documentElement.dataset)')
@@ -251,8 +255,8 @@ web.on('listening', () => tls.on('listening', () => {
       await until(() => title.getBounds().height === 32 && pg().getBounds().y === 32, 'sin estados, sin segunda fila')
     })
     await check('paleta de comandos (Ctrl+Shift+P): buscar sin tildes, Enter o clic ejecutan, lo último usado primero', async () => {
-      const pal = await until(() => view('paleta'), 'paleta'), ev = c => pal.webContents.executeJavaScript(c)
-      const openPal = async () => { shift('P'); await until(() => pal.getVisible(), 'paleta visible')
+      let pal; const ev = c => pal.webContents.executeJavaScript(c)
+      const openPal = async () => { shift('P'); pal = await until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta visible')
         await until(() => ev('document.activeElement === i && i.value === "" && shown.length > 10'), 'paleta lista') }
       await openPal(); pal.webContents.insertText('acerc')
       await until(async () => await ev('shown[0]?.n') === 'Acercar', 'encuentra «Acercar»')
@@ -268,14 +272,15 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('buscar en la página con Ctrl+F', async () => {
       await go(`${L}/`, 'Inicio')
-      key(wc(), 'F', ['control']); await until(() => find.getVisible(), 'barra de búsqueda visible')
+      key(wc(), 'F', ['control']); find = await until(() => view('buscar')?.getVisible() && view('buscar'), 'barra de búsqueda visible')
+      await until(() => js(find.webContents, 'document.activeElement === i'), 'buscar con el foco (la vista se crea ahora)')
       find.webContents.insertText('hola')
       await until(async () => await js(find.webContents, 'n.textContent') === '1/2', 'contador 1/2')
       key(find.webContents, 'Return'); await until(async () => await js(find.webContents, 'n.textContent') === '2/2', 'contador 2/2')
       key(find.webContents, 'Escape'); await until(() => !find.getVisible(), 'barra de búsqueda oculta')
     })
     await check('autenticación HTTP básica', async () => {
-      wc().loadURL(`${L}/auth`).catch(() => {}); await until(() => auth.getVisible(), 'diálogo visible')
+      wc().loadURL(`${L}/auth`).catch(() => {}); auth = await until(() => view('auth')?.getVisible() && view('auth'), 'diálogo visible')
       await until(async () => /pide usuario/.test(await js(auth.webContents, 'w.textContent')), 'texto del diálogo')
       await js(auth.webContents, 'u.value = "yo"; k.value = "secreto"'); key(auth.webContents, 'Return')
       await titled('Dentro'); if (auth.getVisible()) throw new Error('el diálogo sigue visible')
@@ -407,8 +412,7 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('historial de localhost en la barra de URL', async () => {
       await go(`${L}/editor`, 'Editor'); await go(`${L}/dos`, 'Dos')
-      const bar = await until(() => view('barra'), 'barra')
-      key(wc(), 'L', ['control']); await until(() => bar.getVisible(), 'barra visible')
+      key(wc(), 'L', ['control']); const bar = await until(() => view('barra')?.getVisible() && view('barra'), 'barra visible')
       await until(async () => await js(bar.webContents, `i.value === '${L}/dos' && i.selectionStart === i.value.length && i.selectionEnd === i.value.length`), 'al abrir, el cursor al final')
       const all = () => until(async () => { // Ctrl+A; recién abierta la vista, la primera tecla se puede perder
         if (await js(bar.webContents, 'i.selectionStart === 0 && i.selectionEnd === i.value.length')) return true
@@ -440,8 +444,7 @@ web.on('listening', () => tls.on('listening', () => {
       finally { process.chdir(cwd) }
       eq(fix('localhost:5173', true), 'http://localhost:5173')
       // desde la barra de URL, con la ruta absoluta
-      const bar = await until(() => view('barra'), 'barra')
-      key(wc(), 'L', ['control']); await until(() => bar.getVisible(), 'barra visible')
+      key(wc(), 'L', ['control']); const bar = await until(() => view('barra')?.getVisible() && view('barra'), 'barra visible')
       await until(async () => { if (await js(bar.webContents, 'i.selectionStart === 0 && i.selectionEnd === i.value.length')) return true
         key(bar.webContents, 'A', ['control']); await wait(100) }, 'Ctrl+A')
       bar.webContents.insertText(f); key(bar.webContents, 'Return'); await titled('Archivo')
@@ -831,7 +834,7 @@ web.on('listening', () => tls.on('listening', () => {
       await until(() => saved()[1].marcadores[1]?.url === `${L}/editor` && !saved()[1].marcadores[0].marcadores.length, 'movida a Trabajo')
       // el buscador (Ctrl+Shift+B): solo marcadores, por carpeta, sin tildes; Ctrl+L ya no los mezcla con el historial
       await go(`http://externo.test:${P}/`, 'Inicio'); await until(async () => (await star())[1] === 'nv', 'estrella vacía fuera')
-      const bar = view('barra'); key(wc(), 'L', ['control']); await until(() => bar.getVisible(), 'barra visible')
+      key(wc(), 'L', ['control']); const bar = await until(() => view('barra')?.getVisible() && view('barra'), 'barra visible')
       await js(bar.webContents, 'i.select(), 1'); bar.webContents.insertText('trabajo'); await wait(200)
       if ((await js(bar.webContents, 'shown.length')) !== 0) throw new Error('Ctrl+L muestra marcadores')
       key(bar.webContents, 'Escape'); await until(() => !bar.getVisible(), 'barra oculta')
@@ -1015,7 +1018,7 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('bienvenida: cuatro pasos, desde la paleta; Esc la cierra y queda anotada en ajustes.json', async () => {
       if (require('./src/ajustes').firstRun) throw new Error('con ajustes.json no es la primera vez')
-      const pal = view('paleta'); shift('P'); await until(() => pal.getVisible(), 'paleta')
+      shift('P'); const pal = await until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta')
       await js(pal.webContents, 'i.value = "bienvenida"; i.oninput(), 1'); key(pal.webContents, 'Return')
       const w = await until(() => view('bienvenida')?.getVisible() && view('bienvenida'), 'bienvenida visible'), ev = c => js(w.webContents, c)
       await until(async () => /versión \d/.test(await ev('ver.textContent')) && await ev('document.querySelector(".paso.on").id') === 'p1', 'primer paso')
