@@ -244,7 +244,9 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   En el sandbox: `node_modules/electron/dist/electron pruebas.js` con los flags de arriba.
 
 ## Pendiente
-- **Sacar una versión** (la última, 0.4.10, el 11 de diciembre de 2026: almacenamiento, capturas responsive, actualizar desde el
+- **Sacar una versión** (la última, 0.4.11, el 14 de diciembre de 2026: visor de ventanas con Ctrl+Tab, números de ventana con
+  Ctrl+1…9, vistas superpuestas creadas al usarlas (~40 % menos RAM), archivos locales y el título sin «argonauta» en las
+  páginas; la 0.4.10, almacenamiento, capturas responsive, actualizar desde el
   aviso y la bienvenida con cuatro pasos; ventana.js separado en módulos; la 0.4.9, aviso de versión nueva, reporte de
   error, lista de errores con su stack, accesibilidad y QR): subir `version` en `package.json`, commit, push,
   esperar que pase `pruebas` y **después** la etiqueta `vX.Y.Z` (el workflow `version` publica el instalador y el
