@@ -328,7 +328,7 @@ web.on('listening', () => tls.on('listening', () => {
       await until(async () => (await chipsOf(w2)).includes('op:↖ Abierta desde «Reportes»'), 'chip «↖ Reportes» en la hija')
       key(wc(), 'P', ['control', 'shift'])
       const pal = await until(() => win.contentView.children.find(v => v.webContents.getURL().endsWith('#paleta') && v.getVisible()), 'paleta')
-      await until(async () => JSON.stringify(await pal.webContents.executeJavaScript('all.filter(x => x.i[0] === "w").map(x => [x.n, x.d])')) === '[["Ir a: POST x=42",1]]', 'la hija con sangría en la paleta')
+      await until(async () => JSON.stringify(await pal.webContents.executeJavaScript('all.filter(x => x.i[0] === "w").map(x => [x.n, x.d])')) === '[["Ir a: 2 · POST x=42",1]]', 'la hija con sangría en la paleta')
       key(pal.webContents, 'Escape')
       // una nieta: si su madre se cierra, el chip pasa a «↖ cerrada»
       await js(wc2, 'window.open("/dos"), 1')
@@ -505,8 +505,13 @@ web.on('listening', () => tls.on('listening', () => {
       key(sec.webContents, 'Escape'); await until(() => bar.getVisible(), 'la barra vuelve al cerrar los ajustes')
       // la paleta ofrece ir a la otra ventana, y al cerrarla vuelve la barra
       key(bar.webContents, 'P', ['control', 'shift']); const pal = await until(() => view('paleta', w2)?.getVisible() && view('paleta', w2), 'paleta')
-      await until(async () => await pal.webContents.executeJavaScript('shown[0]?.n') === 'Ir a: Dos', '«Ir a: Dos» primero')
+      await until(async () => await pal.webContents.executeJavaScript('shown[0]?.n + " " + shown[0]?.k') === 'Ir a: 1 · Dos Ctrl+1', '«Ir a: 1 · Dos» primero, con su atajo')
       key(pal.webContents, 'Escape'); await until(() => !pal.getVisible() && bar.getVisible(), 'la barra vuelve al cerrar la paleta')
+      // números: con dos ventanas, cada una el suyo (en la barra y en el título del sistema); Ctrl+5 no tiene a dónde ir
+      const nu = w => w.contentView.children[0].webContents.executeJavaScript('nu.hidden ? "" : nu.textContent')
+      await until(async () => await nu(win) === '1' && await nu(w2) === '2', 'números 1 y 2 en las barras')
+      if (win.getTitle() !== '1 · Dos' || w2.getTitle() !== '2 · argonauta') throw new Error(`títulos: «${win.getTitle()}», «${w2.getTitle()}»`)
+      key(bar.webContents, '5', ['control']); await until(async () => (await avisos(w2)).includes('No hay ventana 5'), 'aviso de Ctrl+5')
       // Ctrl+Tab: a la otra ventana (si el entorno da el foco; sin gestor de ventanas puede no hacerlo)
       key(bar.webContents, 'Tab', ['control']); await wait(300)
       const focused = BaseWindow.getFocusedWindow?.()
@@ -517,6 +522,7 @@ web.on('listening', () => tls.on('listening', () => {
       const wc2 = await until(() => w2.contentView.children[1]?.webContents?.getTitle() === 'Inicio' && w2.contentView.children[1].webContents, 'navegó')
       await until(() => !bar.getVisible(), 'al navegar, la barra se va')
       key(wc2, 'W', ['control']); await until(() => w2.isDestroyed(), 'cerrada')
+      await until(async () => await nu(win) === '' && win.getTitle() === 'Dos', 'con una sola ventana, sin número')
     })
     await check('estado HTTP 4xx/5xx del documento en la barra', async () => {
       await go(`${L}/500`, 'Falla'); await has('500')

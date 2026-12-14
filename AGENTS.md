@@ -22,6 +22,10 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   y orden en árbol (`tree()`) en `Ctrl+Tab` y en la paleta, con sangría. Las del usuario (rueda, Ctrl/Shift+clic) no. Los usuarios pidieron pestañas (diciembre de 2026, sobre
   todo en Windows): primero se probó un selector de ventanas (`Ctrl+Tab`, «Ir a» en la paleta) antes de rehacer la
   ventana para tener pestañas. Una ventana sin página (`idle()`) no cierra la barra de URL, para no dejar un hueco negro.
+  **Números de ventana** (diciembre de 2026): cada una tiene el más bajo libre del proceso (`me.n`), y se ve solo con
+  más de una: en el título del sistema (`2 · título`, para la barra de tareas y el Alt+Tab), en la barra de título
+  (`#nu`) y en «Ir a» de la paleta, con su atajo. `Ctrl+1…9` va a esa ventana (por `i.code`, no por el carácter).
+  Cada proceso numera las suyas: se aceptó que dos procesos tengan una «1» antes que coordinarlos por el socket.
 - **Alias `argo`:** se descartó `ar` porque choca con binutils, y se probó `arg`.
 - **Perfiles:** los sitios externos usan un perfil temporal (`/tmp/argonauta-<pid>`, se borra al salir y se limpian
   los restos al arrancar). Localhost usa uno persistente en `~/.config/argonauta/localhost`, que solo un proceso a la vez

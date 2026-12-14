@@ -51,6 +51,7 @@ comandos; en la barra de URL, absoluta o con `~` (`~/proyecto/index.html`). Se a
 | `Ctrl+Shift+N`   | Ventana aislada con esta página (sesión propia en memoria) |
 | `Ctrl+Alt+N`     | Otra ventana con esta página, con el mismo perfil (o la misma sesión aislada) |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Siguiente / anterior ventana de argonauta (cada una seguida de las que abrió su página); en la paleta, «Ir a: …» las lista por título, con sangría |
+| `Ctrl+1` … `Ctrl+9` | Ir a la ventana con ese número. Con más de una ventana, cada una lleva su número en la barra y en el título del sistema (barra de tareas, Alt+Tab); al cerrar una, su número queda libre para la próxima |
 | Rueda / `Ctrl`+clic | Abrir el enlace en otra ventana (también `Shift`+clic y el menú contextual) |
 | `Ctrl+H`         | Historial de localhost (en los ajustes): buscar, abrir y borrar |
 | `Ctrl+D`         | Guardar la página en marcadores, eligiendo la carpeta (o crear una); si ya está, moverla o quitarla. También la estrella de la barra de título |
