@@ -119,11 +119,17 @@ DevTools y el modo de la URL). Se puede saltar (Esc) y volver a ver desde la pal
   cierra con su ventana. `window.open` sin tamaño y los enlaces o formularios con `target=_blank` abren otra ventana
   de argonauta, con `window.opener`, el nombre de la ventana y, en un formulario, el POST (como los botones de reportes
   de Jasper). Los PDF se ven con el visor de Chromium (con descarga e impresión). Esas ventanas llevan el chip
-  «↖ Abierta desde «título»» (clic: se va a esa ventana; «ya cerrada» si no está), y en `Ctrl+Tab` y la paleta van
-  justo después de ella, con sangría en la paleta. Las que abres tú (rueda, `Ctrl`/`Shift`+clic) no lo llevan.
+  «↖ Abierta desde «título»» (clic: se va a esa ventana; «ya cerrada» si no está); en «Ir a» de la paleta van justo
+  después de ella, con sangría, y en el visor de `Ctrl+Tab`, con «↖» antes del título. Las que abres tú (rueda, `Ctrl`/`Shift`+clic) no lo llevan.
 - **Otra ventana:** el clic con la rueda, `Ctrl`+clic o `Shift`+clic en un enlace, `target=_blank`, y «Abrir enlace
   en otra ventana» del menú contextual, lo abren en otra ventana de argonauta con el mismo perfil (la sesión de localhost, el perfil
   con nombre o la sesión aislada de esa ventana); `Ctrl+Alt+N` hace lo mismo con la página actual.
+- **Visor de ventanas** (`Ctrl+Tab`): las ventanas de argonauta como tarjetas, con su miniatura, número, título y host,
+  por uso reciente. Con `Ctrl` apretado, `Tab` (o las flechas) elige y al soltarlo vas a esa ventana; un número va
+  directo, `Esc` cancela. Un toque rápido vuelve a la anterior sin mostrarlo. Con más de una ventana, cada una lleva su
+  número en la barra y en el título del sistema, y `Ctrl+1`…`Ctrl+9` va a ella.
+
+  ![Visor de ventanas (Ctrl+Tab): tres ventanas del mismo panel como tarjetas con su miniatura, número, título y host; la elegida, resaltada](docs/capturas/ventanas.png)
 - **Permisos:** localhost recibe los que pida (cámara, micrófono, ubicación, notificaciones…). Los sitios externos
   solo los inofensivos (pantalla completa, escribir en el portapapeles, bloquear el puntero); el resto se rechaza.
 - **HTTPS en localhost:** se aceptan certificados propios (mkcert, `vite --https`). En otros hosts, un certificado
