@@ -42,7 +42,9 @@ const page = `<!doctype html><meta charset=utf-8><meta name=viewport content="wi
 </style><aside><b>◆ Panel</b><a class=on href=/pedidos>Pedidos</a><a href=/clientes>Clientes</a><a href=/productos>Productos</a><a href=/ajustes>Ajustes</a></aside>
 <main><h1>Pedidos</h1><div class=k><div><small>Hoy</small><strong>24</strong></div><div><small>Ingresos</small><strong>$ 10.415</strong></div>
 <div><small>Pendientes</small><strong>3</strong></div></div><table><thead><tr><th>#<th>Cliente<th class=f>Fecha<th>Total<th>Estado</thead><tbody id=t></tbody></table></main>
-<script>fetch('/api/pedidos').then(r => r.json()).then(l => t.innerHTML = l.map(p => '<tr><td class=n>' + p.id + '<td>' + p.cliente +
+<script>const sec = { '/clientes': 'Clientes', '/productos': 'Productos' }[location.pathname] // otras secciones, para el visor de ventanas
+if (sec) { document.title = sec + ' · Panel'; document.querySelector('h1').textContent = sec; for (const a of document.querySelectorAll('aside a')) a.classList.toggle('on', a.textContent === sec) }
+fetch('/api/pedidos').then(r => r.json()).then(l => t.innerHTML = l.map(p => '<tr><td class=n>' + p.id + '<td>' + p.cliente +
   '<td class=f>10 dic<td class=n>$ ' + p.total.toLocaleString('de-DE') + '<td><span class="e ' + p.estado + '">' + p.estado + '</span>').join(''))</script>`
 const srv = http.createServer((q, r) => r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(page))
 
@@ -82,6 +84,16 @@ srv.listen(P, () => {
     await mocks.webContents.executeJavaScript('document.querySelector(".r:not(.hd) button[title^=Cuerpo]").click()')
     await shot('ajustes', mocks)
     key(mocks.webContents, 'Escape'); await wait(300)
+
+    // El visor de ventanas (Ctrl+Tab): otras dos secciones en sus ventanas, y esta como la más reciente
+    const { wins, abrir } = require('./src/comun')
+    abrir.open(`${L}/clientes`); abrir.open(`${L}/productos`)
+    await until(() => BaseWindow.getAllWindows().length === 3, 'tres ventanas'); await wait(2500) // sus miniaturas
+    for (const w of wins) if (w.n === 1) w.used = Date.now()
+    key(wc(), 'Tab', ['control']); const sw = await until(() => view('cambiar')?.getVisible() && view('cambiar'), 'visor')
+    await shot('ventanas', sw)
+    key(sw.webContents, 'Escape'); for (const w of BaseWindow.getAllWindows()) if (w !== win) w.close()
+    await until(() => BaseWindow.getAllWindows().length === 1, 'una ventana'); await wait(500)
 
     key(wc(), 'M', ['control', 'shift']); await until(() => win.getContentSize()[0] === 375, 'móvil')
     await wc().reload(); await until(() => wc().executeJavaScript('t.children.length'), 'datos en móvil'); await wait(3500)
