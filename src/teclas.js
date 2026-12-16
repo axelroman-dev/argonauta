@@ -47,6 +47,7 @@ const KEYS = [
 
 const USO = "uso: argo [--temp] [--fg] [--url=modo] [--cdp[=puerto]] ['url' | archivo]   sin url, ventana en blanco con la barra de URL\n" +
   "     argo --reload ['url']  |  argo --instalar [react|vue|redux|<id>…]  |  argo --quitar <nombre>…  |  argo --escritorio [quitar]\n" +
+  "     argo --sync [remoto | --mia | --remota] [--repo=nombre]  |  argo --sync-estado  |  argo --sync-desconectar\n" +
   '  --temp   no usar el perfil persistente de localhost\n' +
   '  --perfil=nombre  perfil persistente con nombre (~/.config/argonauta/perfiles/nombre), p. ej. para staging\n' +
   '  --url=siempre|cambio|nunca   URL junto al título (solo esta vez; Ctrl+Shift+L la cambia y la recuerda)\n' +
@@ -55,6 +56,11 @@ const USO = "uso: argo [--temp] [--fg] [--url=modo] [--cdp[=puerto]] ['url' | ar
   "  --reload ['url'] recargar las ventanas abiertas (solo las de ese origen, si se da); no abre ninguna\n" +
   '  --instalar …     instalar o actualizar extensiones de la Chrome Web Store; sin nombres, lista las instaladas\n' +
   '  --quitar …       quitar extensiones instaladas\n' +
+  '  --sync <remoto>  sincronizar la configuración con un repo git (vacío o de argonauta) entre máquinas: marcadores,\n' +
+  '                   mocks, bloqueos y ajustes; --repo=nombre para tener más de uno (por defecto, personal)\n' +
+  '  --sync           sincronizar ahora; con --mia o --remota, elegir en los conflictos\n' +
+  '  --sync-estado    los repos conectados, su última sincronización y los conflictos sin resolver\n' +
+  '  --sync-desconectar   dejar de sincronizar (los datos de esta máquina siguen igual)\n' +
   '  --escritorio     instalar el .desktop y el ícono (menú de aplicaciones y barra de tareas); `quitar` los quita\n' +
   '  --help   mostrar esta ayuda\n\natajos:\n' + KEYS.map(([k, d]) => `  ${k.padEnd(26)}${d}`).join('\n')
 

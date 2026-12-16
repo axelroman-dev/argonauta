@@ -82,6 +82,47 @@ function recargar(u = '') {
     })
 }
 
+// argo --sync <remoto> [--repo=nombre]: conecta un repo git (vacío o de argonauta) y sincroniza el perfil principal.
+// argo --sync: sincroniza ahora; --mia / --remota: elige en los conflictos; --sync-estado; --sync-desconectar
+async function sync(cli, has) {
+  const S = require('./sync'), s = S(), repo = /^--repo=(.+)$/.exec(process.argv.find(a => a.startsWith('--repo=')) || '')?.[1]
+  const corto = v => v === undefined ? '(no está)' : JSON.stringify(v).slice(0, 100)
+  const muestra = (n, r) => {
+    if (r.error) return console.error(`${n}: ${r.error}`)
+    const l = [...r.traidos.map(f => `↓ ${f}`), ...r.subidos.map(f => `↑ ${f}`)]
+    console.log(`${n}: ${l.length ? l.join(' · ') : 'al día'}`)
+    for (const c of r.conflictos) console.log(`  conflicto · ${c.perfil} · ${S.describir(c.archivo, c.clave)}\n    tuya:   ${corto(c.mia)}\n    remota: ${corto(c.remota)}`)
+    if (r.conflictos.length) console.log('  elige con argo --sync --mia (quedan las tuyas) o argo --sync --remota')
+  }
+  const uno = () => { // el repo de --repo=, o el único que hay
+    const l = s.repos()
+    if (repo) return repo
+    if (l.length === 1) return l[0]
+    throw new Error(l.length ? `hay varios repos (${l.join(', ')}): elige uno con --repo=nombre` : 'no hay ningún repo conectado: argo --sync <remoto>')
+  }
+  try {
+    if (has('--sync-estado')) {
+      const l = s.repos(); if (!l.length) console.log('sin sync: conecta un repo git con argo --sync <remoto>')
+      for (const n of l) {
+        const st = s.estado(n), p = Object.entries(st.pendientes || {})
+        console.log(`${n}: ${st.remoto}\n  perfiles: ${Object.keys(st.perfiles || {}).join(', ')}\n  última vez: ${st.ultimo ? new Date(st.ultimo).toLocaleString() : 'nunca'}` +
+          (st.error ? `\n  error: ${st.error}` : '') + (p.length ? `\n  ${p.length} conflicto${p.length === 1 ? '' : 's'} sin resolver (argo --sync los muestra)` : ''))
+      }
+    } else if (has('--sync-desconectar')) { const n = uno(); s.desconectar(n); console.log(`${n}: desconectado (los datos de esta máquina siguen igual)`) }
+    else if (cli[0]) {
+      const n = repo || 'personal'; console.log(`conectando ${cli[0]}…`); muestra(n, await s.conectar(cli[0], n))
+      console.log(`conectado como «${n}»: argonauta sincroniza al abrir y al cerrar; argo --sync, cuando quieras`)
+    }
+    else if (has('--mia') || has('--remota')) { const n = uno(); muestra(n, await s.resolver(n, has('--mia') ? 'mia' : 'remota')) }
+    else {
+      const l = repo ? [repo] : s.repos(); if (!l.length) throw new Error('no hay ningún repo conectado: argo --sync <remoto>')
+      let bad = 0; for (const n of l) await s.sincronizar(n).then(r => muestra(n, r), e => { bad++; muestra(n, { error: e.message }) })
+      process.exit(bad ? 1 : 0)
+    }
+    process.exit(0)
+  } catch (e) { console.error(`argo: ${e.message}`); process.exit(1) }
+}
+
 // Lanzado como `argonauta`/`argo` desde bun/node: delega en electron
 function lanzar() {
   const fg = process.argv.includes('--fg'), args = [RAIZ, ...process.argv.slice(2)]
@@ -92,4 +133,4 @@ function lanzar() {
   } else p.unref() // separado de la terminal: el prompt vuelve al instante y cerrarla no cierra el navegador
 }
 
-module.exports = { extensiones, escritorio, recargar, lanzar, desktopInstalled, installDesktop, removeDesktop }
+module.exports = { extensiones, escritorio, recargar, sync, lanzar, desktopInstalled, installDesktop, removeDesktop }

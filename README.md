@@ -381,6 +381,26 @@ para cualquier sitio, también externo: sigues logueado en staging o en un panel
 de título muestra el nombre. Como el de localhost, lo usa un solo proceso: un segundo `argo --perfil=staging` le pasa
 la URL y el primero abre la ventana. Para olvidarlo: `rm -rf ~/.config/argonauta/perfiles/<nombre>`.
 
+### Sync entre máquinas (git)
+
+```sh
+argo --sync git@github.com:yo/argonauta-config.git   # conecta un repo vacío (o uno creado por argonauta)
+argo --sync                                           # sincroniza ahora (también lo hace solo al abrir y al cerrar)
+argo --sync-estado                                    # repos conectados, última vez y conflictos sin resolver
+argo --sync --mia                                     # en los conflictos, quedan los de esta máquina (--remota: los otros)
+argo --sync-desconectar                               # deja de sincronizar; los datos de aquí siguen igual
+```
+
+Marcadores, mocks, URLs bloqueadas y los ajustes que son tuyos (nombres de los puertos, modo de la URL, avisos
+apagados, extensiones desactivadas) van a un repo git tuyo, una carpeta por perfil (`principal/`). No van el
+historial, las ventanas, las sesiones guardadas ni lo que depende de la máquina (tamaño de la ventana, lado de las
+DevTools). Las credenciales y los encabezados extra todavía no: llegarán cifrados.
+
+argonauta fusiona elemento por elemento (un mock, un marcador, el nombre de un puerto), así que lo que cambies en dos
+máquinas se junta. Si las dos cambiaron distinto lo mismo, es un conflicto: cada una se queda con lo suyo, no se sube,
+y `argo --sync` muestra las dos versiones para que elijas. Usa tu git (llaves SSH o el *credential helper*) y nunca
+pide una clave: si el remoto no responde, lo dice `--sync-estado`. El clon está en `~/.config/argonauta/repos/`.
+
 ### Desde la terminal
 
 ```sh

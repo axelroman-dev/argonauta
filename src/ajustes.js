@@ -21,12 +21,15 @@ const read = (old = {}) => { try { return JSON.parse(fs.readFileSync(PREFS, 'utf
 const A = module.exports = {
   MODES, AVISOS,
   prefs: read(), // se lee con ajustes.prefs: save() lo reemplaza
-  firstRun: !fs.existsSync(PREFS), // sin ajustes.json: la primera vez que se abre (se muestra la bienvenida)
+  // La primera vez que se abre (se muestra la bienvenida): sin ajustes.json, o con uno que solo trajo el sync (sin la
+  // bienvenida ni la última ventana, que se guarda al cerrar cualquiera y no se sincroniza)
+  firstRun: !fs.existsSync(PREFS) || !['bienvenida', 'ventana'].some(k => k in read()),
   urlMode: 'siempre',
   save(patch) { // relee antes de escribir: otro proceso pudo cambiarlo
     A.prefs = { ...read(A.prefs), ...patch }
     try { fs.mkdirSync(path.dirname(PREFS), { recursive: true }); fs.writeFileSync(PREFS, JSON.stringify(A.prefs, null, 2) + '\n') } catch {}
   },
+  reload() { A.prefs = read(A.prefs); A.urlMode = MODES.includes(once) ? once : MODES.includes(A.prefs.url) ? A.prefs.url : 'siempre' }, // lo cambió el sync
   aviso: k => A.prefs.avisos?.[k] !== false, // ¿se muestra ese tipo de aviso? (avisos: { cors: false } en ajustes.json)
   setAviso(k, on) { if (AVISOS.some(x => x[0] === k)) A.save({ avisos: { ...A.prefs.avisos, [k]: !!on } }) },
   setUrlMode(m) { A.urlMode = m; A.save({ url: m }); for (const w of wins) w.paint(true) },

@@ -1155,6 +1155,63 @@ web.on('listening', () => tls.on('listening', () => {
         if (!fs.existsSync(path.join(data, 'icons', 'hicolor', f))) throw new Error(`falta ${f}`)
       if (!/instalados/.test(out)) throw new Error(out)
     })
+    await check('sync: dos máquinas con un repo git (fusión, conflictos, carrera, CLI)', async () => {
+      const { execFileSync } = require('child_process'), S = require('./src/sync'), t = path.join(dir, 'sync')
+      const bare = path.join(t, 'r.git'), A = path.join(t, 'A'), B = path.join(t, 'B')
+      for (const d of [A, B]) fs.mkdirSync(d, { recursive: true })
+      execFileSync('git', ['init', '-q', '--bare', bare]); execFileSync('git', ['-C', bare, 'symbolic-ref', 'HEAD', 'refs/heads/main'])
+      const w = (d, f, v) => fs.writeFileSync(path.join(d, f), JSON.stringify(v)), r = (d, f) => JSON.parse(fs.readFileSync(path.join(d, f), 'utf8'))
+      const eq = (a, b, what) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${what}: ${JSON.stringify(a)}`) }
+      const a = S(A), b = S(B)
+      w(A, 'mocks.json', { 'localhost:5173': [{ ruta: '/api/u', json: [1] }, { ruta: '/api/x', metodo: 'POST' }] })
+      w(A, 'marcadores.json', [{ nombre: 'Panel', url: 'http://localhost:5173/' }])
+      w(A, 'ajustes.json', { nombres: { 'localhost:5173': 'Panel' }, ventana: { width: 900 } })
+      w(A, 'usuarios.json', { 'localhost:5173': [{ usuario: 'yo', clave: 'secreta' }] })
+      await a.conectar(bare)
+      const files = execFileSync('git', ['-C', bare, 'ls-tree', '-r', '--name-only', 'main']).toString().trim().split('\n')
+      eq(files, ['argonauta-sync.json', 'principal/ajustes.json', 'principal/marcadores.json', 'principal/mocks.json'], 'archivos del repo (sin usuarios ni historial)')
+      if (/ventana/.test(execFileSync('git', ['-C', bare, 'show', 'main:principal/ajustes.json']))) throw new Error('subió la ventana')
+      // B se conecta con lo suyo: se junta, y el nombre distinto del mismo puerto queda como conflicto
+      w(B, 'marcadores.json', [{ carpeta: 'GH', marcadores: [{ nombre: 'Repo', url: 'https://github.com/' }] }])
+      w(B, 'ajustes.json', { nombres: { 'localhost:5173': 'Front' }, ventana: { width: 1200 } })
+      let res = await b.conectar(bare)
+      eq(res.conflictos.map(c => S.describir(c.archivo, c.clave)), ['Ajustes · nombre de localhost:5173'], 'conflicto')
+      eq(r(B, 'ajustes.json'), { nombres: { 'localhost:5173': 'Front' }, ventana: { width: 1200 } }, 'B conserva lo suyo')
+      eq(Object.keys(r(B, 'mocks.json')), ['localhost:5173'], 'mocks en B')
+      await a.sincronizar('personal')
+      eq(r(A, 'marcadores.json').map(x => x.carpeta || x.nombre), ['GH', 'Panel'], 'marcadores de B en A (en el orden de B, que se conectó después)')
+      eq(r(A, 'ajustes.json').nombres, { 'localhost:5173': 'Panel' }, 'el conflicto no se sube')
+      res = await b.sincronizar('personal'); if (res.conflictos.length !== 1) throw new Error('el conflicto se perdió')
+      // La CLI: el estado y elegir la remota
+      const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', ARGONAUTA_APPDATA: path.dirname(B) }
+      fs.renameSync(B, path.join(t, 'argonauta'))
+      try {
+        const out = execFileSync(process.execPath, [path.join(__dirname, 'main.js'), '--sync-estado'], { env }).toString()
+        if (!/personal: .*r\.git[\s\S]*1 conflicto sin resolver/.test(out)) throw new Error(out)
+        const out2 = execFileSync(process.execPath, [path.join(__dirname, 'main.js'), '--sync', '--remota'], { env }).toString()
+        if (!/personal: ↓ principal\/ajustes\.json/.test(out2)) throw new Error(out2)
+      } finally { fs.renameSync(path.join(t, 'argonauta'), B) }
+      eq(r(B, 'ajustes.json').nombres, { 'localhost:5173': 'Panel' }, 'B eligió la remota')
+      // Bajas y orden; y una carrera: las dos suben a la vez y una reintenta
+      const m = r(A, 'mocks.json'); m['localhost:5173'].pop(); w(A, 'mocks.json', m)
+      w(A, 'marcadores.json', r(A, 'marcadores.json').reverse())
+      w(B, 'bloqueos.json', { '*': ['*analytics*'] })
+      await Promise.all([a.sincronizar('personal'), b.sincronizar('personal')])
+      await a.sincronizar('personal'); await b.sincronizar('personal')
+      for (const d of [A, B]) {
+        eq(r(d, 'mocks.json')['localhost:5173'].map(x => x.ruta), ['/api/u'], `baja en ${path.basename(d)}`)
+        eq(r(d, 'marcadores.json').map(x => x.carpeta || x.nombre), ['Panel', 'GH'], `orden en ${path.basename(d)}`)
+        eq(r(d, 'bloqueos.json'), { '*': ['*analytics*'] }, `bloqueos en ${path.basename(d)}`)
+      }
+      // Un repo con otros archivos no se usa, y un remoto que no responde deja el error en el estado
+      const otro = path.join(t, 'otro'); execFileSync('git', ['init', '-q', '-b', 'main', otro]); fs.writeFileSync(path.join(otro, 'x'), '1')
+      execFileSync('git', ['-C', otro, 'add', 'x']); execFileSync('git', ['-C', otro, '-c', 'user.name=x', '-c', 'user.email=x@x', 'commit', '-qm', 'x'])
+      const c = S(path.join(t, 'C'))
+      const ajeno = await c.conectar(otro).then(() => 'lo aceptó', e => e.message); if (!/otros archivos/.test(ajeno)) throw new Error(`repo ajeno: ${ajeno}`)
+      fs.renameSync(bare, bare + '.no')
+      if (!await a.sincronizar('personal').then(() => false, () => true) || !a.estado('personal').error) throw new Error('sin error con el remoto caído')
+      fs.renameSync(bare + '.no', bare)
+    })
     await check('F11 quita la barra de título y la devuelve', async () => {
       key(wc(), 'F11'); await until(() => !title.getVisible() && pg().getBounds().y === 0, 'pantalla completa')
       key(wc(), 'F11'); await until(() => title.getVisible() && pg().getBounds().y === 32, 'ventana normal')

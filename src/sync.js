@@ -1,0 +1,283 @@
+// Sync entre máquinas con git (argo --sync <remoto>): la configuración que se puede compartir de cada perfil, en un repo
+// del usuario. git solo guarda: argonauta fusiona a tres vías (la base: el último commit sincronizado; la nuestra: los JSON
+// de la carpeta del perfil; la remota: origin/main) elemento por elemento, y sube encima de origin/main, sin git merge.
+// Así no hay marcas de conflicto dentro de un JSON. Un repo puede tener varios perfiles, una carpeta cada uno:
+//   repo/argonauta-sync.json, repo/principal/mocks.json, repo/trabajo/marcadores.json…
+// En la máquina: un clon por repo en ~/.config/argonauta/repos/<nombre>/ y su estado en repos/<nombre>.json (600).
+// Conflictos (los dos lados cambiaron distinto un mismo elemento): cada máquina se queda con lo suyo, ese elemento no se
+// sube, y queda pendiente hasta que el usuario elige (resolver). Sin Electron: corre también con bun/node (la CLI).
+const fs = require('fs'), os = require('os'), path = require('path'), { execFile } = require('child_process')
+const { CFG } = require('./rutas')
+
+const RAMA = 'main', MARCA = 'argonauta-sync.json'
+
+// JSON con las claves de los objetos ordenadas: para comparar valores sin que importe el orden de sus claves
+const canon = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x)
+  ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : x)
+// ¿Iguales? Con orden: también en el orden de los elementos (marcadores y mocks: la primera regla que coincide gana)
+const same = (a, b, orden) => orden ? canon(Object.entries(a)) === canon(Object.entries(b)) : canon(a) === canon(b)
+const obj = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {}
+const T = '\t' // separa las partes de una clave (host, ruta, carpeta…)
+
+// Cada archivo se parte en elementos { clave: valor } para fusionarlos uno por uno, y se rearma en el orden de las claves.
+// join(elementos, previo): previo es el archivo local (en ajustes.json se conservan las claves que no se sincronizan).
+const porHost = (f, clave, orden) => ({ // { "host:puerto": [ … ] }: mocks (por método y ruta) y bloqueos (por patrón)
+  f, vacio: {}, orden,
+  split: all => {
+    const out = {}
+    for (const [h, l] of Object.entries(obj(all))) for (const x of Array.isArray(l) ? l : []) {
+      const k = clave(x); if (k === null) continue
+      let id = h + T + k; for (let n = 2; id in out; n++) id = `${h}${T}${k}#${n}` // repetidos: se distinguen por su orden
+      out[id] = x
+    }
+    return out
+  },
+  join: items => {
+    const out = {}
+    for (const [id, x] of Object.entries(items)) { const h = id.slice(0, id.indexOf(T)); (out[h] ||= []).push(x) }
+    return out
+  },
+})
+const mocks = porHost('mocks.json', r => r && typeof r === 'object' && typeof r.ruta === 'string' ? `${String(r.metodo || '*').toUpperCase()} ${r.ruta}` : null, true)
+const bloqueos = porHost('bloqueos.json', p => typeof p === 'string' && p ? p : null)
+
+// ajustes.json: solo lo que es del usuario y no de la máquina (la ventana, el lado de las DevTools, la bienvenida y la
+// última actualización se quedan en cada una)
+const ajustes = {
+  f: 'ajustes.json', vacio: {},
+  split: p => {
+    p = obj(p); const out = {}
+    if (typeof p.url === 'string') out.url = p.url
+    for (const [k, v] of Object.entries(obj(p.avisos))) if (typeof v === 'boolean') out['avisos' + T + k] = v
+    for (const [h, n] of Object.entries(obj(p.nombres))) if (typeof n === 'string' && n) out['nombres' + T + h] = n
+    for (const h of Array.isArray(p.noGuardar) ? p.noGuardar : []) if (typeof h === 'string') out['noGuardar' + T + h] = true
+    for (const d of Array.isArray(p.extensiones?.desactivadas) ? p.extensiones.desactivadas : []) if (typeof d === 'string') out['desactivada' + T + d] = true
+    return out
+  },
+  join: (items, prev = {}) => {
+    const p = { ...obj(prev) }, ext = { ...obj(p.extensiones) }
+    for (const k of ['url', 'avisos', 'nombres', 'noGuardar']) delete p[k]
+    delete ext.desactivadas
+    const avisos = {}, nombres = {}, noGuardar = [], desactivadas = []
+    for (const [id, v] of Object.entries(items)) {
+      const [g, k] = [id.slice(0, id.indexOf(T)), id.slice(id.indexOf(T) + 1)]
+      if (id === 'url') p.url = v
+      else if (g === 'avisos') avisos[k] = v
+      else if (g === 'nombres') nombres[k] = v
+      else if (g === 'noGuardar') noGuardar.push(k)
+      else if (g === 'desactivada') desactivadas.push(k)
+    }
+    if (Object.keys(avisos).length) p.avisos = avisos
+    if (Object.keys(nombres).length) p.nombres = nombres
+    if (noGuardar.length) p.noGuardar = noGuardar
+    if (desactivadas.length) ext.desactivadas = desactivadas
+    if (Object.keys(ext).length) p.extensiones = ext; else delete p.extensiones
+    return p
+  },
+}
+
+// marcadores.json, un árbol: cada carpeta (por su camino) y cada marcador (por su URL, que no se repite) son un elemento.
+// Así un marcador movido de carpeta o renombrado en una máquina y otro agregado en la otra se juntan.
+const marcadores = {
+  f: 'marcadores.json', vacio: [], orden: true,
+  split: l => {
+    const out = {}
+    const walk = (l, p, d) => { if (!Array.isArray(l) || d > 10) return; for (const x of l) {
+      if (Array.isArray(x?.marcadores)) { const q = [...p, String(x.carpeta ?? '').trim() || 'Carpeta']; out['c' + T + JSON.stringify(q)] = true; walk(x.marcadores, q, d + 1) }
+      else if (typeof x?.url === 'string' && x.url.trim()) out['m' + T + x.url.trim()] = { n: String(x.nombre ?? '').trim(), f: p }
+    } }
+    walk(l, [], 0); return out
+  },
+  join: items => {
+    const root = [], dirs = new Map([['[]', root]])
+    const dir = p => { // la lista de la carpeta del camino p (la crea, y a sus madres, si hace falta)
+      const k = JSON.stringify(p); if (dirs.has(k)) return dirs.get(k)
+      const l = []; dir(p.slice(0, -1)).push({ carpeta: p[p.length - 1], marcadores: l }); dirs.set(k, l); return l
+    }
+    for (const [id, v] of Object.entries(items)) {
+      const k = id.slice(2)
+      if (id[0] === 'c') dir(JSON.parse(k)); else dir(Array.isArray(v?.f) ? v.f : []).push({ nombre: v?.n ?? '', url: k })
+    }
+    return root
+  },
+}
+
+const ARCHIVOS = [marcadores, mocks, bloqueos, ajustes]
+
+// Un elemento, para mostrarlo: «Mocks · localhost:5173 · GET /api/u», «Marcadores · https://…»
+const QUE = { 'marcadores.json': 'Marcadores', 'mocks.json': 'Mocks', 'bloqueos.json': 'Bloqueos', 'ajustes.json': 'Ajustes' }
+const AJ = { avisos: 'aviso', nombres: 'nombre de', noGuardar: 'no guardar en', desactivada: 'extensión desactivada' }
+const describir = (archivo, clave) => {
+  const [g, ...r] = clave.split(T)
+  const d = archivo === 'marcadores.json' ? (g === 'c' ? 'carpeta ' + JSON.parse(r[0]).join(' › ') : r[0])
+    : archivo === 'ajustes.json' ? (clave === 'url' ? 'URL junto al título' : `${AJ[g] || g} ${r.join(' ')}`) : [g, ...r].join(' · ')
+  return `${QUE[archivo] || archivo} · ${d}`
+}
+
+// Fusión a tres vías de dos mapas de elementos. pend: { clave: { b, hayB, elegida } } de los conflictos pendientes (su
+// base es la de cuando aparecieron; elegida: 'mia' | 'remota' si el usuario ya decidió). Devuelve local (lo que queda en
+// esta máquina) y remote (lo que se sube: en un conflicto, lo remoto sigue igual) y los conflictos.
+const merge3 = (B, O, R, pend = {}) => {
+  const L = {}, U = {}, conflictos = []
+  const keys = l => Object.keys(l).join('\n')
+  // El orden: el de la remota si aquí no se reordenó nada (y allá sí), si no, el nuestro; después, lo que falte
+  const first = keys(O) === keys(B) ? R : O
+  for (const k of new Set([...Object.keys(first), ...Object.keys(O), ...Object.keys(R)])) {
+    const p = pend[k], b = p ? (p.hayB ? p.b : undefined) : B[k], o = O[k], r = R[k]
+    const [cb, co, cr] = [b, o, r].map(x => x === undefined ? undefined : canon(x))
+    let l, u
+    if (p?.elegida === 'mia') l = u = o
+    else if (p?.elegida === 'remota') l = u = r
+    else if (co === cr || cb === cr) l = u = o
+    else if (cb === co) l = u = r
+    else { l = o; u = r; conflictos.push({ clave: k, b, hayB: b !== undefined, mia: o, remota: r }) }
+    if (l !== undefined) L[k] = l
+    if (u !== undefined) U[k] = u
+  }
+  return { local: L, remote: U, conflictos }
+}
+
+const ENV = () => ({ ...process.env, GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C', // nunca se queda esperando una clave
+  GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND || 'ssh -o BatchMode=yes -o ConnectTimeout=15' })
+const git = (cwd, args, ms = 30000) => new Promise((ok, no) => execFile('git', args, { cwd, timeout: ms, windowsHide: true, maxBuffer: 64 << 20, env: ENV() },
+  (e, out, err) => e ? no(Object.assign(new Error(e.code === 'ENOENT' ? 'no se encontró git: instálalo para sincronizar'
+    : e.killed ? `git ${args[0]}: tiempo agotado` : (String(err).trim().split('\n').filter(l => /^(fatal|error|remote: error):/i.test(l)).join(' ') || String(err).trim() || e.message).slice(0, 400)), { git: e.code })) : ok(String(out))))
+const rev = (cwd, r) => git(cwd, ['rev-parse', '--verify', '-q', r]).then(s => s.trim(), () => null)
+
+const alive = pid => { try { return process.kill(pid, 0) } catch (e) { return e.code === 'EPERM' } }
+
+// Las funciones de sync para una carpeta de configuración (la de siempre, u otra en las pruebas)
+module.exports = (cfg = CFG()) => {
+  const REPOS = path.join(cfg, 'repos')
+  const clon = n => path.join(REPOS, n), estadoF = n => path.join(REPOS, n + '.json')
+  // La carpeta de los JSON de un perfil: el principal, la de siempre; los demás, dentro del suyo
+  const perfilDir = p => p === 'principal' ? cfg : path.join(cfg, 'perfiles', p, 'config')
+
+  const write = (f, data, mode) => { // atómica, con los permisos que tenía (o los de mode)
+    try { mode ??= fs.statSync(f).mode & 0o777 } catch { mode ??= 0o644 }
+    fs.mkdirSync(path.dirname(f), { recursive: true })
+    fs.writeFileSync(f + '.tmp', JSON.stringify(data, null, 2) + '\n', { mode }); fs.chmodSync(f + '.tmp', mode); fs.renameSync(f + '.tmp', f)
+  }
+  const leer = n => { try { return JSON.parse(fs.readFileSync(estadoF(n), 'utf8')) } catch { return null } }
+  const guardar = (n, st) => write(estadoF(n), st, 0o600)
+  const repos = () => { try { return fs.readdirSync(REPOS).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).filter(n => leer(n)) } catch { return [] } }
+  const local = (A, f) => { // el archivo local, o vacío si no existe; si no es JSON válido no se sincroniza (no se pisa)
+    let t; try { t = fs.readFileSync(f, 'utf8') } catch (e) { if (e.code === 'ENOENT') return A.vacio; throw e }
+    try { return JSON.parse(t) } catch (e) { throw new Error(`${f}: ${e.message}`) }
+  }
+  const show = async (dir, sha, f) => { // un archivo del repo en ese commit (null si no está)
+    if (!sha) return null
+    let t; try { t = await git(dir, ['show', `${sha}:${f}`]) } catch { return null }
+    try { return JSON.parse(t) } catch (e) { throw new Error(`${f} en el repo: ${e.message}`) }
+  }
+
+  // Un candado por repo: entre procesos (un archivo con el pid) y dentro del mismo proceso (una promesa)
+  const cola = new Map()
+  const conCandado = (n, f) => {
+    const run = async () => {
+      const lock = path.join(REPOS, n + '.lock')
+      try { fs.writeFileSync(lock, String(process.pid), { flag: 'wx' }) } catch (e) {
+        if (e.code !== 'EEXIST') throw e
+        const pid = +fs.readFileSync(lock, 'utf8')
+        if (pid !== process.pid && alive(pid)) throw new Error(`otro proceso de argonauta está sincronizando ${n}`)
+        fs.writeFileSync(lock, String(process.pid))
+      }
+      try { return await f() } finally { fs.rmSync(lock, { force: true }) }
+    }
+    const p = (cola.get(n) || Promise.resolve()).then(run, run); cola.set(n, p.catch(() => {})); return p
+  }
+
+  // Sincroniza un repo: trae, fusiona, escribe lo local que cambió y sube lo que cambió (hasta 3 veces si otra máquina
+  // subió entre medio). Devuelve { traidos, subidos, conflictos } (los archivos como «perfil/archivo»).
+  const sincronizar = n => conCandado(n, async () => {
+    const st = leer(n); if (!st) throw new Error(`no hay un repo «${n}» conectado`)
+    const dir = clon(n)
+    try {
+      for (let intento = 1; ; intento++) {
+        await git(dir, ['fetch', '-q', 'origin'], 60000)
+        const theirs = await rev(dir, `refs/remotes/origin/${RAMA}`), base = st.base && await rev(dir, `${st.base}^{commit}`)
+        const res = { traidos: [], subidos: [], conflictos: [] }, sube = {}, escribe = [], pendientes = {}
+        for (const [perfil, carpeta] of Object.entries(st.perfiles || {})) for (const A of ARCHIVOS) {
+          const f = path.join(perfilDir(perfil), A.f), en = `${carpeta}/${A.f}`, id = `${perfil}${T}${A.f}`
+          const prev = local(A, f), rv = await show(dir, theirs, en)
+          const pend = Object.fromEntries(Object.entries(st.pendientes || {}).filter(([k]) => k.startsWith(id + T)).map(([k, v]) => [k.slice(id.length + 1), v]))
+          const O = A.split(prev), R = A.split(rv ?? A.vacio), B = A.split((await show(dir, base, en)) ?? A.vacio)
+          const m = merge3(B, O, R, pend)
+          if (!same(m.local, O, A.orden)) { escribe.push([f, A.join(m.local, prev)]); res.traidos.push(`${perfil}/${A.f}`) }
+          if (!same(m.remote, R, A.orden)) { sube[en] = A.join(m.remote, {}); res.subidos.push(`${perfil}/${A.f}`) }
+          for (const c of m.conflictos) {
+            pendientes[id + T + c.clave] = { b: c.b, hayB: c.hayB, mia: c.mia, remota: c.remota }
+            res.conflictos.push({ perfil, archivo: A.f, clave: c.clave, mia: c.mia, remota: c.remota })
+          }
+        }
+        for (const [f, data] of escribe) write(f, data) // lo que llegó de otra máquina (aunque falle la subida: ya es de las dos)
+        let head = theirs
+        if (Object.keys(sube).length || !theirs) {
+          if (theirs) await git(dir, ['checkout', '-q', '-f', '-B', RAMA, `origin/${RAMA}`])
+          else { // remoto vacío: el primer commit
+            await git(dir, ['symbolic-ref', 'HEAD', `refs/heads/${RAMA}`])
+            await git(dir, ['update-ref', '-d', `refs/heads/${RAMA}`]).catch(() => {})
+            await git(dir, ['rm', '-rfq', '--cached', '--ignore-unmatch', '.'])
+          }
+          await git(dir, ['clean', '-fdq'])
+          if (!fs.existsSync(path.join(dir, MARCA))) write(path.join(dir, MARCA), { version: 1 })
+          for (const [en, data] of Object.entries(sube)) write(path.join(dir, en), data)
+          await git(dir, ['add', '-A'])
+          if (await git(dir, ['diff', '--cached', '--quiet']).then(() => false, () => true)) {
+            const quien = await git(dir, ['config', 'user.email']).then(() => [], () => ['-c', 'user.name=argonauta', '-c', `user.email=argonauta@${os.hostname()}`])
+            const que = [...new Set(res.subidos)].join(', ') || 'inicio'
+            await git(dir, [...quien, 'commit', '-q', '-m', `argonauta (${os.hostname()}): ${que}`])
+            try { await git(dir, ['push', '-q', 'origin', `HEAD:refs/heads/${RAMA}`], 60000) } catch (e) {
+              // ¿Otra máquina subió antes? (git no siempre dice por qué rechazó): si el remoto avanzó, se vuelve a fusionar
+              await git(dir, ['fetch', '-q', 'origin'], 60000).catch(() => {})
+              if (intento < 3 && await rev(dir, `refs/remotes/origin/${RAMA}`) !== theirs) continue
+              throw e
+            }
+            head = await rev(dir, 'HEAD')
+          }
+        }
+        Object.assign(st, { base: head, ultimo: new Date().toISOString(), error: null, pendientes })
+        guardar(n, st)
+        return res
+      }
+    } catch (e) { guardar(n, { ...st, error: e.message, intento: new Date().toISOString() }); throw e }
+  })
+
+  // Conecta un repo (vacío, o uno de argonauta) y lo sincroniza: si está vacío sube lo de aquí; si no, junta los dos lados
+  // (lo que difiere queda como conflicto). Por ahora, con el perfil principal.
+  const conectar = async (remoto, n = 'personal', perfiles = ['principal']) => {
+    if (!/^[\w.-]+$/.test(n)) throw new Error('el nombre del repo solo puede tener letras, números, ., _ y -')
+    if (leer(n)) throw new Error(`ya hay un repo «${n}» conectado (${leer(n).remoto})`)
+    for (const r of repos()) for (const p of perfiles) if (leer(r).perfiles?.[p]) throw new Error(`el perfil ${p} ya se sincroniza con «${r}»`)
+    fs.mkdirSync(REPOS, { recursive: true }) // antes de git: con una carpeta que no existe, execFile también da ENOENT
+    await git(REPOS, ['--version']).catch(e => { throw e.git === 'ENOENT' ? e : new Error('no se pudo ejecutar git') })
+    fs.rmSync(clon(n), { recursive: true, force: true })
+    try {
+      await git(REPOS, ['clone', '-q', '--no-checkout', remoto, n], 120000)
+      const theirs = await rev(clon(n), `refs/remotes/origin/${RAMA}`)
+      if (!theirs && (await git(clon(n), ['branch', '-r'])).trim()) throw new Error(`el repo no tiene la rama ${RAMA}: usa uno vacío o uno creado por argonauta`)
+      if (theirs && !(await git(clon(n), ['ls-tree', '--name-only', theirs])).split('\n').includes(MARCA))
+        throw new Error('el repo tiene otros archivos: usa uno vacío o uno creado por argonauta')
+    } catch (e) { fs.rmSync(clon(n), { recursive: true, force: true }); throw e }
+    guardar(n, { remoto, perfiles: Object.fromEntries(perfiles.map(p => [p, p])), base: null, pendientes: {} })
+    return sincronizar(n)
+  }
+
+  // Elige en los conflictos pendientes ('mia' | 'remota'; solo los de ese perfil y archivo, si se dan) y sincroniza
+  const resolver = async (n, eleccion, filtro = () => true) => {
+    const st = leer(n); if (!st) throw new Error(`no hay un repo «${n}» conectado`)
+    for (const [k, v] of Object.entries(st.pendientes || {})) if (filtro(k)) v.elegida = eleccion
+    guardar(n, st); return sincronizar(n)
+  }
+
+  const desconectar = n => { // deja los datos locales como están
+    if (!leer(n)) throw new Error(`no hay un repo «${n}» conectado`)
+    fs.rmSync(clon(n), { recursive: true, force: true }); fs.rmSync(estadoF(n), { force: true }); fs.rmSync(path.join(REPOS, n + '.lock'), { force: true })
+  }
+
+  // Todos los repos: { nombre: resultado | { error } }
+  const todos = async () => Object.fromEntries(await Promise.all(repos().map(n => sincronizar(n).then(r => [n, r], e => [n, { error: e.message }]))))
+
+  return { REPOS, repos, estado: leer, perfilDir, conectar, sincronizar, todos, resolver, desconectar }
+}
+Object.assign(module.exports, { merge3, canon, describir, ARCHIVOS, RAMA })

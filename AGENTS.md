@@ -80,7 +80,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   (sesiones.json, con el usuario como nombre), «No», «Nunca en este sitio» (`noGuardar`). Solo localhost y perfiles
   con nombre (elección del usuario: los externos no, por la clave en texto plano).
 - **Bienvenida** (diciembre de 2026, `bienvenida.html`, vista `wel`): la primera vez (`ajustes.firstRun`: no había
-  `ajustes.json`), en la primera ventana; cuatro pasos (qué es, atajos, lo que avisa y revisa al desarrollar, configuración de un clic). Al cerrarla anota
+  `ajustes.json`, o solo lo creó el sync), en la primera ventana; cuatro pasos (qué es, atajos, lo que avisa y revisa al desarrollar, configuración de un clic). Al cerrarla anota
   `bienvenida: <versión>`. `pruebas.js` y `capturas.js` crean `ajustes.json` antes para que no aparezca.
 - **Credenciales de prueba:** `usuarios.json` por host; desplegable en los login (mundo aislado 1001) y editor en
   Ajustes › Credenciales (`Ctrl+Shift+U`).
@@ -188,6 +188,22 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   el último release a la API de GitHub, así que no se tocan al sacar una versión. DNS en Cloudflare con la nube
   naranja (elección del usuario): el HTTPS lo pone Cloudflare y GitHub no tiene certificado; no activar «Enforce
   HTTPS» en GitHub con el SSL de Cloudflare en «Flexible» (bucle de redirecciones).
+- **Sync entre máquinas con git** (diciembre de 2026, `sync.js`; frente a una carpeta sincronizada, un gist o un
+  servidor propio): `argo --sync <remoto>` en un repo del usuario (vacío o con `argonauta-sync.json`; uno con otros
+  archivos se rechaza), una carpeta por perfil (`principal/`), un clon por repo en `repos/<nombre>/` y su estado en
+  `repos/<nombre>.json` (600). **git solo guarda**: argonauta fusiona a tres vías en JS (base = último commit
+  sincronizado) por elemento (`split`/`join` de cada archivo: mock por método y ruta, marcador por URL y carpeta por
+  camino, ajuste por clave) y sube encima de `origin/main`, sin `git merge`; si el push falla y el remoto avanzó,
+  reintenta (git no siempre dice «rejected»). El orden (marcadores, mocks) sigue al remoto si aquí no se reordenó.
+  **Conflictos los decide el usuario**: cada máquina conserva lo suyo, no se sube, y queda en `pendientes` con su base
+  hasta que elige (`--mia`/`--remota`, `elegida`); si no, en el siguiente sync parecería un cambio solo local.
+  No van historial, ventanas, sesiones ni las claves de máquina de `ajustes.json` (`ventana`, `devtools`,
+  `bienvenida`, `actualizacion`). El navegador sincroniza al arrancar y al salir (hasta 2 s); `ajustes.firstRun` mira
+  además si `ajustes.json` tiene `bienvenida` o `ventana`, porque el sync puede crearlo antes de la primera vez.
+  Decidido y pendiente (fases siguientes): credenciales y encabezados cifrados con una frase por repo (scrypt +
+  AES-256-GCM), sync después de cada guardado, vista para resolver conflictos (toast «Resolver»), config por perfil
+  (`perfiles/<n>/config/`, marcadores por perfil como Firefox) con varios perfiles por repo, Ajustes › Perfiles, el
+  paso «Tus máquinas» en la bienvenida y color por perfil.
 - **Archivos locales:** `fix()` convierte en `file://` una ruta que existe: absoluta o con `~` (también en la barra) y
   relativa solo en la línea de comandos (`fix(arg, true)`, contra `OWD` o `cwd`). Se abren en el perfil temporal.
 
@@ -205,7 +221,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
     `info.js` (lo que se mide en la página y las secciones del panel ⓘ) y `reporte.js` (curl, `redact`, el Markdown).
     Lo nuevo de una ventana va en su módulo si es una función entera (una vista con su estado), no en `ventana.js`.
   - Datos: `perfiles.js` (dueño único, socket, sesiones, permisos), `extensiones.js`, `mocks.js`, `usuarios.js`,
-    `historial.js`, `ajustes.js` (se lee `ajustes.prefs`: `save()` lo reemplaza), `red.js` (`webRequest` por sesión,
+    `historial.js`, `ajustes.js` (se lee `ajustes.prefs`: `save()` lo reemplaza), `sync.js` (sin Electron, también la CLI), `red.js` (`webRequest` por sesión,
     encabezados extra), `version.js`, `qr.js`. `emulacion.js` (CDP), `menu.js`,
     `selector.js` (el desplegable de usuarios: corre en la página, serializado), `teclas.js` (atajos y `--help`).
   - `src/vistas/*.html`: las vistas internas. `vistas.js` las lee y las convierte en `data:` URLs (con `charset=utf-8`
