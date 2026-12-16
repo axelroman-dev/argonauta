@@ -360,6 +360,22 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   - **Fases**: 1) base: `idioma.js`, los archivos, el reemplazo en `vistas.js`, el selector con el mensaje y la prueba
     de claves; 2) todas las vistas; 3) main y la terminal; 4) opcional: README y web (`docs/index.html`) en inglés.
     Correr las pruebas de lo que se toca en cada fase (`SOLO=`), y la batería entera al final (lo toca todo).
+- **Herramientas de URL para desarrollar** (sugeridas el 16 de diciembre de 2026, el usuario pidió anotarlas; sin
+  elegir todavía cuáles ni el orden). La recomendación fue empezar por la 1 con la 3 adentro:
+  1. **Inspector de la URL** (un atajo, p. ej. `Ctrl+Alt+L`, o clic derecho en la URL de la barra de título): las partes
+     separadas (esquema, host, puerto, ruta, hash; cambiar host o puerto abre la misma ruta en otro lado); los query
+     params en una tabla editable y decodificados (editar, agregar, quitar o apagar uno; Enter navega, `Ctrl+Enter` en
+     otra ventana; `ids=1&ids=2` en filas; JSON o base64 formateado al lado); «Copiar como»: URL limpia, curl (con las
+     cookies de la sesión y los encabezados extra), `fetch()`, los params como JSON o un enlace en Markdown.
+  2. **Copiar como curl/fetch cualquier petición**, no solo las que fallan: las últimas fetch/XHR de la página (método,
+     ruta, estado, tiempo) del CDP ya conectado en las páginas de desarrollo, con copiar como curl o fetch y repetir.
+     Reutilizar el curl de `reporte.js`.
+  3. **Decodificar JWT** de un param, una cookie, el storage o `Authorization`: el payload legible, `exp` como fecha y
+     «vencido hace 5 min». En el inspector, en Almacenamiento (`Ctrl+Alt+S`) y en Detalles.
+  4. **Params guardados por host** (`?debug=true`, `?lang=en`…): interruptores desde el inspector o la paleta, por host
+     como los mocks, con el sync.
+  5. **«Abrir esta ruta en…»** otro host conocido (historial, nombres de puertos), con la misma ruta y params: es
+     navegar, no la redirección de peticiones que se descartó.
 - **Sacar una versión** (la última, 0.6.0, el 16 de diciembre de 2026: la interfaz, la ayuda, el README y la web en inglés
   y en español, con el inglés por defecto; la 0.5.1, el mismo día: inicio con el perfil y los comandos, historial
   en su vista con Ctrl+H, paleta por categorías, Ctrl+N en el mismo perfil y el RPM con `bun run instalar`; la 0.5.0, el 15 de diciembre de 2026: perfiles como en Firefox con color e ícono,
