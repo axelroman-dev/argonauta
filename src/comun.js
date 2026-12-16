@@ -43,9 +43,19 @@ const writeJson = (f, data, mode = 0o644) => {
   fs.writeFileSync(f + '.tmp', JSON.stringify(data, null, 2) + '\n', { mode }); fs.chmodSync(f + '.tmp', mode); fs.renameSync(f + '.tmp', f)
 }
 
+// Los datos de un perfil (marcadores, mocks, bloqueos, credenciales, encabezados, sesiones, nombres de puertos): los del
+// principal (sin nombre, o «principal») en DIR, como siempre; los de un perfil con nombre, en perfiles/<nombre>/config
+// (junto a sus datos de Chromium). Cada módulo de datos es una fábrica: porPerfil(make) exporta el principal y de(perfil).
+const PRINCIPAL = 'principal'
+const datos = p => !p || p === PRINCIPAL ? DIR : path.join(DIR, 'perfiles', p, 'config')
+const porPerfil = make => {
+  const cache = new Map(), de = p => { const k = !p || p === PRINCIPAL ? '' : p; if (!cache.has(k)) cache.set(k, make(datos(k), k)); return cache.get(k) }
+  return { ...de(''), de }
+}
+
 // Las ventanas abiertas (una entrada por ventana: { paint(force), reload(origen) }) y open(), que define ventana.js:
 // los perfiles la necesitan para abrir las URLs que llegan por el socket, sin depender de ventana.js.
 const wins = new Set()
 const abrir = { open: null }
 
-module.exports = { DIR, TMP, rm, wait, home, esc, fix, local, persist, lanIp, readJson, writeJson, wins, abrir }
+module.exports = { DIR, TMP, PRINCIPAL, datos, porPerfil, rm, wait, home, esc, fix, local, persist, lanIp, readJson, writeJson, wins, abrir }

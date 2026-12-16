@@ -4,15 +4,15 @@
 //   localhost, por ejemplo): se registra una vez y se reparte a cada ventana por webContentsId.
 // - Las peticiones que fallan (con su respuesta, para «Detalles») salen del CDP de cada ventana: ver ventana.js.
 const path = require('path'), { STATUS_CODES } = require('http')
-const { DIR, readJson, writeJson } = require('./comun')
+const { datos, readJson, writeJson } = require('./comun')
 
-const sessions = new Set(), byId = new Map()
+const sessions = new Map(), byId = new Map() // sesión -> su perfil ('' el principal)
 
 // f(tipo, detalles): 'redir' (una redirección de la página principal) o 'encabezados' (se agregaron a una petición)
-const watch = (ses, id, f) => {
+const watch = (ses, id, f, perfil = '') => {
   byId.set(id, f)
   if (sessions.has(ses)) return
-  sessions.add(ses)
+  sessions.set(ses, perfil); load(perfil)
   ses.webRequest.onBeforeRedirect(d => d.resourceType === 'mainFrame' && to('redir', d))
   hook(ses)
 }
@@ -21,9 +21,11 @@ const to = (k, d) => { try { byId.get(d.webContentsId)?.(k, d) } catch {} }
 
 // Encabezados extra: ~/.config/argonauta/encabezados.json, { "localhost:8080": { "Authorization": "Bearer …" } }. Por host
 // de la petición (no de la página): van a todas las que pidan a ese host, desde cualquier página. Sin "*": un token no
-// debe salir hacia cualquier sitio. Se relee en cada navegación y al guardar desde los ajustes (load()).
-const HEADERS = path.join(DIR, 'encabezados.json')
-let extra = {}, extraJson = '{}'
+// debe salir hacia cualquier sitio. Se relee en cada navegación y al guardar desde los ajustes (load()). Cada perfil
+// tiene los suyos (en su carpeta de datos), y van a las sesiones de ese perfil.
+const HEADERS = p => path.join(datos(p), 'encabezados.json')
+const extras = new Map() // perfil -> { extra, json }
+const extraOf = p => extras.get(p)?.extra || {}
 const clean = all => { // { host: { nombre: valor } }, solo con textos y sin vacíos
   const out = {}
   for (const [h, o] of Object.entries(all || {})) {
@@ -34,7 +36,7 @@ const clean = all => { // { host: { nombre: valor } }, solo con textos y sin vac
   return out
 }
 const hook = ses => {
-  const hosts = Object.keys(extra)
+  const extra = extraOf(sessions.get(ses) || ''), hosts = Object.keys(extra)
   if (!hosts.length) return ses.webRequest.onBeforeSendHeaders(null)
   // los patrones no llevan puerto: el puerto se mira en la función
   const urls = [...new Set(hosts.map(h => `*://${h.replace(/:\d+$/, '').replace(/^\[|\]$/g, '')}/*`))]
@@ -44,14 +46,24 @@ const hook = ses => {
     to('encabezados', d); cb({ requestHeaders: { ...d.requestHeaders, ...add } })
   })
 }
-const load = () => { // relee encabezados.json y, si cambió, vuelve a registrar el filtro en todas las sesiones
-  const { all, err } = readJson(HEADERS); if (err) return console.error(`argonauta: ${err}`)
-  const c = clean(all), j = JSON.stringify(c); if (j === extraJson) return
-  extra = c; extraJson = j; for (const s of sessions) hook(s)
+// Relee encabezados.json del perfil (o de todos los que tienen sesiones, sin perfil) y, si cambió, vuelve a registrar
+// el filtro en sus sesiones
+const load = p => {
+  if (p === undefined) return [...new Set(['', ...sessions.values()])].forEach(load)
+  const { all, err } = readJson(HEADERS(p)); if (err) return console.error(`argonauta: ${err}`)
+  const c = clean(all), j = JSON.stringify(c); if (j === (extras.get(p)?.json ?? '{}')) return
+  extras.set(p, { extra: c, json: j }); for (const [s, q] of sessions) if (q === p) hook(s)
 }
-const headersFor = u => { try { const x = new URL(u); return extra[x.host] || extra[x.hostname] || null } catch { return null } }
-const saveHeaders = all => { writeJson(HEADERS, clean(all), 0o600); load() } // 600: suelen llevar tokens
-load()
+// Los de ese host en el perfil; sin perfil, los de todos (para ocultarlos en el reporte: mejor de más)
+const headersFor = (u, p) => {
+  try {
+    const x = new URL(u), of = e => e[x.host] || e[x.hostname]
+    if (p !== undefined) return of(extraOf(p)) || null
+    const all = Object.assign({}, ...[...extras.values()].map(e => of(e.extra) || {})); return Object.keys(all).length ? all : null
+  } catch { return null }
+}
+const saveHeaders = (all, p = '') => { writeJson(HEADERS(p), clean(all), 0o600); load(p) } // 600: suelen llevar tokens
+load('')
 
 // Para los avisos: por qué falló (500 Internal Server Error, «conexión rechazada…») y cómo se muestra la URL
 const ERRS = {

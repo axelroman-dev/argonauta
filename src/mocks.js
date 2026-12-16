@@ -1,10 +1,10 @@
 // Mocks de API: ~/.config/argonauta/mocks.json, { "host:puerto": [{ ruta, metodo, estado, json | texto, encabezados, retraso, activo }] }.
 // Se relee en cada navegación; las peticiones que coinciden se responden por CDP (Fetch) sin llegar al servidor.
 const fs = require('fs'), path = require('path')
-const { DIR, readJson, writeJson } = require('./comun')
+const { readJson, writeJson, porPerfil } = require('./comun')
 
-const MOCKS = path.join(DIR, 'mocks.json')
-
+const datos = dir => { // de un perfil (porPerfil): mocks.json en su carpeta
+const MOCKS = path.join(dir, 'mocks.json')
 const mocksFor = u => { // las reglas activas para la página u, con la URL completa en r.url
   if (!/^https?:/.test(u)) return []
   let all = {}
@@ -12,6 +12,10 @@ const mocksFor = u => { // las reglas activas para la página u, con la URL comp
   const { host, hostname, origin } = new URL(u), l = all?.[host] || all?.[hostname]
   return (Array.isArray(l) ? l : []).filter(r => r && typeof r.ruta === 'string' && r.activo !== false)
     .map(r => ({ ...r, url: /^[a-z]+:\/\//i.test(r.ruta) ? r.ruta : origin + (r.ruta.startsWith('/') ? '' : '/') + r.ruta }))
+}
+
+const saveMocks = all => writeJson(MOCKS, all)
+return { MOCKS, mocksFor, saveMocks }
 }
 
 const reEsc = s => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')
@@ -34,6 +38,4 @@ const fulfill = (r, q, base) => {
   }
 }
 
-const saveMocks = all => writeJson(MOCKS, all)
-
-module.exports = { MOCKS, mocksFor, mockHit, mockPattern, fulfill, saveMocks }
+module.exports = { ...porPerfil(datos), mockHit, mockPattern, fulfill }

@@ -82,10 +82,13 @@ function recargar(u = '') {
     })
 }
 
-// argo --sync <remoto> [--repo=nombre]: conecta un repo git (vacío o de argonauta) y sincroniza el perfil principal.
-// argo --sync: sincroniza ahora; --mia / --remota: elige en los conflictos; --sync-estado; --sync-desconectar
+// argo --sync <remoto> [--repo=nombre] [--perfiles=a,b]: conecta un repo git (vacío o de argonauta) y sincroniza sus
+// perfiles (sin --perfiles: los que ya tiene el repo, o el principal si está vacío). argo --sync: sincroniza ahora;
+// --mia / --remota: elige en los conflictos; --agregar=perfil / --sacar=perfil [--borrar-del-repo]; --sync-estado;
+// --sync-desconectar
 async function sync(cli, has) {
-  const S = require('./sync'), s = S(), repo = /^--repo=(.+)$/.exec(process.argv.find(a => a.startsWith('--repo=')) || '')?.[1]
+  const opt = k => /^--[\w-]+=(.*)$/.exec(process.argv.find(a => a.startsWith(`--${k}=`)) || '')?.[1]
+  const S = require('./sync'), s = S(), repo = opt('repo')
   const corto = v => v === undefined ? '(no está)' : JSON.stringify(v).slice(0, 100)
   const muestra = (n, r) => {
     if (r.error) return console.error(`${n}: ${r.error}`)
@@ -93,6 +96,7 @@ async function sync(cli, has) {
     console.log(`${n}: ${l.length ? l.join(' · ') : 'al día'}`)
     for (const c of r.conflictos) console.log(`  conflicto · ${c.perfil} · ${S.describir(c.archivo, c.clave)}\n    tuya:   ${corto(c.mia)}\n    remota: ${corto(c.remota)}`)
     if (r.conflictos.length) console.log('  elige con argo --sync --mia (quedan las tuyas) o argo --sync --remota')
+    for (const p of r.sacados || []) console.log(`  ${p}: otra máquina lo sacó del repo; aquí ya no se sincroniza (sus datos siguen)`)
   }
   const uno = () => { // el repo de --repo=, o el único que hay
     const l = s.repos()
@@ -105,12 +109,20 @@ async function sync(cli, has) {
       const l = s.repos(); if (!l.length) console.log('sin sync: conecta un repo git con argo --sync <remoto>')
       for (const n of l) {
         const st = s.estado(n), p = Object.entries(st.pendientes || {})
-        console.log(`${n}: ${st.remoto}\n  perfiles: ${Object.keys(st.perfiles || {}).join(', ')}\n  última vez: ${st.ultimo ? new Date(st.ultimo).toLocaleString() : 'nunca'}` +
+        const pf = Object.entries(st.perfiles || {}).map(([p, c]) => p === c ? p : `${p} (carpeta ${c})`)
+        console.log(`${n}: ${st.remoto}\n  perfiles: ${pf.join(', ') || 'ninguno'}\n  última vez: ${st.ultimo ? new Date(st.ultimo).toLocaleString() : 'nunca'}` +
           (st.error ? `\n  error: ${st.error}` : '') + (p.length ? `\n  ${p.length} conflicto${p.length === 1 ? '' : 's'} sin resolver (argo --sync los muestra)` : ''))
       }
     } else if (has('--sync-desconectar')) { const n = uno(); s.desconectar(n); console.log(`${n}: desconectado (los datos de esta máquina siguen igual)`) }
+    else if (opt('agregar')) { const n = uno(); muestra(n, await s.agregar(n, opt('agregar'))) }
+    else if (opt('sacar')) {
+      const n = uno(), r = await s.sacar(n, opt('sacar'), has('--borrar-del-repo'))
+      console.log(`${n}: ${opt('sacar')} ya no se sincroniza (sus datos aquí siguen igual)${r ? '; su carpeta se borró del repo' : ''}`)
+    }
     else if (cli[0]) {
-      const n = repo || 'personal'; console.log(`conectando ${cli[0]}…`); muestra(n, await s.conectar(cli[0], n))
+      const n = repo || 'personal', pf = opt('perfiles')?.split(',').map(p => p.trim()).filter(Boolean)
+      console.log(`conectando ${cli[0]}…`); muestra(n, await s.conectar(cli[0], n, pf?.length ? pf : null))
+      console.log(`perfiles: ${Object.keys(s.estado(n).perfiles).join(', ')}`)
       console.log(`conectado como «${n}»: argonauta sincroniza al abrir y al cerrar; argo --sync, cuando quieras`)
     }
     else if (has('--mia') || has('--remota')) { const n = uno(); muestra(n, await s.resolver(n, has('--mia') ? 'mia' : 'remota')) }

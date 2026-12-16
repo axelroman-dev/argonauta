@@ -9,7 +9,8 @@
 const fs = require('fs'), os = require('os'), path = require('path'), { execFile } = require('child_process')
 const { CFG } = require('./rutas')
 
-const RAMA = 'main', MARCA = 'argonauta-sync.json'
+const RAMA = 'main', MARCA = 'argonauta-sync.json', PRINCIPAL = 'principal'
+const PERFIL = /^[\w.-]+$/ // los nombres de perfil (y de sus carpetas en el repo)
 
 // JSON con las claves de los objetos ordenadas: para comparar valores sin que importe el orden de sus claves
 const canon = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x)
@@ -52,13 +53,14 @@ const ajustes = {
     for (const [h, n] of Object.entries(obj(p.nombres))) if (typeof n === 'string' && n) out['nombres' + T + h] = n
     for (const h of Array.isArray(p.noGuardar) ? p.noGuardar : []) if (typeof h === 'string') out['noGuardar' + T + h] = true
     for (const d of Array.isArray(p.extensiones?.desactivadas) ? p.extensiones.desactivadas : []) if (typeof d === 'string') out['desactivada' + T + d] = true
+    for (const k of ['color', 'icono']) if (typeof p.apariencia?.[k] === 'string') out['apariencia' + T + k] = p.apariencia[k] // de un perfil con nombre
     return out
   },
   join: (items, prev = {}) => {
     const p = { ...obj(prev) }, ext = { ...obj(p.extensiones) }
-    for (const k of ['url', 'avisos', 'nombres', 'noGuardar']) delete p[k]
+    for (const k of ['url', 'avisos', 'nombres', 'noGuardar', 'apariencia']) delete p[k]
     delete ext.desactivadas
-    const avisos = {}, nombres = {}, noGuardar = [], desactivadas = []
+    const avisos = {}, nombres = {}, noGuardar = [], desactivadas = [], apariencia = {}
     for (const [id, v] of Object.entries(items)) {
       const [g, k] = [id.slice(0, id.indexOf(T)), id.slice(id.indexOf(T) + 1)]
       if (id === 'url') p.url = v
@@ -66,7 +68,9 @@ const ajustes = {
       else if (g === 'nombres') nombres[k] = v
       else if (g === 'noGuardar') noGuardar.push(k)
       else if (g === 'desactivada') desactivadas.push(k)
+      else if (g === 'apariencia') apariencia[k] = v
     }
+    if (Object.keys(apariencia).length) p.apariencia = apariencia
     if (Object.keys(avisos).length) p.avisos = avisos
     if (Object.keys(nombres).length) p.nombres = nombres
     if (noGuardar.length) p.noGuardar = noGuardar
@@ -106,7 +110,7 @@ const ARCHIVOS = [marcadores, mocks, bloqueos, ajustes]
 
 // Un elemento, para mostrarlo: «Mocks · localhost:5173 · GET /api/u», «Marcadores · https://…»
 const QUE = { 'marcadores.json': 'Marcadores', 'mocks.json': 'Mocks', 'bloqueos.json': 'Bloqueos', 'ajustes.json': 'Ajustes' }
-const AJ = { avisos: 'aviso', nombres: 'nombre de', noGuardar: 'no guardar en', desactivada: 'extensión desactivada' }
+const AJ = { avisos: 'aviso', nombres: 'nombre de', noGuardar: 'no guardar en', desactivada: 'extensión desactivada', apariencia: 'apariencia:' }
 const describir = (archivo, clave) => {
   const [g, ...r] = clave.split(T)
   const d = archivo === 'marcadores.json' ? (g === 'c' ? 'carpeta ' + JSON.parse(r[0]).join(' › ') : r[0])
@@ -151,7 +155,7 @@ module.exports = (cfg = CFG()) => {
   const REPOS = path.join(cfg, 'repos')
   const clon = n => path.join(REPOS, n), estadoF = n => path.join(REPOS, n + '.json')
   // La carpeta de los JSON de un perfil: el principal, la de siempre; los demás, dentro del suyo
-  const perfilDir = p => p === 'principal' ? cfg : path.join(cfg, 'perfiles', p, 'config')
+  const perfilDir = p => p === PRINCIPAL ? cfg : path.join(cfg, 'perfiles', p, 'config')
 
   const write = (f, data, mode) => { // atómica, con los permisos que tenía (o los de mode)
     try { mode ??= fs.statSync(f).mode & 0o777 } catch { mode ??= 0o644 }
@@ -196,7 +200,16 @@ module.exports = (cfg = CFG()) => {
       for (let intento = 1; ; intento++) {
         await git(dir, ['fetch', '-q', 'origin'], 60000)
         const theirs = await rev(dir, `refs/remotes/origin/${RAMA}`), base = st.base && await rev(dir, `${st.base}^{commit}`)
-        const res = { traidos: [], subidos: [], conflictos: [] }, sube = {}, escribe = [], pendientes = {}
+        const res = { traidos: [], subidos: [], conflictos: [], sacados: [] }, sube = {}, escribe = [], pendientes = {}
+        // Una carpeta que estaba en la base y ya no está en el repo: otra máquina sacó ese perfil del repo. Aquí deja de
+        // sincronizarse y sus datos se quedan (si no, se tomaría como que se borró todo lo suyo)
+        if (base && theirs) {
+          const hay = new Set(await enRepo(dir, theirs)), habia = new Set(await enRepo(dir, base))
+          for (const [p, c] of Object.entries(st.perfiles || {})) if (habia.has(c) && !hay.has(c)) {
+            delete st.perfiles[p]; res.sacados.push(p)
+            st.pendientes = Object.fromEntries(Object.entries(st.pendientes || {}).filter(([k]) => !k.startsWith(p + T)))
+          }
+        }
         for (const [perfil, carpeta] of Object.entries(st.perfiles || {})) for (const A of ARCHIVOS) {
           const f = path.join(perfilDir(perfil), A.f), en = `${carpeta}/${A.f}`, id = `${perfil}${T}${A.f}`
           const prev = local(A, f), rv = await show(dir, theirs, en)
@@ -212,7 +225,8 @@ module.exports = (cfg = CFG()) => {
         }
         for (const [f, data] of escribe) write(f, data) // lo que llegó de otra máquina (aunque falle la subida: ya es de las dos)
         let head = theirs
-        if (Object.keys(sube).length || !theirs) {
+        const borrar = (st.borrar || []).filter(c => !Object.values(st.perfiles || {}).includes(c)) // carpetas que se sacaron del repo
+        if (Object.keys(sube).length || !theirs || borrar.length) {
           if (theirs) await git(dir, ['checkout', '-q', '-f', '-B', RAMA, `origin/${RAMA}`])
           else { // remoto vacío: el primer commit
             await git(dir, ['symbolic-ref', 'HEAD', `refs/heads/${RAMA}`])
@@ -222,6 +236,7 @@ module.exports = (cfg = CFG()) => {
           await git(dir, ['clean', '-fdq'])
           if (!fs.existsSync(path.join(dir, MARCA))) write(path.join(dir, MARCA), { version: 1 })
           for (const [en, data] of Object.entries(sube)) write(path.join(dir, en), data)
+          for (const c of borrar) { fs.rmSync(path.join(dir, c), { recursive: true, force: true }); res.subidos.push(`${c}/ (borrada)`) }
           await git(dir, ['add', '-A'])
           if (await git(dir, ['diff', '--cached', '--quiet']).then(() => false, () => true)) {
             const quien = await git(dir, ['config', 'user.email']).then(() => [], () => ['-c', 'user.name=argonauta', '-c', `user.email=argonauta@${os.hostname()}`])
@@ -236,7 +251,7 @@ module.exports = (cfg = CFG()) => {
             head = await rev(dir, 'HEAD')
           }
         }
-        Object.assign(st, { base: head, ultimo: new Date().toISOString(), error: null, pendientes })
+        Object.assign(st, { base: head, ultimo: new Date().toISOString(), error: null, pendientes }); delete st.borrar
         guardar(n, st)
         return res
       }
@@ -244,11 +259,12 @@ module.exports = (cfg = CFG()) => {
   })
 
   // Conecta un repo (vacío, o uno de argonauta) y lo sincroniza: si está vacío sube lo de aquí; si no, junta los dos lados
-  // (lo que difiere queda como conflicto). Por ahora, con el perfil principal.
-  const conectar = async (remoto, n = 'personal', perfiles = ['principal']) => {
+  // (lo que difiere queda como conflicto). perfiles: cuáles; sin darlos, los que ya tiene el repo (en otra máquina: los
+  // trae, y crea los que falten), o el principal si está vacío. Los que ya se sincronizan con otro repo no se repiten.
+  const conectar = async (remoto, n = 'personal', perfiles = null) => {
     if (!/^[\w.-]+$/.test(n)) throw new Error('el nombre del repo solo puede tener letras, números, ., _ y -')
     if (leer(n)) throw new Error(`ya hay un repo «${n}» conectado (${leer(n).remoto})`)
-    for (const r of repos()) for (const p of perfiles) if (leer(r).perfiles?.[p]) throw new Error(`el perfil ${p} ya se sincroniza con «${r}»`)
+    for (const p of perfiles || []) { if (!PERFIL.test(p)) throw new Error(`«${p}» no es un nombre de perfil válido`); const r = repoDe(p); if (r) throw new Error(`el perfil ${p} ya se sincroniza con «${r}»`) }
     fs.mkdirSync(REPOS, { recursive: true }) // antes de git: con una carpeta que no existe, execFile también da ENOENT
     await git(REPOS, ['--version']).catch(e => { throw e.git === 'ENOENT' ? e : new Error('no se pudo ejecutar git') })
     fs.rmSync(clon(n), { recursive: true, force: true })
@@ -258,9 +274,45 @@ module.exports = (cfg = CFG()) => {
       if (!theirs && (await git(clon(n), ['branch', '-r'])).trim()) throw new Error(`el repo no tiene la rama ${RAMA}: usa uno vacío o uno creado por argonauta`)
       if (theirs && !(await git(clon(n), ['ls-tree', '--name-only', theirs])).split('\n').includes(MARCA))
         throw new Error('el repo tiene otros archivos: usa uno vacío o uno creado por argonauta')
+      if (!perfiles) {
+        const hay = (await enRepo(clon(n), theirs)).filter(p => !repoDe(p))
+        perfiles = hay.length || theirs ? hay : repoDe(PRINCIPAL) ? [] : [PRINCIPAL]
+        if (!perfiles.length) throw new Error(theirs ? 'los perfiles de ese repo ya se sincronizan con otro' : 'el perfil principal ya se sincroniza con otro repo: di cuáles con --perfiles=')
+      }
     } catch (e) { fs.rmSync(clon(n), { recursive: true, force: true }); throw e }
     guardar(n, { remoto, perfiles: Object.fromEntries(perfiles.map(p => [p, p])), base: null, pendientes: {} })
     return sincronizar(n)
+  }
+  // Las carpetas de perfil que tiene el repo en ese commit
+  const enRepo = async (dir, sha) => !sha ? [] : (await git(dir, ['ls-tree', '-d', '--name-only', sha])).split('\n').filter(c => PERFIL.test(c))
+  const repoDe = p => repos().find(r => leer(r).perfiles?.[p] !== undefined) || null // con qué repo se sincroniza un perfil
+  const carpetas = async n => { const d = clon(n); return enRepo(d, await rev(d, `refs/remotes/origin/${RAMA}`)) }
+
+  // Agrega un perfil a un repo (con su nombre como carpeta) y sincroniza: si el repo ya tiene esa carpeta, se juntan
+  const agregar = async (n, p) => {
+    const st = leer(n); if (!st) throw new Error(`no hay un repo «${n}» conectado`)
+    if (!PERFIL.test(p)) throw new Error(`«${p}» no es un nombre de perfil válido`)
+    const r = repoDe(p); if (r) throw new Error(`el perfil ${p} ya se sincroniza con «${r}»`)
+    st.perfiles = { ...st.perfiles, [p]: p }; st.borrar = (st.borrar || []).filter(c => c !== p); guardar(n, st)
+    return sincronizar(n)
+  }
+  // Deja de sincronizar un perfil (sus datos aquí siguen igual); borrar: también saca su carpeta del repo (para todos)
+  const sacar = async (n, p, borrar = false) => {
+    const st = leer(n); if (st?.perfiles?.[p] === undefined) throw new Error(`el perfil ${p} no se sincroniza con «${n}»`)
+    const c = st.perfiles[p]; delete st.perfiles[p]
+    st.pendientes = Object.fromEntries(Object.entries(st.pendientes || {}).filter(([k]) => !k.startsWith(p + T)))
+    if (borrar) st.borrar = [...new Set([...(st.borrar || []), c])]
+    guardar(n, st)
+    return borrar ? sincronizar(n) : null
+  }
+  // Un perfil se renombró aquí: sigue en la misma carpeta del repo (las otras máquinas lo siguen llamando como antes)
+  const renombrar = (a, b) => {
+    for (const n of repos()) {
+      const st = leer(n); if (st.perfiles?.[a] === undefined) continue
+      st.perfiles = Object.fromEntries(Object.entries(st.perfiles).map(([k, v]) => [k === a ? b : k, v]))
+      st.pendientes = Object.fromEntries(Object.entries(st.pendientes || {}).map(([k, v]) => [k.startsWith(a + T) ? b + k.slice(a.length) : k, v]))
+      guardar(n, st)
+    }
   }
 
   // Elige en los conflictos pendientes ('mia' | 'remota'; solo los de ese perfil y archivo, si se dan) y sincroniza
@@ -278,6 +330,6 @@ module.exports = (cfg = CFG()) => {
   // Todos los repos: { nombre: resultado | { error } }
   const todos = async () => Object.fromEntries(await Promise.all(repos().map(n => sincronizar(n).then(r => [n, r], e => [n, { error: e.message }]))))
 
-  return { REPOS, repos, estado: leer, perfilDir, conectar, sincronizar, todos, resolver, desconectar }
+  return { REPOS, repos, estado: leer, perfilDir, conectar, sincronizar, todos, resolver, desconectar, agregar, sacar, renombrar, repoDe, carpetas }
 }
 Object.assign(module.exports, { merge3, canon, describir, ARCHIVOS, RAMA })

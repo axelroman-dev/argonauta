@@ -787,7 +787,7 @@ web.on('listening', () => tls.on('listening', () => {
       await go(`${L}/entrar?u=zoe`, 'Entró'); await go(`${L}/quien`, 'Usuario zoe'); const h = new URL(L).host
       const ck = v => ({ name: 'u', value: v, domain: new URL(L).hostname, hostOnly: true, path: '/', secure: false, httpOnly: true, session: true })
       fs.writeFileSync(F, JSON.stringify({ [h]: { a: { cookies: [ck('ana')], local: [], session: [], fecha: new Date().toISOString() }, b: { cookies: [ck('beto')], local: [], session: [] } }, 'otro:1': { c: { cookies: [] } } }), { mode: 0o600 })
-      key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
+      key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
       await js(any.webContents, 'document.querySelector("nav [data-s=sesiones]")?.click(), 1')
       const sec = await until(() => win.contentView.children.find(v => v.webContents.getURL().endsWith('#sesiones') && v.getVisible()), 'sección Sesiones')
       await until(async () => (await js(sec.webContents, 'rows.textContent')).includes('esta ventana'), 'con el sitio de esta ventana')
@@ -1063,7 +1063,7 @@ web.on('listening', () => tls.on('listening', () => {
     await check('Ajustes › Acerca de: versión, autor y repositorio (el enlace se abre fuera)', async () => {
       const { shell } = require('electron'), opened = [], real = shell.openExternal; shell.openExternal = async u => { opened.push(u) }
       try {
-        key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
+        key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
         await js(any.webContents, 'document.querySelector("nav [data-s=acerca]")?.click(), 1')
         const sec = await until(() => view('acerca')?.getVisible() && view('acerca'), 'sección Acerca de'), ev = c => js(sec.webContents, c)
         const v = require('./package.json').version
@@ -1081,7 +1081,7 @@ web.on('listening', () => tls.on('listening', () => {
       const shown = n => until(() => view(n)?.getVisible(), `sección ${n} visible`), hidden = n => until(() => !view(n)?.getVisible(), `sección ${n} oculta`)
       const type = (n, sel, v) => ev(n, `{ const e = [...document.querySelectorAll(${JSON.stringify(sel)})].at(-1); e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('input')) }`)
       await go(`${L}/dos`, 'Dos'); key(wc(), ',', ['control']) // abre la última sección usada: de ahí, a General
-      const last = await until(() => win.contentView.children.find(v => /#(general|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
+      const last = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
       await last.webContents.executeJavaScript('document.querySelector("nav [data-s=general]")?.click(), 1'); await shown('general')
       await ev('general', 'document.querySelector("[data-v=nunca]").click()'); await until(() => read('ajustes.json').url === 'nunca', 'nunca en ajustes.json')
       await ev('general', 'document.querySelector("[data-v=siempre]").click()'); await until(() => read('ajustes.json').url === 'siempre', 'siempre')
@@ -1155,6 +1155,53 @@ web.on('listening', () => tls.on('listening', () => {
         if (!fs.existsSync(path.join(data, 'icons', 'hicolor', f))) throw new Error(`falta ${f}`)
       if (!/instalados/.test(out)) throw new Error(out)
     })
+    await check('perfiles: Ctrl+Alt+P crea uno y abre una ventana con sus propios datos; Ajustes › Perfiles renombra y borra', async () => {
+      const A = path.join(dir, 'argonauta'), PF = path.join(A, 'perfiles'), others = () => BaseWindow.getAllWindows().filter(w => w !== win && !(w instanceof BrowserWindow) && !w.isDestroyed())
+      const pal = await (async () => { key(wc(), 'P', ['control', 'alt']); return until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta de perfiles') })()
+      await wait(200)
+      const items = await js(pal.webContents, 'shown.map(x => x.n).join("|")'); if (!items.startsWith('principal')) throw new Error(items)
+      await js(pal.webContents, 'i.value = "pruebab"; i.oninput(); 1')
+      if (!/Crear el perfil «pruebab»/.test(await js(pal.webContents, 'shown.map(x => x.n).join("|")'))) throw new Error('sin la opción de crear')
+      key(pal.webContents, 'Return')
+      const w2 = await until(() => others()[0], 'ventana del perfil')
+      // La pastilla del perfil (con su ícono) y la línea de su color; la principal no lleva
+      const t2 = await until(() => w2.contentView.children.find(v => v.webContents.getURL().endsWith('#titulo')), 'barra del perfil')
+      await until(async () => (await js(t2.webContents, '!pf.hidden && !pl.hidden && !!pf.querySelector("svg") && pf.textContent')) === 'pruebab', 'pastilla del perfil')
+      if (!await js(title.webContents, 'pf.hidden && pl.hidden')) throw new Error('la ventana principal lleva pastilla')
+      if (!fs.existsSync(path.join(PF, 'pruebab', 'config'))) throw new Error('sin la carpeta de datos del perfil')
+      // Sus mocks son suyos: el de su carpeta responde en su ventana y no en la principal
+      fs.writeFileSync(path.join(PF, 'pruebab', 'config', 'mocks.json'), JSON.stringify({ [new URL(L).host]: [{ ruta: '/api/solo', json: { de: 'pruebab' } }] }))
+      const p2 = () => w2.contentView.children[1].webContents
+      const bar2 = await until(() => w2.contentView.children.find(v => v.webContents.getURL().endsWith('#barra') && v.getVisible()), 'barra del perfil')
+      await js(bar2.webContents, `i.value = ${JSON.stringify(L + '/')}; 1`); key(bar2.webContents, 'Return')
+      await until(() => p2().getTitle() === 'Inicio', 'página en el perfil')
+      const got = await until(() => p2().executeJavaScript('fetch("/api/solo").then(r => r.text())').then(t => t.includes('pruebab') && t), 'mock del perfil')
+      await go(`${L}/`, 'Inicio'); const main = await js(wc(), 'fetch("/api/solo").then(r => r.text())')
+      if (main.includes('pruebab')) throw new Error(`el mock del perfil llegó a la principal: ${main} (${got})`)
+      // Ajustes › Perfiles: lo lista abierto (no se puede borrar); otro que no está abierto se renombra y se borra
+      fs.mkdirSync(path.join(PF, 'viejo', 'config'), { recursive: true })
+      key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
+      await js(any.webContents, 'document.querySelector("nav [data-s=perfiles]")?.click(), 1')
+      const sec = await until(() => view('perfiles')?.getVisible() && view('perfiles'), 'sección Perfiles'), ev = c => js(sec.webContents, c)
+      const rows = () => ev('[...g.children].map(k => k.textContent.replace(/\\s+/g, " ").trim()).join(" | ")')
+      await until(async () => /principal.*esta ventana/.test(await rows()) && /pruebab.*abierto/.test(await rows()) && /viejo/.test(await rows()) && /Nuevo perfil/.test(await rows()), 'las tarjetas')
+      const card = n => `[...g.children].find(k => k.querySelector(".nm")?.textContent === ${JSON.stringify(n)})`
+      await ev(`${card('pruebab')}.querySelector(".top button").click(), 1`)
+      if (!await ev(`[...${card('pruebab')}.querySelectorAll(".mn button")].find(b => b.textContent.startsWith("Borrar")).disabled`)) throw new Error('se puede borrar uno abierto')
+      // Editar: nombre, color e ícono (el ícono y el color quedan en el ajustes.json del perfil)
+      await ev('send({ op: "editar", n: "viejo", nombre: "nuevo", color: "rojo", icono: "cohete" }), 1')
+      await until(() => fs.existsSync(path.join(PF, 'nuevo')) && !fs.existsSync(path.join(PF, 'viejo')), 'renombrado')
+      const ap = JSON.parse(fs.readFileSync(path.join(PF, 'nuevo', 'config', 'ajustes.json'), 'utf8')).apariencia
+      if (ap?.color !== 'rojo' || ap?.icono !== 'cohete') throw new Error(JSON.stringify(ap))
+      await until(async () => /nuevo/.test(await rows()) && await ev(`${card('nuevo')}.style.getPropertyValue("--c")`) === '#f28b82', 'renombrado y rojo en las tarjetas')
+      await ev('send({ op: "borrar", n: "nuevo" }), 1'); await until(() => !fs.existsSync(path.join(PF, 'nuevo')), 'borrado')
+      await ev('send({ op: "crear", n: "principal" }), 1'); await until(async () => /principal/.test(await ev('st.textContent')) && await ev('st.className') === 'err', 'no deja llamar «principal» a un perfil')
+      await ev('document.querySelector("nav [data-s=sync]").click(), 1')
+      const sy = await until(() => view('sync')?.getVisible() && view('sync'), 'sección Sincronización')
+      if (!/Ningún repo conectado/.test(await js(sy.webContents, 'lista.textContent'))) throw new Error('sin el estado de los repos')
+      key(sy.webContents, 'Escape'); await until(() => !sy.getVisible(), 'sincronización cerrada')
+      w2.close(); await until(() => !others().length, 'ventana del perfil cerrada')
+    })
     await check('sync: dos máquinas con un repo git (fusión, conflictos, carrera, CLI)', async () => {
       const { execFileSync } = require('child_process'), S = require('./src/sync'), t = path.join(dir, 'sync')
       const bare = path.join(t, 'r.git'), A = path.join(t, 'A'), B = path.join(t, 'B')
@@ -1211,6 +1258,44 @@ web.on('listening', () => tls.on('listening', () => {
       fs.renameSync(bare, bare + '.no')
       if (!await a.sincronizar('personal').then(() => false, () => true) || !a.estado('personal').error) throw new Error('sin error con el remoto caído')
       fs.renameSync(bare + '.no', bare)
+    })
+    await check('sync: varios perfiles por repo (agregar, traerlos en otra máquina, otro repo, sacar y renombrar)', async () => {
+      const { execFileSync } = require('child_process'), S = require('./src/sync'), t = path.join(dir, 'sync2')
+      const bare = n => { const b = path.join(t, n + '.git'); execFileSync('git', ['init', '-q', '--bare', b]); execFileSync('git', ['-C', b, 'symbolic-ref', 'HEAD', 'refs/heads/main']); return b }
+      const personal = bare('personal'), equipo = bare('equipo'), A = path.join(t, 'A'), B = path.join(t, 'B')
+      const w = (f, v) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(v)) }, r = f => JSON.parse(fs.readFileSync(f, 'utf8'))
+      const ls = b => execFileSync('git', ['-C', b, 'ls-tree', '-r', '--name-only', 'main']).toString().trim().split('\n').filter(f => f !== 'argonauta-sync.json')
+      const cfgP = (d, p) => path.join(d, 'perfiles', p, 'config')
+      w(path.join(A, 'marcadores.json'), [{ nombre: 'Mío', url: 'http://localhost:1/' }])
+      w(path.join(cfgP(A, 'trabajo'), 'marcadores.json'), [{ nombre: 'Jira', url: 'https://jira.test/' }])
+      w(path.join(cfgP(A, 'trabajo'), 'ajustes.json'), { nombres: { 'localhost:8080': 'API' } })
+      w(path.join(cfgP(A, 'cliente'), 'mocks.json'), { 'localhost:3000': [{ ruta: '/api/x', json: 1 }] })
+      const a = S(A), b = S(B)
+      await a.conectar(personal) // vacío: solo el principal
+      if (ls(personal).join() !== 'principal/marcadores.json') throw new Error(ls(personal).join())
+      await a.agregar('personal', 'trabajo')
+      if (ls(personal).join() !== 'principal/marcadores.json,trabajo/ajustes.json,trabajo/marcadores.json') throw new Error(ls(personal).join())
+      await a.conectar(equipo, 'equipo', ['cliente'])
+      if (a.repoDe('cliente') !== 'equipo' || a.repoDe('trabajo') !== 'personal') throw new Error('repoDe')
+      if (!await a.agregar('equipo', 'trabajo').then(() => false, e => /ya se sincroniza/.test(e.message))) throw new Error('un perfil en dos repos')
+      // Otra máquina: trae los perfiles del repo (y crea los que no tiene)
+      await b.conectar(personal)
+      if (Object.keys(b.estado('personal').perfiles).join() !== 'principal,trabajo') throw new Error(JSON.stringify(b.estado('personal').perfiles))
+      if (r(path.join(cfgP(B, 'trabajo'), 'marcadores.json'))[0].nombre !== 'Jira') throw new Error('sin los marcadores de trabajo')
+      if (r(path.join(cfgP(B, 'trabajo'), 'ajustes.json')).nombres['localhost:8080'] !== 'API') throw new Error('sin el nombre del puerto en trabajo')
+      if (fs.existsSync(cfgP(B, 'cliente'))) throw new Error('trajo un perfil de otro repo')
+      // Renombrar aquí sigue en la misma carpeta; sacar con borrar saca la carpeta del repo
+      a.renombrar('trabajo', 'oficina'); if (a.estado('personal').perfiles.oficina !== 'trabajo') throw new Error('renombrar')
+      fs.renameSync(path.join(A, 'perfiles', 'trabajo'), path.join(A, 'perfiles', 'oficina'))
+      w(path.join(cfgP(A, 'oficina'), 'marcadores.json'), [{ nombre: 'Jira', url: 'https://jira.test/' }, { nombre: 'Wiki', url: 'https://wiki.test/' }])
+      await a.sincronizar('personal'); await b.sincronizar('personal')
+      if (r(path.join(cfgP(B, 'trabajo'), 'marcadores.json')).length !== 2) throw new Error('el renombrado no siguió en su carpeta')
+      await a.sacar('personal', 'oficina', true)
+      if (ls(personal).join() !== 'principal/marcadores.json') throw new Error(`no se borró del repo: ${ls(personal).join()}`)
+      if (!fs.existsSync(path.join(cfgP(A, 'oficina'), 'marcadores.json'))) throw new Error('sacar borró los datos locales')
+      const rb = await b.sincronizar('personal') // en la otra máquina deja de sincronizarse, sin borrar nada
+      if (rb.sacados.join() !== 'trabajo' || b.estado('personal').perfiles.trabajo !== undefined) throw new Error(JSON.stringify(rb))
+      if (r(path.join(cfgP(B, 'trabajo'), 'marcadores.json')).length !== 2) throw new Error('la otra máquina perdió sus datos')
     })
     await check('F11 quita la barra de título y la devuelve', async () => {
       key(wc(), 'F11'); await until(() => !title.getVisible() && pg().getBounds().y === 0, 'pantalla completa')

@@ -1,21 +1,19 @@
 // Panel de ajustes (Ctrl+, o el botón de la barra; ventana.js crea uno por ventana con su contexto x): una vista por
 // sección (ajustes-*.html dentro de marco.html), creada al abrirla por primera vez, sobre la página. Los datos siguen en
 // sus JSON (ajustes, usuarios, mocks, bloqueos, encabezados, sesiones, marcadores, historial).
-// x: win, mem, help, bar, pal, mkv, wc, failed, layout, rest, onEsc, msg, users, rules, paintTitle, paintAll, twin,
+// x: win, mem, P (el perfil de sus datos), help, bar, pal, mkv, wc, failed, layout, rest, onEsc, msg, users, rules, paintTitle, paintAll, twin,
 // nav, useSession (usar una sesión guardada en esta ventana)
 const { app, WebContentsView, shell } = require('electron')
 const fs = require('fs'), os = require('os')
 const { DIR, home, fix, readJson } = require('./comun')
 const ajustes = require('./ajustes'), { MODES } = ajustes
 const { SECTIONS, SECTION } = require('./vistas')
-const { holder } = require('./perfiles')
+const perfiles = require('./perfiles'), { holder } = perfiles, apariencia = require('./apariencia')
 const { HIST, forget, clear: clearHist, fresh } = require('./historial')
 const { extList, extOp } = require('./extensiones')
-const { MOCKS, saveMocks } = require('./mocks')
-const { USERS, readUsers, saveUsers } = require('./usuarios')
-const { BLOCKS, saveBlocks } = require('./bloqueos')
+const mocksM = require('./mocks'), usuariosM = require('./usuarios'), bloqueosM = require('./bloqueos')
 const { desktopInstalled, installDesktop, removeDesktop } = require('./comandos')
-const sesiones = require('./sesiones'), marcadores = require('./marcadores'), red = require('./red')
+const sesionesM = require('./sesiones'), marcadoresM = require('./marcadores'), red = require('./red')
 
 const saveIf = (o, save, file) => { // { host: [...] } desde una sección
   if (!o || typeof o !== 'object' || Array.isArray(o)) return false
@@ -23,6 +21,9 @@ const saveIf = (o, save, file) => { // { host: [...] } desde una sección
 }
 
 module.exports = x => {
+  // Los datos del perfil de la ventana (x.P: '' el principal)
+  const { MOCKS, saveMocks } = mocksM.de(x.P), { USERS, readUsers, saveUsers } = usuariosM.de(x.P), { BLOCKS, saveBlocks } = bloqueosM.de(x.P)
+  const sesiones = sesionesM.de(x.P), marcadores = marcadoresM.de(x.P), HEADERS = red.HEADERS(x.P)
   const secs = {} // sección -> { v, ready }
   let shown = '', last = 'general'
   const secView = name => secs[name] ||= (() => {
@@ -46,13 +47,25 @@ module.exports = x => {
     extensiones: () => run(name, `render(${JSON.stringify(extList())}, ${JSON.stringify(text)}, ${bad}, ${busy})`),
     mocks: () => fileLoad(name, readJson(MOCKS), MOCKS),
     bloqueos: () => fileLoad(name, readJson(BLOCKS), BLOCKS),
-    encabezados: () => fileLoad(name, readJson(red.HEADERS), red.HEADERS),
+    encabezados: () => fileLoad(name, readJson(HEADERS), HEADERS),
     historial: () => run(name, `load(${JSON.stringify({ list: fresh(), file: home(HIST), other: holder() })})`),
     acerca: () => { const p = require('../package.json')
       return run(name, `load(${JSON.stringify({ version: p.version, autor: p.author, repo: p.homepage, electron: process.versions.electron,
         chrome: process.versions.chrome, plataforma: `${os.type()} ${os.release()} (${process.arch})` })})`) },
     marcadores: () => { const { list, err } = marcadores.read(), f = home(marcadores.MARCADORES)
       return run(name, `load(${JSON.stringify({ list, file: f, err: notFixed(err, marcadores.MARCADORES, f), msg: text })})`) },
+    perfiles: () => { const S = sincro().S, est = n => S.estado(n) || {}
+      const pf = perfiles.lista().map(p => { const repo = S.repoDe(p.n || 'principal') || '', st = repo && est(repo), a = apariencia.de(p.n)
+        return { ...p, aqui: p.n === x.P, repo, ap: { color: a.color, colorK: a.colorK, icono: a.icono, svg: a.svg },
+          sync: repo ? { ultimo: st.ultimo, error: st.error, conflictos: Object.keys(st.pendientes || {}).filter(k => k.startsWith((p.n || 'principal') + '\t')).length } : null } })
+      const repos = S.repos().map(n => ({ n, remoto: est(n).remoto }))
+      const iconos = Object.fromEntries(Object.keys(apariencia.ICONOS).map(k => [k, apariencia.svg(k)]))
+      return run(name, `load(${JSON.stringify({ perfiles: pf, repos, iconos, colores: apariencia.COLORES, msg: text, bad, busy })})`) },
+    sync: () => { const S = sincro().S
+      const repos = S.repos().map(n => { const st = S.estado(n) || {}
+        return { n, remoto: st.remoto, ultimo: st.ultimo, error: st.error, conflictos: Object.keys(st.pendientes || {}).length,
+          perfiles: Object.keys(st.perfiles || {}).map(p => { const a = apariencia.de(p); return { n: p, color: a.color, svg: a.svg } }) } })
+      return run(name, `load(${JSON.stringify({ repos, msg: text, bad, busy })})`) },
     sesiones: () => { const { all, err } = sesiones.summary(), f = home(sesiones.SESIONES)
       return run(name, `load(${JSON.stringify({ all, host: hostOf(), file: f, err: notFixed(err, sesiones.SESIONES, f), msg: text })})`) },
   })[name]()
@@ -71,6 +84,49 @@ module.exports = x => {
   const extDo = async o => { // una operación del gestor de extensiones; mientras tanto, los botones quedan desactivados
     const name = o.dir; fill('extensiones', { install: `Instalando ${name}…`, update: `Actualizando ${name}…` }[o.op] || '', false, true)
     try { fill('extensiones', await extOp(o)) } catch (e) { fill('extensiones', `${name}: ${e.message}`, true) }
+  }
+  // Ajustes › Perfiles: crear, renombrar, borrar y abrir; el sync (conectar un repo, qué perfil va en cuál)
+  const sincro = () => require('./sincronizar')
+  const perfilOp = async o => {
+    const { S } = sincro(), str = v => typeof v === 'string' ? v.trim() : ''
+    let text = '', bad = false
+    try {
+      if (o.op === 'abrir') return perfiles.abrirEn(str(o.n))
+      if (o.op === 'crear') {
+        const n = str(o.n); perfiles.crear(n); apariencia.guardar(n, o); perfiles.abrirEn(n); text = `Perfil «${n}» creado: se abrió una ventana con él`
+      } else if (o.op === 'editar') {
+        let n = str(o.n); const b = str(o.nombre)
+        if (b && b !== n) { perfiles.renombrar(n, b); S.renombrar(n, b); n = b }
+        apariencia.guardar(n, o); x.paintAll(); text = `Perfil «${n}» guardado`
+      }
+      else if (o.op === 'borrar') { const r = S.repoDe(str(o.n)); perfiles.borrar(str(o.n)); if (r) await S.sacar(r, str(o.n)); text = `Perfil «${str(o.n)}» borrado` }
+      else if (o.op === 'repo') {
+        const p = str(o.n), antes = S.repoDe(p), a = str(o.repo)
+        if (antes === (a || null)) return fill('perfiles')
+        if (antes) await S.sacar(antes, p)
+        if (a) { fill('perfiles', `Sincronizando «${p}» con ${a}…`, false, true); const r = await S.agregar(a, p); sincro().tras({ [a]: r }); text = `«${p}» se sincroniza con ${a}` }
+        else text = `«${p}» ya no se sincroniza (sus datos aquí siguen igual)`
+      }
+    } catch (e) { text = e.message[0].toUpperCase() + e.message.slice(1); bad = true }
+    fill('perfiles', text, bad)
+  }
+  // Ajustes › Sincronización: conectar un repo, sincronizar ahora y desconectar
+  const syncOp = async o => {
+    const { S, uno } = sincro(), str = v => typeof v === 'string' ? v.trim() : ''
+    let text = '', bad = false
+    try {
+      if (o.op === 'conectar') {
+        const n = str(o.nombre) || 'personal'; fill('sync', `Conectando ${str(o.remoto)}…`, false, true)
+        const r = await S.conectar(str(o.remoto), n); sincro().tras({ [n]: r }); run('sync', `remoto.value = ''`)
+        text = `Conectado: ${Object.keys(S.estado(n).perfiles).join(', ')}${r.conflictos.length ? ` · ${r.conflictos.length} conflicto${r.conflictos.length === 1 ? '' : 's'}: elige con argo --sync` : ''}`
+      }
+      else if (o.op === 'sync') {
+        fill('sync', `Sincronizando ${str(o.repo)}…`, false, true); const r = await uno(str(o.repo)), t = r.traidos.length, u = r.subidos.length
+        text = `${str(o.repo)}: ${t || u ? `${t} archivo${t === 1 ? '' : 's'} traído${t === 1 ? '' : 's'}, ${u} subido${u === 1 ? '' : 's'}` : 'al día'}`
+      }
+      else if (o.op === 'desconectar') { S.desconectar(str(o.repo)); text = `${str(o.repo)} desconectado` }
+    } catch (e) { text = e.message[0].toUpperCase() + e.message.slice(1); bad = true }
+    fill('sync', text, bad)
   }
   const general = async o => {
     let text = '', bad = false
@@ -93,8 +149,10 @@ module.exports = x => {
     else if (name === 'extensiones' && j[1] === 'ext') extDo(o)
     else if (name === 'mocks' && j[1] === 'mocks') saveIf(o, saveMocks, MOCKS) && x.rules(here) // en esta página, ya
     else if (name === 'bloqueos' && j[1] === 'bloqueos') saveIf(o, saveBlocks, BLOCKS) && x.rules(here)
-    else if (name === 'encabezados' && j[1] === 'encabezados') saveIf(o, red.saveHeaders, red.HEADERS) && x.paintTitle() // valen desde la próxima petición
+    else if (name === 'encabezados' && j[1] === 'encabezados') saveIf(o, all => red.saveHeaders(all, x.P), HEADERS) && x.paintTitle() // valen desde la próxima petición
     else if (name === 'general' && j[1] === 'general') general(o)
+    else if (name === 'perfiles' && j[1] === 'perfiles') perfilOp(o)
+    else if (name === 'sync' && j[1] === 'sync') syncOp(o)
     else if (name === 'sesiones' && j[1] === 'sesiones') { // renombrar, borrar o usarla en esta ventana
       if (o.op === 'use' && typeof o.n === 'string') { close(); return x.useSession(o.n) }
       let text = ''

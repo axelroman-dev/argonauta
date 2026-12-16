@@ -3,9 +3,8 @@
 // Son de todos los perfiles (también los sitios externos): los guarda el usuario, no son un rastro como el historial.
 // Ctrl+D guarda la página (la paleta elige la carpeta); Ajustes › Marcadores (Ctrl+Shift+B) los organiza.
 const fs = require('fs'), path = require('path')
-const { DIR, writeJson } = require('./comun')
+const { writeJson, porPerfil } = require('./comun')
 
-const MARCADORES = path.join(DIR, 'marcadores.json')
 const isDir = x => Array.isArray(x?.marcadores)
 
 // Solo lo que se entiende: marcadores con URL y carpetas con nombre (hasta 10 niveles)
@@ -13,6 +12,8 @@ const clean = (l, d = 0) => !Array.isArray(l) || d > 10 ? [] : l.flatMap(x =>
   isDir(x) ? [{ carpeta: String(x.carpeta ?? '').trim() || 'Carpeta', marcadores: clean(x.marcadores, d + 1) }]
   : typeof x?.url === 'string' && x.url.trim() ? [{ nombre: String(x.nombre ?? '').trim(), url: x.url.trim() }] : [])
 
+module.exports = porPerfil(dir => { // de un perfil (como en Firefox, cada uno los suyos): marcadores.json en su carpeta
+const MARCADORES = path.join(dir, 'marcadores.json')
 // { list, err }: se relee solo si el archivo cambió (otro proceso, o a mano); err: no es JSON válido (no se sobrescribe)
 let cache = null, at = 0
 const read = () => {
@@ -48,4 +49,5 @@ const add = (u, nombre, dir = []) => {
 }
 const remove = u => write(drop(copy(), u))
 
-module.exports = { MARCADORES, read, write, flat, folders, find, add, remove }
+return { MARCADORES, read, write, flat, folders, find, add, remove }
+})

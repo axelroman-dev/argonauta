@@ -1,7 +1,7 @@
 // Ajustes: ~/.config/argonauta/ajustes.json, sin interfaz. La URL junto al título (Ctrl+Shift+L o --url=), la última
 // ventana (al cerrar), las extensiones desactivadas (desde el gestor) y los avisos apagados (Ajustes › General).
 const fs = require('fs'), path = require('path')
-const { DIR, wins } = require('./comun')
+const { DIR, wins, datos } = require('./comun')
 
 const PREFS = path.join(DIR, 'ajustes.json'), MODES = ['siempre', 'cambio', 'nunca']
 // Los avisos (toasts) que se pueden apagar: los que llegan solos. Los que responden a algo que hizo el usuario
@@ -32,6 +32,13 @@ const A = module.exports = {
   reload() { A.prefs = read(A.prefs); A.urlMode = MODES.includes(once) ? once : MODES.includes(A.prefs.url) ? A.prefs.url : 'siempre' }, // lo cambió el sync
   aviso: k => A.prefs.avisos?.[k] !== false, // ¿se muestra ese tipo de aviso? (avisos: { cors: false } en ajustes.json)
   setAviso(k, on) { if (AVISOS.some(x => x[0] === k)) A.save({ avisos: { ...A.prefs.avisos, [k]: !!on } }) },
+  // Lo que es de cada perfil (nombres de los puertos, «Nunca en este sitio»): el principal, en ajustes.json; un perfil con
+  // nombre, en el ajustes.json de su carpeta de datos (solo esas claves). { prefs, save(patch) }
+  perfil(p) {
+    if (!p || p === 'principal') return A
+    const f = path.join(datos(p), 'ajustes.json'), get = () => { try { return JSON.parse(fs.readFileSync(f, 'utf8')) } catch { return {} } }
+    return { get prefs() { return get() }, save(patch) { try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify({ ...get(), ...patch }, null, 2) + '\n') } catch {} } }
+  },
   setUrlMode(m) { A.urlMode = m; A.save({ url: m }); for (const w of wins) w.paint(true) },
 }
 

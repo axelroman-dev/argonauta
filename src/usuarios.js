@@ -1,9 +1,10 @@
 // Usuarios de prueba: ~/.config/argonauta/usuarios.json, { "host:puerto": [{ nombre, usuario, clave }] }, a mano o en Ajustes › Credenciales.
 // En un login se ofrece un desplegable (selector.js); la página solo recibe nombre y usuario, y la clave se escribe al elegir.
 const fs = require('fs'), path = require('path')
-const { DIR, readJson, writeJson } = require('./comun')
+const { readJson, writeJson, porPerfil } = require('./comun')
 
-const USERS = path.join(DIR, 'usuarios.json')
+module.exports = porPerfil(dir => { // de un perfil: usuarios.json en su carpeta
+const USERS = path.join(dir, 'usuarios.json')
 let loose = false // usuarios.json legible por otros usuarios del sistema
 
 const readUsers = () => { // { all } o { all: {}, err } si el archivo no es JSON válido (entonces no se sobrescribe)
@@ -19,4 +20,5 @@ const usersFor = u => {
 }
 const saveUsers = all => { writeJson(USERS, all, 0o600); loose = false } // con permisos 600
 
-module.exports = { USERS, readUsers, usersFor, saveUsers, loose: () => loose }
+return { USERS, readUsers, usersFor, saveUsers, loose: () => loose }
+})

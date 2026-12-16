@@ -22,6 +22,7 @@ const KEYS = [
   ['Ctrl+Shift+L', 'URL junto al título: siempre → al cambiar → nunca'],
   ['Ctrl+U', 'Usuarios de prueba del login (ver usuarios.json)'],
   ['Ctrl+Alt+U', 'Sesiones guardadas del sitio: cambiar de usuario sin iniciar sesión, o guardar la actual con un nombre'],
+  ['Ctrl+Alt+P', 'Ventana nueva en otro perfil (cada uno con sus cookies, marcadores, mocks…); escribir un nombre lo crea'],
   ['Ctrl+Shift+P', 'Paleta de comandos: busca cualquier acción por su nombre'],
   ['Ctrl+,', 'Ajustes (también el botón de la barra)'],
   ['Ctrl+D', 'Guardar la página en marcadores, en una carpeta (o moverla o quitarla); también la estrella de la barra'],
@@ -49,7 +50,8 @@ const USO = "uso: argo [--temp] [--fg] [--url=modo] [--cdp[=puerto]] ['url' | ar
   "     argo --reload ['url']  |  argo --instalar [react|vue|redux|<id>…]  |  argo --quitar <nombre>…  |  argo --escritorio [quitar]\n" +
   "     argo --sync [remoto | --mia | --remota] [--repo=nombre]  |  argo --sync-estado  |  argo --sync-desconectar\n" +
   '  --temp   no usar el perfil persistente de localhost\n' +
-  '  --perfil=nombre  perfil persistente con nombre (~/.config/argonauta/perfiles/nombre), p. ej. para staging\n' +
+  '  --perfil=nombre  perfil con nombre (~/.config/argonauta/perfiles/nombre): sus cookies y sus propios marcadores,\n' +
+  '                   mocks, credenciales…; p. ej. uno por proyecto o para staging (Ctrl+Alt+P, Ajustes › Perfiles)\n' +
   '  --url=siempre|cambio|nunca   URL junto al título (solo esta vez; Ctrl+Shift+L la cambia y la recuerda)\n' +
   '  --fg     quedarse en primer plano, con los mensajes en la terminal (por defecto se separa de ella)\n' +
   '  --cdp[=puerto]   abrir el puerto de depuración remota (CDP, por defecto 9222) para Playwright, Puppeteer…\n' +
@@ -57,7 +59,9 @@ const USO = "uso: argo [--temp] [--fg] [--url=modo] [--cdp[=puerto]] ['url' | ar
   '  --instalar …     instalar o actualizar extensiones de la Chrome Web Store; sin nombres, lista las instaladas\n' +
   '  --quitar …       quitar extensiones instaladas\n' +
   '  --sync <remoto>  sincronizar la configuración con un repo git (vacío o de argonauta) entre máquinas: marcadores,\n' +
-  '                   mocks, bloqueos y ajustes; --repo=nombre para tener más de uno (por defecto, personal)\n' +
+  '                   mocks, bloqueos y ajustes de cada perfil; --repo=nombre para tener más de uno (por defecto,\n' +
+  '                   personal); --perfiles=a,b elige cuáles (si no, los que ya tiene el repo, o el principal)\n' +
+  '  --sync --agregar=perfil   sincronizar también ese perfil; --sacar=perfil deja de hacerlo (--borrar-del-repo)\n' +
   '  --sync           sincronizar ahora; con --mia o --remota, elegir en los conflictos\n' +
   '  --sync-estado    los repos conectados, su última sincronización y los conflictos sin resolver\n' +
   '  --sync-desconectar   dejar de sincronizar (los datos de esta máquina siguen igual)\n' +

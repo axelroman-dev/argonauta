@@ -7,7 +7,7 @@
 //   y no en memoria porque Electron no carga extensiones en sesiones en memoria.
 const { app, session } = require('electron')
 const fs = require('fs'), path = require('path'), net = require('net')
-const { DIR, TMP, rm, fix, local, persist, wins, abrir } = require('./comun'), { WIN, sockPath } = require('./rutas'), { loadExts } = require('./extensiones')
+const { DIR, TMP, PRINCIPAL, rm, fix, local, persist, wins, abrir } = require('./comun'), { WIN, sockPath } = require('./rutas'), { loadExts } = require('./extensiones')
 
 const LOCAL = path.join(DIR, 'localhost'), PERFILES = path.join(DIR, 'perfiles')
 
@@ -107,4 +107,36 @@ const profileSes = name => { // --perfil=nombre: null si otro proceso es el due�
   return claim(d, u => abrir.open(u, u === 'about:blank', { perfil: name })) ? guard(session.fromPath(d)) : null
 }
 
-module.exports = { LOCAL, PERFILES, holder, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, keepSessionCookies }
+// Ajustes › Perfiles y Ctrl+Alt+P. El principal (localhost y lo temporal, con sus datos en DIR) y los que tienen nombre:
+// cada uno con su carpeta en perfiles/<nombre> (Chromium) y sus datos en perfiles/<nombre>/config (comun.datos).
+const NOMBRE = /^[\w.-]+$/
+const valido = n => {
+  if (!NOMBRE.test(n || '')) throw new Error('el nombre solo puede tener letras, números, ., _ y -')
+  if (n === PRINCIPAL) throw new Error('«principal» es el nombre del perfil de siempre')
+}
+// ¿Lo usa alguien? 'aqui' (este proceso es su dueño: hasta reiniciar argonauta), el pid del otro proceso, o 0
+const enUso = n => { const d = path.join(PERFILES, n); return owned.get(d) === true ? 'aqui' : holder(d) }
+const lista = () => {
+  let l = []; try { l = fs.readdirSync(PERFILES, { withFileTypes: true }).filter(e => e.isDirectory() && NOMBRE.test(e.name) && e.name !== PRINCIPAL).map(e => e.name) } catch {}
+  return [{ n: '', uso: 'aqui' }, ...l.sort((a, b) => a.localeCompare(b)).map(n => ({ n, uso: enUso(n) }))]
+}
+const libre = n => { const u = enUso(n); if (u) throw new Error(u === 'aqui' ? `«${n}» se abrió en esta sesión de argonauta: ciérralo y vuelve a abrirlo para cambiarlo` : `«${n}» está abierto en otro argonauta`) }
+const crear = n => {
+  valido(n); const d = path.join(PERFILES, n)
+  if (fs.existsSync(d)) throw new Error(`ya hay un perfil «${n}»`)
+  fs.mkdirSync(path.join(d, 'config'), { recursive: true })
+}
+const renombrar = (a, b) => {
+  valido(b); libre(a)
+  if (fs.existsSync(path.join(PERFILES, b))) throw new Error(`ya hay un perfil «${b}»`)
+  fs.renameSync(path.join(PERFILES, a), path.join(PERFILES, b))
+}
+const borrar = n => { valido(n); libre(n); fs.rmSync(path.join(PERFILES, n), { recursive: true, force: true }) }
+// Una ventana en blanco en ese perfil ('' el principal): aquí, o en el proceso que lo tiene (por su socket)
+const abrirEn = n => {
+  const d = n ? path.join(PERFILES, n) : LOCAL
+  if (!holder(d)) return abrir.open('about:blank', true, n ? { perfil: n } : {})
+  const c = net.connect(sockPath(d), () => c.write('about:blank\n')); c.on('error', () => {})
+}
+
+module.exports = { LOCAL, PERFILES, NOMBRE, lista, enUso, crear, renombrar, borrar, abrirEn, holder, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, keepSessionCookies }

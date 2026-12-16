@@ -1,0 +1,171 @@
+<!--
+  Ajustes › Perfiles: tarjetas, una por perfil (como en Firefox, cada uno con sus cookies, marcadores, mocks,
+  credenciales…), con su color e ícono (los de la pastilla de la barra de título). «Abrir» a la vista; editar (nombre,
+  color e ícono), con qué repo se sincroniza y borrar, en el menú ⋯. La tarjeta «+ Nuevo perfil» lo crea. Los repos
+  se conectan en Ajustes › Sincronización.
+  main llama a load({ perfiles: [{ n ('' el principal), uso ('aqui' | pid | 0), aqui (el de esta ventana), repo,
+  ap: { color, colorK, icono, svg }, sync: { ultimo, error, conflictos } | null }], repos: [{ n, remoto }],
+  iconos: { clave: svg }, colores: { clave: hex }, msg, bad, busy }).
+  Avisa arg:perfiles:{"op":"abrir","n"} | {"op":"crear","n","color","icono"} | {"op":"editar","n","nombre","color","icono"} |
+  {"op":"borrar","n"} | {"op":"repo","n","repo"} ('' deja de sincronizarlo), y arg:ajustes:sync (ir a Sincronización).
+-->
+<style>
+  #rows { padding: 16px }
+  #g { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px }
+  .k { position: relative; display: flex; flex-direction: column; min-height: 178px; border-radius: 10px; background: #202024; border: 1px solid #2f2f35 }
+  .k.yo { border-color: var(--c) }
+  .top { display: flex; align-items: flex-start; justify-content: space-between; padding: 14px 10px 0 14px }
+  .av { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent) }
+  .bd { flex: 1; padding: 10px 14px 0; min-width: 0 }
+  .nm { color: #eee; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  .mt { margin-top: 3px; color: #8b8b92; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  .mt b { color: var(--c); font-weight: 400 }
+  .sy { margin-top: 6px; color: #77777d; font-size: 12px; display: flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden }
+  .sy svg { flex: none } .sy > span { overflow: hidden; text-overflow: ellipsis }
+  .sy.on { color: #9aa0a6 } .sy .w { color: #e3c47d }
+  .ft { padding: 10px 10px 10px 14px; display: flex; justify-content: space-between; align-items: center }
+  .ft .pri, .ed .acc .pri { background: #22324a; height: 28px; padding: 0 14px }
+  .ft .pri:hover, .ed .acc .pri:hover { background: #2b4f80; color: #fff }
+  /* el menú ⋯ */
+  .mn { position: absolute; top: 46px; right: 8px; z-index: 2; min-width: 220px; padding: 5px; border-radius: 8px; background: #26262b; border: 1px solid #3a3a40; box-shadow: 0 10px 28px #000c }
+  .mn button { display: flex; justify-content: flex-start; gap: 8px; width: 100%; height: 28px; padding: 0 8px; box-sizing: border-box; color: #ccc; border-radius: 5px }
+  .mn button:hover { background: #33333a }
+  .mn button.sel { color: #8ab4f8 } .mn button.sel::after { content: '✓'; margin-left: auto }
+  .mn button.rojo { color: #f28b82 }
+  .mn button small { margin-left: auto; color: #66666c }
+  .mn button.sel small { margin-left: 8px }
+  .mn hr { border: 0; border-top: 1px solid #33333a; margin: 5px 2px }
+  .mn .t { padding: 4px 8px 2px; color: #77777d; font-size: 11px; text-transform: uppercase; letter-spacing: .04em }
+  /* nuevo y editar: la tarjeta se vuelve un editor */
+  .k.nuevo { border-style: dashed; background: none; display: grid; place-items: center; color: #8ab4f8; cursor: pointer; text-align: center }
+  .k.nuevo:hover { background: #202024 }
+  .k.nuevo .mas { font-size: 28px; font-weight: 300; line-height: 1.1 }
+  .k.ed { grid-column: 1 / -1; min-height: auto; padding: 14px; gap: 8px; border-color: var(--c) }
+  .ed .fila { display: flex; gap: 12px; align-items: center; margin-bottom: 4px }
+  .ed input { flex: 1; max-width: 340px }
+  .cols, .ics { display: flex; flex-wrap: wrap; gap: 6px }
+  .cols button { width: 22px; height: 22px; min-width: 0; border-radius: 50%; padding: 0; margin: 3px; background: var(--c) }
+  .cols button:hover { background: var(--c); filter: brightness(1.15) }
+  .cols button.sel { box-shadow: 0 0 0 2px #202024, 0 0 0 4px var(--c) }
+  .ics button { width: 34px; height: 34px; color: #9aa0a6; background: #1a1a1d }
+  .ics button.sel { color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); box-shadow: inset 0 0 0 1px var(--c) }
+  .ed .acc { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px }
+  .ed .acc button { height: 28px; padding: 0 12px }
+  .ed small { color: #77777d; font-size: 12px; margin-top: 4px }
+  .k .cf { margin: auto 10px 10px }
+</style>
+<header>
+  <h1>Perfiles</h1>
+</header>
+<div id=rows>
+  <div id=g></div>
+  <p class=otros>Cada perfil tiene sus cookies, sesiones, marcadores, mocks, credenciales, encabezados y nombres de puertos;
+    la interfaz y las extensiones son las mismas en todos. <b>Ctrl+Alt+P</b> abre una ventana en otro.</p>
+</div>
+<footer><span id=st></span></footer>
+<script>
+  let data = { perfiles: [], repos: [], iconos: {}, colores: {} }, busy = false, menu = null, editando = null // editando: n del que se edita, o '+' (nuevo)
+  const send = o => console.log('arg:perfiles:' + JSON.stringify(o))
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+  const host = u => (/^[\w.-]+@([^:/]+)[:/]/.exec(u || '') || /^\w+:\/\/(?:[^@/]+@)?([^/:]+)/.exec(u || '') || [, String(u || '').split(/[\\/]/).filter(Boolean).pop() || u])[1]
+  const ago = f => { const d = new Date(f); if (!f || isNaN(d)) return 'nunca'
+    const m = Math.floor((Date.now() - d) / 6e4); return m < 1 ? 'recién' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.floor(m / 60)} h` : d.toLocaleDateString('es') }
+  const SYNC = 'M13 6.5A5 5 0 0 0 3.6 4.8M3 9.5a5 5 0 0 0 9.4 1.7M3.5 2.5v2.5H6M12.5 13.5V11H10'
+  const size = (s, n) => s.replace(/width=\d+ height=\d+/, `width=${n} height=${n}`)
+
+  function load(d) {
+    data = d; busy = !!d.busy
+    if (!d.bad && !d.busy) editando = null // el editor se queda abierto si algo salió mal
+    const n = d.perfiles.length - 1
+    status(d.msg || (n ? `${n} perfil${n === 1 ? '' : 'es'} además del principal` : 'Solo el principal: crea uno por proyecto, trabajo o cliente'), !!d.bad)
+    render()
+  }
+
+  function render() {
+    menu = null
+    const l = data.perfiles.map(p => editando === p.n ? editor(p) : card(p))
+    l.push(editando === '+' ? editor(null) : nuevo())
+    g.replaceChildren(...l)
+  }
+
+  function card(p) {
+    const k = el('div', { className: 'k' + (p.aqui ? ' yo' : '') }); k.style.setProperty('--c', p.ap.color)
+    const top = el('div', { className: 'top' }), av = el('div', { className: 'av', innerHTML: size(p.ap.svg, 24) })
+    const mb = el('button', { title: 'Más opciones', innerHTML: '<svg width=14 height=14 viewBox="0 0 16 16" fill=currentColor><circle cx=3.5 cy=8 r=1.3 /><circle cx=8 cy=8 r=1.3 /><circle cx=12.5 cy=8 r=1.3 /></svg>' })
+    mb.onclick = e => { e.stopPropagation(); toggleMenu(k, p) }
+    top.append(av, mb)
+    const bd = el('div', { className: 'bd' })
+    const meta = [p.n ? '' : 'localhost y lo temporal', p.aqui ? '<b>esta ventana</b>' : '', p.n && p.uso ? (p.uso === 'aqui' ? 'abierto' : 'abierto en otro argonauta') : ''].filter(Boolean).join(' · ')
+    const sy = el('div', { className: 'sy' + (p.repo ? ' on' : ''), innerHTML: size(svg(SYNC), 12) + '<span></span>' })
+    sy.lastChild.innerHTML = !p.repo ? 'Solo en esta máquina'
+      : esc(`${p.repo} · `) + (p.sync?.error ? '<span class=w>error</span>' : esc(ago(p.sync?.ultimo))) + (p.sync?.conflictos ? ` · <span class=w>${p.sync.conflictos} conflicto${p.sync.conflictos === 1 ? '' : 's'}</span>` : '')
+    sy.title = p.repo ? (p.sync?.error || `Se sincroniza con ${p.repo}`) : 'No se sincroniza: elige un repo en el menú ⋯'
+    bd.append(el('div', { className: 'nm', textContent: p.n || 'principal' }), el('div', { className: 'mt', innerHTML: meta || '&nbsp;' }), sy)
+    const ft = el('div', { className: 'ft' }), ab = el('button', { className: 'pri', textContent: 'Abrir', title: 'Una ventana nueva en este perfil' })
+    ab.onclick = () => send({ op: 'abrir', n: p.n })
+    ft.append(ab); k.append(top, bd, ft)
+    return k
+  }
+
+  function toggleMenu(k, p) {
+    if (menu) { const was = menu.parentNode === k; menu.remove(); menu = null; if (was) return }
+    const m = menu = el('div', { className: 'mn' }), abierto = p.n && p.uso
+    m.onclick = e => e.stopPropagation()
+    const item = (t, f, { dis = false, cls = '', tip = '', extra = '' } = {}) => {
+      const b = el('button', { className: cls, disabled: busy || dis, title: tip, innerHTML: esc(t) + (extra ? `<small>${esc(extra)}</small>` : '') })
+      b.onclick = () => { m.remove(); menu = null; f() }; return b
+    }
+    if (p.n) m.append(item('Editar nombre, color e ícono', () => { editando = p.n; render() }), el('hr'))
+    m.append(el('div', { className: 't', textContent: 'Sincronizar con' }),
+      item('Solo en esta máquina', () => send({ op: 'repo', n: p.n || 'principal', repo: '' }), { cls: p.repo ? '' : 'sel' }),
+      ...data.repos.map(r => item(r.n, () => send({ op: 'repo', n: p.n || 'principal', repo: r.n }), { cls: p.repo === r.n ? 'sel' : '', extra: host(r.remoto), tip: r.remoto })),
+      item(data.repos.length ? 'Conectar otro repo…' : 'Conectar un repo…', () => console.log('arg:ajustes:sync')))
+    if (p.n) m.append(el('hr'), item('Borrar…', () => {
+      confirmDel(k, `¿Borrar «${p.n}» con sus cookies y datos de esta máquina?${p.repo ? ' En el repo se queda.' : ''}`, () => send({ op: 'borrar', n: p.n }), render)
+    }, { dis: !!abierto, cls: 'rojo', tip: abierto ? 'Está abierto: ciérralo (o reinicia argonauta) para borrarlo' : '' }))
+    k.append(m)
+  }
+  document.addEventListener('click', () => { if (menu) { menu.remove(); menu = null } })
+
+  function nuevo() {
+    const k = el('div', { className: 'k nuevo', innerHTML: '<div><div class=mas>+</div>Nuevo perfil</div>', title: 'Uno por proyecto, trabajo o cliente' })
+    k.onclick = () => { editando = '+'; render() }
+    return k
+  }
+
+  // El editor: nombre, color e ícono. p: el perfil que se edita, o null (nuevo)
+  function editor(p) {
+    const usados = new Set(data.perfiles.map(x => x.ap.colorK))
+    let color = p?.ap.colorK || Object.keys(data.colores).find(c => !usados.has(c)) || 'azul', icono = p?.ap.icono || 'maletin'
+    const k = el('div', { className: 'k ed' }), av = el('div', { className: 'av' })
+    const cols = el('div', { className: 'cols' }), ics = el('div', { className: 'ics' })
+    const paint = () => {
+      k.style.setProperty('--c', data.colores[color]); av.innerHTML = size(data.iconos[icono], 24)
+      for (const b of cols.children) b.classList.toggle('sel', b.dataset.k === color)
+      for (const b of ics.children) b.classList.toggle('sel', b.dataset.k === icono)
+    }
+    const abierto = p && p.uso
+    const nm = el('input', { value: p?.n || '', placeholder: 'Nombre (p. ej. trabajo, cliente-a)', spellcheck: false, disabled: !!abierto,
+      title: abierto ? 'Está abierto: ciérralo (o reinicia argonauta) para renombrarlo' : 'Letras, números, ., _ y -' })
+    const fila = el('div', { className: 'fila' }); fila.append(av, nm)
+    for (const [c, hex] of Object.entries(data.colores)) {
+      const b = el('button', { title: c }); b.dataset.k = c; b.style.setProperty('--c', hex); b.onclick = () => { color = c; paint() }; cols.append(b)
+    }
+    for (const [i, s] of Object.entries(data.iconos)) {
+      if (i === 'casa') continue // es la del principal
+      const b = el('button', { title: i, innerHTML: size(s, 16) }); b.dataset.k = i; b.onclick = () => { icono = i; paint() }; ics.append(b)
+    }
+    const ok = el('button', { className: 'pri', textContent: p ? 'Guardar' : 'Crear y abrir', disabled: busy })
+    const no = el('button', { textContent: 'Cancelar', onclick: () => { editando = null; render() } })
+    const go = () => {
+      const n = nm.value.trim(); if (!n) return nm.focus()
+      send(p ? { op: 'editar', n: p.n, nombre: n, color, icono } : { op: 'crear', n, color, icono })
+    }
+    ok.onclick = go
+    nm.onkeydown = e => { if (e.key === 'Enter') go(); else if (e.key === 'Escape') { e.stopPropagation(); no.onclick() } }
+    const acc = el('div', { className: 'acc' }); acc.append(no, ok)
+    k.append(fila, el('small', { textContent: 'Color' }), cols, el('small', { textContent: 'Ícono' }), ics, acc)
+    paint(); setTimeout(() => (abierto ? ok : nm).focus())
+    return k
+  }
+</script>

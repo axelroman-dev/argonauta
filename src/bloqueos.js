@@ -2,9 +2,10 @@
 // "*" vale para todos los sitios. Se relee en cada navegación; se bloquean por CDP (Network.setBlockedURLs) y la página las
 // ve fallar como un error de red. Sirve para probar sin analytics, sin scripts de terceros o con un servicio caído.
 const fs = require('fs'), path = require('path')
-const { DIR, readJson, writeJson } = require('./comun')
+const { writeJson, porPerfil } = require('./comun')
 
-const BLOCKS = path.join(DIR, 'bloqueos.json')
+module.exports = porPerfil(dir => { // de un perfil: bloqueos.json en su carpeta
+const BLOCKS = path.join(dir, 'bloqueos.json')
 
 const blocksFor = u => { // los patrones para la página u (* = cualquier cosa)
   if (!/^https?:/.test(u)) return []
@@ -16,4 +17,5 @@ const blocksFor = u => { // los patrones para la página u (* = cualquier cosa)
 
 const saveBlocks = all => writeJson(BLOCKS, all)
 
-module.exports = { BLOCKS, blocksFor, saveBlocks }
+return { BLOCKS, blocksFor, saveBlocks }
+})

@@ -3,7 +3,7 @@
 // usuario y la clave (Credenciales, usuarios.json) o la sesión (Ctrl+Alt+U). Solo en localhost y en los perfiles con
 // nombre: los sitios externos van en un perfil temporal y usuarios.json es texto plano, para usuarios de prueba.
 const ajustes = require('./ajustes')
-const { readUsers, saveUsers } = require('./usuarios')
+const usuarios = require('./usuarios')
 
 // Corre en la página, en el mundo aislado 1001 (serializado, como selector.js). Envío: submit, clic en un botón o Enter
 // en un campo, con una clave visible y escrita. Los formularios con dos claves (registro, cambiar la clave), no.
@@ -24,13 +24,13 @@ function watcher() {
 // ¿Sigue el formulario a la vista? (el login falló o todavía no terminó)
 const STILL = '[...document.querySelectorAll("input[type=password]")].some(e => e.offsetParent !== null)'
 
-// «Nunca en este sitio»: ajustes.json → noGuardar: ["localhost:8080"]
-const never = host => (ajustes.prefs.noGuardar || []).includes(host)
-const neverAgain = host => ajustes.save({ noGuardar: [...new Set([...(ajustes.prefs.noGuardar || []), host])] })
+// «Nunca en este sitio»: ajustes.json → noGuardar: ["localhost:8080"] (del perfil de la ventana: pf)
+const never = (host, pf) => (ajustes.perfil(pf).prefs.noGuardar || []).includes(host)
+const neverAgain = (host, pf) => { const a = ajustes.perfil(pf); a.save({ noGuardar: [...new Set([...(a.prefs.noGuardar || []), host])] }) }
 
-const hasCred = (host, u, p) => { const l = readUsers().all[host]; return Array.isArray(l) && l.some(x => (x.usuario ?? '') === u && x.clave === p) }
-const saveCred = (host, u, p) => { // agrega al usuario, o le cambia la clave si ya estaba
-  const { all, err } = readUsers(); if (err) throw new Error(err)
+const hasCred = (host, u, p, pf) => { const l = usuarios.de(pf).readUsers().all[host]; return Array.isArray(l) && l.some(x => (x.usuario ?? '') === u && x.clave === p) }
+const saveCred = (host, u, p, pf) => { // agrega al usuario, o le cambia la clave si ya estaba
+  const { readUsers, saveUsers } = usuarios.de(pf), { all, err } = readUsers(); if (err) throw new Error(err)
   const l = Array.isArray(all[host]) ? all[host] : (all[host] = []), x = l.find(y => (y.usuario ?? '') === u)
   x ? x.clave = p : l.push({ nombre: u, usuario: u, clave: p }); saveUsers(all)
   return !!x

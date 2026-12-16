@@ -4,20 +4,19 @@
 const { app, BaseWindow, WebContentsView, session, clipboard, ClipboardItem, nativeTheme, screen, shell } = require('electron')
 const fs = require('fs'), path = require('path'), net = require('net')
 const { home, fix, local, lanIp, wins, abrir } = require('./comun')
-const ajustes = require('./ajustes'), { MODES } = ajustes
+const ajustes = require('./ajustes'), { MODES } = ajustes, apariencia = require('./apariencia')
 const { TITLE, HELP, BAR, FIND, TOAST, AUTH, PALETTE, MARKS, WELCOME, errorPage, why } = require('./vistas')
-const { PERFILES, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes } = require('./perfiles')
+const { PERFILES, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, lista: perfilesLista, crear: crearPerfil, abrirEn } = require('./perfiles')
 const { visits, remember, forget } = require('./historial')
 const { ready, extList, extOp } = require('./extensiones')
 const guardar = require('./guardar')
-const { mocksFor, mockHit, fulfill } = require('./mocks')
-const { usersFor, loose } = require('./usuarios')
+const mocksM = require('./mocks'), { mockHit, fulfill } = mocksM, usuariosM = require('./usuarios')
 const { picker } = require('./selector')
-const { blocksFor } = require('./bloqueos')
+const bloqueosM = require('./bloqueos')
 const { desktopInstalled, installDesktop } = require('./comandos')
 const { NETS, SIZES, CPUS, REGIONS, active, emulate: cdp, fullShot, responsive } = require('./emulacion')
 const { contextMenu, reloadMenu } = require('./menu')
-const sesiones = require('./sesiones'), ventanas = require('./ventanas'), marcadores = require('./marcadores')
+const sesionesM = require('./sesiones'), ventanas = require('./ventanas'), marcadoresM = require('./marcadores')
 const red = require('./red'), qr = require('./qr')
 const problemas = require('./problemas'), devtools = require('./devtools'), ajustesPanel = require('./panel'), almacen = require('./almacen'), cambiar = require('./cambiar')
 
@@ -45,6 +44,10 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const iso = isolate && (isolate === true ? guard(temp(`aislada-${++isolated}`)) : isolate) // en el directorio temporal
   const own = perfil && profileSes(perfil) // --perfil=nombre (null si otro proceso lo tiene: entonces, lo de siempre)
   if (perfil && !own) console.error(`argonauta: el perfil ${perfil} está en uso por otro proceso; esta ventana no lo usa`)
+  // De qué perfil son sus datos (marcadores, mocks, credenciales, sesiones, nombres de puertos…): '' el principal
+  const P = own ? perfil : ''
+  const { mocksFor } = mocksM.de(P), { usersFor, loose } = usuariosM.de(P), { blocksFor } = bloqueosM.de(P)
+  const sesiones = sesionesM.de(P), marcadores = marcadoresM.de(P), prefsP = ajustes.perfil(P)
   // Tamaño (y posición, en la primera ventana) de la última que se cerró
   const v = ajustes.prefs.ventana, ok = n => Number.isFinite(n) && n >= 200
   const at = v && !wins.size && screen.getAllDisplays().some(({ workArea: a }) => v.x >= a.x && v.y >= a.y && v.x < a.x + a.width - 50 && v.y < a.y + a.height - 50)
@@ -91,7 +94,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   let area = null // el área de la página (y de las DevTools, si están dentro)
   // Lo que los módulos de la ventana (problemas.js, devtools.js, panel.js) leen de ella, siempre en el momento: wc y ses
   // cambian con mount. Las funciones van envueltas porque se declaran más abajo
-  const ctx = { win, mem, title, help, bar, pal, mkv, own, iso, perfil, over: () => over(null),
+  const ctx = { win, mem, title, help, bar, pal, mkv, own, iso, perfil, P, over: () => over(null),
     get wc() { return wc }, get ses() { return ses }, get page() { return page }, get failed() { return failed }, get area() { return area },
     get pageTitle() { return pageTitle }, get status() { return status }, get statusText() { return statusText }, get device() { return device },
     get mocks() { return mocks }, get mockN() { return mockN }, get noCors() { return noCors }, get dt() { return dt },
@@ -147,7 +150,6 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
         : [`↖ Abierta desde «${s}», ya cerrada`, 'off', '', 'La ventana que abrió esta ya se cerró'])
     }
     if (iso) c.push(['Ventana aislada', 'iso', '', 'Su propia sesión, que se borra al cerrarla (Ctrl+Shift+N)'])
-    if (own) c.push([`Perfil «${perfil}»`, 'iso', '', `Perfil persistente (${home(path.join(PERFILES, perfil))})`])
     if (noCors) c.push(['CORS desactivado ✕', 'err', 'cors', 'Política del mismo origen desactivada en esta ventana: clic para activarla (Ctrl+Shift+X)'])
     if (mocks.length) c.push([`Mocks: ${mocks.length} regla${mocks.length === 1 ? '' : 's'} · ${mockN} respuesta${mockN === 1 ? '' : 's'}`, 'warn', 'mocks',
       `Respuestas falsas en esta página; clic abre los ajustes\n` +
@@ -155,7 +157,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (blocked.length) c.push([`Bloqueadas: ${blockN}`, 'warn', 'blocks', `${blockN} petici${blockN === 1 ? 'ón bloqueada' : 'ones bloqueadas'} en esta página; ` +
       `clic abre los ajustes\n${blocked.join('\n')}`])
     if (hdrN) c.push([`Encabezados: ${hdrN}`, 'warn', 'headers', `${hdrN} petici${hdrN === 1 ? 'ón' : 'ones'} de esta página con encabezados extra; clic abre los ajustes\n` +
-      [...dv.hdrHosts].map(h => `${h}: ${Object.keys(red.headersFor('http://' + h) || {}).join(', ')}`).join('\n')])
+      [...dv.hdrHosts].map(h => `${h}: ${Object.keys(red.headersFor('http://' + h, P) || {}).join(', ')}`).join('\n')])
     if (device) c.push([`${device === 'móvil' ? 'Móvil' : 'Tablet'} ✕`, 'warn', 'device', `Simula ${device === 'móvil' ? 'un móvil' : 'una tablet'}: toque y user-agent de Android ` +
       '(la página ve el user-agent al recargar). Clic para volver a escritorio (Ctrl+Shift+M)'])
     if (netI) c.push([`Red: ${NETS[netI][0]} ✕`, 'warn', 'net', 'Red simulada en esta ventana: clic para quitarla (Ctrl+Shift+O)'])
@@ -177,13 +179,14 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const n = numShown(), shown = idle() ? 'argonauta' : pageTitle // «argonauta» solo en la ventana en blanco
     const t = `${n ? n + ' · ' : ''}${shown || u.replace(/^https?:\/\//, '')}` // en la barra de tareas y el Alt+Tab: sin título, la URL
     if (t !== osTitle) { osTitle = t; win.setTitle(t) }
-    const o = { num: n, title: shown, url: u, local: local(u), name: local(u) ? portName(u) : '', mode: ajustes.urlMode, changed: changed && !!u, chips: c, back: h.canGoBack(), fwd: h.canGoForward(),
+    const ap = P && apariencia.de(P)
+    const o = { pf: ap ? { n: ap.n, c: ap.color, svg: ap.svg } : null, num: n, title: shown, url: u, local: local(u), name: local(u) ? portName(u) : '', mode: ajustes.urlMode, changed: changed && !!u, chips: c, back: h.canGoBack(), fwd: h.canGoForward(),
       loading: wc.isLoading() && !wc.getURL().startsWith('data:'), page: !!u,
       mark: m ? m.f || 'Marcadores' : u ? '' : null }
     title.webContents.executeJavaScript(`state(${JSON.stringify(o)})`).catch(() => {})
     for (const w of wins) if (w.parent === me) w.soon() // su chip lleva este título
   }
-  const portName = u => { try { return ajustes.prefs.nombres?.[new URL(u).host] || '' } catch { return '' } } // «Panel» para localhost:5173
+  const portName = u => { try { return prefsP.prefs.nombres?.[new URL(u).host] || '' } catch { return '' } } // «Panel» para localhost:5173
   const paintSoon = () => soon ||= setTimeout(() => { soon = null; paintTitle() }, 150) // agrupa los repintados
   // Toasts (toast.html): avisos abajo a la derecha de la página, hasta 3. o: { tono: info|ok|err|warn, icono, id (reemplaza
   // al que tenga ese id), boton y accion (un botón en la tarjeta), ms }. La vista mide lo que las tarjetas: no tapa la página
@@ -212,7 +215,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const num = (() => { const used = new Set([...wins].map(w => w.n)); let n = 1; while (used.has(n)) n++; return n })()
   const numShown = () => wins.size > 1 ? num : 0
   let osTitle = ''
-  const me = { n: num, used: Date.now(), thumb: null, label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (t, o) => note(t, o), focused: () => !win.isDestroyed() && win.isFocused(),
+  const me = { n: num, used: Date.now(), thumb: null, perfil: () => P && (a => ({ n: a.n, c: a.color, svg: a.svg }))(apariencia.de(P)), label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (t, o) => note(t, o), focused: () => !win.isDestroyed() && win.isFocused(),
     state: () => { // para reabrirla: URL, perfil e historial (no las aisladas: su sesión se borra; ni las en blanco)
       if (iso || !wc || wc.isDestroyed() || (blank() && !failed)) return null
       const h = wc.navigationHistory
@@ -331,7 +334,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   }
   const rules = u => { // al empezar cada navegación: las reglas de mocks.json y bloqueos.json para esa URL (y encabezados.json)
     const l = mocksFor(u), b = blocksFor(u), d = dv.devUrl(u); mockN = blockN = 0; dv.rulesChanged(); if (/^https?:/.test(u)) mockBase = new URL(u).origin
-    red.load()
+    red.load(P)
     if (JSON.stringify([l, b, d]) !== JSON.stringify([mocks, blocked, dev])) { mocks = l; blocked = b; dev = d; emulate() }
     paintTitle()
   }
@@ -401,6 +404,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (i.key === 'F12' || (c && i.shift && k === 'i')) dt.toggle(i.alt)
     else if (c && i.alt && k === 'n') dup()
     else if (c && i.alt && k === 'u') showSessions()
+    else if (c && i.alt && !i.shift && k === 'p') showPerfiles()
     else if (c && i.alt && k === 'i') dv.toggleInfo()
     else if (c && i.alt && k === 'r') dv.report()
     else if (c && i.alt && !i.shift && k === 's') alm.toggle()
@@ -454,7 +458,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   }
 
   // Guardar el inicio de sesión (guardar.js): solo en localhost y en los perfiles con nombre
-  const canAsk = u => /^https?:/.test(u) && (local(u) || !!own) && !guardar.never(new URL(u).host)
+  const canAsk = u => /^https?:/.test(u) && (local(u) || !!own) && !guardar.never(new URL(u).host, P)
   const watch = () => canAsk(wc.getURL()) && world(`(${guardar.watcher})()`)
   const sent = async () => { // la página envió un login: se lee lo capturado y se espera a ver si el formulario se va
     const u = wc.getURL(); if (!canAsk(u)) return
@@ -470,14 +474,14 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const offer = () => {
     const { host, u, p } = pend; pend = null
     const here = failed || wc.getURL(); if (!/^https?:/.test(here) || new URL(here).host !== host) return
-    const name = u || 'sesión', cred = !guardar.hasCred(host, u, p), keep = !sesiones.listFor(here).includes(name)
+    const name = u || 'sesión', cred = !guardar.hasCred(host, u, p, P), keep = !sesiones.listFor(here).includes(name)
     if (!cred && !keep) return // ya estaba todo guardado
     asking = { host, u, p, name, cred, ses: keep }; clearTimeout(askT); askT = setTimeout(() => { asking = null; paintTitle() }, 120000); paintTitle()
   }
   const answer = k => { // los botones de la pregunta
     const a = asking; if (!a) return
     if (k === 'gcred') {
-      try { note(guardar.saveCred(a.host, a.u, a.p) ? `Clave de «${a.u}» actualizada en Credenciales` : `«${a.u || 'usuario'}» guardado en Credenciales · Ctrl+U lo ofrece en el login`, 'ok'); users(false) }
+      try { note(guardar.saveCred(a.host, a.u, a.p, P) ? `Clave de «${a.u}» actualizada en Credenciales` : `«${a.u || 'usuario'}» guardado en Credenciales · Ctrl+U lo ofrece en el login`, 'ok'); users(false) }
       catch (e) { note(`No se pudo guardar: ${e.message}`, 'err') }
       a.cred = false
     } else if (k === 'gses') {
@@ -486,7 +490,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       else sesiones.save(wc, ses, u, a.name).then(n => note(`Sesión «${a.name}» guardada (${n} cookie${n === 1 ? '' : 's'}) · Ctrl+Alt+U para volver a ella`, 'ok'))
         .catch(e => note(`No se pudo guardar la sesión: ${e.message}`, 'err'))
       a.ses = false
-    } else if (k === 'gnunca') { guardar.neverAgain(a.host); note(`No se preguntará más en ${a.host}`) }
+    } else if (k === 'gnunca') { guardar.neverAgain(a.host, P); note(`No se preguntará más en ${a.host}`) }
     if (k === 'gno' || k === 'gnunca' || (!a.cred && !a.ses)) { asking = null; clearTimeout(askT) }
     paintTitle()
   }
@@ -498,7 +502,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (adopted) { ses = adoptSes; page = new WebContentsView({ webContents: adopted }) }
     else { ses = iso || own || sessionFor(u); page = new WebContentsView({ webPreferences: { session: ses, webSecurity: !noCors } }) }
     const w = wc = page.webContents, wid = w.id
-    red.watch(ses, wid, (k, d) => w === wc && dv.netEvent(k, d)); w.once('destroyed', () => red.unwatch(wid))
+    red.watch(ses, wid, (k, d) => w === wc && dv.netEvent(k, d), P); w.once('destroyed', () => red.unwatch(wid))
     w.on('destroyed', () => { if (w === wc && !win.isDestroyed()) win.close() }) // window.close() desde la página
     win.contentView.addChildView(page, 1); page.setBackgroundColor(u === 'about:blank' ? '#161618' : '#fff')
     wc.on('before-input-event', (e, i) => keys(e, i, true)); if (active(sim())) emulate()
@@ -630,6 +634,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     ['Cerrar la ventana', 'Ctrl+W', () => win.close(), 'salir'],
     ['Reabrir la última ventana cerrada', 'Ctrl+Shift+T', () => reopen(), 'deshacer recuperar restaurar'],
     ['Sesiones guardadas de este sitio: cambiar de usuario o guardar la actual', 'Ctrl+Alt+U', () => showSessions(), 'usuario login cuenta cookies rol perfil'],
+    ['Ventana nueva en otro perfil (o crear uno)', 'Ctrl+Alt+P', () => showPerfiles(), 'perfil profile trabajo cliente proyecto cuenta'],
+    ['Ajustes › Perfiles: crear, renombrar, borrar y sincronizar con git', '', () => panel.open('perfiles'), 'perfil profile sync git repo maquinas sincronizar'],
     ['Restaurar las ventanas de la última vez', '', () => { restored = false; restoreLast() }, 'sesion anterior recuperar abrir'],
     ['Nombre de este puerto de localhost (en la marca verde)', '', () => nameIt(), 'alias proyecto etiqueta renombrar'],
     ['Siguiente ventana', 'Ctrl+Tab', () => sw.direct(1), 'cambiar alternar visor'], ['Ventana anterior', 'Ctrl+Shift+Tab', () => sw.direct(-1), 'cambiar alternar visor'],
@@ -672,7 +678,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   ]
   const used = [] // índices de CMDS, lo último usado primero (mientras dure la ventana)
   let others = [] // las ventanas que se ofrecen en la paleta, en el orden en que se mostraron
-  let palMode = '', sesList = [], sesUrl = '' // palMode 'ses': la paleta muestra las sesiones guardadas del sitio
+  let palMode = '', sesList = [], sesUrl = '' // palMode 'ses': la paleta muestra las sesiones guardadas del sitio; 'perfil', los perfiles
   const showPalette = () => {
     palMode = ''; bar.setVisible(false); mkv.setVisible(false); panel.hide()
     const order = [...used, ...CMDS.keys()].filter((x, j, l) => l.indexOf(x) === j)
@@ -695,6 +701,18 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       nuevo: 'Guardar la sesión actual como «%»', reemplazar: 'Reemplazar «%» con la sesión actual',
       vacio: 'Escribe un nombre (p. ej. admin) para guardar la sesión actual',
       pie: 'Enter usa o guarda · Shift+Supr borra · Ajustes › Sesiones para renombrar',
+    })})`).catch(() => {})
+  }
+  // Ventana en otro perfil (Ctrl+Alt+P), en la paleta: elegir uno abre una ventana en blanco en él; escribir un nombre nuevo lo crea
+  let pfList = []
+  const showPerfiles = () => {
+    palMode = 'perfil'; pfList = perfilesLista()
+    bar.setVisible(false); mkv.setVisible(false); panel.hide()
+    const items = pfList.map((p, j) => ({ i: 'p' + j, n: p.n || 'principal', nombre: p.n || 'principal', k: p.n === P ? 'esta ventana' : '', a: p.n ? '' : 'localhost' }))
+    pal.setVisible(true); pal.webContents.focus()
+    pal.webContents.executeJavaScript(`open(${JSON.stringify(items)}, ${JSON.stringify({
+      ph: 'Ventana nueva en el perfil… (o escribe un nombre para crear uno)', nuevo: 'Crear el perfil «%» y abrir una ventana', reemplazar: '',
+      vacio: 'Escribe un nombre (p. ej. trabajo) para crear un perfil', pie: 'Enter abre una ventana · Ajustes › Perfiles para renombrar, borrar y sincronizar',
     })})`).catch(() => {})
   }
   const saveSession = name => sesiones.save(wc, ses, sesUrl, name)
@@ -732,8 +750,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     })})`).catch(() => {})
   }
   const setName = name => {
-    const all = { ...ajustes.prefs.nombres }; if (name) all[nameHost] = name.slice(0, 30); else delete all[nameHost]
-    ajustes.save({ nombres: all }); paintAll(); note(name ? `${nameHost} se llama «${name.slice(0, 30)}»` : `${nameHost} ya no tiene nombre`, 'ok')
+    const all = { ...prefsP.prefs.nombres }; if (name) all[nameHost] = name.slice(0, 30); else delete all[nameHost]
+    prefsP.save({ nombres: all }); paintAll(); note(name ? `${nameHost} se llama «${name.slice(0, 30)}»` : `${nameHost} ya no tiene nombre`, 'ok')
   }
   // Marcadores (Ctrl+D o la estrella), en la paleta: elegir la carpeta guarda la página (o la mueve, si ya estaba);
   // escribir un nombre crea esa carpeta («Cliente A/API», anidada). Organizarlos: Ajustes › Marcadores (Ctrl+Shift+B)
@@ -810,6 +828,13 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const runCmd = id => {
     if (palMode === 'marcar') return hidePalette(), mark(id)
     if (palMode === 'nombre') { hidePalette(); return id.startsWith('n:') ? setName(id.slice(2).trim()) : id === 'q' && setName('') }
+    if (palMode === 'perfil') {
+      hidePalette()
+      if (!id.startsWith('n:')) return pfList[+id.slice(1)] && abrirEn(pfList[+id.slice(1)].n)
+      const n = id.slice(2).trim()
+      try { crearPerfil(n); abrirEn(n); note(`Perfil «${n}» creado`, 'ok') } catch (e) { note(e.message[0].toUpperCase() + e.message.slice(1), 'err') }
+      return
+    }
     if (palMode === 'ses') {
       hidePalette()
       if (id.startsWith('n:')) return saveSession(id.slice(2))
@@ -829,12 +854,12 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       const n = sesList[+m.slice(9)]; if (n) { try { sesiones.remove(sesiones.key(sesUrl), n); note(`Sesión «${n}» borrada`, 'ok') } catch (e) { note(e.message, 'err') } showSessions() }
     }
   }) })
-  const ctl = { marcar: () => showMark(), nombre: () => nameIt(), back: () => hist(-1), fwd: () => hist(1), reload: () => reload(), hard, recmenu: () => (!blank() || failed) && reloadMenu(win, { reload, hard }), stop: () => wc.stop(), bar: () => showBar(), ajustes: () => panel.toggle(), min: () => win.minimize(),
+  const ctl = { perfil: () => panel.open('perfiles'), marcar: () => showMark(), nombre: () => nameIt(), back: () => hist(-1), fwd: () => hist(1), reload: () => reload(), hard, recmenu: () => (!blank() || failed) && reloadMenu(win, { reload, hard }), stop: () => wc.stop(), bar: () => showBar(), ajustes: () => panel.toggle(), min: () => win.minimize(),
     max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
   const chip = { gcred: () => answer('gcred'), gses: () => answer('gses'), gno: () => answer('gno'), gnunca: () => answer('gnunca'), opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => panel.open('mocks'), device: () => setDevice(''), errs: () => dv.showErrors(),
     zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => panel.open('bloqueos'), headers: () => panel.open('encabezados'), theme: () => theme('system'), top }
   msg(title, m => { const x = /^arg:info:(\d+)$/.exec(m); if (x) return dv.toggleInfo(+x[1])
-    const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(ajustes|bar|errs|mocks|blocks|headers|opener|nombre|marcar|recmenu)$/.test(r[2]) || wc.focus() })
+    const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(ajustes|perfil|bar|errs|mocks|blocks|headers|opener|nombre|marcar|recmenu)$/.test(r[2]) || wc.focus() })
 
   // La ventana
   win.on('resize', () => { layout(); if (!page) return; const b = page.getBounds(); note(`${b.width} × ${b.height}${device ? ` · ${device}` : ''}`, { id: 'tam', tipo: 'tam' }) }) // de la página

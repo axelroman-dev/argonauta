@@ -22,7 +22,7 @@ module.exports = x => {
     x.msg(v, m => { const r = /^arg:cambiar:(\d+)$/.exec(m); if (r) { sel = +r[1]; go() } else if (m === 'arg:cambiar-fuera') cancel() })
     return v
   }
-  const card = w => ({ n: w.n, t: w.title(), h: w.label(), img: w.thumb, cur: w === x.me, hijo: !!w.parent && wins.has(w.parent) })
+  const card = w => ({ n: w.n, t: w.title(), h: w.label(), img: w.thumb, cur: w === x.me, hijo: !!w.parent && wins.has(w.parent), pf: w.perfil?.() || null })
   const paint = () => open() && v.webContents.executeJavaScript(`show(${JSON.stringify({ list: list.map(card), sel })})`).catch(() => {})
   const move = d => { sel = (sel + d + list.length) % list.length; v.webContents.executeJavaScript(`pick(${sel})`).catch(() => {}) }
   // Ctrl+Tab (d = 1) o Ctrl+Shift+Tab (-1) desde la ventana: abre el visor en la anterior en uso (o la última)

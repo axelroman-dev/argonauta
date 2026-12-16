@@ -44,7 +44,25 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   (`before-quit`, retenido hasta 2 s) `keepSessionCookies` las vuelve a guardar con 30 días de caducidad. Solo en el
   perfil de localhost: el usuario pidió que los perfiles con nombre sigan como Chrome.
 - **Perfiles con nombre** (`--perfil=nombre`, en `~/.config/argonauta/perfiles/`): excepción a «lo externo es temporal»,
-  para staging o paneles. Mismo mecanismo de dueño único y socket que localhost (`claim()`).
+  para staging o paneles. Mismo mecanismo de dueño único y socket que localhost (`claim()`). Desde diciembre de 2026,
+  **como los de Firefox**: cada uno tiene sus datos (marcadores, mocks, bloqueos, credenciales, encabezados, sesiones
+  guardadas, nombres de puertos y «Nunca en este sitio») en `perfiles/<n>/config` (`comun.datos`); el principal
+  (localhost y lo temporal) los sigue teniendo en `DIR`. Sin herencia entre perfiles (aislamiento, y dos proyectos
+  usan el mismo puerto). **Globales**: la interfaz, los avisos y las extensiones. Cada módulo de datos es una fábrica
+  (`porPerfil(make)`: exporta el principal y `de(perfil)`); la ventana usa los de `P` (su perfil si es la dueña, si no
+  el principal) y se lo pasa al panel (`x.P`) y a `red.watch`. Los encabezados se aplican por sesión según su perfil;
+  `headersFor(u)` sin perfil junta los de todos (para ocultarlos en el reporte). «principal» es un nombre reservado.
+  `Ctrl+Alt+P`: la paleta en modo `perfil` (escribir un nombre lo crea); `abrirEn()` usa el socket si otro proceso
+  es el dueño. El historial sigue siendo solo del principal.
+  **Apariencia** (`apariencia.js`, elección del usuario: set de 16 íconos propios en SVG frente a emoji o la inicial;
+  8 colores): `apariencia: { color, icono }` en el ajustes.json del perfil (viaja con el sync), con uno por defecto
+  sacado del nombre. En la barra, **pastilla + línea** de su color (`#pf`, `#pl` en `titulo.html`; reemplazó al chip
+  morado «Perfil «x»»; clic: Ajustes › Perfiles); también en el visor de `Ctrl+Tab` (`me.perfil()`). El principal no
+  se marca (casa gris solo en las tarjetas). **Ajustes › Perfiles** (`ajustes-perfiles.html`): tarjetas, no tabla (el
+  usuario no quería un formulario): «Abrir» a la vista y lo demás en un menú `⋯` (editar nombre, color e ícono;
+  sincronizar con; borrar, no si este proceso ya lo abrió: se suelta al reiniciar); «+ Nuevo perfil» abre el editor en
+  la tarjeta. Los repos van aparte, en **Ajustes › Sincronización** (`ajustes-sync.html`, sección `sync`), para no
+  mezclar perfiles y sync.
 - **Extensiones:** antes no había; ahora `argo --instalar react|vue|redux|<id>` las descarga de la Web Store (CRX
   desempaquetado a mano, sin dependencias) en `~/.config/argonauta/extensiones/`, y se cargan en todas las sesiones.
   Sus service workers arrancan con la primera navegación: `loadInto` hace una de calentamiento y las páginas esperan
@@ -200,10 +218,14 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   No van historial, ventanas, sesiones ni las claves de máquina de `ajustes.json` (`ventana`, `devtools`,
   `bienvenida`, `actualizacion`). El navegador sincroniza al arrancar y al salir (hasta 2 s); `ajustes.firstRun` mira
   además si `ajustes.json` tiene `bienvenida` o `ventana`, porque el sync puede crearlo antes de la primera vez.
+  **Varios perfiles por repo** (una carpeta cada uno; un perfil va a un solo repo: `repoDe`): `agregar`, `sacar`
+  (`--borrar-del-repo` la saca para todos: en las otras máquinas, una carpeta que estaba en la base y ya no está deja
+  de sincronizarse **sin borrar sus datos**, `sacados`), `renombrar` (sigue en su carpeta). Al conectar sin decir
+  cuáles, trae los perfiles del repo (y crea los que falten) o, si está vacío, el principal. `sincronizar.js` es la
+  parte del navegador (al arrancar, al salir, releer lo que llega); Ajustes › Perfiles conecta y elige el repo.
   Decidido y pendiente (fases siguientes): credenciales y encabezados cifrados con una frase por repo (scrypt +
-  AES-256-GCM), sync después de cada guardado, vista para resolver conflictos (toast «Resolver»), config por perfil
-  (`perfiles/<n>/config/`, marcadores por perfil como Firefox) con varios perfiles por repo, Ajustes › Perfiles, el
-  paso «Tus máquinas» en la bienvenida y color por perfil.
+  AES-256-GCM), sync después de cada guardado, vista para resolver conflictos (toast «Resolver»), el paso «Tus
+  máquinas» en la bienvenida.
 - **Archivos locales:** `fix()` convierte en `file://` una ruta que existe: absoluta o con `~` (también en la barra) y
   relativa solo en la línea de comandos (`fix(arg, true)`, contra `OWD` o `cwd`). Se abren en el perfil temporal.
 
@@ -221,7 +243,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
     `info.js` (lo que se mide en la página y las secciones del panel ⓘ) y `reporte.js` (curl, `redact`, el Markdown).
     Lo nuevo de una ventana va en su módulo si es una función entera (una vista con su estado), no en `ventana.js`.
   - Datos: `perfiles.js` (dueño único, socket, sesiones, permisos), `extensiones.js`, `mocks.js`, `usuarios.js`,
-    `historial.js`, `ajustes.js` (se lee `ajustes.prefs`: `save()` lo reemplaza), `sync.js` (sin Electron, también la CLI), `red.js` (`webRequest` por sesión,
+    `historial.js`, `ajustes.js` (se lee `ajustes.prefs`: `save()` lo reemplaza), `sync.js` (sin Electron, también la CLI) y `sincronizar.js` (el sync en el navegador), `red.js` (`webRequest` por sesión,
     encabezados extra), `version.js`, `qr.js`. `emulacion.js` (CDP), `menu.js`,
     `selector.js` (el desplegable de usuarios: corre en la página, serializado), `teclas.js` (atajos y `--help`).
   - `src/vistas/*.html`: las vistas internas. `vistas.js` las lee y las convierte en `data:` URLs (con `charset=utf-8`

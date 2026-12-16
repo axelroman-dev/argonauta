@@ -1,7 +1,7 @@
 <!--
   Visor de ventanas (Ctrl+Tab): un grid con las ventanas de este proceso, por uso reciente. main llama a
-  show({ list: [{ n, t, h, img, cur, hijo }], sel }) (n: su número; t: título; h: host o nombre del puerto; img: miniatura
-  en data: URL o null; cur: esta ventana; hijo: la abrió la página de otra) y a pick(i) para mover la selección. Las teclas
+  show({ list: [{ n, t, h, img, cur, hijo, pf }], sel }) (n: su número; t: título; h: host o nombre del puerto; img: miniatura
+  en data: URL o null; cur: esta ventana; hijo: la abrió la página de otra; pf: su perfil, { n, c, svg }, o null si es el principal) y a pick(i) para mover la selección. Las teclas
   las maneja main (Tab, Shift+Tab, flechas, números, soltar Ctrl, Esc). Las tarjetas aparecen a los 200 ms: un toque rápido
   de Ctrl+Tab cambia de ventana sin que se vea. Avisa arg:cambiar:<i> (clic en una tarjeta) y arg:cambiar-fuera (clic fuera).
 -->
@@ -25,6 +25,10 @@
   }
   .yo { position: absolute; top: 6px; right: 6px; z-index: 1; padding: 1px 6px; border-radius: 4px; font-size: 11px; color: #aaa; background: #000b }
   .tx { padding: 7px 10px 8px; min-width: 0 }
+  .c.pf { border-top-color: var(--pf) } /* el color del perfil arriba, como la línea de la barra de título */
+  .pf .hh { display: flex; align-items: center; gap: 6px }
+  .pfn { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 0 6px 0 4px; border-radius: 8px; font-size: 11px; max-width: 50%; overflow: hidden }
+  .pfn svg { flex: none }
   .t, .h { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
   .t { color: #eee } .h { margin-top: 2px; font-size: 12px; color: #8b8b92 } .hijo { color: #8ab4f8 }
 </style>
@@ -39,7 +43,14 @@
       im.append(el('span', 'n', w.n)); if (w.cur) im.append(el('span', 'yo', 'esta'))
       const tx = el('div', 'tx'), t = el('div', 't', w.t || w.h || 'Ventana en blanco'); t.title = w.t
       if (w.hijo) t.prepend(el('span', 'hijo', '↖ '))
-      tx.append(t, el('div', 'h', w.t ? w.h : '')); c.append(im, tx)
+      const h = el('div', 'h', w.t ? w.h : '')
+      if (w.pf) { // la pastilla del perfil delante del host
+        c.classList.add('pf'); c.style.setProperty('--pf', w.pf.c)
+        const p = el('span', 'pfn'); p.innerHTML = w.pf.svg.replace(/width=\d+ height=\d+/, 'width=11 height=11'); p.append(w.pf.n)
+        p.style.color = w.pf.c; p.style.background = w.pf.c + '26'
+        const hh = el('div', 'h hh'); hh.append(p, el('span', '', w.t ? w.h : '')); h.replaceWith(hh); tx.append(t, hh)
+      } else tx.append(t, h)
+      c.append(im, tx)
       c.onclick = e => { e.stopPropagation(); console.log('arg:cambiar:' + i) }
       return c
     })

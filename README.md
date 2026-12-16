@@ -73,6 +73,7 @@ comandos; en la barra de URL, absoluta o con `~` (`~/proyecto/index.html`). Se a
 | `Ctrl+Shift+L`   | URL junto al título: siempre → al cambiar → nunca |
 | `Ctrl+U`         | Usuarios de prueba del login        |
 | `Ctrl+Alt+U`     | Sesiones guardadas del sitio: cambiar de usuario sin iniciar sesión, o guardar la actual |
+| `Ctrl+Alt+P`     | Ventana nueva en otro perfil (cada uno con sus cookies, marcadores, mocks…); escribir un nombre lo crea |
 | `Ctrl+,`         | Ajustes (o el botón de la barra de título) |
 | `Ctrl+Shift+U`   | Ajustes › credenciales de prueba |
 | `Ctrl+Shift+Supr` | Borrar los datos de este sitio y recargar |
@@ -149,6 +150,10 @@ DevTools y el modo de la URL). Se puede saltar (Esc) y volver a ver desde la pal
   abre en la ventana (`Ctrl`+clic o la rueda, en otra). El buscador filtra por nombre, URL o carpeta.
 - **Historial** (`Ctrl+H`): el de localhost, lo último primero. Se busca por URL o título, un clic abre la página en
   la ventana y se puede borrar cada entrada o todo. Si otro proceso de argonauta es el dueño del perfil, solo se ve.
+- **Perfiles:** una tarjeta por perfil con su color e ícono: abrir una ventana en él, editarlo, elegir con qué repo se
+  sincroniza y borrarlo; «+ Nuevo perfil» (ver [Perfiles con nombre](#perfiles-con-nombre)).
+- **Sincronización:** los repos git conectados, con sus perfiles y su estado; conectar uno, sincronizar ahora o
+  desconectarlo (ver [Sync](#sync-entre-máquinas-git)).
 - **Sesiones:** las guardadas con `Ctrl+Alt+U`, por sitio (el de la ventana, primero): renombrar (se edita el nombre),
   usarla en esta ventana o borrarla. Sin los valores de las cookies.
 - **Acerca de** (la última): la versión, el autor, el repositorio y las versiones de Electron y Chromium.
@@ -376,15 +381,26 @@ argo --perfil=staging staging.miapp.com
 argo --perfil=cliente localhost:3000
 ```
 
-Un perfil persistente propio (cookies, storage, sesiones iniciadas) en `~/.config/argonauta/perfiles/<nombre>`,
-para cualquier sitio, también externo: sigues logueado en staging o en un panel sin mezclarlo con nada más. La barra
-de título muestra el nombre. Como el de localhost, lo usa un solo proceso: un segundo `argo --perfil=staging` le pasa
-la URL y el primero abre la ventana. Para olvidarlo: `rm -rf ~/.config/argonauta/perfiles/<nombre>`.
+Como los perfiles de Firefox: uno por proyecto, trabajo o cliente, cada uno con sus cookies, storage y sesiones
+iniciadas (en `~/.config/argonauta/perfiles/<nombre>`) y **sus propios datos**: marcadores, mocks, URLs bloqueadas,
+credenciales, encabezados extra, sesiones guardadas y nombres de los puertos (en `perfiles/<nombre>/config`). Así dos
+proyectos en `localhost:5173` no mezclan sus mocks ni sus logins. La interfaz y las extensiones son las mismas en todos.
+Sirve para cualquier sitio, también externo: sigues logueado en staging o en un panel sin mezclarlo con nada más.
+
+Cada perfil tiene un **color y un ícono** (de un set propio): la barra de título lleva una pastilla con ellos y una
+línea de ese color abajo, y el visor de `Ctrl+Tab` también los muestra, así se distingue de lejos en qué perfil está
+cada ventana. El principal no lleva nada. `Ctrl+Alt+P` abre una ventana en otro perfil (escribir un nombre nuevo lo
+crea), y **Ajustes › Perfiles** los muestra como tarjetas: «Abrir», y en el menú `⋯` editar el nombre, el color y el
+ícono, con qué repo se sincroniza y borrar; la tarjeta «+ Nuevo perfil» lo crea. Como el de
+localhost, un perfil lo usa un solo proceso: un segundo `argo --perfil=staging` le pasa la URL y el primero abre la
+ventana. «principal» es el nombre del perfil de siempre (localhost y lo temporal), con sus datos en `~/.config/argonauta`.
 
 ### Sync entre máquinas (git)
 
 ```sh
 argo --sync git@github.com:yo/argonauta-config.git   # conecta un repo vacío (o uno creado por argonauta)
+argo --sync --agregar=trabajo                         # sincroniza también ese perfil (--sacar=trabajo deja de hacerlo)
+argo --sync git@gitlab.empresa.com:qa/argo.git --repo=equipo --perfiles=cliente-a   # otro repo, compartido con el equipo
 argo --sync                                           # sincroniza ahora (también lo hace solo al abrir y al cerrar)
 argo --sync-estado                                    # repos conectados, última vez y conflictos sin resolver
 argo --sync --mia                                     # en los conflictos, quedan los de esta máquina (--remota: los otros)
@@ -392,7 +408,11 @@ argo --sync-desconectar                               # deja de sincronizar; los
 ```
 
 Marcadores, mocks, URLs bloqueadas y los ajustes que son tuyos (nombres de los puertos, modo de la URL, avisos
-apagados, extensiones desactivadas) van a un repo git tuyo, una carpeta por perfil (`principal/`). No van el
+apagados, extensiones desactivadas) van a un repo git tuyo, una carpeta por perfil (`principal/`, `trabajo/`). Un repo
+puede guardar varios perfiles, y cada perfil va a un solo repo: el personal a uno tuyo y el de un cliente a uno del
+equipo, por ejemplo. Al conectar un repo que ya tiene perfiles (en otra máquina), los trae y crea los que falten. Todo
+esto también se hace desde Ajustes › Sincronización y el menú `⋯` de cada perfil. Viajan también el color y el
+ícono de cada perfil. No van el
 historial, las ventanas, las sesiones guardadas ni lo que depende de la máquina (tamaño de la ventana, lado de las
 DevTools). Las credenciales y los encabezados extra todavía no: llegarán cifrados.
 

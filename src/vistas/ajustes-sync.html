@@ -1,0 +1,84 @@
+<!--
+  Ajustes › Sincronización: los repos git conectados (sync.js), con sus perfiles y su estado, y conectar uno nuevo.
+  Qué perfil va en qué repo se elige en Ajustes › Perfiles (menú ⋯ de cada tarjeta).
+  main llama a load({ repos: [{ n, remoto, ultimo, error, conflictos, perfiles: [{ n, color, svg }] }], msg, bad, busy }).
+  Avisa arg:sync:{"op":"conectar","remoto","nombre"} | {"op":"sync","repo"} | {"op":"desconectar","repo"}, y
+  arg:ajustes:perfiles.
+-->
+<style>
+  #rows { padding: 16px }
+  .rp { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 14px; border-radius: 10px; background: #202024; border: 1px solid #2f2f35; margin-bottom: 10px }
+  .rp .nm { color: #eee; font-size: 14px; font-weight: 600 }
+  .rp .rm2 { color: #8b8b92; font: 12px ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .rp .es { color: #9aa0a6; font-size: 12px } .rp .w { color: #e3c47d }
+  .rp .pf { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px }
+  .chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px 1px 7px; border-radius: 10px; font-size: 12px; color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent) }
+  .rp .ac { grid-row: 1 / 4; grid-column: 2; display: flex; gap: 4px; align-items: flex-start }
+  .rp .ac .pri { background: #22324a; height: 28px; padding: 0 14px }
+  .rp .ac .pri:hover { background: #2b4f80; color: #fff }
+  .rp .cf { grid-column: 1 / -1 }
+  .cx { padding: 14px; border-radius: 10px; border: 1px dashed #3a3a40 }
+  .cx h3 { margin: 0 0 4px; color: #eee; font-size: 13px; font-weight: 600 }
+  .cx p { margin: 0 0 10px; color: #8b8b92; font-size: 12px; line-height: 1.5 }
+  .cx .f { display: flex; gap: 8px }
+  .cx #remoto { flex: 1 } .cx #nombre { width: 120px }
+  .cx .pri { background: #22324a; padding: 0 14px } .cx .pri:hover { background: #2b4f80; color: #fff }
+  .e2 { color: #8b8b92; padding: 2px 0 14px; line-height: 1.5 }
+</style>
+<header>
+  <h1>Sincronización</h1>
+</header>
+<div id=rows>
+  <div id=lista></div>
+  <div class=cx>
+    <h3>Conectar un repo</h3>
+    <p>Un repo git <b>privado</b>, vacío o creado por argonauta: el tuyo para tus máquinas, o uno del equipo para compartir
+      mocks y usuarios de prueba. Si ya tiene perfiles (de otra máquina), se traen. Usa tu git (llaves SSH o el
+      <i>credential helper</i>); las credenciales y los encabezados todavía no viajan.</p>
+    <div class=f>
+      <input id=remoto placeholder="git@github.com:yo/argonauta-config.git" spellcheck=false>
+      <input id=nombre placeholder="nombre" spellcheck=false>
+      <button class=pri id=conectar>Conectar</button>
+    </div>
+  </div>
+  <p class=otros>Se sincroniza al abrir y al cerrar argonauta. Qué perfil va en cada repo se elige en
+    <a id=irpf>Perfiles</a> (menú ⋯ de cada uno). Los conflictos se eligen con <b>argo --sync</b>.</p>
+</div>
+<footer><span id=st></span></footer>
+<script>
+  let busy = false
+  const send = o => console.log('arg:sync:' + JSON.stringify(o))
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+  const ago = f => { const d = new Date(f); if (!f || isNaN(d)) return 'nunca'
+    const m = Math.floor((Date.now() - d) / 6e4); return m < 1 ? 'recién' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.floor(m / 60)} h` : d.toLocaleDateString('es') }
+
+  function load(d) {
+    busy = !!d.busy
+    status(d.msg || (d.repos.length ? `${d.repos.length} repo${d.repos.length === 1 ? '' : 's'}` : 'Tus perfiles solo están en esta máquina'), !!d.bad)
+    if (!nombre.value && !d.repos.some(r => r.n === 'personal')) nombre.value = 'personal'
+    conectar.disabled = busy
+    lista.replaceChildren(...(d.repos.length ? d.repos.map(repo)
+      : [el('div', { className: 'e2', textContent: 'Ningún repo conectado. Conecta uno para tener tus perfiles en otras máquinas o compartirlos con tu equipo.' })]))
+  }
+
+  function repo(x) {
+    const r = el('div', { className: 'rp' })
+    const es = el('div', { className: 'es', innerHTML: (x.error ? `<span class=w>${esc(x.error)}</span>` : `Sincronizado ${esc(ago(x.ultimo))}`)
+      + (x.conflictos ? ` · <span class=w>${x.conflictos} conflicto${x.conflictos === 1 ? '' : 's'}: elige con argo --sync</span>` : '') })
+    const pf = el('div', { className: 'pf' })
+    for (const p of x.perfiles) { const c = el('span', { className: 'chip', innerHTML: p.svg.replace(/width=\d+ height=\d+/, 'width=12 height=12') }); c.append(p.n); c.style.setProperty('--c', p.color); pf.append(c) }
+    if (!x.perfiles.length) pf.append(el('span', { className: 'es', textContent: 'Sin perfiles: elígelos en Perfiles (menú ⋯)' }))
+    const ac = el('div', { className: 'ac' })
+    const s = el('button', { className: 'pri', textContent: 'Sincronizar', disabled: busy }); s.onclick = () => send({ op: 'sync', repo: x.n })
+    const del = el('button', { title: 'Desconectar (los datos de aquí y del repo siguen igual)', innerHTML: svg(ICON.del), disabled: busy })
+    del.onclick = () => confirmDel(r, `¿Dejar de sincronizar con «${x.n}»? Los datos de aquí y del repo siguen igual`, () => send({ op: 'desconectar', repo: x.n }), () => r.replaceWith(repo(x)), 'Desconectar')
+    ac.append(s, del)
+    r.append(el('div', { className: 'nm', textContent: x.n }), ac, el('div', { className: 'rm2', textContent: x.remoto, title: x.remoto }), es, pf)
+    return r
+  }
+
+  const conectarYa = () => { const u = remoto.value.trim(); if (u && !busy) send({ op: 'conectar', remoto: u, nombre: nombre.value.trim() || 'personal' }) }
+  conectar.onclick = conectarYa
+  remoto.onkeydown = nombre.onkeydown = e => e.key === 'Enter' && conectarYa()
+  irpf.onclick = () => console.log('arg:ajustes:perfiles')
+</script>

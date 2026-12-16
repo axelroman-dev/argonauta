@@ -3,10 +3,11 @@
 // iniciar sesión. Se guardan las cookies que el navegador mandaría a ese origen (también las HttpOnly), y el
 // localStorage y el sessionStorage de la página. No IndexedDB. Con permisos 600: llevan tokens.
 const path = require('path')
-const { DIR, readJson, writeJson } = require('./comun')
+const { readJson, writeJson, porPerfil } = require('./comun')
 
-const SESIONES = path.join(DIR, 'sesiones.json')
 const key = u => new URL(u).host
+module.exports = porPerfil(dir => { // de un perfil (sus cookies son de ese perfil): sesiones.json en su carpeta
+const SESIONES = path.join(dir, 'sesiones.json')
 const all = () => readJson(SESIONES).all || {}
 const listFor = u => { try { return Object.keys(all()[key(u)] || {}) } catch { return [] } }
 
@@ -66,4 +67,5 @@ const rename = (h, from, to) => edit(h, l => { // en el mismo lugar de la lista
   return Object.fromEntries(Object.entries(l).map(([k, v]) => [k === from ? to : k, v]))
 })
 
-module.exports = { SESIONES, key, listFor, save, load, remove, rename, summary }
+return { SESIONES, key, listFor, save, load, remove, rename, summary }
+})
