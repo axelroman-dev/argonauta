@@ -1,7 +1,8 @@
 // Ajustes: ~/.config/argonauta/ajustes.json, sin interfaz. La URL junto al título (Ctrl+Shift+L o --url=), la última
 // ventana (al cerrar), las extensiones desactivadas (desde el gestor) y los avisos apagados (Ajustes › General).
 const fs = require('fs'), path = require('path')
-const { DIR, wins, datos } = require('./comun')
+const { DIR, wins, datos, cambio } = require('./comun')
+const COMPARTIDOS = ['url', 'avisos', 'nombres', 'noGuardar', 'extensiones', 'apariencia'] // los que viajan con el sync
 
 const PREFS = path.join(DIR, 'ajustes.json'), MODES = ['siempre', 'cambio', 'nunca']
 // Los avisos (toasts) que se pueden apagar: los que llegan solos. Los que responden a algo que hizo el usuario
@@ -15,6 +16,7 @@ const AVISOS = [
   ['hmr', 'Servidor de desarrollo', 'Cuando se corta (y cuando vuelve) la conexión del HMR: Vite, webpack, Next'],
   ['version', 'Versión nueva de argonauta', 'Una vez al día mira el último release en GitHub (solo la versión instalada); apagado, no pregunta'],
   ['tam', 'Tamaño de la página', 'Al cambiar el tamaño de la ventana, unos segundos'],
+  ['sync', 'Cambios de otras máquinas', 'Lo que trae el sync con git: «Marcadores y mocks de otra máquina»'],
 ]
 const read = (old = {}) => { try { return JSON.parse(fs.readFileSync(PREFS, 'utf8')) } catch { return old } } // si no se puede leer, lo que había
 
@@ -28,6 +30,7 @@ const A = module.exports = {
   save(patch) { // relee antes de escribir: otro proceso pudo cambiarlo
     A.prefs = { ...read(A.prefs), ...patch }
     try { fs.mkdirSync(path.dirname(PREFS), { recursive: true }); fs.writeFileSync(PREFS, JSON.stringify(A.prefs, null, 2) + '\n') } catch {}
+    if (Object.keys(patch).some(k => COMPARTIDOS.includes(k))) cambio(PREFS)
   },
   reload() { A.prefs = read(A.prefs); A.urlMode = MODES.includes(once) ? once : MODES.includes(A.prefs.url) ? A.prefs.url : 'siempre' }, // lo cambió el sync
   aviso: k => A.prefs.avisos?.[k] !== false, // ¿se muestra ese tipo de aviso? (avisos: { cors: false } en ajustes.json)
@@ -37,7 +40,7 @@ const A = module.exports = {
   perfil(p) {
     if (!p || p === 'principal') return A
     const f = path.join(datos(p), 'ajustes.json'), get = () => { try { return JSON.parse(fs.readFileSync(f, 'utf8')) } catch { return {} } }
-    return { get prefs() { return get() }, save(patch) { try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify({ ...get(), ...patch }, null, 2) + '\n') } catch {} } }
+    return { get prefs() { return get() }, save(patch) { try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify({ ...get(), ...patch }, null, 2) + '\n') } catch {} cambio(f) } }
   },
   setUrlMode(m) { A.urlMode = m; A.save({ url: m }); for (const w of wins) w.paint(true) },
 }

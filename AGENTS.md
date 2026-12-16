@@ -223,9 +223,16 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   de sincronizarse **sin borrar sus datos**, `sacados`), `renombrar` (sigue en su carpeta). Al conectar sin decir
   cuáles, trae los perfiles del repo (y crea los que falten) o, si está vacío, el principal. `sincronizar.js` es la
   parte del navegador (al arrancar, al salir, releer lo que llega); Ajustes › Perfiles conecta y elige el repo.
-  Decidido y pendiente (fases siguientes): credenciales y encabezados cifrados con una frase por repo (scrypt +
-  AES-256-GCM), sync después de cada guardado, vista para resolver conflictos (toast «Resolver»), el paso «Tus
-  máquinas» en la bienvenida.
+  **Secretos cifrados** (`usuarios.json` y `encabezados.json`, como `.enc` en el repo): una frase por repo (la misma en
+  todas las máquinas, elección del usuario), scrypt con el `salt` de `argonauta-sync.json` + AES-256-GCM, y un `check`
+  cifrado ahí para saber si una frase es la correcta (`ponerFrase`). Se guarda la clave, no la frase
+  (`repos/<n>.clave`, 600). Sin la clave, los secretos no se tocan (ni se borran en el repo: `cifrado: 'falta'`); la
+  base de los secretos solo cuenta si esta máquina ya los sincronizó con esa frase (`conSecretos`): si no, lo que no
+  tuviera se subiría como borrado. **Sync tras guardar**: `writeJson` y los `save` de ajustes (solo las claves que
+  viajan) avisan por `comun.alCambiar`; 30 s después del último (`ARGONAUTA_SYNC_MS` en las pruebas) y cada 10 min.
+  **Conflictos**: toast con «Resolver» → Ajustes › Sincronización, las dos versiones con las líneas distintas marcadas
+  (comparadas con los valores reales: en credenciales y encabezados, tapados hasta «Ver»); lo que trae se avisa con el
+  tipo `sync` (se puede apagar). Pendiente: el paso «Tus máquinas» en la bienvenida.
 - **Archivos locales:** `fix()` convierte en `file://` una ruta que existe: absoluta o con `~` (también en la barra) y
   relativa solo en la línea de comandos (`fix(arg, true)`, contra `OWD` o `cwd`). Se abren en el perfil temporal.
 

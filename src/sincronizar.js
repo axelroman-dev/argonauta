@@ -2,24 +2,50 @@
 // de localhost; lo que no alcance se sube la próxima vez). Lo que llega se relee y los conflictos se avisan. También lo
 // usa Ajustes › Perfiles (conectar, sincronizar ahora, qué perfil va en qué repo).
 const { app } = require('electron')
-const { wins, wait } = require('./comun'), ajustes = require('./ajustes')
-const S = require('./sync')()
+const path = require('path')
+const { DIR, wins, wait, alCambiar } = require('./comun'), ajustes = require('./ajustes')
+const S = require('./sync')(DIR) // la carpeta de la app (en las pruebas, otra: no la de ~/.config)
 
-// Después de sincronizar: res es { repo: resultado | { error } }
+// Después de sincronizar: res es { repo: resultado | { error } }. Relee lo que llegó y avisa: lo que trajo (se puede
+// apagar), los conflictos (con «Resolver»: Ajustes › Sincronización) y si falta la frase (una vez por proceso)
+const QUE = { 'marcadores.json': 'marcadores', 'mocks.json': 'mocks', 'bloqueos.json': 'bloqueos', 'ajustes.json': 'ajustes', 'usuarios.json': 'credenciales', 'encabezados.json': 'encabezados' }
+let faltaAvisada = false
 const tras = res => {
   const l = Object.entries(res), conf = l.reduce((n, [, r]) => n + (r?.conflictos?.length || 0), 0)
   for (const [n, r] of l) if (r?.error) console.error(`argonauta: sync ${n}: ${r.error}`)
-  if (l.some(([, r]) => r?.traidos?.length)) { ajustes.reload(); require('./red').load(); for (const w of wins) w.paint() }
-  const w = [...wins].find(w => w.focused()) || [...wins][0]
-  if (conf && w) w.note(`${conf} conflicto${conf === 1 ? '' : 's'} de sync: cada máquina conserva lo suyo hasta que elijas (argo --sync los muestra)`, { tono: 'warn', id: 'sync', ms: 12000 })
+  const traidos = l.flatMap(([, r]) => r?.traidos || [])
+  if (traidos.length) { ajustes.reload(); require('./red').load(); for (const w of wins) w.paint() }
+  const w = [...wins].find(w => w.focused()) || [...wins][0]; if (!w) return res
+  const ir = { boton: 'Resolver', accion: () => w.ajustes('sync') }
+  if (conf) w.note(`${conf} conflicto${conf === 1 ? '' : 's'} de sync: cada máquina conserva lo suyo hasta que elijas`, { tono: 'warn', id: 'sync', ms: 20000, ...ir })
+  else if (traidos.length) {
+    const que = [...new Set(traidos.map(f => QUE[f.split('/')[1]] || f))]
+    w.note(`De otra máquina: ${que.join(', ')}`, { id: 'sync', tipo: 'sync', icono: 'ok' })
+  }
+  if (!faltaAvisada && l.some(([, r]) => r?.cifrado === 'falta')) {
+    faltaAvisada = true
+    w.note('El repo tiene credenciales y encabezados cifrados: pon su frase para traerlos', { tono: 'warn', id: 'sync-frase', ms: 15000, boton: 'Poner la frase', accion: () => w.ajustes('sync') })
+  }
   return res
 }
 const todos = () => S.todos().then(tras)
 const uno = n => S.sincronizar(n).then(r => (tras({ [n]: r }), r), e => { tras({ [n]: { error: e.message } }); throw e })
 
+// Después de cada guardado (de lo que viaja): 30 s después del último cambio, para juntar varios en un commit. Y cada
+// 10 min, para traer lo de las otras máquinas. ARGONAUTA_SYNC_MS acorta la espera (las pruebas).
+const VIAJAN = new Set(['marcadores.json', 'mocks.json', 'bloqueos.json', 'ajustes.json', 'usuarios.json', 'encabezados.json'])
+const ESPERA = +process.env.ARGONAUTA_SYNC_MS || 30000
+let pronto = null
+const despues = f => {
+  if (!VIAJAN.has(path.basename(f)) || !S.repos().length) return
+  clearTimeout(pronto); pronto = setTimeout(() => { pronto = null; todos().catch(() => {}) }, ESPERA)
+}
+
 let hecho = false, saliendo = null
 const iniciar = () => {
   app.whenReady().then(() => setTimeout(() => S.repos().length && todos(), 1500))
+  alCambiar.add(despues)
+  setInterval(() => S.repos().length && !pronto && todos().catch(() => {}), 10 * 60000).unref?.()
   app.on('before-quit', e => {
     if (hecho || !S.repos().length) return
     e.preventDefault(); saliendo ||= Promise.race([S.todos(), wait(2000)]).catch(() => {}).finally(() => { hecho = true; app.quit() })

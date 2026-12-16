@@ -63,6 +63,7 @@ const USO = "uso: argo [--temp] [--fg] [--url=modo] [--cdp[=puerto]] ['url' | ar
   '                   personal); --perfiles=a,b elige cuáles (si no, los que ya tiene el repo, o el principal)\n' +
   '  --sync --agregar=perfil   sincronizar también ese perfil; --sacar=perfil deja de hacerlo (--borrar-del-repo)\n' +
   '  --sync           sincronizar ahora; con --mia o --remota, elegir en los conflictos\n' +
+  '  --sync --frase   la frase del repo: cifra credenciales y encabezados (o la pide para traerlos); también al conectar\n' +
   '  --sync-estado    los repos conectados, su última sincronización y los conflictos sin resolver\n' +
   '  --sync-desconectar   dejar de sincronizar (los datos de esta máquina siguen igual)\n' +
   '  --escritorio     instalar el .desktop y el ícono (menú de aplicaciones y barra de tareas); `quitar` los quita\n' +

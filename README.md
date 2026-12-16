@@ -399,9 +399,10 @@ ventana. «principal» es el nombre del perfil de siempre (localhost y lo tempor
 
 ```sh
 argo --sync git@github.com:yo/argonauta-config.git   # conecta un repo vacío (o uno creado por argonauta)
+argo --sync --frase                                   # cifra credenciales y encabezados con una frase (en otra máquina: la pide para traerlos)
 argo --sync --agregar=trabajo                         # sincroniza también ese perfil (--sacar=trabajo deja de hacerlo)
 argo --sync git@gitlab.empresa.com:qa/argo.git --repo=equipo --perfiles=cliente-a   # otro repo, compartido con el equipo
-argo --sync                                           # sincroniza ahora (también lo hace solo al abrir y al cerrar)
+argo --sync                                           # sincroniza ahora (también lo hace solo: al abrir, al cerrar y tras cada cambio)
 argo --sync-estado                                    # repos conectados, última vez y conflictos sin resolver
 argo --sync --mia                                     # en los conflictos, quedan los de esta máquina (--remota: los otros)
 argo --sync-desconectar                               # deja de sincronizar; los datos de aquí siguen igual
@@ -414,11 +415,19 @@ equipo, por ejemplo. Al conectar un repo que ya tiene perfiles (en otra máquina
 esto también se hace desde Ajustes › Sincronización y el menú `⋯` de cada perfil. Viajan también el color y el
 ícono de cada perfil. No van el
 historial, las ventanas, las sesiones guardadas ni lo que depende de la máquina (tamaño de la ventana, lado de las
-DevTools). Las credenciales y los encabezados extra todavía no: llegarán cifrados.
+DevTools).
 
-argonauta fusiona elemento por elemento (un mock, un marcador, el nombre de un puerto), así que lo que cambies en dos
-máquinas se junta. Si las dos cambiaron distinto lo mismo, es un conflicto: cada una se queda con lo suyo, no se sube,
-y `argo --sync` muestra las dos versiones para que elijas. Usa tu git (llaves SSH o el *credential helper*) y nunca
+Las credenciales y los encabezados extra viajan solo si el repo tiene una **frase** (al conectar, o después con
+`argo --sync --frase`): van cifrados (AES-256-GCM, con una clave sacada de la frase con scrypt), así que el repo nunca
+los ve en texto plano. Es la misma en todas tus máquinas; cada una guarda la clave (no la frase) en
+`repos/<repo>.clave`, con permisos 600. Una máquina que todavía no la puso sincroniza todo lo demás y avisa.
+
+Se sincroniza al abrir, al cerrar, unos 30 s después de cada cambio (así varios van en un solo commit) y cada 10 min,
+para traer lo de las otras máquinas. argonauta fusiona elemento por elemento (un mock, un marcador, el nombre de un
+puerto, un usuario), así que lo que cambies en dos máquinas se junta. Si las dos cambiaron distinto lo mismo, es un
+conflicto: cada una se queda con lo suyo, no se sube, y un aviso con «Resolver» abre Ajustes › Sincronización, con las
+dos versiones lado a lado (las líneas distintas marcadas; en las credenciales, las claves tapadas hasta «Ver»): «Usar
+esta» en cada una, o todas las tuyas o todas las remotas. `argo --sync` también las muestra. Usa tu git (llaves SSH o el *credential helper*) y nunca
 pide una clave: si el remoto no responde, lo dice `--sync-estado`. El clon está en `~/.config/argonauta/repos/`.
 
 ### Desde la terminal

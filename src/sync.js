@@ -6,7 +6,7 @@
 // En la máquina: un clon por repo en ~/.config/argonauta/repos/<nombre>/ y su estado en repos/<nombre>.json (600).
 // Conflictos (los dos lados cambiaron distinto un mismo elemento): cada máquina se queda con lo suyo, ese elemento no se
 // sube, y queda pendiente hasta que el usuario elige (resolver). Sin Electron: corre también con bun/node (la CLI).
-const fs = require('fs'), os = require('os'), path = require('path'), { execFile } = require('child_process')
+const fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto'), { execFile } = require('child_process')
 const { CFG } = require('./rutas')
 
 const RAMA = 'main', MARCA = 'argonauta-sync.json', PRINCIPAL = 'principal'
@@ -106,10 +106,34 @@ const marcadores = {
   },
 }
 
-const ARCHIVOS = [marcadores, mocks, bloqueos, ajustes]
+// Secretos, cifrados en el repo (usuarios.json.enc, encabezados.json.enc) y con permisos 600 aquí: solo viajan si el
+// repo tiene frase (y esta máquina la conoce)
+const usuarios = { ...porHost('usuarios.json', u => u && typeof u === 'object' ? String(u.usuario ?? u.nombre ?? '') : null, true), cifrado: true, modo: 0o600 }
+const encabezados = {
+  f: 'encabezados.json', vacio: {}, cifrado: true, modo: 0o600,
+  split: all => { const out = {}; for (const [h, o] of Object.entries(obj(all))) for (const [k, v] of Object.entries(obj(o))) if (typeof v === 'string') out[h + T + k] = v; return out },
+  join: items => { const out = {}; for (const [id, v] of Object.entries(items)) { const i = id.indexOf(T); (out[id.slice(0, i)] ||= {})[id.slice(i + 1)] = v } return out },
+}
+
+const ARCHIVOS = [marcadores, mocks, bloqueos, ajustes, usuarios, encabezados]
+
+// Cifrado: AES-256-GCM con una clave sacada de la frase del repo (scrypt, con el salt de argonauta-sync.json). check: un
+// texto conocido cifrado con esa clave, para saber si una frase es la correcta.
+const derivar = (frase, salt) => crypto.scryptSync(String(frase).normalize('NFC'), Buffer.from(salt, 'base64'), 32, { N: 1 << 15, r: 8, p: 1, maxmem: 64 << 20 })
+const cifrar = (key, v) => {
+  const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', key, iv)
+  const data = Buffer.concat([c.update(JSON.stringify(v), 'utf8'), c.final()])
+  return { cifrado: 'aes-256-gcm', iv: iv.toString('base64'), tag: c.getAuthTag().toString('base64'), data: data.toString('base64') }
+}
+const descifrar = (key, e) => {
+  const d = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(e.iv, 'base64')); d.setAuthTag(Buffer.from(e.tag, 'base64'))
+  return JSON.parse(Buffer.concat([d.update(Buffer.from(e.data, 'base64')), d.final()]).toString('utf8'))
+}
+const CHECK = 'argonauta'
+const valida = (key, marca) => { try { return descifrar(key, marca.check) === CHECK } catch { return false } }
 
 // Un elemento, para mostrarlo: «Mocks · localhost:5173 · GET /api/u», «Marcadores · https://…»
-const QUE = { 'marcadores.json': 'Marcadores', 'mocks.json': 'Mocks', 'bloqueos.json': 'Bloqueos', 'ajustes.json': 'Ajustes' }
+const QUE = { 'marcadores.json': 'Marcadores', 'mocks.json': 'Mocks', 'bloqueos.json': 'Bloqueos', 'ajustes.json': 'Ajustes', 'usuarios.json': 'Credenciales', 'encabezados.json': 'Encabezados' }
 const AJ = { avisos: 'aviso', nombres: 'nombre de', noGuardar: 'no guardar en', desactivada: 'extensión desactivada', apariencia: 'apariencia:' }
 const describir = (archivo, clave) => {
   const [g, ...r] = clave.split(T)
@@ -163,16 +187,20 @@ module.exports = (cfg = CFG()) => {
     fs.writeFileSync(f + '.tmp', JSON.stringify(data, null, 2) + '\n', { mode }); fs.chmodSync(f + '.tmp', mode); fs.renameSync(f + '.tmp', f)
   }
   const leer = n => { try { return JSON.parse(fs.readFileSync(estadoF(n), 'utf8')) } catch { return null } }
+  const claveF = n => path.join(REPOS, n + '.clave') // la clave del repo (sacada de su frase), 600: no la frase
+  const clave = n => { try { const k = Buffer.from(fs.readFileSync(claveF(n), 'utf8').trim(), 'base64'); return k.length === 32 ? k : null } catch { return null } }
   const guardar = (n, st) => write(estadoF(n), st, 0o600)
   const repos = () => { try { return fs.readdirSync(REPOS).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).filter(n => leer(n)) } catch { return [] } }
   const local = (A, f) => { // el archivo local, o vacío si no existe; si no es JSON válido no se sincroniza (no se pisa)
     let t; try { t = fs.readFileSync(f, 'utf8') } catch (e) { if (e.code === 'ENOENT') return A.vacio; throw e }
     try { return JSON.parse(t) } catch (e) { throw new Error(`${f}: ${e.message}`) }
   }
-  const show = async (dir, sha, f) => { // un archivo del repo en ese commit (null si no está)
+  const show = async (dir, sha, f, key) => { // un archivo del repo en ese commit (null si no está); con key, cifrado
     if (!sha) return null
     let t; try { t = await git(dir, ['show', `${sha}:${f}`]) } catch { return null }
-    try { return JSON.parse(t) } catch (e) { throw new Error(`${f} en el repo: ${e.message}`) }
+    let v; try { v = JSON.parse(t) } catch (e) { throw new Error(`${f} en el repo: ${e.message}`) }
+    if (!key) return v
+    try { return descifrar(key, v) } catch { throw new Error(`${f} en el repo: no se pudo descifrar (¿cambió la frase?)`) }
   }
 
   // Un candado por repo: entre procesos (un archivo con el pid) y dentro del mismo proceso (una promesa)
@@ -201,6 +229,17 @@ module.exports = (cfg = CFG()) => {
         await git(dir, ['fetch', '-q', 'origin'], 60000)
         const theirs = await rev(dir, `refs/remotes/origin/${RAMA}`), base = st.base && await rev(dir, `${st.base}^{commit}`)
         const res = { traidos: [], subidos: [], conflictos: [], sacados: [] }, sube = {}, escribe = [], pendientes = {}
+        // ¿Viajan los secretos? Si el repo tiene frase y esta máquina tiene su clave (o la acaba de poner: st.marca)
+        const marca = (await show(dir, theirs, MARCA)) || {}, nueva = !marca.salt && st.marca
+        let key = clave(n)
+        if (marca.salt && st.marca && marca.salt !== st.marca.salt) { delete st.marca; key = null; fs.rmSync(claveF(n), { force: true }) } // otra máquina puso otra antes
+        if (key && marca.salt && !valida(key, marca)) { key = null; fs.rmSync(claveF(n), { force: true }) } // cambió la frase del repo
+        if (key && !marca.salt && !nueva) key = null
+        res.cifrado = key ? 'si' : marca.salt ? 'falta' : 'no'
+        const marcaBase = base ? (await show(dir, base, MARCA)) || {} : {}
+        // La base de los secretos: solo si esta máquina ya los sincronizó con esa frase (si no, lo cifrado de la base no es
+        // «lo que tenía»: tomarlo como base subiría como borrado todo lo que aquí no hay)
+        const keyBase = key && st.conSecretos && marcaBase.salt === (marca.salt || nueva?.salt) ? key : null
         // Una carpeta que estaba en la base y ya no está en el repo: otra máquina sacó ese perfil del repo. Aquí deja de
         // sincronizarse y sus datos se quedan (si no, se tomaría como que se borró todo lo suyo)
         if (base && theirs) {
@@ -211,22 +250,23 @@ module.exports = (cfg = CFG()) => {
           }
         }
         for (const [perfil, carpeta] of Object.entries(st.perfiles || {})) for (const A of ARCHIVOS) {
-          const f = path.join(perfilDir(perfil), A.f), en = `${carpeta}/${A.f}`, id = `${perfil}${T}${A.f}`
-          const prev = local(A, f), rv = await show(dir, theirs, en)
+          if (A.cifrado && !key) continue
+          const f = path.join(perfilDir(perfil), A.f), en = `${carpeta}/${A.f}${A.cifrado ? '.enc' : ''}`, id = `${perfil}${T}${A.f}`
+          const prev = local(A, f), rv = await show(dir, theirs, en, A.cifrado && (marca.salt ? key : null))
           const pend = Object.fromEntries(Object.entries(st.pendientes || {}).filter(([k]) => k.startsWith(id + T)).map(([k, v]) => [k.slice(id.length + 1), v]))
-          const O = A.split(prev), R = A.split(rv ?? A.vacio), B = A.split((await show(dir, base, en)) ?? A.vacio)
+          const O = A.split(prev), R = A.split(rv ?? A.vacio), B = A.split((A.cifrado && !keyBase ? null : await show(dir, base, en, A.cifrado && keyBase)) ?? A.vacio)
           const m = merge3(B, O, R, pend)
-          if (!same(m.local, O, A.orden)) { escribe.push([f, A.join(m.local, prev)]); res.traidos.push(`${perfil}/${A.f}`) }
-          if (!same(m.remote, R, A.orden)) { sube[en] = A.join(m.remote, {}); res.subidos.push(`${perfil}/${A.f}`) }
+          if (!same(m.local, O, A.orden)) { escribe.push([f, A.join(m.local, prev), A.modo]); res.traidos.push(`${perfil}/${A.f}`) }
+          if (!same(m.remote, R, A.orden)) { sube[en] = A.cifrado ? cifrar(key, A.join(m.remote, {})) : A.join(m.remote, {}); res.subidos.push(`${perfil}/${A.f}`) }
           for (const c of m.conflictos) {
             pendientes[id + T + c.clave] = { b: c.b, hayB: c.hayB, mia: c.mia, remota: c.remota }
             res.conflictos.push({ perfil, archivo: A.f, clave: c.clave, mia: c.mia, remota: c.remota })
           }
         }
-        for (const [f, data] of escribe) write(f, data) // lo que llegó de otra máquina (aunque falle la subida: ya es de las dos)
+        for (const [f, data, modo] of escribe) write(f, data, modo) // lo que llegó de otra máquina (aunque falle la subida: ya es de las dos)
         let head = theirs
         const borrar = (st.borrar || []).filter(c => !Object.values(st.perfiles || {}).includes(c)) // carpetas que se sacaron del repo
-        if (Object.keys(sube).length || !theirs || borrar.length) {
+        if (Object.keys(sube).length || !theirs || borrar.length || nueva) {
           if (theirs) await git(dir, ['checkout', '-q', '-f', '-B', RAMA, `origin/${RAMA}`])
           else { // remoto vacío: el primer commit
             await git(dir, ['symbolic-ref', 'HEAD', `refs/heads/${RAMA}`])
@@ -234,7 +274,8 @@ module.exports = (cfg = CFG()) => {
             await git(dir, ['rm', '-rfq', '--cached', '--ignore-unmatch', '.'])
           }
           await git(dir, ['clean', '-fdq'])
-          if (!fs.existsSync(path.join(dir, MARCA))) write(path.join(dir, MARCA), { version: 1 })
+          if (nueva) { write(path.join(dir, MARCA), nueva); res.subidos.push('frase') }
+          else if (!fs.existsSync(path.join(dir, MARCA))) write(path.join(dir, MARCA), { version: 1 })
           for (const [en, data] of Object.entries(sube)) write(path.join(dir, en), data)
           for (const c of borrar) { fs.rmSync(path.join(dir, c), { recursive: true, force: true }); res.subidos.push(`${c}/ (borrada)`) }
           await git(dir, ['add', '-A'])
@@ -251,7 +292,8 @@ module.exports = (cfg = CFG()) => {
             head = await rev(dir, 'HEAD')
           }
         }
-        Object.assign(st, { base: head, ultimo: new Date().toISOString(), error: null, pendientes }); delete st.borrar
+        Object.assign(st, { base: head, ultimo: new Date().toISOString(), error: null, pendientes, cifrado: res.cifrado, conSecretos: !!key }); delete st.borrar
+        if (head !== theirs || marca.salt) delete st.marca // ya está en el repo
         guardar(n, st)
         return res
       }
@@ -261,7 +303,7 @@ module.exports = (cfg = CFG()) => {
   // Conecta un repo (vacío, o uno de argonauta) y lo sincroniza: si está vacío sube lo de aquí; si no, junta los dos lados
   // (lo que difiere queda como conflicto). perfiles: cuáles; sin darlos, los que ya tiene el repo (en otra máquina: los
   // trae, y crea los que falten), o el principal si está vacío. Los que ya se sincronizan con otro repo no se repiten.
-  const conectar = async (remoto, n = 'personal', perfiles = null) => {
+  const conectar = async (remoto, n = 'personal', perfiles = null, frase = '') => {
     if (!/^[\w.-]+$/.test(n)) throw new Error('el nombre del repo solo puede tener letras, números, ., _ y -')
     if (leer(n)) throw new Error(`ya hay un repo «${n}» conectado (${leer(n).remoto})`)
     for (const p of perfiles || []) { if (!PERFIL.test(p)) throw new Error(`«${p}» no es un nombre de perfil válido`); const r = repoDe(p); if (r) throw new Error(`el perfil ${p} ya se sincroniza con «${r}»`) }
@@ -281,8 +323,24 @@ module.exports = (cfg = CFG()) => {
       }
     } catch (e) { fs.rmSync(clon(n), { recursive: true, force: true }); throw e }
     guardar(n, { remoto, perfiles: Object.fromEntries(perfiles.map(p => [p, p])), base: null, pendientes: {} })
+    if (frase) try { await ponerFrase(n, frase) } catch (e) { desconectar(n); throw e }
     return sincronizar(n)
   }
+
+  // La frase del repo: si ya tiene una, se comprueba (con su check); si no, se crea (salt y check nuevos, que se suben en
+  // la próxima sincronización). Aquí se guarda solo la clave que sale de ella. No sincroniza.
+  const ponerFrase = (n, frase) => conCandado(n, async () => {
+    const st = leer(n); if (!st) throw new Error(`no hay un repo «${n}» conectado`)
+    if (String(frase || '').length < 8) throw new Error('la frase tiene que tener al menos 8 caracteres')
+    const dir = clon(n); await git(dir, ['fetch', '-q', 'origin'], 60000)
+    const marca = (await show(dir, await rev(dir, `refs/remotes/origin/${RAMA}`), MARCA)) || {}
+    let k
+    if (marca.salt) { k = derivar(frase, marca.salt); if (!valida(k, marca)) throw new Error('esa no es la frase de este repo'); delete st.marca }
+    else { const salt = crypto.randomBytes(16).toString('base64'); k = derivar(frase, salt); st.marca = { version: 1, ...marca, salt, check: cifrar(k, CHECK) } }
+    fs.writeFileSync(claveF(n), k.toString('base64'), { mode: 0o600 }); fs.chmodSync(claveF(n), 0o600)
+    st.cifrado = marca.salt ? 'si' : st.cifrado; st.conSecretos = false; guardar(n, st)
+    return { nueva: !marca.salt }
+  })
   // Las carpetas de perfil que tiene el repo en ese commit
   const enRepo = async (dir, sha) => !sha ? [] : (await git(dir, ['ls-tree', '-d', '--name-only', sha])).split('\n').filter(c => PERFIL.test(c))
   const repoDe = p => repos().find(r => leer(r).perfiles?.[p] !== undefined) || null // con qué repo se sincroniza un perfil
@@ -324,12 +382,13 @@ module.exports = (cfg = CFG()) => {
 
   const desconectar = n => { // deja los datos locales como están
     if (!leer(n)) throw new Error(`no hay un repo «${n}» conectado`)
-    fs.rmSync(clon(n), { recursive: true, force: true }); fs.rmSync(estadoF(n), { force: true }); fs.rmSync(path.join(REPOS, n + '.lock'), { force: true })
+    for (const f of [estadoF(n), claveF(n), path.join(REPOS, n + '.lock')]) fs.rmSync(f, { force: true })
+    fs.rmSync(clon(n), { recursive: true, force: true })
   }
 
   // Todos los repos: { nombre: resultado | { error } }
   const todos = async () => Object.fromEntries(await Promise.all(repos().map(n => sincronizar(n).then(r => [n, r], e => [n, { error: e.message }]))))
 
-  return { REPOS, repos, estado: leer, perfilDir, conectar, sincronizar, todos, resolver, desconectar, agregar, sacar, renombrar, repoDe, carpetas }
+  return { REPOS, repos, estado: leer, perfilDir, conectar, sincronizar, todos, resolver, desconectar, agregar, sacar, renombrar, repoDe, carpetas, ponerFrase }
 }
 Object.assign(module.exports, { merge3, canon, describir, ARCHIVOS, RAMA })

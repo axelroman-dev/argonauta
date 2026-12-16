@@ -7,7 +7,8 @@ const fs = require('fs'), os = require('os'), path = require('path'), http = req
 for (const d of fs.readdirSync(os.tmpdir())) if (d.startsWith('argonauta-prueba-')) // restos: Chromium escribe después de borrarlo
   fs.rmSync(path.join(os.tmpdir(), d), { recursive: true, force: true })
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'argonauta-prueba-'))
-app.setPath('appData', dir); app.setPath('pictures', dir) // las capturas también van al directorio temporal
+app.setPath('appData', dir); app.setPath('pictures', dir)
+process.env.ARGONAUTA_SYNC_MS = '300' // el sync tras guardar, enseguida // las capturas también van al directorio temporal
 fs.mkdirSync(path.join(dir, 'argonauta')); fs.writeFileSync(path.join(dir, 'argonauta', 'ajustes.json'), '{ "bienvenida": "prueba" }') // sin la bienvenida
 app.commandLine.appendSwitch('host-resolver-rules', 'MAP externo.test 127.0.0.1')
 // Extensión de prueba: un script estático y otro que registra su service worker (como React DevTools)
@@ -1087,7 +1088,7 @@ web.on('listening', () => tls.on('listening', () => {
       await ev('general', 'document.querySelector("[data-v=siempre]").click()'); await until(() => read('ajustes.json').url === 'siempre', 'siempre')
       // avisos: un interruptor por tipo; apagar «Peticiones que fallan» los silencia, y se guarda en ajustes.json
       const sws = await ev('general', '[...document.querySelectorAll("#avisos .sw")].map(b => b.dataset.k + (b.classList.contains("on") ? "+" : "-")).join(" ")')
-      if (sws !== 'peticiones+ cors+ redir+ recargas+ sincache+ hmr+ version+ tam+') throw new Error(sws)
+      if (sws !== 'peticiones+ cors+ redir+ recargas+ sincache+ hmr+ version+ tam+ sync+') throw new Error(sws)
       await ev('general', 'document.querySelector("#avisos [data-k=peticiones]").click()')
       await until(() => read('ajustes.json').avisos?.peticiones === false, 'peticiones apagado en ajustes.json')
       await until(async () => !(await ev('general', 'document.querySelector("#avisos [data-k=peticiones]").classList.contains("on")')), 'interruptor apagado')
@@ -1296,6 +1297,61 @@ web.on('listening', () => tls.on('listening', () => {
       const rb = await b.sincronizar('personal') // en la otra máquina deja de sincronizarse, sin borrar nada
       if (rb.sacados.join() !== 'trabajo' || b.estado('personal').perfiles.trabajo !== undefined) throw new Error(JSON.stringify(rb))
       if (r(path.join(cfgP(B, 'trabajo'), 'marcadores.json')).length !== 2) throw new Error('la otra máquina perdió sus datos')
+    })
+    await check('sync: credenciales y encabezados cifrados con la frase del repo (también argo --sync --frase)', async () => {
+      const { execFileSync } = require('child_process'), S = require('./src/sync'), t = path.join(dir, 'sync3')
+      const bare = path.join(t, 'r.git'); execFileSync('git', ['init', '-q', '--bare', bare]); execFileSync('git', ['-C', bare, 'symbolic-ref', 'HEAD', 'refs/heads/main'])
+      const A = path.join(t, 'A'), B = path.join(t, 'argonauta'); for (const d of [A, B]) fs.mkdirSync(d, { recursive: true })
+      const w = (d, f, v) => fs.writeFileSync(path.join(d, f), JSON.stringify(v)), r = (d, f) => JSON.parse(fs.readFileSync(path.join(d, f), 'utf8'))
+      const git = (...x) => execFileSync('git', ['-C', bare, ...x]).toString(), a = S(A), b = S(B)
+      w(A, 'usuarios.json', { 'localhost:5173': [{ nombre: 'Admin', usuario: 'admin', clave: 'secreta123' }] })
+      w(A, 'encabezados.json', { 'localhost:8080': { Authorization: 'Bearer abc' } })
+      let res = await a.conectar(bare, 'personal', null, 'una frase larga')
+      if (res.cifrado !== 'si') throw new Error(JSON.stringify(res))
+      const files = git('ls-tree', '-r', '--name-only', 'main')
+      if (!/usuarios\.json\.enc/.test(files) || /usuarios\.json\n/.test(files)) throw new Error(files)
+      if (/secreta|Bearer/.test(git('show', 'main:principal/usuarios.json.enc') + git('show', 'main:principal/encabezados.json.enc'))) throw new Error('texto plano en el repo')
+      res = await b.conectar(bare) // sin frase: lo demás viaja, los secretos no (y no se borran en el repo)
+      if (res.cifrado !== 'falta' || fs.existsSync(path.join(B, 'usuarios.json'))) throw new Error(JSON.stringify(res))
+      if (await b.ponerFrase('personal', 'no es la frase').then(() => true, () => false)) throw new Error('aceptó una frase incorrecta')
+      const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1', ARGONAUTA_APPDATA: t, ARGONAUTA_FRASE: 'una frase larga' }
+      const out = execFileSync(process.execPath, [path.join(__dirname, 'main.js'), '--sync', '--frase'], { env }).toString()
+      if (!/frase correcta/.test(out)) throw new Error(out)
+      if (r(B, 'usuarios.json')['localhost:5173'][0].clave !== 'secreta123' || r(B, 'encabezados.json')['localhost:8080'].Authorization !== 'Bearer abc') throw new Error('no llegaron los secretos')
+      if (process.platform !== 'win32' && (fs.statSync(path.join(B, 'usuarios.json')).mode & 0o777) !== 0o600) throw new Error('usuarios.json sin permisos 600')
+      if (!/cifrados en el repo/.test(execFileSync(process.execPath, [path.join(__dirname, 'main.js'), '--sync-estado'], { env }).toString())) throw new Error('el estado no dice cifrados')
+      await a.sincronizar('personal'); if (r(A, 'usuarios.json')['localhost:5173'].length !== 1) throw new Error('A perdió sus credenciales')
+    })
+    await check('sync en el navegador: sube tras guardar; un conflicto avisa con «Resolver» y Ajustes › Sincronización lo resuelve', async () => {
+      const { execFileSync } = require('child_process'), S = require('./src/sync'), sx = require('./src/sincronizar'), t = path.join(dir, 'sync4')
+      const bare = path.join(t, 'r.git'); execFileSync('git', ['init', '-q', '--bare', bare]); execFileSync('git', ['-C', bare, 'symbolic-ref', 'HEAD', 'refs/heads/main'])
+      const git = (...x) => execFileSync('git', ['-C', bare, ...x]).toString(), host = new URL(L).host, B = path.join(t, 'B'); fs.mkdirSync(B, { recursive: true })
+      const MK = path.join(dir, 'argonauta', 'mocks.json'), antes = fs.existsSync(MK) ? fs.readFileSync(MK) : null
+      const regla = json => ({ [host]: [{ ruta: '/api/sync', json }] })
+      try {
+        await sx.S.conectar(bare, 'pruebas')
+        require('./src/mocks').saveMocks(regla('aqui-1')) // como desde Ajustes › Mocks: sube solo, al rato
+        await until(() => { try { return /aqui-1/.test(git('show', 'main:principal/mocks.json')) } catch { return false } }, 'subido tras guardar', 15000)
+        // Otra máquina cambia la misma regla, y aquí también: conflicto
+        const b = S(B); await b.conectar(bare, 'pruebas'); fs.writeFileSync(path.join(B, 'mocks.json'), JSON.stringify(regla('remota-2'))); await b.sincronizar('pruebas')
+        require('./src/mocks').saveMocks(regla('aqui-3'))
+        await until(async () => /conflicto/.test(await avisos()), 'aviso del conflicto', 15000)
+        if (!/Resolver/.test(await js(view('toast').webContents, 'w.textContent'))) throw new Error('sin el botón Resolver')
+        await js(view('toast').webContents, '[...w.querySelectorAll(".c.on button")].find(b => b.textContent === "Resolver").click(), 1')
+        const sec = await until(() => view('sync')?.getVisible() && view('sync'), 'Ajustes › Sincronización'), ev = c => js(sec.webContents, c)
+        await until(async () => /Mocks · .*\/api\/sync/.test(await ev('lista.textContent')), 'el conflicto en la sección')
+        const lados = await ev('[...document.querySelectorAll(".ld pre")].map(p => p.textContent).join(" | ")')
+        if (!/aqui-3/.test(lados) || !/remota-2/.test(lados)) throw new Error(lados)
+        if (!await ev('document.querySelectorAll(".ld .dif").length')) throw new Error('sin las líneas distintas marcadas')
+        await ev('[...document.querySelectorAll(".ld")][1].querySelector(".use").click(), 1') // la remota
+        await until(() => /remota-2/.test(fs.readFileSync(MK, 'utf8')), 'quedó la remota aquí')
+        await until(async () => !(await ev('document.querySelectorAll(".cfi").length')), 'sin conflictos en la sección')
+        if (Object.keys(sx.S.estado('pruebas').pendientes || {}).length) throw new Error('quedó pendiente')
+        key(sec.webContents, 'Escape'); await until(() => !sec.getVisible(), 'ajustes cerrados')
+      } finally {
+        try { sx.S.desconectar('pruebas') } catch {}
+        if (antes) fs.writeFileSync(MK, antes); else fs.rmSync(MK, { force: true })
+      }
     })
     await check('F11 quita la barra de título y la devuelve', async () => {
       key(wc(), 'F11'); await until(() => !title.getVisible() && pg().getBounds().y === 0, 'pantalla completa')

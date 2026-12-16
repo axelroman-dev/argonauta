@@ -1,9 +1,12 @@
 <!--
   Ajustes › Sincronización: los repos git conectados (sync.js), con sus perfiles y su estado, y conectar uno nuevo.
   Qué perfil va en qué repo se elige en Ajustes › Perfiles (menú ⋯ de cada tarjeta).
-  main llama a load({ repos: [{ n, remoto, ultimo, error, conflictos, perfiles: [{ n, color, svg }] }], msg, bad, busy }).
-  Avisa arg:sync:{"op":"conectar","remoto","nombre"} | {"op":"sync","repo"} | {"op":"desconectar","repo"}, y
-  arg:ajustes:perfiles.
+  Las credenciales y los encabezados viajan cifrados si el repo tiene frase; los conflictos se resuelven aquí (las dos
+  versiones lado a lado, con las líneas distintas marcadas y los secretos tapados).
+  main llama a load({ repos: [{ n, remoto, ultimo, error, cifrado ('si' | 'falta' | 'no'), perfiles: [{ n, color, svg }],
+  conflictos: [{ id, perfil: { n, color, svg }, archivo, que, mia, remota, secreto }] }], msg, bad, busy }).
+  Avisa arg:sync:{"op":"conectar","remoto","nombre","frase"} | {"op":"sync","repo"} | {"op":"desconectar","repo"} |
+  {"op":"frase","repo","frase"} | {"op":"resolver","repo","id" ('' todos),"eleccion":"mia"|"remota"}, y arg:ajustes:perfiles.
 -->
 <style>
   #rows { padding: 16px }
@@ -24,6 +27,27 @@
   .cx #remoto { flex: 1 } .cx #nombre { width: 120px }
   .cx .pri { background: #22324a; padding: 0 14px } .cx .pri:hover { background: #2b4f80; color: #fff }
   .e2 { color: #8b8b92; padding: 2px 0 14px; line-height: 1.5 }
+  .cx #frase { width: 170px }
+  /* cifrado */
+  .cif { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: #9aa0a6; font-size: 12px; margin-top: 2px }
+  .cif.si { color: #81c995 } .cif.falta { color: #e3c47d }
+  .cif a { color: #8ab4f8; cursor: pointer } .cif a:hover { text-decoration: underline }
+  .cif input { width: 190px } .cif .pri { background: #22324a; height: 28px; padding: 0 12px }
+  /* conflictos */
+  .cfs { grid-column: 1 / -1; margin-top: 8px; border-top: 1px solid #2f2f35; padding-top: 10px }
+  .cfh { display: flex; align-items: center; gap: 8px; color: #e3c47d; font-size: 12px; margin-bottom: 8px }
+  .cfh span { flex: 1 } .cfh button { height: 26px; padding: 0 10px; color: #8ab4f8 }
+  .cfi { margin-bottom: 12px }
+  .cfq { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; color: #ddd; font-size: 12px }
+  .cfq .chip { flex: none }
+  .lr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+  .ld { display: flex; flex-direction: column; border-radius: 8px; background: #161618; border: 1px solid #2a2a2e; min-width: 0 }
+  .ld b { padding: 6px 10px 0; color: #8b8b92; font-size: 11px; font-weight: 400; text-transform: uppercase; letter-spacing: .04em }
+  .ld pre { margin: 0; padding: 6px 0; font: 12px/1.45 ui-monospace, monospace; color: #bbb; overflow: auto; max-height: 180px; white-space: pre }
+  .ld pre div { padding: 0 10px } .ld pre .dif { background: #3a2f1a; color: #f1d595 }
+  .ld .use { margin: 0 8px 8px; align-self: flex-start; height: 26px; padding: 0 10px; color: #8ab4f8; background: #1f2c40 }
+  .ld .use:hover { background: #2b4f80; color: #fff }
+  .ver { height: 22px; padding: 0 8px; font-size: 12px; color: #8b8b92 }
 </style>
 <header>
   <h1>Sincronización</h1>
@@ -34,15 +58,17 @@
     <h3>Conectar un repo</h3>
     <p>Un repo git <b>privado</b>, vacío o creado por argonauta: el tuyo para tus máquinas, o uno del equipo para compartir
       mocks y usuarios de prueba. Si ya tiene perfiles (de otra máquina), se traen. Usa tu git (llaves SSH o el
-      <i>credential helper</i>); las credenciales y los encabezados todavía no viajan.</p>
+      <i>credential helper</i>). Con una <b>frase</b> viajan también las credenciales y los encabezados, cifrados: el repo
+      nunca los ve en texto plano.</p>
     <div class=f>
       <input id=remoto placeholder="git@github.com:yo/argonauta-config.git" spellcheck=false>
       <input id=nombre placeholder="nombre" spellcheck=false>
+      <input id=frase type=password placeholder="frase (opcional)" title="Cifra las credenciales y los encabezados: la misma en todas tus máquinas (8 o más caracteres)">
       <button class=pri id=conectar>Conectar</button>
     </div>
   </div>
   <p class=otros>Se sincroniza al abrir y al cerrar argonauta. Qué perfil va en cada repo se elige en
-    <a id=irpf>Perfiles</a> (menú ⋯ de cada uno). Los conflictos se eligen con <b>argo --sync</b>.</p>
+    <a id=irpf>Perfiles</a> (menú ⋯ de cada uno), y se sincroniza también al rato de cada cambio.</p>
 </div>
 <footer><span id=st></span></footer>
 <script>
@@ -64,7 +90,7 @@
   function repo(x) {
     const r = el('div', { className: 'rp' })
     const es = el('div', { className: 'es', innerHTML: (x.error ? `<span class=w>${esc(x.error)}</span>` : `Sincronizado ${esc(ago(x.ultimo))}`)
-      + (x.conflictos ? ` · <span class=w>${x.conflictos} conflicto${x.conflictos === 1 ? '' : 's'}: elige con argo --sync</span>` : '') })
+      + (x.conflictos.length ? ` · <span class=w>${x.conflictos.length} conflicto${x.conflictos.length === 1 ? '' : 's'}</span>` : '') })
     const pf = el('div', { className: 'pf' })
     for (const p of x.perfiles) { const c = el('span', { className: 'chip', innerHTML: p.svg.replace(/width=\d+ height=\d+/, 'width=12 height=12') }); c.append(p.n); c.style.setProperty('--c', p.color); pf.append(c) }
     if (!x.perfiles.length) pf.append(el('span', { className: 'es', textContent: 'Sin perfiles: elígelos en Perfiles (menú ⋯)' }))
@@ -73,12 +99,71 @@
     const del = el('button', { title: 'Desconectar (los datos de aquí y del repo siguen igual)', innerHTML: svg(ICON.del), disabled: busy })
     del.onclick = () => confirmDel(r, `¿Dejar de sincronizar con «${x.n}»? Los datos de aquí y del repo siguen igual`, () => send({ op: 'desconectar', repo: x.n }), () => r.replaceWith(repo(x)), 'Desconectar')
     ac.append(s, del)
-    r.append(el('div', { className: 'nm', textContent: x.n }), ac, el('div', { className: 'rm2', textContent: x.remoto, title: x.remoto }), es, pf)
+    r.append(el('div', { className: 'nm', textContent: x.n }), ac, el('div', { className: 'rm2', textContent: x.remoto, title: x.remoto }), es, pf, cifrado(x))
+    if (x.conflictos.length) r.append(conflictos(x))
     return r
   }
 
-  const conectarYa = () => { const u = remoto.value.trim(); if (u && !busy) send({ op: 'conectar', remoto: u, nombre: nombre.value.trim() || 'personal' }) }
+  // Credenciales y encabezados: cifrados, falta la frase (otra máquina la puso), o no viajan (se puede crear una)
+  function cifrado(x) {
+    const c = el('div', { className: 'cif ' + x.cifrado })
+    const txt = { si: 'Credenciales y encabezados: cifrados en el repo', falta: 'Credenciales y encabezados cifrados en el repo: falta la frase para traerlos', no: 'Credenciales y encabezados: no viajan' }[x.cifrado]
+    const a = el('a', { textContent: x.cifrado === 'falta' ? 'Poner la frase' : x.cifrado === 'no' ? 'Cifrarlos con una frase' : '' })
+    a.onclick = () => {
+      const nueva = x.cifrado === 'no', f1 = el('input', { type: 'password', placeholder: nueva ? 'frase nueva (8 o más)' : 'frase del repo' })
+      const f2 = nueva && el('input', { type: 'password', placeholder: 'otra vez' }), ok = el('button', { className: 'pri', textContent: nueva ? 'Cifrar' : 'Traer' })
+      const go = () => {
+        if (nueva && f1.value !== f2.value) return status('Las dos frases no coinciden', true)
+        if (f1.value.length < 8) return status('La frase tiene que tener al menos 8 caracteres', true)
+        send({ op: 'frase', repo: x.n, frase: f1.value })
+      }
+      ok.onclick = go; for (const i of [f1, f2].filter(Boolean)) i.onkeydown = e => e.key === 'Enter' && go()
+      c.replaceChildren(...[f1, f2, ok].filter(Boolean)); f1.focus()
+    }
+    const LOCK = 'M4 7.5h8v6H4zM5.5 7.5V5a2.5 2.5 0 0 1 5 0v2.5'
+    c.append(el('span', { innerHTML: svg(LOCK).replace('width=14 height=14', 'width=12 height=12') }), el('span', { textContent: txt })); if (a.textContent) c.append(a)
+    return c
+  }
+
+  // Los conflictos: las dos versiones (JSON), con las líneas distintas marcadas; en credenciales y encabezados, los
+  // valores tapados hasta «Ver»
+  function conflictos(x) {
+    const d = el('div', { className: 'cfs' }), h = el('div', { className: 'cfh' })
+    const todas = e => { const b = el('button', { textContent: e === 'mia' ? 'Todas las mías' : 'Todas las remotas', disabled: busy }); b.onclick = () => send({ op: 'resolver', repo: x.n, id: '', eleccion: e }); return b }
+    h.append(el('span', { textContent: `${x.conflictos.length} conflicto${x.conflictos.length === 1 ? '' : 's'}: las dos máquinas cambiaron lo mismo. Cada una conserva lo suyo hasta que elijas.` }), todas('mia'), todas('remota'))
+    d.append(h, ...x.conflictos.map(c => conflicto(x, c)))
+    return d
+  }
+  function conflicto(x, c) {
+    const it = el('div', { className: 'cfi' }), q = el('div', { className: 'cfq' })
+    const chip = el('span', { className: 'chip', innerHTML: c.perfil.svg.replace(/width=\d+ height=\d+/, 'width=12 height=12') }); chip.append(c.perfil.n); chip.style.setProperty('--c', c.perfil.color)
+    q.append(chip, el('span', { textContent: c.que }))
+    let ver = !c.secreto
+    const tapa = v => ver || v === undefined ? v : c.archivo === 'encabezados.json' ? '••••••' : JSON.parse(JSON.stringify(v, (k, y) => k === 'clave' ? '••••••' : y))
+    const lr = el('div', { className: 'lr' })
+    const pinta = () => {
+      // Las líneas distintas se buscan con los valores reales (tapar no cambia las líneas): una clave distinta se marca
+      const txt = (v, f = x => x) => v === undefined ? '(no está: se borró)' : JSON.stringify(f(v), null, 2)
+      const a = txt(c.mia).split('\n'), b = txt(c.remota).split('\n'), sa = new Set(a), sb = new Set(b)
+      const lado = (t, v, real, otra, e) => {
+        const s = el('div', { className: 'ld' }), pre = el('pre')
+        pre.append(...txt(v, tapa).split('\n').map((l, i) => el('div', { className: otra.has(real[i]) ? '' : 'dif', textContent: l || ' ' })))
+        const u = el('button', { className: 'use', textContent: 'Usar esta', disabled: busy }); u.onclick = () => send({ op: 'resolver', repo: x.n, id: c.id, eleccion: e })
+        s.append(el('b', { textContent: t }), pre, u); return s
+      }
+      lr.replaceChildren(lado('Tuya (esta máquina)', c.mia, a, sb, 'mia'), lado('Remota', c.remota, b, sa, 'remota'))
+    }
+    if (c.secreto) { const v = el('button', { className: 'ver', textContent: 'Ver' }); v.onclick = () => { ver = !ver; v.textContent = ver ? 'Tapar' : 'Ver'; pinta() }; q.append(v) }
+    pinta(); it.append(q, lr)
+    return it
+  }
+
+  const conectarYa = () => {
+    const u = remoto.value.trim(); if (!u || busy) return
+    if (frase.value && frase.value.length < 8) return status('La frase tiene que tener al menos 8 caracteres', true)
+    send({ op: 'conectar', remoto: u, nombre: nombre.value.trim() || 'personal', frase: frase.value })
+  }
   conectar.onclick = conectarYa
-  remoto.onkeydown = nombre.onkeydown = e => e.key === 'Enter' && conectarYa()
+  remoto.onkeydown = nombre.onkeydown = frase.onkeydown = e => e.key === 'Enter' && conectarYa()
   irpf.onclick = () => console.log('arg:ajustes:perfiles')
 </script>

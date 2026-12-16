@@ -61,10 +61,11 @@ module.exports = x => {
       const repos = S.repos().map(n => ({ n, remoto: est(n).remoto }))
       const iconos = Object.fromEntries(Object.keys(apariencia.ICONOS).map(k => [k, apariencia.svg(k)]))
       return run(name, `load(${JSON.stringify({ perfiles: pf, repos, iconos, colores: apariencia.COLORES, msg: text, bad, busy })})`) },
-    sync: () => { const S = sincro().S
+    sync: () => { const S = sincro().S, { describir } = require('./sync'), ap = p => { const a = apariencia.de(p); return { n: p, color: a.color, svg: a.svg } }
       const repos = S.repos().map(n => { const st = S.estado(n) || {}
-        return { n, remoto: st.remoto, ultimo: st.ultimo, error: st.error, conflictos: Object.keys(st.pendientes || {}).length,
-          perfiles: Object.keys(st.perfiles || {}).map(p => { const a = apariencia.de(p); return { n: p, color: a.color, svg: a.svg } }) } })
+        const conflictos = Object.entries(st.pendientes || {}).map(([id, v]) => { const [perfil, archivo, ...k] = id.split('\t')
+          return { id, perfil: ap(perfil), archivo, que: describir(archivo, k.join('\t')), mia: v.mia, remota: v.remota, secreto: /^(usuarios|encabezados)\.json$/.test(archivo) } })
+        return { n, remoto: st.remoto, ultimo: st.ultimo, error: st.error, cifrado: st.cifrado || 'no', conflictos, perfiles: Object.keys(st.perfiles || {}).map(ap) } })
       return run(name, `load(${JSON.stringify({ repos, msg: text, bad, busy })})`) },
     sesiones: () => { const { all, err } = sesiones.summary(), f = home(sesiones.SESIONES)
       return run(name, `load(${JSON.stringify({ all, host: hostOf(), file: f, err: notFixed(err, sesiones.SESIONES, f), msg: text })})`) },
@@ -117,7 +118,7 @@ module.exports = x => {
     try {
       if (o.op === 'conectar') {
         const n = str(o.nombre) || 'personal'; fill('sync', `Conectando ${str(o.remoto)}…`, false, true)
-        const r = await S.conectar(str(o.remoto), n); sincro().tras({ [n]: r }); run('sync', `remoto.value = ''`)
+        const r = await S.conectar(str(o.remoto), n, null, typeof o.frase === 'string' ? o.frase : ''); sincro().tras({ [n]: r }); run('sync', `remoto.value = ''; frase.value = ''`)
         text = `Conectado: ${Object.keys(S.estado(n).perfiles).join(', ')}${r.conflictos.length ? ` · ${r.conflictos.length} conflicto${r.conflictos.length === 1 ? '' : 's'}: elige con argo --sync` : ''}`
       }
       else if (o.op === 'sync') {
@@ -125,6 +126,15 @@ module.exports = x => {
         text = `${str(o.repo)}: ${t || u ? `${t} archivo${t === 1 ? '' : 's'} traído${t === 1 ? '' : 's'}, ${u} subido${u === 1 ? '' : 's'}` : 'al día'}`
       }
       else if (o.op === 'desconectar') { S.desconectar(str(o.repo)); text = `${str(o.repo)} desconectado` }
+      else if (o.op === 'frase') {
+        fill('sync', 'Comprobando la frase…', false, true); const r = await S.ponerFrase(str(o.repo), typeof o.frase === 'string' ? o.frase : '')
+        await uno(str(o.repo)); text = r.nueva ? 'Frase creada: las credenciales y los encabezados se suben cifrados' : 'Frase correcta: se trajeron las credenciales y los encabezados'
+      }
+      else if (o.op === 'resolver' && ['mia', 'remota'].includes(o.eleccion)) {
+        fill('sync', 'Sincronizando…', false, true)
+        sincro().tras({ [str(o.repo)]: await S.resolver(str(o.repo), o.eleccion, k => !o.id || k === o.id) })
+        text = o.id ? `Quedó ${o.eleccion === 'mia' ? 'la tuya' : 'la remota'}` : `Quedaron ${o.eleccion === 'mia' ? 'las tuyas' : 'las remotas'}`
+      }
     } catch (e) { text = e.message[0].toUpperCase() + e.message.slice(1); bad = true }
     fill('sync', text, bad)
   }

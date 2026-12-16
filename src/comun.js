@@ -41,7 +41,10 @@ const readJson = f => {
 const writeJson = (f, data, mode = 0o644) => {
   fs.mkdirSync(path.dirname(f), { recursive: true })
   fs.writeFileSync(f + '.tmp', JSON.stringify(data, null, 2) + '\n', { mode }); fs.chmodSync(f + '.tmp', mode); fs.renameSync(f + '.tmp', f)
+  cambio(f)
 }
+// Avisa que cambió un archivo de datos (el sync lo sube al rato: sincronizar.js)
+const alCambiar = new Set(), cambio = f => { for (const g of alCambiar) try { g(f) } catch {} }
 
 // Los datos de un perfil (marcadores, mocks, bloqueos, credenciales, encabezados, sesiones, nombres de puertos): los del
 // principal (sin nombre, o «principal») en DIR, como siempre; los de un perfil con nombre, en perfiles/<nombre>/config
@@ -58,4 +61,4 @@ const porPerfil = make => {
 const wins = new Set()
 const abrir = { open: null }
 
-module.exports = { DIR, TMP, PRINCIPAL, datos, porPerfil, rm, wait, home, esc, fix, local, persist, lanIp, readJson, writeJson, wins, abrir }
+module.exports = { DIR, TMP, PRINCIPAL, datos, porPerfil, alCambiar, cambio, rm, wait, home, esc, fix, local, persist, lanIp, readJson, writeJson, wins, abrir }
