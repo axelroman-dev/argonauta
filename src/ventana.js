@@ -7,7 +7,7 @@ const { home, fix, local, lanIp, wins, abrir } = require('./comun')
 const ajustes = require('./ajustes'), { MODES } = ajustes, apariencia = require('./apariencia')
 const { TITLE, HELP, BAR, FIND, TOAST, AUTH, PALETTE, MARKS, WELCOME, errorPage, why } = require('./vistas')
 const { PERFILES, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, lista: perfilesLista, crear: crearPerfil, abrirEn } = require('./perfiles')
-const { visits, remember, forget } = require('./historial')
+const { visits, remember, forget, fresh: histFresh } = require('./historial')
 const { ready, extList, extOp } = require('./extensiones')
 const guardar = require('./guardar')
 const mocksM = require('./mocks'), { mockHit, fulfill } = mocksM, usuariosM = require('./usuarios')
@@ -428,10 +428,10 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     else if (c && i.shift && k === 'e') lan()
     else if (c && i.shift && k === 'x') cors()
     else if (c && i.shift && k === 'k') panel.toggle('extensiones')
-    else if (c && i.shift && k === 'b') mkv.getVisible() ? hideMarks() : showMarks()
+    else if (c && i.shift && k === 'b') toggleList('marcadores')
     else if (c && !i.shift && k === 'd') showMark()
     else if (c && k === ',') panel.toggle()
-    else if (c && !i.shift && k === 'h') panel.toggle('historial')
+    else if (c && !i.shift && k === 'h') toggleList('historial')
     else if (i.alt && !c && (i.key === 'ArrowLeft' || i.key === 'ArrowRight')) hist(i.key === 'ArrowLeft' ? -1 : 1)
     else if (c && k === 'r') i.shift ? hard() : reload()
     else if (c && !i.shift && (k === 'b' || k === 'u')) { // en un editor (contenteditable o iframe) son negrita y subrayado
@@ -609,7 +609,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       else return keys(e, i)
     })
     // Los botones del inicio (barra.html)
-    const cmd = { paleta: () => showPalette(), marcadores: () => showMarks(), historial: () => panel.open('historial'), perfil: () => showPerfiles(), ajustes: () => panel.toggle() }
+    const cmd = { paleta: () => showPalette(), marcadores: () => showMarks(), historial: () => showHist(), perfil: () => showPerfiles(), ajustes: () => panel.open('general') }
     msg(v, m => m === 'arg:bar' ? idle() || hideBar() : m === 'arg:go' ? go() : m === 'arg:restaurar' ? restoreLast()
       : m.startsWith('arg:cmd:') ? cmd[m.slice(8)]?.()
       : m.startsWith('arg:nueva:') ? twin(fix(JSON.parse(m.slice(10))))
@@ -653,7 +653,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     ['Ajustes', 'Ctrl+,', () => panel.open(panel.last), 'configuracion preferencias'],
     ['Ajustes › General', '', () => panel.open('general'), 'configuracion escritorio carpeta'],
     ['Guardar en marcadores, moverlo o quitarlo', 'Ctrl+D', () => showMark(), 'marcador favorito bookmark carpeta estrella'],
-    ['Ajustes › Historial', 'Ctrl+H', () => panel.open('historial'), 'visitas'],
+    ['Historial: buscar y abrir', 'Ctrl+H', () => showHist(), 'visitas historial'],
+    ['Ajustes › Historial: borrar visitas o todo', '', () => panel.open('historial'), 'visitas limpiar'],
     ['Buscar en marcadores', 'Ctrl+Shift+B', () => showMarks(), 'favoritos bookmarks abrir'],
     ['Ajustes › Marcadores: organizar en carpetas', '', () => panel.open('marcadores'), 'favoritos bookmarks carpetas renombrar'],
     ['Ajustes › Credenciales', 'Ctrl+Shift+U', () => panel.open('credenciales'), 'usuarios claves login'],
@@ -794,18 +795,26 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     paintAll(); if (panel.shown === 'marcadores') panel.fill('marcadores')
   }
   // Buscador de marcadores (Ctrl+Shift+B): solo marcadores, por carpeta; Enter abre aquí y Ctrl+Enter en otra ventana
+  let mkMode = '' // 'marcadores' o 'historial': la misma vista (marcadores-buscar.html) sirve a los dos
+  const showList = (modo, list) => {
+    mkMode = modo; bar.setVisible(false); pal.setVisible(false); panel.hide()
+    mkv.setVisible(true); mkv.webContents.focus()
+    mkv.webContents.executeJavaScript(`open(${JSON.stringify(list)}, ${JSON.stringify(failed || (blank() ? '' : wc.getURL()))}, ${JSON.stringify(modo)})`).catch(() => {})
+  }
   const showMarks = () => {
     const { err } = marcadores.read(); if (err) return panel.open('marcadores') // ahí se ve el error
-    bar.setVisible(false); pal.setVisible(false); panel.hide()
-    mkv.setVisible(true); mkv.webContents.focus()
-    mkv.webContents.executeJavaScript(`open(${JSON.stringify(marcadores.flat())}, ${JSON.stringify(failed || (blank() ? '' : wc.getURL()))})`).catch(() => {})
+    showList('marcadores', marcadores.flat())
   }
+  // Historial (Ctrl+H): buscar y abrir; administrarlo (borrar todo) sigue en Ajustes › Historial
+  const showHist = () => showList('historial', histFresh().map(x => ({ n: x.t, u: x.u, f: '' })))
+  const toggleList = modo => mkv.getVisible() && mkMode === modo ? hideMarks() : modo === 'historial' ? showHist() : showMarks()
   const hideMarks = () => { mkv.setVisible(false); rest() }
   setups.set(MARKS, v => { onEsc(v, hideMarks); msg(v, m => {
     if (m === 'arg:mk-close') return hideMarks()
     if (!m.startsWith('arg:mk:')) return
     let o; try { o = JSON.parse(m.slice(7)) } catch { return }
-    if (o.op === 'org') return panel.open('marcadores')
+    if (o.op === 'org') return panel.open(mkMode === 'historial' ? 'historial' : 'marcadores')
+    if (o.op === 'forget' && mkMode === 'historial' && typeof o.u === 'string') return forget(o.u)
     if (o.op !== 'go' || typeof o.u !== 'string') return
     if (o.nueva) { hideMarks(); twin(fix(o.u)) } else { mkv.setVisible(false); nav(o.u); wc.focus() }
   }) })

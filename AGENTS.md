@@ -115,7 +115,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 - **Ajustes:** al principio, sin interfaz (se probó un botón y se quitó). En diciembre de 2026 el usuario cambió de
   idea: con credenciales, extensiones, mocks y bloqueos, hacía falta un lugar. Panel con `Ctrl+,` o el botón de la
   barra (dos deslizadores; reemplaza a la llave y a la pieza), con secciones General, Credenciales, Sesiones, Extensiones, Mocks
-  y URLs bloqueadas (después se sumaron Historial, `Ctrl+H`, Marcadores y, al final, Acerca de: versión, autor y repo
+  y URLs bloqueadas (después se sumaron Historial, Marcadores y, al final, Acerca de: versión, autor y repo
   sacados de `package.json` (`homepage`), con el ícono; sus enlaces se abren en el navegador del sistema, solo los del repo). Es una vista superpuesta, no una ventana: cada sección es una `WebContentsView` aparte, creada al
   abrirla (`secView`), con el marco común (`marco.html`) alrededor. Los datos siguen en los JSON de siempre. **No van
   al panel** las simulaciones de cada ventana (red, CPU, región, móvil, CORS, esquema): son estados, con atajo y chip.
@@ -190,7 +190,10 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   `marcar` con las carpetas (`reemplazar: ''` evita ofrecer crear una que ya existe; «A/B» la crea anidada).
   **No van en la lista de `Ctrl+L`**: se probó mezclarlos con el historial (también con otro formato) y al usuario no
   le gustó. Tienen su buscador (`Ctrl+Shift+B`, `marcadores-buscar.html`, vista propia `mkv`: agrupados por carpeta,
-  nombre y URL debajo) y, en la ventana en blanco, tarjetas por carpeta debajo de la barra. Ajustes › Marcadores
+  nombre y URL debajo). **Historial aparte** (diciembre de 2026, pedido del usuario): `Ctrl+H` abre esa misma vista en
+  modo `historial` (`showList`, `mkMode`; lo último primero, Shift+Supr borra) en lugar de Ajustes › Historial, que
+  queda para administrarlo («Administrar el historial…»); el botón «Ajustes» del inicio abre en General. Los
+  marcadores también van, en la ventana en blanco, como tarjetas por carpeta debajo de la barra. Ajustes › Marcadores
   (sin atajo: «Organizar…» del buscador o la paleta) edita el árbol entero y lo manda completo (como credenciales y
   mocks); ordenar y anidar es arrastrando por el asa (`move()`).
 - **Siempre encima en Wayland:** no se puede (el protocolo no lo permite y `isAlwaysOnTop()` dice `true` sin efecto):

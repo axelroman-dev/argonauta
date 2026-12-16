@@ -53,7 +53,7 @@ comandos; en la barra de URL, absoluta o con `~` (`~/proyecto/index.html`). Se a
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Visor de ventanas: un grid con miniatura, número, título y host, por uso reciente. Con `Ctrl` apretado, `Tab`, las flechas o un número eligen y al soltarlo va a esa ventana (`Esc` cancela); un toque rápido vuelve a la anterior sin mostrarlo. En la paleta, «Ir a: …» las lista en árbol (cada una seguida de las que abrió su página), con sangría |
 | `Ctrl+1` … `Ctrl+9` | Ir a la ventana con ese número. Con más de una ventana, cada una lleva su número en la barra y en el título del sistema (barra de tareas, Alt+Tab); al cerrar una, su número queda libre para la próxima |
 | Rueda / `Ctrl`+clic | Abrir el enlace en otra ventana (también `Shift`+clic y el menú contextual) |
-| `Ctrl+H`         | Historial de localhost (en los ajustes): buscar, abrir y borrar |
+| `Ctrl+H`         | Historial de localhost: buscar y abrir (`Shift+Supr` borra una; borrar todo, en Ajustes › Historial) |
 | `Ctrl+D`         | Guardar la página en marcadores, eligiendo la carpeta (o crear una); si ya está, moverla o quitarla. También la estrella de la barra de título |
 | `Ctrl+Shift+B`   | Buscar en marcadores, agrupados por carpeta: Enter abre, `Ctrl+Enter` en otra ventana; «Organizar en carpetas…» lleva a los ajustes |
 | `Ctrl+Shift+P`   | Paleta de comandos: busca cualquier acción por su nombre (sin tildes) y la ejecuta, con su atajo al lado |
@@ -150,7 +150,8 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
 - **Marcadores** (desde el buscador, `Ctrl+Shift+B` › «Organizar en carpetas…», o la paleta): en árbol, con carpetas dentro de otras. Se edita el nombre y la URL en el lugar,
   se arrastran por el asa (sobre una carpeta van dentro; sobre un marcador, antes de él), y el botón de abrir los
   abre en la ventana (`Ctrl`+clic o la rueda, en otra). El buscador filtra por nombre, URL o carpeta.
-- **Historial** (`Ctrl+H`): el de localhost, lo último primero. Se busca por URL o título, un clic abre la página en
+- **Historial**: el de localhost, lo último primero (para buscar y abrir rápido, `Ctrl+H` lo muestra en su propia
+  vista, como el buscador de marcadores). Se busca por URL o título, un clic abre la página en
   la ventana y se puede borrar cada entrada o todo. Si otro proceso de argonauta es el dueño del perfil, solo se ve.
 - **Perfiles:** una tarjeta por perfil con su color e ícono: abrir una ventana en él, editarlo, elegir con qué repo se
   sincroniza y borrarlo; «+ Nuevo perfil» (ver [Perfiles con nombre](#perfiles-con-nombre)).

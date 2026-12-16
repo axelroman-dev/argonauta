@@ -26,7 +26,7 @@ const KEYS = [
   ['Ctrl+Shift+P', 'Paleta de comandos: busca cualquier acción por su nombre'],
   ['Ctrl+,', 'Ajustes (también el botón de la barra)'],
   ['Ctrl+D', 'Guardar la página en marcadores, en una carpeta (o moverla o quitarla); también la estrella de la barra'],
-  ['Ctrl+H', 'Ajustes › historial de localhost (buscar, abrir, borrar)'],
+  ['Ctrl+H', 'Historial de localhost: buscar y abrir (Shift+Supr borra; administrarlo, en Ajustes › Historial)'],
   ['Ctrl+Shift+B', 'Buscar en marcadores (Enter abre, Ctrl+Enter en otra ventana); «Organizar» lleva a Ajustes › Marcadores'],
   ['Ctrl+Shift+U', 'Ajustes › credenciales de prueba'],
   ['Ctrl+Shift+Supr', 'Borrar los datos de este sitio (cookies, storage, service workers, caché)'],
