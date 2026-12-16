@@ -962,9 +962,6 @@
   "conectando {r}…": "connecting {r}…",
   "conectado como «{n}»: argonauta sincroniza al abrir y al cerrar; argo --sync, cuando quieras": "connected as «{n}»: argonauta syncs when it opens and closes; argo --sync, whenever you want",
   "argonauta {v} listo: reiniciando…": "argonauta {v} ready: restarting…",
-  "<b>argonauta en inglés y en español</b>: la interfaz, la ayuda (F1) y <b>argo --help</b>. El inglés es el idioma por defecto; para cambiarlo, Ajustes › General › Idioma («Automático» sigue al del sistema).": "<b>argonauta in English and Spanish</b>: the interface, the help (F1) and <b>argo --help</b>. English is the default language; to change it, Settings › General › Language (“Automatic” follows the system’s).",
-  "Elegir el idioma": "Choose the language",
-  "<b>¿Otro idioma?</b> Copia <b>en.json</b> del repo, tradúcelo y abre un PR: la sección General tiene los enlaces.": "<b>Another language?</b> Copy <b>en.json</b> from the repo, translate it and open a PR: the General section has the links.",
   "Clic para editar (Ctrl+L) · clic derecho, inspeccionar (Ctrl+Alt+L)": "Click to edit (Ctrl+L) · right-click to inspect (Ctrl+Alt+L)",
   "Venció {cuando} ({fecha})": "Expired {cuando} ({fecha})",
   "Vence {cuando} ({fecha})": "Expires {cuando} ({fecha})",
@@ -1044,5 +1041,10 @@
   "Guardar la página en marcadores o editar su marcador: nombre, URL y carpeta; también la estrella de la barra": "Bookmark the page or edit its bookmark: name, URL and folder; also the star in the bar",
   "Guardar en marcadores o editarlo: nombre, URL y carpeta": "Bookmark it or edit it: name, URL and folder",
   "Marcador guardado en «{c}» · Ctrl+Shift+B para buscarlos": "Bookmark saved in «{c}» · Ctrl+Shift+B to search them",
-  "Guardada en «{c}» · Ctrl+Shift+B para buscarlos": "Saved in «{c}» · Ctrl+Shift+B to search them"
+  "Guardada en «{c}» · Ctrl+Shift+B para buscarlos": "Saved in «{c}» · Ctrl+Shift+B to search them",
+  "<b>Inspector de la URL</b> (<b>Ctrl+Alt+L</b> o clic derecho en la URL): partes y parámetros editables, JWT, JSON y base64 decodificados, y copiar como curl (con las cookies) o fetch.": "<b>URL inspector</b> (<b>Ctrl+Alt+L</b> or right-click the URL): editable parts and parameters, decoded JWT, JSON and base64, and copy as curl (with the cookies) or fetch.",
+  "<b>Peticiones</b> (<b>Ctrl+Alt+Q</b>): las últimas fetch y XHR con su estado, tiempo y respuesta; copiarlas como curl o fetch y repetirlas.": "<b>Requests</b> (<b>Ctrl+Alt+Q</b>): the latest fetch and XHR calls with their status, time and response; copy them as curl or fetch and repeat them.",
+  "<b>Ctrl+Alt+O</b> abre la misma ruta en otro host (otro puerto, staging…) y <b>Ctrl+Alt+K</b> prende y apaga parámetros guardados por host, como <b>?debug=true</b>.": "<b>Ctrl+Alt+O</b> opens the same path on another host (another port, staging…) and <b>Ctrl+Alt+K</b> toggles parameters saved per host, like <b>?debug=true</b>.",
+  "<b>Marcadores con formulario</b> (<b>Ctrl+D</b>): nombre, URL y carpeta a la vista y editables; en el buscador, ✎ o <b>F2</b> edita cualquiera.": "<b>Bookmarks with a form</b> (<b>Ctrl+D</b>): name, URL and folder in view and editable; in the search, ✎ or <b>F2</b> edits any of them.",
+  "Organizar marcadores": "Organize bookmarks"
 }

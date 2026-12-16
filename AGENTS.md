@@ -366,7 +366,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   - **Fases**: 1) base: `idioma.js`, los archivos, el reemplazo en `vistas.js`, el selector con el mensaje y la prueba
     de claves; 2) todas las vistas; 3) main y la terminal; 4) opcional: README y web (`docs/index.html`) en inglés.
     Correr las pruebas de lo que se toca en cada fase (`SOLO=`), y la batería entera al final (lo toca todo).
-- **Herramientas de URL para desarrollar** (hechas todas, sin versión todavía; sugeridas el 16 de diciembre de 2026, el
+- **Herramientas de URL para desarrollar** (hechas todas, salieron en la 0.7.0; sugeridas el 16 de diciembre de 2026, el
   usuario pidió anotarlas; empezó por la 1 con la 3 adentro y después pidió el resto). **Hechas la 1 y la 3** (16 de diciembre): `inspector.js` + `inspector.html` (vista `#inspector`,
   mensajes `arg:url:`), `Ctrl+Alt+L`, clic derecho en `#u` de `titulo.html`, la paleta (Desarrollo) y el panel ⓘ.
   La query original se conserva tal cual hasta tocar un parámetro (así no cambia su codificación); los apagados se
@@ -403,7 +403,8 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
      como los mocks, con el sync.
   5. **«Abrir esta ruta en…»** otro host conocido (historial, nombres de puertos), con la misma ruta y params: es
      navegar, no la redirección de peticiones que se descartó.
-- **Sacar una versión** (la última, 0.6.0, el 16 de diciembre de 2026: la interfaz, la ayuda, el README y la web en inglés
+- **Sacar una versión** (la última, 0.7.0, el 16 de diciembre de 2026: las herramientas de URL (inspector,
+  peticiones, otro host, parámetros guardados) y el formulario de marcadores; la 0.6.0, el mismo día: la interfaz, la ayuda, el README y la web en inglés
   y en español, con el inglés por defecto; la 0.5.1, el mismo día: inicio con el perfil y los comandos, historial
   en su vista con Ctrl+H, paleta por categorías, Ctrl+N en el mismo perfil y el RPM con `bun run instalar`; la 0.5.0, el 15 de diciembre de 2026: perfiles como en Firefox con color e ícono,
   sync entre máquinas con git con secretos cifrados y conflictos en Ajustes › Sincronización, `.argonauta-perfil`,

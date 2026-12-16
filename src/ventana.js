@@ -900,7 +900,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     let o; try { o = JSON.parse(m.slice(15)) } catch { return }
     if (o.op === 'fin') return hideWelcome()
     if (o.op === 'url' && MODES.includes(o.v)) return ajustes.setUrlMode(o.v)
-    if (o.op === 'ir' && ['perfiles', 'sync', 'general'].includes(o.s)) { hideWelcome(); return panel.open(o.s) }
+    if (o.op === 'ir' && ['perfiles', 'sync', 'general', 'marcadores'].includes(o.s)) { hideWelcome(); return panel.open(o.s) }
     try {
       if (o.op === 'sync' && typeof o.remoto === 'string') { // conecta el principal (o trae los perfiles que ya tenga el repo)
         const sx = require('./sincronizar'), r = await sx.S.conectar(o.remoto.trim(), 'personal', null, typeof o.frase === 'string' ? o.frase : '')
