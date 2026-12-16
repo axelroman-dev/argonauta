@@ -172,6 +172,16 @@ const git = (cwd, args, ms = 30000) => new Promise((ok, no) => execFile('git', a
     : e.killed ? `git ${args[0]}: tiempo agotado` : (String(err).trim().split('\n').filter(l => /^(fatal|error|remote: error):/i.test(l)).join(' ') || String(err).trim() || e.message).slice(0, 400)), { git: e.code })) : ok(String(out))))
 const rev = (cwd, r) => git(cwd, ['rev-parse', '--verify', '-q', r]).then(s => s.trim(), () => null)
 
+// Borra una carpeta (un clon): en Windows git deja de solo lectura sus objetos y rmSync falla con EPERM, así que antes se
+// vuelven escribibles; y se reintenta por si git todavía tiene algo abierto
+const borrarDir = d => {
+  if (process.platform === 'win32') {
+    const w = f => { let st; try { st = fs.lstatSync(f) } catch { return } try { fs.chmodSync(f, 0o666 | (st.isDirectory() ? 0o111 : 0)) } catch {} if (st.isDirectory()) for (const x of fs.readdirSync(f)) w(path.join(f, x)) }
+    w(d)
+  }
+  fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+}
+
 const alive = pid => { try { return process.kill(pid, 0) } catch (e) { return e.code === 'EPERM' } }
 
 // Las funciones de sync para una carpeta de configuración (la de siempre, u otra en las pruebas)
@@ -309,7 +319,7 @@ module.exports = (cfg = CFG()) => {
     for (const p of perfiles || []) { if (!PERFIL.test(p)) throw new Error(`«${p}» no es un nombre de perfil válido`); const r = repoDe(p); if (r) throw new Error(`el perfil ${p} ya se sincroniza con «${r}»`) }
     fs.mkdirSync(REPOS, { recursive: true }) // antes de git: con una carpeta que no existe, execFile también da ENOENT
     await git(REPOS, ['--version']).catch(e => { throw e.git === 'ENOENT' ? e : new Error('no se pudo ejecutar git') })
-    fs.rmSync(clon(n), { recursive: true, force: true })
+    borrarDir(clon(n))
     try {
       await git(REPOS, ['clone', '-q', '--no-checkout', remoto, n], 120000)
       const theirs = await rev(clon(n), `refs/remotes/origin/${RAMA}`)
@@ -321,7 +331,7 @@ module.exports = (cfg = CFG()) => {
         perfiles = hay.length || theirs ? hay : repoDe(PRINCIPAL) ? [] : [PRINCIPAL]
         if (!perfiles.length) throw new Error(theirs ? 'los perfiles de ese repo ya se sincronizan con otro' : 'el perfil principal ya se sincroniza con otro repo: di cuáles con --perfiles=')
       }
-    } catch (e) { fs.rmSync(clon(n), { recursive: true, force: true }); throw e }
+    } catch (e) { borrarDir(clon(n)); throw e }
     guardar(n, { remoto, perfiles: Object.fromEntries(perfiles.map(p => [p, p])), base: null, pendientes: {} })
     if (frase) try { await ponerFrase(n, frase) } catch (e) { desconectar(n); throw e }
     return sincronizar(n)
@@ -383,7 +393,7 @@ module.exports = (cfg = CFG()) => {
   const desconectar = n => { // deja los datos locales como están
     if (!leer(n)) throw new Error(`no hay un repo «${n}» conectado`)
     for (const f of [estadoF(n), claveF(n), path.join(REPOS, n + '.lock')]) fs.rmSync(f, { force: true })
-    fs.rmSync(clon(n), { recursive: true, force: true })
+    borrarDir(clon(n))
   }
 
   // Todos los repos: { nombre: resultado | { error } }
