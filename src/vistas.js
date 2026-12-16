@@ -1,8 +1,9 @@
 // Vistas internas: los HTML de src/vistas, como data: URLs. Avisan a main con console.log('arg:…'): no hay preload ni IPC.
 const fs = require('fs'), path = require('path')
-const { KEYS } = require('./teclas'), { esc } = require('./comun')
+const { KEYS } = require('./teclas'), { esc } = require('./comun'), idioma = require('./idioma')
 
-const read = n => fs.readFileSync(path.join(__dirname, 'vistas', n + '.html'), 'utf8').replace(/^<!--[\s\S]*?-->\s*/, '') // sin el comentario inicial
+// Sin el comentario inicial y con los textos marcados {{…}} en el idioma de la interfaz (idioma.js); {{=nombre}} son datos
+const read = n => idioma.vista(fs.readFileSync(path.join(__dirname, 'vistas', n + '.html'), 'utf8').replace(/^<!--[\s\S]*?-->\s*/, ''))
 // El fragmento (#titulo) no cambia nada: sirve para reconocer cada vista (en las pruebas, por ejemplo)
 const data = (html, name) => 'data:text/html;charset=utf-8,' + encodeURIComponent(html) + (name ? '#' + name : '')
 
@@ -18,14 +19,14 @@ const HELP = data(read('ayuda').replace('<!--teclas-->', KEYS.map(([k, d]) => `<
 const MARCO = read('marco')
 const SECTIONS = ['general', 'perfiles', 'sync', 'historial', 'marcadores', 'credenciales', 'sesiones', 'extensiones', 'mocks', 'bloqueos', 'encabezados', 'acerca']
 const SECTION = Object.fromEntries(SECTIONS.map(n =>
-  [n, data(MARCO.replace('<!--seccion-->', () => read('ajustes-' + n)).replaceAll('{{seccion}}', n)
+  [n, data(MARCO.replace('<!--seccion-->', () => read('ajustes-' + n)).replaceAll('{{=seccion}}', n)
     .replace('<!--icono-->', () => ICON), n)]))
 
 // Página de error propia (Electron, a diferencia de Chrome, deja la vista en blanco). Ctrl+R reintenta la URL original.
 const ERROR = read('error')
 const errorPage = (url, titulo, motivo, detalle) => {
   const v = { url, titulo, motivo, detalle }
-  return data(ERROR.replace(/\{\{(\w+)\}\}/g, (x, k) => esc(v[k])))
+  return data(ERROR.replace(/\{\{=(\w+)\}\}/g, (x, k) => esc(v[k])))
 }
 const WHY = {
   [-105]: 'Ese host no existe. Revisa que esté bien escrito.',

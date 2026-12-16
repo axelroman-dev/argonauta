@@ -1,0 +1,8 @@
+{
+  "Idioma": "Language",
+  "Automático": "Automatic",
+  "Cambia al reiniciar": "Changes after restarting",
+  "Reiniciar ahora": "Restart now",
+  "«Automático» usa el idioma del sistema. Se aplica al reiniciar.": "«Automatic» uses the system language. Takes effect after restarting.",
+  "¿Quieres argonauta en tu idioma? Copia <a data-u=en>en.json</a>, tradúcelo y <a data-u=pr>abre un PR</a> en el repositorio, o <a data-u=issue>pídelo en un issue</a>.": "Want argonauta in your language? Copy <a data-u=en>en.json</a>, translate it and <a data-u=pr>open a PR</a> in the repository, or <a data-u=issue>ask for it in an issue</a>."
+}

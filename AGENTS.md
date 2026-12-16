@@ -305,7 +305,9 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   En el sandbox: `node_modules/electron/dist/electron pruebas.js` con los flags de arriba.
 
 ## Pendiente
-- **Idiomas: español e inglés** (plan aprobado por el usuario el 15 de diciembre de 2026, sin empezar). Decisiones:
+- **Idiomas: español e inglés** (plan aprobado por el usuario el 15 de diciembre de 2026; **fase 1 hecha** el 16 de
+  diciembre: `src/idioma.js`, `src/idiomas/{es,en}.json`, `idiomas/claves.js` (`bun run claves` y una prueba), el
+  selector en Ajustes › General; faltan las fases 2 a 4). Decisiones:
   - **Archivos** `src/idiomas/es.json` y `en.json`; la **clave es el texto en español** (estilo gettext) y el valor la
     traducción: `"Ajustes": "Settings"`, con variables `{n}` (`"{n} conflictos": "{n} conflicts"`; plurales como
     claves aparte). Si falta una traducción se ve el español. `es.json` puede quedar casi vacío (el texto ya es la clave).
@@ -324,6 +326,14 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   - **Prueba de claves**: todo texto marcado (`{{…}}` en las vistas, `t('…')` en el código) está en `en.json`, y
     `en.json` no tiene claves que ya no se usan (al cambiar un texto en español su traducción queda huérfana: así se
     nota). Las pruebas existentes siguen en español (el idioma por defecto con el que corren: forzarlo).
+  - **Cómo quedó la fase 1** (cambios frente al plan): el idioma del sistema sale de `LC_ALL`/`LC_MESSAGES`/`LANG` o
+    de `Intl` (no de `app.getLocale()`, que solo vale tras `ready` y las vistas se arman antes; también sirve en la
+    terminal). Los datos de las vistas pasaron a `{{=nombre}}` (`error.html`, `{{=seccion}}` en `marco.html`): `{{…}}`
+    es solo para textos. `ARGONAUTA_IDIOMA` fuerza el idioma (las pruebas y las capturas: `es`). Una traducción no
+    puede traer comillas, `< > &` ni `{variables}` que el español no tenga (rompería el HTML o el JS de la vista):
+    apóstrofo tipográfico (’). `claves.js` busca `t('…')` literal en `src/` y `main.js` (no en `idioma.js`).
+    Reiniciar: `comun.reiniciar()` (las pruebas lo reemplazan). Los textos con variables dentro del JS de las vistas
+    (fase 2) todavía no tienen mecanismo: pasarlos desde main ya traducidos, o inyectar un diccionario.
   - **Fases**: 1) base: `idioma.js`, los archivos, el reemplazo en `vistas.js`, el selector con el mensaje y la prueba
     de claves; 2) todas las vistas; 3) main y la terminal; 4) opcional: README y web (`docs/index.html`) en inglés.
     Correr las pruebas de lo que se toca en cada fase (`SOLO=`), y la batería entera al final (lo toca todo).

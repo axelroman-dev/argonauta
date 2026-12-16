@@ -5,7 +5,7 @@
 // nav, useSession (usar una sesión guardada en esta ventana)
 const { app, WebContentsView, shell } = require('electron')
 const fs = require('fs'), os = require('os')
-const { DIR, home, fix, readJson } = require('./comun')
+const comun = require('./comun'), { DIR, home, fix, readJson } = comun, idioma = require('./idioma'), pkg = require('../package.json')
 const ajustes = require('./ajustes'), { MODES } = ajustes
 const { SECTIONS, SECTION } = require('./vistas')
 const perfiles = require('./perfiles'), { holder } = perfiles, apariencia = require('./apariencia')
@@ -19,6 +19,9 @@ const saveIf = (o, save, file) => { // { host: [...] } desde una sección
   if (!o || typeof o !== 'object' || Array.isArray(o)) return false
   try { save(o); return true } catch (e) { console.error(`argonauta: no se pudo guardar ${file}: ${e.message}`); return false }
 }
+
+// Los únicos enlaces que abren las secciones (en el navegador del sistema): los del repositorio
+const repoLink = u => typeof u === 'string' && (u === pkg.homepage || u.startsWith(pkg.homepage + '/'))
 
 module.exports = x => {
   // Los datos del perfil de la ventana (x.P: '' el principal)
@@ -42,7 +45,7 @@ module.exports = x => {
     return run(name, `load(${[all, hostOf(), short, notFixed(err, file, short) || ''].map(v => JSON.stringify(v))})`)
   }
   const fill = (name, text = '', bad = false, busy = false) => ({ // le pasa a la sección sus datos (y un mensaje para el pie)
-    general: () => run(name, `load(${JSON.stringify({ url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })), dir: home(DIR), desk: desktopInstalled(), msg: text, bad })})`),
+    general: () => run(name, `load(${JSON.stringify({ idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })), dir: home(DIR), desk: desktopInstalled(), msg: text, bad })})`),
     credenciales: () => fileLoad(name, readUsers(), USERS),
     extensiones: () => run(name, `render(${JSON.stringify(extList())}, ${JSON.stringify(text)}, ${bad}, ${busy})`),
     mocks: () => fileLoad(name, readJson(MOCKS), MOCKS),
@@ -141,7 +144,10 @@ module.exports = x => {
   const general = async o => {
     let text = '', bad = false
     try {
-      if (o.op === 'url' && MODES.includes(o.v)) ajustes.setUrlMode(o.v)
+      if (o.op === 'idioma' && idioma.OPCIONES.includes(o.v)) ajustes.save({ idioma: o.v }) // vale al reiniciar
+      else if (o.op === 'reiniciar') return comun.reiniciar()
+      else if (o.op === 'link') { if (repoLink(o.u)) shell.openExternal(o.u).catch(() => {}); return }
+      else if (o.op === 'url' && MODES.includes(o.v)) ajustes.setUrlMode(o.v)
       else if (o.op === 'aviso') ajustes.setAviso(o.k, o.on)
       else if (o.op === 'carpeta') { fs.mkdirSync(DIR, { recursive: true }); text = await shell.openPath(DIR); bad = !!text }
       else if (o.op === 'escritorio') text = o.on ? installDesktop(app.isPackaged) : removeDesktop()
@@ -173,9 +179,7 @@ module.exports = x => {
       fill('sesiones', text)
     }
     else if (name === 'acerca' && j[1] === 'acerca') { // solo los enlaces del autor y el repositorio, en el navegador del sistema
-      const p = require('../package.json')
-      if (o.op === 'link' && typeof o.u === 'string' && [p.homepage, `https://github.com/${p.author}`].some(y => o.u === y || o.u.startsWith(p.homepage + '/')))
-        shell.openExternal(o.u).catch(() => {})
+      if (o.op === 'link' && (repoLink(o.u) || o.u === `https://github.com/${pkg.author}`)) shell.openExternal(o.u).catch(() => {})
     }
     else if (name === 'marcadores' && j[1] === 'marcadores') { // abrir uno (aquí, o en otra ventana) o guardar el árbol entero
       if (o.op === 'go' && typeof o.u === 'string' && o.u.trim()) return o.nueva ? x.twin(fix(o.u.trim())) : (close(), x.nav(o.u.trim()))

@@ -8,6 +8,7 @@ for (const d of fs.readdirSync(os.tmpdir())) if (d.startsWith('argonauta-prueba-
   fs.rmSync(path.join(os.tmpdir(), d), { recursive: true, force: true })
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'argonauta-prueba-'))
 app.setPath('appData', dir); app.setPath('pictures', dir)
+process.env.ARGONAUTA_IDIOMA = 'es' // las pruebas miran los textos en español, sea cual sea el idioma del sistema
 process.env.ARGONAUTA_SYNC_MS = '300' // el sync tras guardar, enseguida // las capturas también van al directorio temporal
 fs.mkdirSync(path.join(dir, 'argonauta')); fs.writeFileSync(path.join(dir, 'argonauta', 'ajustes.json'), '{ "bienvenida": "prueba" }') // sin la bienvenida
 app.commandLine.appendSwitch('host-resolver-rules', 'MAP externo.test 127.0.0.1')
@@ -1148,6 +1149,33 @@ web.on('listening', () => tls.on('listening', () => {
         if (opened.length !== 1) throw new Error('abrió un enlace que no es del repositorio')
         key(sec.webContents, 'Escape'); await until(() => !sec.getVisible(), 'cerrado con Esc')
       } finally { shell.openExternal = real }
+    })
+    await check('idiomas: claves de en.json al día, y el selector de Ajustes › General (vale al reiniciar)', async () => {
+      const { faltan, sobran, malas } = require('./src/idiomas/claves').revisar()
+      if (faltan.length || sobran.length || malas.length) throw new Error(JSON.stringify({ faltan, sobran, malas }))
+      const comun = require('./src/comun'), real = comun.reiniciar, { shell } = require('electron'), realOpen = shell.openExternal
+      let reinicios = 0, opened = []; comun.reiniciar = () => reinicios++; shell.openExternal = async u => { opened.push(u) }
+      const A = path.join(dir, 'argonauta', 'ajustes.json'), read = () => JSON.parse(fs.readFileSync(A, 'utf8'))
+      try {
+        await go(`${L}/dos`, 'Dos'); key(wc(), ',', ['control'])
+        const any = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
+        await js(any.webContents, 'document.querySelector("nav [data-s=general]")?.click(), 1')
+        const sec = await until(() => view('general')?.getVisible() && view('general'), 'General'), ev = c => js(sec.webContents, c)
+        const estado = () => ev('[...idioma.children].find(b => b.className === "on")?.dataset.v + (reini.hidden ? "" : " reiniciar")')
+        if (!/Idioma/.test(await ev('document.body.innerText'))) throw new Error('sin la fila de idioma (o no en español)')
+        if (await ev('document.body.innerHTML.includes("{{")')) throw new Error('quedaron marcas {{…}} sin reemplazar')
+        if (!(await estado()).startsWith('auto')) throw new Error(`al empezar: ${await estado()}`) // con «reiniciar» si el sistema no está en español
+        await ev('idioma.querySelector("[data-v=en]").click()'); await until(() => read().idioma === 'en', 'idioma en en ajustes.json')
+        await until(async () => await estado() === 'en reiniciar', 'English, con «Reiniciar ahora»')
+        await ev('reini.click()'); await until(() => reinicios === 1, 'reinició')
+        await ev('trad.querySelector("[data-u=en]").click()'); await until(() => opened.length, 'enlace a en.json')
+        if (opened[0] !== require('./package.json').homepage + '/blob/main/src/idiomas/en.json') throw new Error(opened[0])
+        await ev('idioma.querySelector("[data-v=es]").click()'); await until(async () => await estado() === 'es', 'español, sin reiniciar (es el actual)')
+      } finally {
+        comun.reiniciar = real; shell.openExternal = realOpen
+        const p = read(); delete p.idioma; fs.writeFileSync(A, JSON.stringify(p)); require('./src/ajustes').prefs.idioma = undefined
+        const g = view('general'); if (g?.getVisible()) { key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'ajustes cerrados') }
+      }
     })
     await check('ajustes (Ctrl+,): modo de la URL, avisos, mocks y bloqueos desde el panel, y Ctrl+Shift+U', async () => {
       const ev = (n, c) => view(n).webContents.executeJavaScript(c), A = path.join(dir, 'argonauta'), read = f => JSON.parse(fs.readFileSync(path.join(A, f), 'utf8'))

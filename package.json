@@ -13,6 +13,7 @@
   "scripts": {
     "start": "electron .",
     "prueba": "electron pruebas.js",
+    "claves": "bun src/idiomas/claves.js",
     "dist": "electron-builder --linux AppImage",
     "capturas": "electron capturas.js",
     "dist:win": "electron-builder --win nsis",

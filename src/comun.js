@@ -5,6 +5,7 @@ const fs = require('fs'), os = require('os'), path = require('path'), url = requ
 // ARGONAUTA_APPDATA: otra carpeta de configuración (para las pruebas; en Windows Electron no mira XDG_CONFIG_HOME ni APPDATA)
 if (process.env.ARGONAUTA_APPDATA) app.setPath('appData', process.env.ARGONAUTA_APPDATA)
 const DIR = path.join(app.getPath('appData'), 'argonauta') // ~/.config/argonauta
+require('./idioma').dir = DIR // de ahí lee el idioma elegido (antes de que vistas.js arme las vistas)
 // Perfil temporal (todo menos localhost): userData y las sesiones de las páginas, en /tmp/argonauta-<pid> (se borra al salir)
 const TMP = path.join(os.tmpdir(), `argonauta-${process.pid}`)
 
@@ -85,4 +86,8 @@ const perfilDeArgs = (argv, dir = process.env.OWD || process.cwd()) => {
   }
 }
 
-module.exports = { DIR, TMP, PRINCIPAL, datos, porPerfil, perfilDeArgs, ARCHIVO_PERFIL, alCambiar, cambio, rm, wait, home, esc, fix, local, persist, lanIp, readJson, writeJson, wins, abrir }
+// Reiniciar argonauta (el idioma se aplica así). Las ventanas se guardan al salir (ventanas.js) y la nueva las ofrece en la
+// ventana en blanco. En el AppImage, el ejecutable es el .AppImage, no el binario de adentro. Las pruebas lo reemplazan
+const reiniciar = () => { app.relaunch(process.env.APPIMAGE ? { execPath: process.env.APPIMAGE, args: process.argv.slice(1) } : undefined); app.quit() }
+
+module.exports = { reiniciar, DIR, TMP, PRINCIPAL, datos, porPerfil, perfilDeArgs, ARCHIVO_PERFIL, alCambiar, cambio, rm, wait, home, esc, fix, local, persist, lanIp, readJson, writeJson, wins, abrir }

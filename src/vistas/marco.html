@@ -115,7 +115,7 @@
 </div>
 <script>
   for (const a of document.querySelectorAll('nav a')) {
-    if (a.dataset.s === '{{seccion}}') a.className = 'on'
+    if (a.dataset.s === '{{=seccion}}') a.className = 'on'
     else a.onclick = () => console.log('arg:ajustes:' + a.dataset.s)
   }
   cerrar.onclick = () => console.log('arg:ajustes-close')

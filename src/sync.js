@@ -42,8 +42,8 @@ const porHost = (f, clave, orden) => ({ // { "host:puerto": [ … ] }: mocks (po
 const mocks = porHost('mocks.json', r => r && typeof r === 'object' && typeof r.ruta === 'string' ? `${String(r.metodo || '*').toUpperCase()} ${r.ruta}` : null, true)
 const bloqueos = porHost('bloqueos.json', p => typeof p === 'string' && p ? p : null)
 
-// ajustes.json: solo lo que es del usuario y no de la máquina (la ventana, el lado de las DevTools, la bienvenida y la
-// última actualización se quedan en cada una)
+// ajustes.json: solo lo que es del usuario y no de la máquina (la ventana, el lado de las DevTools, la bienvenida, la
+// última actualización y el idioma se quedan en cada una)
 const ajustes = {
   f: 'ajustes.json', vacio: {},
   split: p => {

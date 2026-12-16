@@ -1,5 +1,6 @@
 // Ajustes: ~/.config/argonauta/ajustes.json, sin interfaz. La URL junto al título (Ctrl+Shift+L o --url=), la última
-// ventana (al cerrar), las extensiones desactivadas (desde el gestor) y los avisos apagados (Ajustes › General).
+// ventana (al cerrar), las extensiones desactivadas (desde el gestor), los avisos apagados y el idioma (Ajustes › General;
+// lo lee idioma.js, sin Electron, y no viaja con el sync).
 const fs = require('fs'), path = require('path')
 const { DIR, wins, datos, cambio } = require('./comun')
 const COMPARTIDOS = ['url', 'avisos', 'nombres', 'noGuardar', 'extensiones', 'apariencia'] // los que viajan con el sync
