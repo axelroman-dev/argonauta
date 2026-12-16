@@ -15,7 +15,9 @@
     "prueba": "electron pruebas.js",
     "dist": "electron-builder --linux AppImage",
     "capturas": "electron capturas.js",
-    "dist:win": "electron-builder --win nsis"
+    "dist:win": "electron-builder --win nsis",
+    "dist:rpm": "electron-builder --linux rpm",
+    "instalar": "electron-builder --linux rpm && sudo dnf install -y dist/argonauta-$npm_package_version.x86_64.rpm"
   },
   "license": "MIT",
   "devDependencies": {
@@ -35,6 +37,7 @@
       "target": "AppImage",
       "category": "Development",
       "executableName": "argonauta",
+      "maintainer": "axelroman-dev <60910680+axelroman-dev@users.noreply.github.com>",
       "icon": "build/icon.png",
       "desktop": {
         "entry": {

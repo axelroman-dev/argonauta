@@ -552,6 +552,16 @@ los namespaces funcionan (Fedora, Arch, Debian…), el sandbox queda activo. Par
 hay que permitirlos para todo el sistema (`sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0`),
 a sabiendas de que eso reduce el aislamiento de todos los programas.
 
+### Fedora (RPM)
+
+```sh
+bun run dist:rpm   # dist/argonauta-<versión>.x86_64.rpm
+bun run instalar   # lo genera y lo instala con dnf (pide sudo); reemplaza la versión anterior
+```
+
+Se instala en `/opt/argonauta`, con el `.desktop` y `/usr/bin/argonauta`. Para tener también `argo`:
+`sudo ln -s /usr/bin/argonauta /usr/local/bin/argo`. El RPM no se publica en las versiones de GitHub.
+
 ### Windows
 
 ```sh
