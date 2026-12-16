@@ -5,7 +5,10 @@ const { KEYS } = require('./teclas'), { esc } = require('./comun'), idioma = req
 // Sin el comentario inicial y con los textos marcados {{…}} en el idioma de la interfaz (idioma.js); {{=nombre}} son datos
 const read = n => idioma.vista(fs.readFileSync(path.join(__dirname, 'vistas', n + '.html'), 'utf8').replace(/^<!--[\s\S]*?-->\s*/, ''))
 // El fragmento (#titulo) no cambia nada: sirve para reconocer cada vista (en las pruebas, por ejemplo)
-const data = (html, name) => 'data:text/html;charset=utf-8,' + encodeURIComponent(html) + (name ? '#' + name : '')
+// Cada vista trae $t(texto, { n }), que pone las variables en un texto ya traducido ('{{{n} conflictos}}' en el JS de la
+// vista), y $lang, el idioma (para toLocaleDateString y compañía)
+const VARS = `<script>const $t = (s, v = {}) => s.replace(/\\{(\\w+)\\}/g, (x, k) => k in v ? v[k] : x), $lang = '${idioma.actual}'</script>`
+const data = (html, name) => 'data:text/html;charset=utf-8,' + encodeURIComponent(VARS + html) + (name ? '#' + name : '')
 
 const TITLE = data(read('titulo'), 'titulo'), BAR = data(read('barra'), 'barra'), FIND = data(read('buscar'), 'buscar')
 const TOAST = data(read('toast'), 'toast'), DETAILS = data(read('detalle'), 'detalle'), INFO = data(read('info'), 'info')

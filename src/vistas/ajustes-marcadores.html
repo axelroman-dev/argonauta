@@ -25,9 +25,9 @@
   .bts { display: flex; gap: 4px }
 </style>
 <header>
-  <h1>Marcadores</h1>
-  <span class=bts><button class=pri id=nuevo>+ Marcador</button><button class=pri id=carpeta>+ Carpeta</button></span>
-  <input id=q placeholder="Buscar nombre, URL o carpeta" spellcheck=false>
+  <h1>{{Marcadores}}</h1>
+  <span class=bts><button class=pri id=nuevo>{{+ Marcador}}</button><button class=pri id=carpeta>{{+ Carpeta}}</button></span>
+  <input id=q placeholder="{{Buscar nombre, URL o carpeta}}" spellcheck=false>
 </header>
 <div id=rows></div>
 <footer><span id=st></span></footer>
@@ -39,7 +39,8 @@
   const send = o => console.log('arg:marcadores:' + JSON.stringify(o))
   const isDir = x => Array.isArray(x.marcadores)
   const count = l => l.reduce((n, x) => n + (isDir(x) ? count(x.marcadores) : 1), 0)
-  const info = () => { const n = count(list); return `${n} marcador${n === 1 ? '' : 'es'} · ${file} · Ctrl+D guarda la página` }
+  const marcadores = n => n === 1 ? '{{1 marcador}}' : $t('{{{n} marcadores}}', { n })
+  const info = () => marcadores(count(list)) + ' · ' + $t('{{{f} · Ctrl+D guarda la página}}', { f: file })
 
   function load({ list: l, file: f, err, msg }) {
     list = l; file = f; ro = !!err
@@ -49,7 +50,7 @@
   }
   const save = (now = false) => {
     if (ro) return
-    clearTimeout(t); const go = () => { send({ op: 'save', list }); status('Guardado · ' + info()) }
+    clearTimeout(t); const go = () => { send({ op: 'save', list }); status('{{Guardado}} · ' + info()) }
     now ? go() : t = setTimeout(go, 300)
   }
 
@@ -72,7 +73,7 @@
     if (s) { // plana, agrupada por carpeta
       const walk = (l, p) => {
         const hits = l.filter(x => !isDir(x) && `${x.nombre} ${x.url} ${p.join(' ')}`.toLowerCase().includes(s))
-        if (hits.length) out.push(el('div', { className: 'h', textContent: p.join(' › ') || 'Sin carpeta' }), ...hits.map(x => mark(x, 0, true)))
+        if (hits.length) out.push(el('div', { className: 'h', textContent: p.join(' › ') || '{{Sin carpeta}}' }), ...hits.map(x => mark(x, 0, true)))
         for (const x of l) if (isDir(x)) walk(x.marcadores, [...p, x.carpeta])
       }
       walk(list, [])
@@ -83,8 +84,8 @@
       walk(list, 0, [])
       if (list.length) out.push(end())
     }
-    rows.replaceChildren(...(out.length ? out : [el('div', { className: 'e', textContent: s ? 'Nada coincide'
-      : 'No hay marcadores. En una página, Ctrl+D (o la estrella de la barra) la guarda; aquí se organizan en carpetas' })]))
+    rows.replaceChildren(...(out.length ? out : [el('div', { className: 'e', textContent: s ? '{{Nada coincide}}'
+      : '{{No hay marcadores. En una página, Ctrl+D (o la estrella de la barra) la guarda; aquí se organizan en carpetas}}' })]))
   }
 
   // Arrastrar: solo desde el asa (si la fila entera fuera arrastrable, no se podría seleccionar texto en sus campos)
@@ -103,7 +104,7 @@
     r.ondrop = e => { e.preventDefault(); const h = how(e); r.classList.remove('antes', 'dentro'); if (drag) move(drag, x, h) }
   }
   const end = () => {
-    const f = el('div', { id: 'fin', textContent: 'Soltar aquí: al final, fuera de las carpetas' })
+    const f = el('div', { id: 'fin', textContent: '{{Soltar aquí: al final, fuera de las carpetas}}' })
     f.ondragover = e => { if (drag) { e.preventDefault(); f.classList.add('antes') } }
     f.ondragleave = () => f.classList.remove('antes')
     f.ondrop = e => { e.preventDefault(); f.classList.remove('antes'); if (drag) move(drag, null) }
@@ -117,27 +118,27 @@
     i.onkeydown = e => { if (e.key === 'Enter') i.blur() }
     check(); return i
   }
-  const del = (r, text, yes) => el('button', { title: 'Borrar', innerHTML: svg(ICON.del), disabled: ro, onclick: () => text ? confirmDel(r, text, yes, render) : yes() })
+  const del = (r, text, yes) => el('button', { title: '{{Borrar}}', innerHTML: svg(ICON.del), disabled: ro, onclick: () => text ? confirmDel(r, text, yes, render) : yes() })
   const drop = x => () => { const l = parentOf(x); l.splice(l.indexOf(x), 1); save(true); render() }
 
   function folder(x, d, k) {
     const r = el('div', { className: 'r d' }); r.style.paddingLeft = d * 22 + 'px'
-    const tg = el('button', { className: 'tg' + (closed.has(k) ? ' cerrada' : ''), title: 'Plegar o desplegar', innerHTML: svg(ICON.more),
+    const tg = el('button', { className: 'tg' + (closed.has(k) ? ' cerrada' : ''), title: '{{Plegar o desplegar}}', innerHTML: svg(ICON.more),
       onclick: () => { closed.has(k) ? closed.delete(k) : closed.add(k); render() } })
-    const n = count(x.marcadores), g = grip('Arrastrar para moverla'), name = el('span', { className: 'dn' })
-    name.append(tg, field(x, 'carpeta', 'Nombre de la carpeta', v => !v.trim()))
-    r.append(g, name, el('span', { className: 'n', textContent: `${n} marcador${n === 1 ? '' : 'es'}` }), el('span'), del(r, n && `¿Borrar la carpeta «${x.carpeta}» y sus ${n} marcador${n === 1 ? '' : 'es'}?`, drop(x)))
+    const n = count(x.marcadores), g = grip('{{Arrastrar para moverla}}'), name = el('span', { className: 'dn' })
+    name.append(tg, field(x, 'carpeta', '{{Nombre de la carpeta}}', v => !v.trim()))
+    r.append(g, name, el('span', { className: 'n', textContent: marcadores(n) }), el('span'), del(r, n && $t(n === 1 ? '{{¿Borrar la carpeta «{c}» y su marcador?}}' : '{{¿Borrar la carpeta «{c}» y sus {n} marcadores?}}', { c: x.carpeta, n }), drop(x)))
     draggable(r, x, g); target(r, x)
     return r
   }
 
   function mark(x, d, flat) {
     const r = el('div', { className: 'r' }); r.style.paddingLeft = d * 22 + 'px'
-    const g = grip('Arrastrar para moverlo u ordenarlo', !flat)
-    const go = el('button', { title: 'Abrir en esta ventana (Ctrl+clic o la rueda: en otra)', innerHTML: svg(ICON.go),
+    const g = grip('{{Arrastrar para moverlo u ordenarlo}}', !flat)
+    const go = el('button', { title: '{{Abrir en esta ventana (Ctrl+clic o la rueda: en otra)}}', innerHTML: svg(ICON.go),
       onclick: e => x.url.trim() && send({ op: 'go', u: x.url, nueva: e.ctrlKey || e.shiftKey }),
       onauxclick: e => e.button === 1 && x.url.trim() && send({ op: 'go', u: x.url, nueva: true }) })
-    r.append(g, field(x, 'nombre', 'Nombre'), field(x, 'url', 'URL (localhost:5173/…)', v => !v.trim()), go, del(r, '', drop(x)))
+    r.append(g, field(x, 'nombre', '{{Nombre}}'), field(x, 'url', '{{URL (localhost:5173/…)}}', v => !v.trim()), go, del(r, '', drop(x)))
     if (!flat) draggable(r, x, g), target(r, x)
     return r
   }
@@ -147,6 +148,6 @@
     const i = rows.querySelector('.r input'); i.focus(); if (x.carpeta) i.select()
   }
   nuevo.onclick = () => add({ nombre: '', url: '' })
-  carpeta.onclick = () => add({ carpeta: 'Carpeta nueva', marcadores: [] })
+  carpeta.onclick = () => add({ carpeta: '{{Carpeta nueva}}', marcadores: [] })
   q.oninput = render
 </script>

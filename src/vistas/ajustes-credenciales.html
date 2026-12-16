@@ -9,11 +9,11 @@
   .hd span { padding-left: 9px }
 </style>
 <header>
-  <h1>Credenciales de prueba</h1>
+  <h1>{{Credenciales de prueba}}</h1>
   <input id=host list=hl placeholder="host:puerto" spellcheck=false><datalist id=hl></datalist>
 </header>
 <div id=rows></div>
-<footer><span id=st></span><span>Texto plano: solo para pruebas</span></footer>
+<footer><span id=st></span><span>{{Texto plano: solo para pruebas}}</span></footer>
 <script>
   let all = {}, locked = false, file = '', t
 
@@ -28,31 +28,31 @@
     clearTimeout(t)
     t = setTimeout(() => {
       for (const h in all) if (!all[h].length) delete all[h]
-      console.log('arg:creds:' + JSON.stringify(all)); status('Guardado en ' + file)
+      console.log('arg:creds:' + JSON.stringify(all)); status($t('{{Guardado en {f}}}', { f: file }))
     }, 300)
   }
 
   function render() {
     const h = host.value.trim(), list = Array.isArray(all[h]) ? all[h] : []
-    const hd = el('div', { className: 'r hd', innerHTML: '<span>Nombre</span><span>Usuario</span><span>Clave</span>' })
-    const add = el('button', { className: 'add', textContent: '+ Agregar usuario', disabled: !h || locked, onclick() {
+    const hd = el('div', { className: 'r hd', innerHTML: '<span>{{Nombre}}</span><span>{{Usuario}}</span><span>{{Clave}}</span>' })
+    const add = el('button', { className: 'add', textContent: '{{+ Agregar usuario}}', disabled: !h || locked, onclick() {
       (all[h] = list).push({ nombre: '', usuario: '', clave: '' }); render(); rows.querySelector('.r:last-of-type input').focus()
     } })
-    rows.replaceChildren(hd, ...(list.length ? list.map(row) : [el('div', { className: 'e', textContent: h ? 'Sin usuarios para ' + h : 'Escribe un host' })]), add, ...others(all, h, x => { host.value = x; render() }))
+    rows.replaceChildren(hd, ...(list.length ? list.map(row) : [el('div', { className: 'e', textContent: h ? $t('{{Sin usuarios para {h}}}', { h }) : '{{Escribe un host}}' })]), add, ...others(all, h, x => { host.value = x; render() }))
   }
 
   function row(u, i, list) {
     const r = el('div', { className: 'r' })
     const f = (k, ph, type = 'text') => el('input', { value: u[k] ?? '', placeholder: ph, type, spellcheck: false, disabled: locked,
       oninput() { u[k] = this.value; save() } })
-    const pw = f('clave', 'clave', 'password'), eye = el('button', { title: 'Ver la clave', innerHTML: svg(ICON.eye),
+    const pw = f('clave', '{{clave}}', 'password'), eye = el('button', { title: '{{Ver la clave}}', innerHTML: svg(ICON.eye),
       onclick() { pw.type = pw.type === 'password' ? 'text' : 'password'; this.classList.toggle('on') } })
     const drop = () => { list.splice(i, 1); save(); render() }
-    const del = el('button', { title: 'Borrar', innerHTML: svg(ICON.del), onclick() { // pide confirmación salvo si la fila está vacía
+    const del = el('button', { title: '{{Borrar}}', innerHTML: svg(ICON.del), onclick() { // pide confirmación salvo si la fila está vacía
       if (locked) return
       if (!u.nombre && !u.usuario && !u.clave) return drop()
-      const who = u.nombre || u.usuario || 'este usuario'
-      confirmDel(r, '¿Borrar a ' + who + (u.usuario && u.usuario !== who ? ' (' + u.usuario + ')' : '') + '?', drop, render)
+      const who = u.nombre || u.usuario || '{{este usuario}}'
+      confirmDel(r, $t('{{¿Borrar a {n}?}}', { n: who + (u.usuario && u.usuario !== who ? ' (' + u.usuario + ')' : '') }), drop, render)
     } })
     r.append(f('nombre', 'Admin'), f('usuario', 'admin@test.com'), pw, eye, del)
     return r

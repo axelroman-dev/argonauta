@@ -17,10 +17,10 @@
   #n { width: 220px }
 </style>
 <header>
-  <h1>Extensiones</h1>
-  <input id=n list=k placeholder="react, vue, redux o id" spellcheck=false>
+  <h1>{{Extensiones}}</h1>
+  <input id=n list=k placeholder="{{react, vue, redux o id}}" spellcheck=false>
   <datalist id=k><option value=react><option value=vue><option value=redux></datalist>
-  <button id=i class=pri>Instalar</button>
+  <button id=i class=pri>{{Instalar}}</button>
 </header>
 <div id=rows></div>
 <footer><span id=st></span></footer>
@@ -30,20 +30,20 @@
 
   function render(list, msg, bad, b) { // b: hay una operación en curso (botones desactivados)
     busy = b; i.disabled = busy
-    status(msg || 'Se guardan en ~/.config/argonauta/extensiones', bad)
+    status(msg || '{{Se guardan en ~/.config/argonauta/extensiones}}', bad)
     rows.replaceChildren(...(list.length ? list.map(row) : [el('div', { className: 'e',
-      textContent: 'No hay extensiones. Instala React, Vue o Redux DevTools escribiendo su nombre arriba.' })]))
+      textContent: '{{No hay extensiones. Instala React, Vue o Redux DevTools escribiendo su nombre arriba.}}' })]))
   }
 
   function row(x) {
     const r = el('div', { className: 'r' + (x.on ? '' : ' off') }), t = el('div', { className: 't' })
     t.append(el('div', { className: 'n', textContent: x.name }), el('div', { className: 'd', textContent: x.desc }))
     t.firstChild.append(el('small', { textContent: x.version + ' · ' + x.dir }))
-    const sw = el('button', { className: 'sw' + (x.on ? ' on' : ''), title: x.on ? 'Desactivar' : 'Activar', disabled: busy,
+    const sw = el('button', { className: 'sw' + (x.on ? ' on' : ''), title: x.on ? '{{Desactivar}}' : '{{Activar}}', disabled: busy,
       onclick: () => ask({ op: 'toggle', dir: x.dir, on: !x.on }) })
-    const up = el('button', { textContent: 'Actualizar', disabled: busy, hidden: !x.store, onclick: () => ask({ op: 'update', dir: x.dir }) })
-    const rm = el('button', { textContent: 'Quitar', disabled: busy,
-      onclick: () => confirmDel(r, '¿Quitar ' + x.name + '?', () => ask({ op: 'remove', dir: x.dir }), () => r.replaceWith(row(x)), 'Quitar') })
+    const up = el('button', { textContent: '{{Actualizar}}', disabled: busy, hidden: !x.store, onclick: () => ask({ op: 'update', dir: x.dir }) })
+    const rm = el('button', { textContent: '{{Quitar}}', disabled: busy,
+      onclick: () => confirmDel(r, $t('{{¿Quitar {n}?}}', { n: x.name }), () => ask({ op: 'remove', dir: x.dir }), () => r.replaceWith(row(x)), '{{Quitar}}') })
     r.append(t, up, rm, sw)
     return r
   }

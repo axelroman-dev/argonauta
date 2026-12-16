@@ -27,7 +27,7 @@
   button { all: unset; padding: 4px 10px; border-radius: 6px; background: #2a2a2f; color: #ddd; cursor: pointer; font-size: 12px }
   button:hover { background: #34343a; color: #fff }
 </style>
-<div id=c><div id=h><b>Información de la página</b><div id=u></div></div><div id=b></div><div id=a></div></div>
+<div id=c><div id=h><b>{{Información de la página}}</b><div id=u></div></div><div id=b></div><div id=a></div></div>
 <script>
   const el = (t, p = {}) => Object.assign(document.createElement(t), p)
   function open(o) {
@@ -35,7 +35,7 @@
     u.textContent = o.url
     b.replaceChildren(...o.secs.flatMap(s => [el('h3', { textContent: s.t }), ...(s.filas.length ? s.filas.map(([k, v, tono, tip]) => {
       const f = el('div', { className: 'f', title: tip || '' }); f.append(el('span', { textContent: k }), el('span', { textContent: v, className: tono || '' })); return f
-    }) : [el('div', { className: 'vacio', textContent: 'Nada' })])]))
+    }) : [el('div', { className: 'vacio', textContent: '{{Nada}}' })])]))
     a.replaceChildren(...o.acc.map(([id, t]) => el('button', { textContent: t, onclick: () => console.log('arg:info:act:' + id) })))
     a.hidden = !o.acc.length; b.scrollTop = 0
   }

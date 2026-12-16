@@ -16,18 +16,18 @@
   #vaciar:hover { background: #3a2222 }
 </style>
 <header>
-  <h1>Historial de localhost</h1>
-  <input id=q placeholder="Buscar en URL o título" spellcheck=false>
+  <h1>{{Historial de localhost}}</h1>
+  <input id=q placeholder="{{Buscar en URL o título}}" spellcheck=false>
 </header>
 <div id=rows></div>
-<footer><span id=st></span><button id=vaciar>Borrar todo</button></footer>
+<footer><span id=st></span><button id=vaciar>{{Borrar todo}}</button></footer>
 <script>
   let list = [], ro = false
   const send = o => console.log('arg:historial:' + JSON.stringify(o))
 
   function load({ list: l, file, other }) {
     list = l; ro = !!other
-    status(ro ? `Lo usa otro proceso de argonauta (pid ${other}): bórralo desde una de sus ventanas` : `${l.length} de 300 · ${file}`, ro)
+    status(ro ? $t('{{Lo usa otro proceso de argonauta (pid {pid}): bórralo desde una de sus ventanas}}', { pid: other }) : $t('{{{n} de 300}}', { n: l.length }) + ' · ' + file, ro)
     vaciar.disabled = ro || !l.length
     render(); if (document.activeElement === document.body) q.focus()
   }
@@ -36,20 +36,20 @@
     const s = q.value.trim().toLowerCase()
     const shown = s ? list.filter(x => (x.u + ' ' + x.t).toLowerCase().includes(s)) : list
     rows.replaceChildren(...(shown.length ? shown.map(row) : [el('div', { className: 'e',
-      textContent: s ? 'Nada coincide' : 'Vacío. Se guardan las páginas de localhost que se abren con el perfil persistente' })]))
+      textContent: s ? '{{Nada coincide}}' : '{{Vacío. Se guardan las páginas de localhost que se abren con el perfil persistente}}' })]))
   }
 
   function row(x) {
     const r = el('div', { className: 'r' }), v = el('div', { className: 'v', title: x.u, onclick: () => send({ op: 'go', u: x.u }) })
     v.append(el('b', { textContent: x.u.replace(/^https?:\/\//, '') }), el('span', { textContent: x.t }))
-    r.append(v, el('button', { title: 'Borrar del historial', innerHTML: svg(ICON.del), disabled: ro, onclick: () => send({ op: 'del', u: x.u }) }))
+    r.append(v, el('button', { title: '{{Borrar del historial}}', innerHTML: svg(ICON.del), disabled: ro, onclick: () => send({ op: 'del', u: x.u }) }))
     return r
   }
 
   vaciar.onclick = () => {
     const back = () => render()
     rows.replaceChildren(el('div', { className: 'r' }))
-    confirmDel(rows.firstChild, `¿Borrar las ${list.length} entradas del historial?`, () => send({ op: 'clear' }), back, 'Borrar todo')
+    confirmDel(rows.firstChild, $t('{{¿Borrar las {n} entradas del historial?}}', { n: list.length }), () => send({ op: 'clear' }), back, '{{Borrar todo}}')
   }
   q.oninput = render
 </script>

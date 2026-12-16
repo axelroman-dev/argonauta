@@ -2,7 +2,8 @@
 // La clave de cada texto es el español (estilo gettext) y idiomas/<idioma>.json da la traducción: si falta, se ve el
 // español. En las vistas, los textos van marcados {{Ajustes}} (vistas.js los reemplaza al armar la data: URL); en el
 // código, t('Ajustes') o t('{n} conflictos', { n }). Los plurales son claves aparte.
-// Se elige en Ajustes › General (ajustes.json: idioma auto, es o en; no viaja con el sync) y vale al reiniciar.
+// Se elige en Ajustes › General (ajustes.json: idioma auto, es o en; sin elegir, inglés; no viaja con el sync) y vale al
+// reiniciar.
 const fs = require('fs'), path = require('path'), { CFG } = require('./rutas')
 
 const IDIOMAS = ['es', 'en'], OPCIONES = ['auto', ...IDIOMAS]
@@ -20,9 +21,11 @@ let actual = null, dic = null
 const I = module.exports = {
   IDIOMAS, OPCIONES, sistema,
   dir: CFG(), // la carpeta de ajustes.json: comun.js pone la de Electron (las pruebas la cambian con app.setPath)
-  // Lo elegido en ajustes.json (auto si no hay nada o no se entiende)
+  // Lo elegido en ajustes.json. El inglés es el principal: sin elección (o con una que no se entiende), inglés aunque el
+  // sistema esté en español (elección del usuario); «auto» sigue al sistema
+  POR_DEFECTO: 'en',
   eleccion() {
-    try { const v = JSON.parse(fs.readFileSync(path.join(I.dir, 'ajustes.json'), 'utf8')).idioma; return OPCIONES.includes(v) ? v : 'auto' } catch { return 'auto' }
+    try { const v = JSON.parse(fs.readFileSync(path.join(I.dir, 'ajustes.json'), 'utf8')).idioma; return OPCIONES.includes(v) ? v : I.POR_DEFECTO } catch { return I.POR_DEFECTO }
   },
   // El que da esa elección (el que tendría al reiniciar)
   resolver: (e = I.eleccion()) => e === 'auto' ? sistema() : e,
@@ -36,5 +39,6 @@ const I = module.exports = {
   },
   // Los textos marcados {{…}} de una vista (los de {{=nombre}} son datos que reemplaza vistas.js, no textos)
   vista: html => html.replace(I.MARCA, (x, s) => I.t(s)),
-  MARCA: /\{\{(?!=)([^{}]+?)\}\}/g,
+  // {{…}} con el texto adentro, que puede traer variables {n}: en el JS de la vista, $t('{{{n} conflictos}}', { n })
+  MARCA: /\{\{(?!=)((?:[^{}\n]|\{\w+\})+?)\}\}/g,
 }

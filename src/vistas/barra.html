@@ -79,9 +79,9 @@
   body.inicio #rs.si { display: block }
   #ay kbd, #rs kbd { font: 11px ui-monospace, monospace; color: #888; background: #222226; border: 1px solid #333; border-radius: 4px; padding: 1px 5px }
 </style>
-<div id=pf title="El perfil de esta ventana: sus cookies, marcadores, mocks y credenciales · clic: otro perfil (Ctrl+Alt+P)"
+<div id=pf title="{{El perfil de esta ventana: sus cookies, marcadores, mocks y credenciales · clic: otro perfil (Ctrl+Alt+P)}}"
   onmousedown="event.preventDefault(); console.log('arg:cmd:perfil')"></div>
-<div id=c><div id=m></div><input id=i spellcheck=false placeholder="Escribe una URL o un host…"></div>
+<div id=c><div id=m></div><input id=i spellcheck=false placeholder="{{Escribe una URL o un host…}}"></div>
 <div id=l hidden></div>
 <div id=rs onmousedown="event.preventDefault(); console.log('arg:restaurar')"></div>
 <div id=ay></div>
@@ -99,8 +99,8 @@
 
   // Historial: aparece al escribir; en una ventana en blanco, también antes (lo último)
   // Los comandos de la ventana en blanco: [comando de main, nombre, atajo]
-  const CMDS = [['paleta', 'Comandos', 'Ctrl+Shift+P'], ['marcadores', 'Marcadores', 'Ctrl+Shift+B'], ['historial', 'Historial', 'Ctrl+H'],
-    ['ajustes', 'Ajustes', 'Ctrl+,']] // otro perfil: la pastilla del perfil (#pf)
+  const CMDS = [['paleta', '{{Comandos}}', 'Ctrl+Shift+P'], ['marcadores', '{{Marcadores}}', 'Ctrl+Shift+B'], ['historial', '{{Historial}}', 'Ctrl+H'],
+    ['ajustes', '{{Ajustes}}', 'Ctrl+,']] // otro perfil: la pastilla del perfil (#pf)
   ay.replaceChildren(...CMDS.map(([c, n, k]) => {
     const b = el('button', ''); b.append(n, el('kbd', '', k)); b.onmousedown = e => { e.preventDefault(); console.log('arg:cmd:' + c) }
     return b
@@ -108,8 +108,8 @@
   function profile(p) { // { n, c: color, svg, principal, iso }
     pf.classList.toggle('si', !!p); if (!p) return
     pf.style.setProperty('--c', p.iso ? '#8b8b96' : p.c)
-    pf.innerHTML = p.iso ? '' : p.svg; pf.append(el('b', '', p.iso ? 'Ventana aislada' : p.principal ? 'Perfil principal' : p.n),
-      el('small', '', p.iso ? 'sesión nueva, se borra al cerrar' : 'cambiar · Ctrl+Alt+P'))
+    pf.innerHTML = p.iso ? '' : p.svg; pf.append(el('b', '', p.iso ? '{{Ventana aislada}}' : p.principal ? '{{Perfil principal}}' : p.n),
+      el('small', '', p.iso ? '{{sesión nueva, se borra al cerrar}}' : '{{cambiar · Ctrl+Alt+P}}'))
   }
 
   let all = [], marks = [], shown = [], sel = -1, typed = false, start = false, home = false, hist = false
@@ -117,8 +117,8 @@
     rs.classList.toggle('si', !!last)
     if (last) { // «↺ Restaurar las 3 ventanas de la última vez (ayer 18:20)  Ctrl+Shift+T»
       const d = new Date(last.fecha), days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5)
-      const when = isNaN(d) ? '' : (days < 1 ? 'hoy ' : days < 2 ? 'ayer ' : d.toLocaleDateString('es') + ' ') + d.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })
-      rs.innerHTML = `↺ Restaurar ${last.n === 1 ? 'la ventana' : `las ${last.n} ventanas`} de la última vez${when ? ` <span style="color:#666">(${when})</span>` : ''}<kbd>Ctrl+Shift+T</kbd>`
+      const when = isNaN(d) ? '' : $t(days < 1 ? '{{hoy {h}}}' : days < 2 ? '{{ayer {h}}}' : d.toLocaleDateString($lang) + ' {h}', { h: d.toLocaleTimeString($lang, { hour: '2-digit', minute: '2-digit' }) })
+      rs.innerHTML = '↺ ' + (last.n === 1 ? '{{Restaurar la ventana de la última vez}}' : $t('{{Restaurar las {n} ventanas de la última vez}}', { n: last.n })) + (when ? ` <span style="color:#666">(${when})</span>` : '') + '<kbd>Ctrl+Shift+T</kbd>'
     }
     all = list; marks = m; cards(); profile(inicio && p); start = blank; home = !!inicio; hist = false; typed = false; plain = false; sel = -1
     document.body.classList.toggle('inicio', home); paint(); show()
@@ -130,7 +130,7 @@
     // en blanco y sin escribir, lo último; en el inicio, solo después de un clic en la barra o ↓ (hist)
     shown = typed && q ? all.filter(x => (x.u + ' ' + x.t).toLowerCase().includes(q)).slice(0, 8) : start && !q && (!home || hist) ? all.slice(0, marks.length ? 5 : 8) : []
     l.hidden = !shown.length; mk.classList.toggle('si', !q && marks.length > 0) // las tarjetas, mientras no se escribe
-    l.replaceChildren(el('div', 'h', 'Historial de localhost · Shift+Supr borra · Ctrl+H, todo'), ...shown.map((x, j) => {
+    l.replaceChildren(el('div', 'h', '{{Historial de localhost · Shift+Supr borra · Ctrl+H, todo}}'), ...shown.map((x, j) => {
       const d = el('div', 'p' + (j === sel ? ' s' : ''))
       d.append(el('b', '', x.u.replace(/^https?:\/\//, '')), el('span', '', x.t)); d.title = x.u + (x.t ? '\n' + x.t : '')
       d.onmousedown = e => { e.preventDefault(); i.value = x.u; console.log('arg:go') }
@@ -140,9 +140,9 @@
   function cards() { // una tarjeta por carpeta («Cliente A › API»), en el orden del árbol; los sueltos, en «Marcadores»
     const by = new Map(); for (const x of marks) by.has(x.f) ? by.get(x.f).push(x) : by.set(x.f, [x])
     mk.replaceChildren(...[...by].map(([f, l]) => {
-      const c = el('div', 'cd'); c.append(el('h3', '', (f ? '▸ ' + f : '★ Marcadores')))
+      const c = el('div', 'cd'); c.append(el('h3', '', (f ? '▸ ' + f : '★ {{Marcadores}}')))
       for (const x of l) {
-        const a = el('a', ''), url = x.u.replace(/^https?:\/\//, ''); a.title = x.u + '\nCtrl+clic o la rueda: en otra ventana'
+        const a = el('a', ''), url = x.u.replace(/^https?:\/\//, ''); a.title = x.u + '\n{{Ctrl+clic o la rueda: en otra ventana}}'
         a.append(el('b', '', x.n || url), el('small', '', url))
         a.onmousedown = e => { e.preventDefault(); if (e.button === 1 || e.ctrlKey || e.shiftKey) console.log('arg:nueva:' + JSON.stringify(x.u)); else if (!e.button) { i.value = x.u; console.log('arg:go') } }
         c.append(a)

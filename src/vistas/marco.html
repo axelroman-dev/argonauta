@@ -81,13 +81,13 @@
   const others = (all, h, pick, name = x => x) => {
     const l = Object.keys(all).filter(x => x !== h && Array.isArray(all[x]) && all[x].length)
     if (!l.length) return []
-    const d = el('div', { className: 'otros', textContent: 'También en: ' })
+    const d = el('div', { className: 'otros', textContent: '{{También en:}} ' })
     l.forEach((x, i) => d.append(i ? ' · ' : '', el('a', { textContent: name(x), onclick: () => pick(x) }), ` (${all[x].length})`))
     return [d]
   }
   // Reemplaza la fila r por «¿texto?  [Borrar] [Cancelar]»; Cancelar llama a back (que la vuelve a pintar)
-  const confirmDel = (r, text, yes, back, label = 'Borrar') => {
-    const no = el('button', { textContent: 'Cancelar', onclick: back })
+  const confirmDel = (r, text, yes, back, label = '{{Borrar}}') => {
+    const no = el('button', { textContent: '{{Cancelar}}', onclick: back })
     r.replaceChildren(el('div', { className: 'cf' }))
     r.firstChild.append(el('span', { textContent: text }), el('button', { className: 'rm', textContent: label, onclick: yes }), no)
     no.focus()
@@ -95,22 +95,22 @@
 </script>
 <div id=marco>
   <nav>
-    <h2>Ajustes</h2>
-    <a data-s=general>General</a>
-    <a data-s=perfiles>Perfiles</a>
-    <a data-s=sync>Sincronización</a>
-    <a data-s=historial>Historial <kbd>H</kbd></a>
-    <a data-s=marcadores>Marcadores</a>
-    <a data-s=credenciales>Credenciales <kbd>⇧U</kbd></a>
-    <a data-s=sesiones>Sesiones</a>
-    <a data-s=extensiones>Extensiones <kbd>⇧K</kbd></a>
-    <a data-s=mocks>Mocks de API</a>
-    <a data-s=bloqueos>URLs bloqueadas</a>
-    <a data-s=encabezados>Encabezados</a>
-    <a data-s=acerca>Acerca de</a>
-    <small>Se guarda solo.<br>Esc o Ctrl+, cierra.</small>
+    <h2>{{Ajustes}}</h2>
+    <a data-s=general>{{General}}</a>
+    <a data-s=perfiles>{{Perfiles}}</a>
+    <a data-s=sync>{{Sincronización}}</a>
+    <a data-s=historial>{{Historial}} <kbd>H</kbd></a>
+    <a data-s=marcadores>{{Marcadores}}</a>
+    <a data-s=credenciales>{{Credenciales}} <kbd>⇧U</kbd></a>
+    <a data-s=sesiones>{{Sesiones}}</a>
+    <a data-s=extensiones>{{Extensiones}} <kbd>⇧K</kbd></a>
+    <a data-s=mocks>{{Mocks de API}}</a>
+    <a data-s=bloqueos>{{URLs bloqueadas}}</a>
+    <a data-s=encabezados>{{Encabezados}}</a>
+    <a data-s=acerca>{{Acerca de}}</a>
+    <small>{{Se guarda solo.}}<br>{{Esc o Ctrl+, cierra.}}</small>
   </nav>
-  <button id=cerrar title="Cerrar (Esc)"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 1l8 8M9 1l-8 8"/></svg></button>
+  <button id=cerrar title="{{Cerrar (Esc)}}"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 1l8 8M9 1l-8 8"/></svg></button>
   <div id=c><!--seccion--></div>
 </div>
 <script>

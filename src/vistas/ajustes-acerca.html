@@ -15,27 +15,27 @@
   dd { margin: 0; color: #ddd; font: 12.5px ui-monospace, monospace }
   dd a { color: #8ab4f8; cursor: pointer } dd a:hover { text-decoration: underline }
 </style>
-<header><h1>Acerca de</h1></header>
+<header><h1>{{Acerca de}}</h1></header>
 <div id=rows>
   <div id=ic><!--icono--></div>
   <div id=nom>argonauta</div>
   <div id=ver></div>
-  <div id=des>Navegador minimalista e inerte: una ventana, una página, nada más.</div>
+  <div id=des>{{Navegador minimalista e inerte: una ventana, una página, nada más.}}</div>
   <dl>
-    <dt>Autor</dt><dd><a id=autor></a></dd>
-    <dt>Repositorio</dt><dd><a id=repo></a></dd>
-    <dt>Versiones</dt><dd><a id=vers>Todas las versiones y novedades</a></dd>
+    <dt>{{Autor}}</dt><dd><a id=autor></a></dd>
+    <dt>{{Repositorio}}</dt><dd><a id=repo></a></dd>
+    <dt>{{Versiones}}</dt><dd><a id=vers>{{Todas las versiones y novedades}}</a></dd>
     <dt>Electron</dt><dd id=elv></dd>
     <dt>Chromium</dt><dd id=ch></dd>
-    <dt>Sistema</dt><dd id=so></dd>
+    <dt>{{Sistema}}</dt><dd id=so></dd>
   </dl>
 </div>
-<footer><span id=st>Licencia MIT</span></footer>
+<footer><span id=st>{{Licencia MIT}}</span></footer>
 <script>
   const link = (a, u, t = u.replace(/^https:\/\//, '')) => { a.textContent = t; a.title = u; a.onclick = () => console.log('arg:acerca:' + JSON.stringify({ op: 'link', u })) }
   function load(o) {
-    ver.textContent = 'versión ' + o.version
-    link(autor, `https://github.com/${o.autor}`, o.autor); link(repo, o.repo); link(vers, o.repo + '/releases', 'Todas las versiones y novedades')
+    ver.textContent = $t('{{versión {v}}}', { v: o.version })
+    link(autor, `https://github.com/${o.autor}`, o.autor); link(repo, o.repo); link(vers, o.repo + '/releases', '{{Todas las versiones y novedades}}')
     elv.textContent = o.electron; ch.textContent = o.chrome; so.textContent = o.plataforma
   }
 </script>

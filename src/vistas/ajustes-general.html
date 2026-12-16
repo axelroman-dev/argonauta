@@ -37,24 +37,24 @@
     <p id=trad>{{¿Quieres argonauta en tu idioma? Copia <a data-u=en>en.json</a>, tradúcelo y <a data-u=pr>abre un PR</a> en el repositorio, o <a data-u=issue>pídelo en un issue</a>.}}</p>
   </div>
   <div class=f>
-    <b>URL junto al título</b>
-    <div class=seg id=url><button data-v=siempre>Siempre</button><button data-v=cambio>Al cambiar</button><button data-v=nunca>Nunca</button></div>
-    <p>«Al cambiar» la muestra unos segundos cada vez que cambia. También con Ctrl+Shift+L.</p>
+    <b>{{URL junto al título}}</b>
+    <div class=seg id=url><button data-v=siempre>{{Siempre}}</button><button data-v=cambio>{{Al cambiar}}</button><button data-v=nunca>{{Nunca}}</button></div>
+    <p>{{«Al cambiar» la muestra unos segundos cada vez que cambia. También con Ctrl+Shift+L.}}</p>
   </div>
   <div class='f av'>
-    <b>Avisos</b>
+    <b>{{Avisos}}</b>
     <div id=avisos></div>
-    <p>Los que llegan solos, abajo a la derecha. Los que responden a algo que hiciste (captura, sesión, errores) se ven siempre.</p>
+    <p>{{Los que llegan solos, abajo a la derecha. Los que responden a algo que hiciste (captura, sesión, errores) se ven siempre.}}</p>
   </div>
   <div class=f>
-    <b>Carpeta de configuración</b>
-    <div class=v><code id=dir></code><button class=pri id=abrir>Abrir</button></div>
-    <p>Perfiles, extensiones y los archivos que editan estos ajustes (usuarios.json, mocks.json, bloqueos.json, ajustes.json).</p>
+    <b>{{Carpeta de configuración}}</b>
+    <div class=v><code id=dir></code><button class=pri id=abrir>{{Abrir}}</button></div>
+    <p>{{Perfiles, extensiones y los archivos que editan estos ajustes (usuarios.json, mocks.json, bloqueos.json, ajustes.json).}}</p>
   </div>
   <div class=f id=menu>
-    <b>Menú de aplicaciones</b>
+    <b>{{Menú de aplicaciones}}</b>
     <div class=v><span id=desk></span><button class=pri id=deskb></button></div>
-    <p>El .desktop y el ícono en ~/.local/share (lo mismo que argo --escritorio). En Wayland, el ícono de la ventana sale de ahí.</p>
+    <p>{{El .desktop y el ícono en ~/.local/share (lo mismo que argo --escritorio). En Wayland, el ícono de la ventana sale de ahí.}}</p>
   </div>
 </div>
 <footer><span id=st></span></footer>
@@ -70,13 +70,13 @@
     repo = i.repo
     for (const b of url.children) b.className = b.dataset.v === o.url ? 'on' : ''
     avisos.replaceChildren(...o.avisos.map(a => { // un interruptor por tipo
-      const b = el('button', { className: 'sw' + (a.on ? ' on' : ''), title: a.on ? 'Apagar' : 'Encender', onclick: () => ask({ op: 'aviso', k: a.k, on: !a.on }) })
+      const b = el('button', { className: 'sw' + (a.on ? ' on' : ''), title: a.on ? '{{Apagar}}' : '{{Encender}}', onclick: () => ask({ op: 'aviso', k: a.k, on: !a.on }) })
       b.dataset.k = a.k
       const l = el('label'); l.append(b, el('span', { textContent: a.n }), el('small', { textContent: a.d })); return l // el clic en el texto también
     }))
     dir.textContent = o.dir; desk = o.desk; menu.hidden = desk === null // null: Windows (el acceso directo es del instalador)
-    document.getElementById('desk').textContent = desk ? 'Instalado' : 'No instalado'
-    deskb.textContent = desk ? 'Quitar' : 'Instalar'
+    document.getElementById('desk').textContent = desk ? '{{Instalado}}' : '{{No instalado}}'
+    deskb.textContent = desk ? '{{Quitar}}' : '{{Instalar}}'
     status(o.msg || '', o.bad)
   }
 

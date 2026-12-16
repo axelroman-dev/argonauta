@@ -1164,7 +1164,9 @@ web.on('listening', () => tls.on('listening', () => {
         const estado = () => ev('[...idioma.children].find(b => b.className === "on")?.dataset.v + (reini.hidden ? "" : " reiniciar")')
         if (!/Idioma/.test(await ev('document.body.innerText'))) throw new Error('sin la fila de idioma (o no en español)')
         if (await ev('document.body.innerHTML.includes("{{")')) throw new Error('quedaron marcas {{…}} sin reemplazar')
-        if (!(await estado()).startsWith('auto')) throw new Error(`al empezar: ${await estado()}`) // con «reiniciar» si el sistema no está en español
+        if (await estado() !== 'en reiniciar') throw new Error(`al empezar: ${await estado()}`) // sin elegir, inglés (aquí está forzado el español)
+        await ev('idioma.querySelector("[data-v=es]").click()'); await until(() => read().idioma === 'es', 'idioma es en ajustes.json')
+        await until(async () => await estado() === 'es', 'español, sin reiniciar (es el actual)')
         await ev('idioma.querySelector("[data-v=en]").click()'); await until(() => read().idioma === 'en', 'idioma en en ajustes.json')
         await until(async () => await estado() === 'en reiniciar', 'English, con «Reiniciar ahora»')
         await ev('reini.click()'); await until(() => reinicios === 1, 'reinició')

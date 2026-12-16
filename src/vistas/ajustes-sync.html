@@ -50,57 +50,52 @@
   .ver { height: 22px; padding: 0 8px; font-size: 12px; color: #8b8b92 }
 </style>
 <header>
-  <h1>Sincronización</h1>
+  <h1>{{Sincronización}}</h1>
 </header>
 <div id=rows>
   <div id=lista></div>
   <div class=cx>
-    <h3>Conectar un repo</h3>
-    <p>Un repo git <b>privado</b>, vacío o creado por argonauta: el tuyo para tus máquinas, o uno del equipo para compartir
-      mocks y usuarios de prueba. Si está vacío se sube el perfil <b>principal</b>; si ya tiene perfiles (de otra
-      máquina), se traen. Usa tu git (llaves SSH o el
-      <i>credential helper</i>). Con una <b>frase</b> viajan también las credenciales y los encabezados, cifrados: el repo
-      nunca los ve en texto plano.</p>
+    <h3>{{Conectar un repo}}</h3>
+    <p>{{Un repo git <b>privado</b>, vacío o creado por argonauta: el tuyo para tus máquinas, o uno del equipo para compartir mocks y usuarios de prueba. Si está vacío se sube el perfil <b>principal</b>; si ya tiene perfiles (de otra máquina), se traen. Usa tu git (llaves SSH o el <i>credential helper</i>). Con una <b>frase</b> viajan también las credenciales y los encabezados, cifrados: el repo nunca los ve en texto plano.}}</p>
     <div class=f>
-      <label for=remoto>URL del repo</label><label for=nombre title="Solo para reconocerlo aquí, si conectas más de uno">Nombre aquí</label>
-      <label for=frase>Frase (opcional)</label><span></span>
-      <input id=remoto placeholder="git@github.com:yo/argonauta-config.git" spellcheck=false>
-      <input id=nombre placeholder="personal" spellcheck=false title="Solo para reconocerlo aquí, si conectas más de uno">
-      <input id=frase type=password placeholder="8 o más caracteres" title="Cifra las credenciales y los encabezados: la misma en todas tus máquinas. Sin frase, esos dos no viajan">
-      <button class=pri id=conectar>Conectar</button>
+      <label for=remoto>{{URL del repo}}</label><label for=nombre title="{{Solo para reconocerlo aquí, si conectas más de uno}}">{{Nombre aquí}}</label>
+      <label for=frase>{{Frase (opcional)}}</label><span></span>
+      <input id=remoto placeholder="{{git@github.com:yo/argonauta-config.git}}" spellcheck=false>
+      <input id=nombre placeholder="personal" spellcheck=false title="{{Solo para reconocerlo aquí, si conectas más de uno}}">
+      <input id=frase type=password placeholder="{{8 o más caracteres}}" title="{{Cifra las credenciales y los encabezados: la misma en todas tus máquinas. Sin frase, esos dos no viajan}}">
+      <button class=pri id=conectar>{{Conectar}}</button>
     </div>
   </div>
-  <p class=otros>Se sincroniza al abrir y al cerrar argonauta. Qué perfil va en cada repo se elige en
-    <a id=irpf>Perfiles</a> (menú ⋯ de cada uno), y se sincroniza también al rato de cada cambio.</p>
+  <p class=otros>{{Se sincroniza al abrir y al cerrar argonauta. Qué perfil va en cada repo se elige en <a id=irpf>Perfiles</a> (menú ⋯ de cada uno), y se sincroniza también al rato de cada cambio.}}</p>
 </div>
 <footer><span id=st></span></footer>
 <script>
   let busy = false
   const send = o => console.log('arg:sync:' + JSON.stringify(o))
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
-  const ago = f => { const d = new Date(f); if (!f || isNaN(d)) return 'nunca'
-    const m = Math.floor((Date.now() - d) / 6e4); return m < 1 ? 'recién' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.floor(m / 60)} h` : d.toLocaleDateString('es') }
+  const ago = f => { const d = new Date(f); if (!f || isNaN(d)) return '{{nunca}}'
+    const m = Math.floor((Date.now() - d) / 6e4); return m < 1 ? '{{recién}}' : m < 60 ? $t('{{hace {n} min}}', { n: m }) : m < 1440 ? $t('{{hace {n} h}}', { n: Math.floor(m / 60) }) : d.toLocaleDateString($lang) }
 
   function load(d) {
     busy = !!d.busy
-    status(d.msg || (d.repos.length ? `${d.repos.length} repo${d.repos.length === 1 ? '' : 's'}` : 'Tus perfiles solo están en esta máquina'), !!d.bad)
-    nombre.placeholder = d.repos.some(r => r.n === 'personal') ? 'trabajo' : 'personal' // vacío: ese nombre
+    status(d.msg || (d.repos.length === 1 ? '{{1 repo}}' : d.repos.length ? $t('{{{n} repos}}', { n: d.repos.length }) : '{{Tus perfiles solo están en esta máquina}}'), !!d.bad)
+    nombre.placeholder = d.repos.some(r => r.n === 'personal') ? '{{trabajo}}' : 'personal' // vacío: ese nombre
     conectar.disabled = busy
     lista.replaceChildren(...(d.repos.length ? d.repos.map(repo)
-      : [el('div', { className: 'e2', textContent: 'Ningún repo conectado. Conecta uno para tener tus perfiles en otras máquinas o compartirlos con tu equipo.' })]))
+      : [el('div', { className: 'e2', textContent: '{{Ningún repo conectado. Conecta uno para tener tus perfiles en otras máquinas o compartirlos con tu equipo.}}' })]))
   }
 
   function repo(x) {
     const r = el('div', { className: 'rp' })
-    const es = el('div', { className: 'es', innerHTML: (x.error ? `<span class=w>${esc(x.error)}</span>` : `Sincronizado ${esc(ago(x.ultimo))}`)
-      + (x.conflictos.length ? ` · <span class=w>${x.conflictos.length} conflicto${x.conflictos.length === 1 ? '' : 's'}</span>` : '') })
+    const es = el('div', { className: 'es', innerHTML: (x.error ? `<span class=w>${esc(x.error)}</span>` : $t('{{Sincronizado {f}}}', { f: esc(ago(x.ultimo)) }))
+      + (x.conflictos.length ? ' · <span class=w>' + (x.conflictos.length === 1 ? '{{1 conflicto}}' : $t('{{{n} conflictos}}', { n: x.conflictos.length })) + '</span>' : '') })
     const pf = el('div', { className: 'pf' })
     for (const p of x.perfiles) { const c = el('span', { className: 'chip', innerHTML: p.svg.replace(/width=\d+ height=\d+/, 'width=12 height=12') }); c.append(p.n); c.style.setProperty('--c', p.color); pf.append(c) }
-    if (!x.perfiles.length) pf.append(el('span', { className: 'es', textContent: 'Sin perfiles: elígelos en Perfiles (menú ⋯)' }))
+    if (!x.perfiles.length) pf.append(el('span', { className: 'es', textContent: '{{Sin perfiles: elígelos en Perfiles (menú ⋯)}}' }))
     const ac = el('div', { className: 'ac' })
-    const s = el('button', { className: 'pri', textContent: 'Sincronizar', disabled: busy }); s.onclick = () => send({ op: 'sync', repo: x.n })
-    const del = el('button', { title: 'Desconectar (los datos de aquí y del repo siguen igual)', innerHTML: svg(ICON.del), disabled: busy })
-    del.onclick = () => confirmDel(r, `¿Dejar de sincronizar con «${x.n}»? Los datos de aquí y del repo siguen igual`, () => send({ op: 'desconectar', repo: x.n }), () => r.replaceWith(repo(x)), 'Desconectar')
+    const s = el('button', { className: 'pri', textContent: '{{Sincronizar}}', disabled: busy }); s.onclick = () => send({ op: 'sync', repo: x.n })
+    const del = el('button', { title: '{{Desconectar (los datos de aquí y del repo siguen igual)}}', innerHTML: svg(ICON.del), disabled: busy })
+    del.onclick = () => confirmDel(r, $t('{{¿Dejar de sincronizar con «{n}»? Los datos de aquí y del repo siguen igual}}', { n: x.n }), () => send({ op: 'desconectar', repo: x.n }), () => r.replaceWith(repo(x)), '{{Desconectar}}')
     ac.append(s, del)
     r.append(el('div', { className: 'nm', textContent: x.n }), ac, el('div', { className: 'rm2', textContent: x.remoto, title: x.remoto }), es, pf, cifrado(x))
     if (x.conflictos.length) r.append(conflictos(x))
@@ -110,14 +105,14 @@
   // Credenciales y encabezados: cifrados, falta la frase (otra máquina la puso), o no viajan (se puede crear una)
   function cifrado(x) {
     const c = el('div', { className: 'cif ' + x.cifrado })
-    const txt = { si: 'Credenciales y encabezados: cifrados en el repo', falta: 'Credenciales y encabezados cifrados en el repo: falta la frase para traerlos', no: 'Credenciales y encabezados: no viajan' }[x.cifrado]
-    const a = el('a', { textContent: x.cifrado === 'falta' ? 'Poner la frase' : x.cifrado === 'no' ? 'Cifrarlos con una frase' : '' })
+    const txt = { si: '{{Credenciales y encabezados: cifrados en el repo}}', falta: '{{Credenciales y encabezados cifrados en el repo: falta la frase para traerlos}}', no: '{{Credenciales y encabezados: no viajan}}' }[x.cifrado]
+    const a = el('a', { textContent: x.cifrado === 'falta' ? '{{Poner la frase}}' : x.cifrado === 'no' ? '{{Cifrarlos con una frase}}' : '' })
     a.onclick = () => {
-      const nueva = x.cifrado === 'no', f1 = el('input', { type: 'password', placeholder: nueva ? 'frase nueva (8 o más)' : 'frase del repo' })
-      const f2 = nueva && el('input', { type: 'password', placeholder: 'otra vez' }), ok = el('button', { className: 'pri', textContent: nueva ? 'Cifrar' : 'Traer' })
+      const nueva = x.cifrado === 'no', f1 = el('input', { type: 'password', placeholder: nueva ? '{{frase nueva (8 o más)}}' : '{{frase del repo}}' })
+      const f2 = nueva && el('input', { type: 'password', placeholder: '{{otra vez}}' }), ok = el('button', { className: 'pri', textContent: nueva ? '{{Cifrar}}' : '{{Traer}}' })
       const go = () => {
-        if (nueva && f1.value !== f2.value) return status('Las dos frases no coinciden', true)
-        if (f1.value.length < 8) return status('La frase tiene que tener al menos 8 caracteres', true)
+        if (nueva && f1.value !== f2.value) return status('{{Las dos frases no coinciden}}', true)
+        if (f1.value.length < 8) return status('{{La frase tiene que tener al menos 8 caracteres}}', true)
         send({ op: 'frase', repo: x.n, frase: f1.value })
       }
       // Sin devolver false: en un on… eso cancela la tecla, y no se podía escribir ni pegar
@@ -133,8 +128,8 @@
   // valores tapados hasta «Ver»
   function conflictos(x) {
     const d = el('div', { className: 'cfs' }), h = el('div', { className: 'cfh' })
-    const todas = e => { const b = el('button', { textContent: e === 'mia' ? 'Todas las mías' : 'Todas las remotas', disabled: busy }); b.onclick = () => send({ op: 'resolver', repo: x.n, id: '', eleccion: e }); return b }
-    h.append(el('span', { textContent: `${x.conflictos.length} conflicto${x.conflictos.length === 1 ? '' : 's'}: las dos máquinas cambiaron lo mismo. Cada una conserva lo suyo hasta que elijas.` }), todas('mia'), todas('remota'))
+    const todas = e => { const b = el('button', { textContent: e === 'mia' ? '{{Todas las mías}}' : '{{Todas las remotas}}', disabled: busy }); b.onclick = () => send({ op: 'resolver', repo: x.n, id: '', eleccion: e }); return b }
+    h.append(el('span', { textContent: (x.conflictos.length === 1 ? '{{1 conflicto}}' : $t('{{{n} conflictos}}', { n: x.conflictos.length })) + ': {{las dos máquinas cambiaron lo mismo. Cada una conserva lo suyo hasta que elijas.}}' }), todas('mia'), todas('remota'))
     d.append(h, ...x.conflictos.map(c => conflicto(x, c)))
     return d
   }
@@ -147,24 +142,24 @@
     const lr = el('div', { className: 'lr' })
     const pinta = () => {
       // Las líneas distintas se buscan con los valores reales (tapar no cambia las líneas): una clave distinta se marca
-      const txt = (v, f = x => x) => v === undefined ? '(no está: se borró)' : JSON.stringify(f(v), null, 2)
+      const txt = (v, f = x => x) => v === undefined ? '{{(no está: se borró)}}' : JSON.stringify(f(v), null, 2)
       const a = txt(c.mia).split('\n'), b = txt(c.remota).split('\n'), sa = new Set(a), sb = new Set(b)
       const lado = (t, v, real, otra, e) => {
         const s = el('div', { className: 'ld' }), pre = el('pre')
         pre.append(...txt(v, tapa).split('\n').map((l, i) => el('div', { className: otra.has(real[i]) ? '' : 'dif', textContent: l || ' ' })))
-        const u = el('button', { className: 'use', textContent: 'Usar esta', disabled: busy }); u.onclick = () => send({ op: 'resolver', repo: x.n, id: c.id, eleccion: e })
+        const u = el('button', { className: 'use', textContent: '{{Usar esta}}', disabled: busy }); u.onclick = () => send({ op: 'resolver', repo: x.n, id: c.id, eleccion: e })
         s.append(el('b', { textContent: t }), pre, u); return s
       }
-      lr.replaceChildren(lado('Tuya (esta máquina)', c.mia, a, sb, 'mia'), lado('Remota', c.remota, b, sa, 'remota'))
+      lr.replaceChildren(lado('{{Tuya (esta máquina)}}', c.mia, a, sb, 'mia'), lado('{{Remota}}', c.remota, b, sa, 'remota'))
     }
-    if (c.secreto) { const v = el('button', { className: 'ver', textContent: 'Ver' }); v.onclick = () => { ver = !ver; v.textContent = ver ? 'Tapar' : 'Ver'; pinta() }; q.append(v) }
+    if (c.secreto) { const v = el('button', { className: 'ver', textContent: '{{Ver}}' }); v.onclick = () => { ver = !ver; v.textContent = ver ? '{{Tapar}}' : '{{Ver}}'; pinta() }; q.append(v) }
     pinta(); it.append(q, lr)
     return it
   }
 
   const conectarYa = () => {
     const u = remoto.value.trim(); if (!u || busy) return
-    if (frase.value && frase.value.length < 8) return status('La frase tiene que tener al menos 8 caracteres', true)
+    if (frase.value && frase.value.length < 8) return status('{{La frase tiene que tener al menos 8 caracteres}}', true)
     send({ op: 'conectar', remoto: u, nombre: nombre.value.trim() || nombre.placeholder, frase: frase.value })
   }
   conectar.onclick = conectarYa

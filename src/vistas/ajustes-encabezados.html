@@ -11,8 +11,8 @@
   .ayuda code { font: 12px ui-monospace, monospace; color: #aaa }
 </style>
 <header>
-  <h1>Encabezados</h1>
-  <input id=host list=hl placeholder="host:puerto (p. ej. localhost:8080)" spellcheck=false><datalist id=hl></datalist>
+  <h1>{{Encabezados}}</h1>
+  <input id=host list=hl placeholder="{{host:puerto (p. ej. localhost:8080)}}" spellcheck=false><datalist id=hl></datalist>
 </header>
 <div id=rows></div>
 <footer><span id=st></span></footer>
@@ -37,28 +37,27 @@
         for (const [k] of l) if (!/^[!#$%&'*+.^_`|~\w-]+$/.test(k.trim())) bad.push(k)
         out[h] = Object.fromEntries(l.map(([k, v]) => [k.trim(), v]))
       }
-      if (bad.length) return status(`Nombre de encabezado no válido: «${bad[0]}» (sin espacios ni «:»)`, true)
-      console.log('arg:encabezados:' + JSON.stringify(out)); status('Guardado en ' + file + ' · vale desde la próxima petición')
+      if (bad.length) return status($t('{{Nombre de encabezado no válido: «{k}» (sin espacios ni «:»)}}', { k: bad[0] }), true)
+      console.log('arg:encabezados:' + JSON.stringify(out)); status($t('{{Guardado en {f} · vale desde la próxima petición}}', { f: file }))
     }, 300)
   }
 
   function render() {
     const h = host.value.trim().toLowerCase(), list = all[h] || []
-    const help = el('div', { className: 'ayuda', innerHTML: (h ? 'En todas las peticiones a <b></b>, desde cualquier página. ' : 'Escribe arriba el host de tu API. ') +
-      'Por ejemplo <code>Authorization: Bearer …</code> o <code>X-Tenant: acme</code>. El host es el de la petición, no el de la página: ' +
-      'para una app en <code>localhost:5173</code> que llama a <code>localhost:8080</code>, va <code>localhost:8080</code>. ' +
-      'El archivo queda solo para tu usuario (permisos 600).' })
+    const help = el('div', { className: 'ayuda', innerHTML: (h ? '{{En todas las peticiones a <b></b>, desde cualquier página.}} ' : '{{Escribe arriba el host de tu API.}} ') +
+      '{{Por ejemplo <code>Authorization: Bearer …</code> o <code>X-Tenant: acme</code>. El host es el de la petición, no el de la página: para una app en <code>localhost:5173</code> que llama a <code>localhost:8080</code>, va <code>localhost:8080</code>.}} ' +
+      '{{El archivo queda solo para tu usuario (permisos 600).}}' })
     if (h) help.querySelector('b').textContent = h
-    const add = el('button', { className: 'add', textContent: '+ Agregar encabezado', disabled: !h || locked, onclick() {
+    const add = el('button', { className: 'add', textContent: '{{+ Agregar encabezado}}', disabled: !h || locked, onclick() {
       (all[h] = list).push(['', '']); render(); rows.querySelector('.r:last-of-type input').focus()
     } })
     rows.replaceChildren(help, ...list.map((p, i) => {
       const r = el('div', { className: 'r' }), key = h + '\n' + i
-      const v = el('input', { className: 'v', value: p[1], placeholder: 'valor', spellcheck: false, disabled: locked, type: shown.has(key) ? 'text' : 'password',
+      const v = el('input', { className: 'v', value: p[1], placeholder: '{{valor}}', spellcheck: false, disabled: locked, type: shown.has(key) ? 'text' : 'password',
         oninput() { p[1] = this.value; save() } })
       r.append(el('input', { className: 'k', value: p[0], placeholder: 'Authorization', spellcheck: false, disabled: locked, oninput() { p[0] = this.value; save() } }), v,
-        el('button', { title: 'Mostrar u ocultar el valor', innerHTML: svg(ICON.eye), onclick() { shown.has(key) ? shown.delete(key) : shown.add(key); v.type = shown.has(key) ? 'text' : 'password' } }),
-        el('button', { title: 'Borrar', innerHTML: svg(ICON.del), onclick() { if (!locked) list.splice(i, 1), save(), render() } }))
+        el('button', { title: '{{Mostrar u ocultar el valor}}', innerHTML: svg(ICON.eye), onclick() { shown.has(key) ? shown.delete(key) : shown.add(key); v.type = shown.has(key) ? 'text' : 'password' } }),
+        el('button', { title: '{{Borrar}}', innerHTML: svg(ICON.del), onclick() { if (!locked) list.splice(i, 1), save(), render() } }))
       return r
     }), add, ...others(all, h, x => { host.value = x; render() }))
   }

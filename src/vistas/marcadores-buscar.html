@@ -36,18 +36,18 @@
     <input id=i spellcheck=false>
   </div>
   <div id=l></div>
-  <div id=pie><span><kbd>Enter</kbd> abrir</span><span><kbd>Ctrl+Enter</kbd> en otra ventana</span><span id=p3></span>
+  <div id=pie><span><kbd>Enter</kbd> {{abrir}}</span><span><kbd>Ctrl+Enter</kbd> {{en otra ventana}}</span><span id=p3></span>
     <a id=org></a></div>
 </div>
 <script>
   let all = [], shown = [], sel = 0, here = '', hist = false
   const MODOS = { // lo que cambia entre marcadores e historial
     marcadores: { ic: '<svg width=15 height=15 viewBox="0 0 16 16" fill=currentColor><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg>',
-      ph: 'Buscar en marcadores: nombre, URL o carpeta', p3: '<kbd>Ctrl+D</kbd> guardar esta', org: 'Organizar en carpetas…',
-      nada: 'Ningún marcador coincide', vacio: 'Todavía no hay marcadores. Ctrl+D (o la estrella de la barra) guarda la página' },
+      ph: '{{Buscar en marcadores: nombre, URL o carpeta}}', p3: '<kbd>Ctrl+D</kbd> {{guardar esta}}', org: '{{Organizar en carpetas…}}',
+      nada: '{{Ningún marcador coincide}}', vacio: '{{Todavía no hay marcadores. Ctrl+D (o la estrella de la barra) guarda la página}}' },
     historial: { ic: '<svg width=15 height=15 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.6><circle cx="8" cy="8" r="6.2"/><path d="M8 4.6V8l2.4 1.6" stroke-linecap="round"/></svg>',
-      ph: 'Buscar en el historial de localhost: título o URL', p3: '<kbd>Shift+Supr</kbd> borrar', org: 'Administrar el historial…',
-      nada: 'Nada del historial coincide', vacio: 'El historial está vacío: guarda las páginas de localhost que visitas (con el perfil principal)' },
+      ph: '{{Buscar en el historial de localhost: título o URL}}', p3: '<kbd>Shift+Supr</kbd> {{borrar}}', org: '{{Administrar el historial…}}',
+      nada: '{{Nada del historial coincide}}', vacio: '{{El historial está vacío: guarda las páginas de localhost que visitas (con el perfil principal)}}' },
   }
   const el = (t, c, x = '') => Object.assign(document.createElement(t), { className: c, textContent: x })
   const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase() // sin tildes
@@ -72,11 +72,11 @@
     sel = Math.min(sel, Math.max(0, shown.length - 1))
     const out = []; let f = null
     shown.forEach((x, j) => {
-      if (!hist && x.f !== f) { f = x.f; out.push(el('div', 'g', f || 'Sin carpeta')) }
+      if (!hist && x.f !== f) { f = x.f; out.push(el('div', 'g', f || '{{Sin carpeta}}')) }
       const d = el('div', 'm' + (j === sel ? ' s' : '')); d.dataset.j = j; d.title = x.u
       const b = el('b', ''), u = el('small', '')
       b.append(lit(x.n || x.u.replace(/^https?:\/\//, ''), q)); u.append(lit(x.u.replace(/^https?:\/\//, ''), q))
-      d.append(b); if (x.u === here) d.append(el('em', '', 'esta página')); d.append(u)
+      d.append(b); if (x.u === here) d.append(el('em', '', '{{esta página}}')); d.append(u)
       out.push(d)
     })
     l.replaceChildren(...(out.length ? out : [el('div', 'e', all.length ? M.nada : M.vacio)]))

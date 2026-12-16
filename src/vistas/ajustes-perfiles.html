@@ -55,12 +55,11 @@
   .k .cf { margin: auto 10px 10px }
 </style>
 <header>
-  <h1>Perfiles</h1>
+  <h1>{{Perfiles}}</h1>
 </header>
 <div id=rows>
   <div id=g></div>
-  <p class=otros>Cada perfil tiene sus cookies, sesiones, marcadores, mocks, credenciales, encabezados y nombres de puertos;
-    la interfaz y las extensiones son las mismas en todos. <b>Ctrl+Alt+P</b> abre una ventana en otro.</p>
+  <p class=otros>{{Cada perfil tiene sus cookies, sesiones, marcadores, mocks, credenciales, encabezados y nombres de puertos; la interfaz y las extensiones son las mismas en todos. <b>Ctrl+Alt+P</b> abre una ventana en otro.}}</p>
 </div>
 <footer><span id=st></span></footer>
 <script>
@@ -68,8 +67,8 @@
   const send = o => console.log('arg:perfiles:' + JSON.stringify(o))
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
   const host = u => (/^[\w.-]+@([^:/]+)[:/]/.exec(u || '') || /^\w+:\/\/(?:[^@/]+@)?([^/:]+)/.exec(u || '') || [, String(u || '').split(/[\\/]/).filter(Boolean).pop() || u])[1]
-  const ago = f => { const d = new Date(f); if (!f || isNaN(d)) return 'nunca'
-    const m = Math.floor((Date.now() - d) / 6e4); return m < 1 ? 'recién' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.floor(m / 60)} h` : d.toLocaleDateString('es') }
+  const ago = f => { const d = new Date(f); if (!f || isNaN(d)) return '{{nunca}}'
+    const m = Math.floor((Date.now() - d) / 6e4); return m < 1 ? '{{recién}}' : m < 60 ? $t('{{hace {n} min}}', { n: m }) : m < 1440 ? $t('{{hace {n} h}}', { n: Math.floor(m / 60) }) : d.toLocaleDateString($lang) }
   const SYNC = 'M13 6.5A5 5 0 0 0 3.6 4.8M3 9.5a5 5 0 0 0 9.4 1.7M3.5 2.5v2.5H6M12.5 13.5V11H10'
   const size = (s, n) => s.replace(/width=\d+ height=\d+/, `width=${n} height=${n}`)
 
@@ -77,7 +76,7 @@
     data = d; busy = !!d.busy
     if (!d.bad && !d.busy) editando = null // el editor se queda abierto si algo salió mal
     const n = d.perfiles.length - 1
-    status(d.msg || (n ? `${n} perfil${n === 1 ? '' : 'es'} además del principal` : 'Solo el principal: crea uno por proyecto, trabajo o cliente'), !!d.bad)
+    status(d.msg || (n === 1 ? '{{1 perfil además del principal}}' : n ? $t('{{{n} perfiles además del principal}}', { n }) : '{{Solo el principal: crea uno por proyecto, trabajo o cliente}}'), !!d.bad)
     render()
   }
 
@@ -91,17 +90,17 @@
   function card(p) {
     const k = el('div', { className: 'k' + (p.aqui ? ' yo' : '') }); k.style.setProperty('--c', p.ap.color)
     const top = el('div', { className: 'top' }), av = el('div', { className: 'av', innerHTML: size(p.ap.svg, 24) })
-    const mb = el('button', { title: 'Más opciones', innerHTML: '<svg width=14 height=14 viewBox="0 0 16 16" fill=currentColor><circle cx=3.5 cy=8 r=1.3 /><circle cx=8 cy=8 r=1.3 /><circle cx=12.5 cy=8 r=1.3 /></svg>' })
+    const mb = el('button', { title: '{{Más opciones}}', innerHTML: '<svg width=14 height=14 viewBox="0 0 16 16" fill=currentColor><circle cx=3.5 cy=8 r=1.3 /><circle cx=8 cy=8 r=1.3 /><circle cx=12.5 cy=8 r=1.3 /></svg>' })
     mb.onclick = e => { e.stopPropagation(); toggleMenu(k, p) }
     top.append(av, mb)
     const bd = el('div', { className: 'bd' })
-    const meta = [p.n ? '' : 'localhost y lo temporal', p.aqui ? '<b>esta ventana</b>' : '', p.n && p.uso ? (p.uso === 'aqui' ? 'abierto' : 'abierto en otro argonauta') : ''].filter(Boolean).join(' · ')
+    const meta = [p.n ? '' : '{{localhost y lo temporal}}', p.aqui ? '<b>{{esta ventana}}</b>' : '', p.n && p.uso ? (p.uso === 'aqui' ? '{{abierto}}' : '{{abierto en otro argonauta}}') : ''].filter(Boolean).join(' · ')
     const sy = el('div', { className: 'sy' + (p.repo ? ' on' : ''), innerHTML: size(svg(SYNC), 12) + '<span></span>' })
-    sy.lastChild.innerHTML = !p.repo ? 'Solo en esta máquina'
-      : esc(`${p.repo} · `) + (p.sync?.error ? '<span class=w>error</span>' : esc(ago(p.sync?.ultimo))) + (p.sync?.conflictos ? ` · <span class=w>${p.sync.conflictos} conflicto${p.sync.conflictos === 1 ? '' : 's'}</span>` : '')
-    sy.title = p.repo ? (p.sync?.error || `Se sincroniza con ${p.repo}`) : 'No se sincroniza: elige un repo en el menú ⋯'
-    bd.append(el('div', { className: 'nm', textContent: p.n || 'principal' }), el('div', { className: 'mt', innerHTML: meta || '&nbsp;' }), sy)
-    const ft = el('div', { className: 'ft' }), ab = el('button', { className: 'pri', textContent: 'Abrir', title: 'Una ventana nueva en este perfil' })
+    sy.lastChild.innerHTML = !p.repo ? '{{Solo en esta máquina}}'
+      : esc(`${p.repo} · `) + (p.sync?.error ? '<span class=w>{{error}}</span>' : esc(ago(p.sync?.ultimo))) + (p.sync?.conflictos ? ' · <span class=w>' + (p.sync.conflictos === 1 ? '{{1 conflicto}}' : $t('{{{n} conflictos}}', { n: p.sync.conflictos })) + '</span>' : '')
+    sy.title = p.repo ? (p.sync?.error || $t('{{Se sincroniza con {r}}}', { r: p.repo })) : '{{No se sincroniza: elige un repo en el menú ⋯}}'
+    bd.append(el('div', { className: 'nm', textContent: p.n || '{{principal}}' }), el('div', { className: 'mt', innerHTML: meta || '&nbsp;' }), sy)
+    const ft = el('div', { className: 'ft' }), ab = el('button', { className: 'pri', textContent: '{{Abrir}}', title: '{{Una ventana nueva en este perfil}}' })
     ab.onclick = () => send({ op: 'abrir', n: p.n })
     ft.append(ab); k.append(top, bd, ft)
     return k
@@ -115,20 +114,20 @@
       const b = el('button', { className: cls, disabled: busy || dis, title: tip, innerHTML: esc(t) + (extra ? `<small>${esc(extra)}</small>` : '') })
       b.onclick = () => { m.remove(); menu = null; f() }; return b
     }
-    if (p.n) m.append(item('Editar nombre, color e ícono', () => { editando = p.n; render() }), el('hr'))
-    m.append(el('div', { className: 't', textContent: 'Sincronizar con' }),
-      item('Solo en esta máquina', () => send({ op: 'repo', n: p.n || 'principal', repo: '' }), { cls: p.repo ? '' : 'sel' }),
+    if (p.n) m.append(item('{{Editar nombre, color e ícono}}', () => { editando = p.n; render() }), el('hr'))
+    m.append(el('div', { className: 't', textContent: '{{Sincronizar con}}' }),
+      item('{{Solo en esta máquina}}', () => send({ op: 'repo', n: p.n || 'principal', repo: '' }), { cls: p.repo ? '' : 'sel' }),
       ...data.repos.map(r => item(r.n, () => send({ op: 'repo', n: p.n || 'principal', repo: r.n }), { cls: p.repo === r.n ? 'sel' : '', extra: host(r.remoto), tip: r.remoto })),
-      item(data.repos.length ? 'Conectar otro repo…' : 'Conectar un repo…', () => console.log('arg:ajustes:sync')))
-    if (p.n) m.append(el('hr'), item('Borrar…', () => {
-      confirmDel(k, `¿Borrar «${p.n}» con sus cookies y datos de esta máquina?${p.repo ? ' En el repo se queda.' : ''}`, () => send({ op: 'borrar', n: p.n }), render)
-    }, { dis: !!abierto, cls: 'rojo', tip: abierto ? 'Está abierto: ciérralo (o reinicia argonauta) para borrarlo' : '' }))
+      item(data.repos.length ? '{{Conectar otro repo…}}' : '{{Conectar un repo…}}', () => console.log('arg:ajustes:sync')))
+    if (p.n) m.append(el('hr'), item('{{Borrar…}}', () => {
+      confirmDel(k, $t('{{¿Borrar «{n}» con sus cookies y datos de esta máquina?}}', { n: p.n }) + (p.repo ? ' {{En el repo se queda.}}' : ''), () => send({ op: 'borrar', n: p.n }), render)
+    }, { dis: !!abierto, cls: 'rojo', tip: abierto ? '{{Está abierto: ciérralo (o reinicia argonauta) para borrarlo}}' : '' }))
     k.append(m)
   }
   document.addEventListener('click', () => { if (menu) { menu.remove(); menu = null } })
 
   function nuevo() {
-    const k = el('div', { className: 'k nuevo', innerHTML: '<div><div class=mas>+</div>Nuevo perfil</div>', title: 'Uno por proyecto, trabajo o cliente' })
+    const k = el('div', { className: 'k nuevo', innerHTML: '<div><div class=mas>+</div>{{Nuevo perfil}}</div>', title: '{{Uno por proyecto, trabajo o cliente}}' })
     k.onclick = () => { editando = '+'; render() }
     return k
   }
@@ -145,8 +144,8 @@
       for (const b of ics.children) b.classList.toggle('sel', b.dataset.k === icono)
     }
     const abierto = p && p.uso
-    const nm = el('input', { value: p?.n || '', placeholder: 'Nombre (p. ej. trabajo, cliente-a)', spellcheck: false, disabled: !!abierto,
-      title: abierto ? 'Está abierto: ciérralo (o reinicia argonauta) para renombrarlo' : 'Letras, números, ., _ y -' })
+    const nm = el('input', { value: p?.n || '', placeholder: '{{Nombre (p. ej. trabajo, cliente-a)}}', spellcheck: false, disabled: !!abierto,
+      title: abierto ? '{{Está abierto: ciérralo (o reinicia argonauta) para renombrarlo}}' : '{{Letras, números, ., _ y -}}' })
     const fila = el('div', { className: 'fila' }); fila.append(av, nm)
     for (const [c, hex] of Object.entries(data.colores)) {
       const b = el('button', { title: c }); b.dataset.k = c; b.style.setProperty('--c', hex); b.onclick = () => { color = c; paint() }; cols.append(b)
@@ -155,8 +154,8 @@
       if (i === 'casa') continue // es la del principal
       const b = el('button', { title: i, innerHTML: size(s, 16) }); b.dataset.k = i; b.onclick = () => { icono = i; paint() }; ics.append(b)
     }
-    const ok = el('button', { className: 'pri', textContent: p ? 'Guardar' : 'Crear y abrir', disabled: busy })
-    const no = el('button', { textContent: 'Cancelar', onclick: () => { editando = null; render() } })
+    const ok = el('button', { className: 'pri', textContent: p ? '{{Guardar}}' : '{{Crear y abrir}}', disabled: busy })
+    const no = el('button', { textContent: '{{Cancelar}}', onclick: () => { editando = null; render() } })
     const go = () => {
       const n = nm.value.trim(); if (!n) return nm.focus()
       send(p ? { op: 'editar', n: p.n, nombre: n, color, icono } : { op: 'crear', n, color, icono })
@@ -164,7 +163,7 @@
     ok.onclick = go
     nm.onkeydown = e => { if (e.key === 'Enter') go(); else if (e.key === 'Escape') { e.stopPropagation(); no.onclick() } }
     const acc = el('div', { className: 'acc' }); acc.append(no, ok)
-    k.append(fila, el('small', { textContent: 'Color' }), cols, el('small', { textContent: 'Ícono' }), ics, acc)
+    k.append(fila, el('small', { textContent: '{{Color}}' }), cols, el('small', { textContent: '{{Ícono}}' }), ics, acc)
     paint(); setTimeout(() => (abierto ? ok : nm).focus())
     return k
   }

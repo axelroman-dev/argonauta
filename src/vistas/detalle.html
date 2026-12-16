@@ -43,18 +43,18 @@
   td { padding: 2px 0; vertical-align: top; word-break: break-all } td:first-child { color: #8ab4f8; white-space: nowrap; padding-right: 14px; width: 1% }
   .vacio { color: #66666e; font-style: italic; padding: 8px 2px }
 </style>
-<div id=c><div id=tabs></div><div id=l></div><div id=d><div id=h></div><div id=b></div></div><button id=x title="Cerrar (Esc)">✕</button></div>
+<div id=c><div id=tabs></div><div id=l></div><div id=d><div id=h></div><div id=b></div></div><button id=x title="{{Cerrar (Esc)}}">✕</button></div>
 <script>
   let data = { peticiones: [], errores: [] }, tab = 'peticiones', cur = null
   const el = (t, p = {}) => Object.assign(document.createElement(t), p)
-  const ago = t => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? `hace ${s} s` : `hace ${Math.round(s / 60)} min` }
+  const ago = t => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? $t('{{hace {n} s}}', { n: s }) : $t('{{hace {n} min}}', { n: Math.round(s / 60) }) }
   const pretty = (b, mime) => { // JSON con formato, si lo es
     if (!b) return ''
     if (/json/.test(mime || '') || /^\s*[[{]/.test(b)) try { return JSON.stringify(JSON.parse(b), null, 2) } catch {}
     return b
   }
   const heads = o => {
-    const e = Object.entries(o || {}); if (!e.length) return el('div', { className: 'vacio', textContent: 'Sin encabezados' })
+    const e = Object.entries(o || {}); if (!e.length) return el('div', { className: 'vacio', textContent: '{{Sin encabezados}}' })
     const t = el('table'); for (const [k, v] of e) { const r = t.insertRow(); r.insertCell().textContent = k; r.insertCell().textContent = v } return t
   }
   const block = (title, body, empty) => [el('h3', { textContent: title }), body ? el('pre', { textContent: body }) : el('div', { className: 'vacio', textContent: empty })]
@@ -63,7 +63,7 @@
   function open(o, n) { data = o; tab = o.tab; const l = data[tab]; show(l.find(x => x.n === n) || l[0]) }
   function show(r) {
     cur = r
-    tabs.replaceChildren(...[['peticiones', 'Peticiones que fallaron'], ['errores', 'Errores de la consola']].map(([k, t]) => {
+    tabs.replaceChildren(...[['peticiones', '{{Peticiones que fallaron}}'], ['errores', '{{Errores de la consola}}']].map(([k, t]) => {
       const b = el('button', { className: k === tab ? 'on' : '', onclick: () => { tab = k; show(data[k][0]) } })
       b.append(t); if (data[k].length) b.append(el('i', { textContent: data[k].length })); b.dataset.tab = k
       return b
@@ -71,25 +71,25 @@
     const list = data[tab]
     l.replaceChildren(...list.map(x => {
       const p = el('div', { className: 'p' + (x === r ? ' s' : ''), onclick: () => show(x) })
-      if (tab === 'peticiones') p.append(el('b', { textContent: x.status >= 400 ? x.status : 'Sin respuesta' }), el('span', { textContent: `${x.method} ${x.short}`, title: x.url }))
+      if (tab === 'peticiones') p.append(el('b', { textContent: x.status >= 400 ? x.status : '{{Sin respuesta}}' }), el('span', { textContent: `${x.method} ${x.short}`, title: x.url }))
       else p.append(el('b', { textContent: x.tipo + (x.count > 1 ? ` × ${x.count}` : '') }), el('span', { textContent: x.msg, title: x.msg }))
       p.append(el('small', { textContent: ago(x.t) }))
       return p
     }))
-    if (!r) return h.replaceChildren(el('div', { className: 'vacio', textContent: tab === 'peticiones' ? 'No falló ninguna petición en esta ventana.' : 'No hay errores en la consola de esta página.' })), b.replaceChildren()
+    if (!r) return h.replaceChildren(el('div', { className: 'vacio', textContent: tab === 'peticiones' ? '{{No falló ninguna petición en esta ventana.}}' : '{{No hay errores en la consola de esta página.}}' })), b.replaceChildren()
     const acc = el('div', { className: 'acc' })
     if (tab === 'peticiones') {
-      acc.append(btn('Copiar como curl', 'curl', r.n)); if (r.body) acc.append(btn('Copiar respuesta', 'copiar', r.n)); acc.append(btn('Abrir DevTools (Red)', 'red', r.n))
+      acc.append(btn('{{Copiar como curl}}', 'curl', r.n)); if (r.body) acc.append(btn('{{Copiar respuesta}}', 'copiar', r.n)); acc.append(btn('{{Abrir DevTools (Red)}}', 'red', r.n))
       h.replaceChildren(el('div', { className: 'u', textContent: `${r.method} ${r.url}` }), el('div', { className: 'w', textContent: r.why }), acc)
       b.replaceChildren(
-        ...(r.status >= 400 ? block('Respuesta', pretty(r.body, r.mime), 'Sin cuerpo') : [el('h3', { textContent: 'Error' }), el('pre', { textContent: r.error || '' })]),
-        ...(r.post ? block('Cuerpo de la petición', pretty(r.post), '') : []),
-        ...(r.resHeaders ? [el('h3', { textContent: 'Encabezados de la respuesta' }), heads(r.resHeaders)] : []),
-        el('h3', { textContent: 'Encabezados de la petición' }), heads(r.reqHeaders))
+        ...(r.status >= 400 ? block('{{Respuesta}}', pretty(r.body, r.mime), '{{Sin cuerpo}}') : [el('h3', { textContent: 'Error' }), el('pre', { textContent: r.error || '' })]),
+        ...(r.post ? block('{{Cuerpo de la petición}}', pretty(r.post), '') : []),
+        ...(r.resHeaders ? [el('h3', { textContent: '{{Encabezados de la respuesta}}' }), heads(r.resHeaders)] : []),
+        el('h3', { textContent: '{{Encabezados de la petición}}' }), heads(r.reqHeaders))
     } else {
-      acc.append(btn('Copiar', 'errcopiar', r.n), btn('Abrir DevTools (Consola)', 'consola', r.n))
-      h.replaceChildren(el('div', { className: 'u', textContent: r.msg.split('\n')[0] }), el('div', { className: 'w', textContent: `${r.tipo}${r.count > 1 ? ` · ${r.count} veces` : ''}${r.src ? ' · ' + r.src : ''}` }), acc)
-      b.replaceChildren(...block('Mensaje y stack', r.stack && r.stack.startsWith(r.msg.replace(/^Uncaught /, '')) ? r.stack : [r.msg, r.stack].filter(Boolean).join('\n'), ''))
+      acc.append(btn('{{Copiar}}', 'errcopiar', r.n), btn('{{Abrir DevTools (Consola)}}', 'consola', r.n))
+      h.replaceChildren(el('div', { className: 'u', textContent: r.msg.split('\n')[0] }), el('div', { className: 'w', textContent: `${r.tipo}${r.count > 1 ? ' · ' + $t('{{{n} veces}}', { n: r.count }) : ''}${r.src ? ' · ' + r.src : ''}` }), acc)
+      b.replaceChildren(...block('{{Mensaje y stack}}', r.stack && r.stack.startsWith(r.msg.replace(/^Uncaught /, '')) ? r.stack : [r.msg, r.stack].filter(Boolean).join('\n'), ''))
     }
     b.scrollTop = 0; l.querySelector('.s')?.scrollIntoView({ block: 'nearest' })
   }

@@ -30,7 +30,7 @@
   @media (max-width: 500px) { .p small { display: none } } /* angosta (móvil): el nombre primero */
   .pie { font-size: 11.5px; color: #66666e; border-top: 1px solid #2a2a2e; margin-top: 4px }
 </style>
-<div id=c><input id=i spellcheck=false placeholder="Busca una acción: móvil, cpu, captura, historial…"></div>
+<div id=c><input id=i spellcheck=false placeholder="{{Busca una acción: móvil, cpu, captura, historial…}}"></div>
 <div id=l></div>
 <script>
   let all = [], shown = [], sel = 0
@@ -53,16 +53,16 @@
     sel = Math.min(sel, Math.max(0, shown.length - 1))
     const rows = []; let g = null
     shown.forEach((x, j) => {
-      const gx = q.length || !x.g ? null : x.r ? 'Recientes' : x.g // sin buscar: un título por categoría
+      const gx = q.length || !x.g ? null : x.r ? '{{Recientes}}' : x.g // sin buscar: un título por categoría
       if (gx && gx !== g) rows.push(el('div', 'g', gx)); g = gx
       const d = el('div', 'p' + (j === sel ? ' s' : '')); d.dataset.j = j
       if (x.d) d.style.paddingLeft = 12 + 18 * x.d + 'px'
-      d.append(el('span', '', x.d ? x.n.replace(/^(Ir a: )/, '$1↳ ') : x.n))
+      d.append(el('span', '', x.d ? x.n.replace(/^[^:]+: /, '$&↳ ') : x.n))
       if (q.length && x.g) d.append(el('small', '', x.g)) // buscando: de qué categoría es
       if (x.k) d.append(el('kbd', '', x.k))
       rows.push(d)
     })
-    l.replaceChildren(...(rows.length ? rows : [el('div', 'e', opt.vacio || 'Ninguna acción coincide')]).concat(opt.pie ? [el('div', 'e pie', opt.pie)] : []))
+    l.replaceChildren(...(rows.length ? rows : [el('div', 'e', opt.vacio || '{{Ninguna acción coincide}}')]).concat(opt.pie ? [el('div', 'e pie', opt.pie)] : []))
     l.querySelector('.s')?.scrollIntoView({ block: 'nearest' })
   }
   const run = j => shown[j] && console.log('arg:cmd:' + shown[j].i)

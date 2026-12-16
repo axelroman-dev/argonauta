@@ -307,7 +307,10 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 ## Pendiente
 - **Idiomas: español e inglés** (plan aprobado por el usuario el 15 de diciembre de 2026; **fase 1 hecha** el 16 de
   diciembre: `src/idioma.js`, `src/idiomas/{es,en}.json`, `idiomas/claves.js` (`bun run claves` y una prueba), el
-  selector en Ajustes › General; faltan las fases 2 a 4). Decisiones:
+  selector en Ajustes › General; **fase 2 hecha** el mismo día: las 27 vistas marcadas, ~390 claves en `en.json`;
+  faltan las fases 3 y 4). **El inglés es el principal** (decisión del usuario, 16 de diciembre de 2026): sin elección
+  en `ajustes.json`, inglés aunque el sistema esté en español (`POR_DEFECTO` en `idioma.js`); «Automático» sigue al
+  sistema. Las claves siguen siendo el texto en español. Decisiones:
   - **Archivos** `src/idiomas/es.json` y `en.json`; la **clave es el texto en español** (estilo gettext) y el valor la
     traducción: `"Ajustes": "Settings"`, con variables `{n}` (`"{n} conflictos": "{n} conflicts"`; plurales como
     claves aparte). Si falta una traducción se ve el español. `es.json` puede quedar casi vacío (el texto ya es la clave).
@@ -332,8 +335,13 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
     es solo para textos. `ARGONAUTA_IDIOMA` fuerza el idioma (las pruebas y las capturas: `es`). Una traducción no
     puede traer comillas, `< > &` ni `{variables}` que el español no tenga (rompería el HTML o el JS de la vista):
     apóstrofo tipográfico (’). `claves.js` busca `t('…')` literal en `src/` y `main.js` (no en `idioma.js`).
-    Reiniciar: `comun.reiniciar()` (las pruebas lo reemplazan). Los textos con variables dentro del JS de las vistas
-    (fase 2) todavía no tienen mecanismo: pasarlos desde main ya traducidos, o inyectar un diccionario.
+    Reiniciar: `comun.reiniciar()` (las pruebas lo reemplazan).
+  - **Cómo quedó la fase 2**: `vistas.js` antepone a cada vista `$t(texto, { n })` (pone variables en un texto ya
+    traducido: `$t('{{{n} conflictos}}', { n })`; la marca admite `{n}` adentro) y `$lang` (para `toLocaleDateString`).
+    Plurales como claves aparte (`'{{1 conflicto}}'` / `'{{{n} conflictos}}'`). Un texto de varias líneas va en una
+    sola (la marca no cruza saltos de línea). Lo que llega de main (toasts, `CMDS`, `AVISOS`, `x.why`, `c.que`, los
+    mensajes del pie de los ajustes) es de la fase 3. No se tradujeron los datos: `'personal'` como nombre de repo, ni
+    los `'principal'` que se envían a main.
   - **Fases**: 1) base: `idioma.js`, los archivos, el reemplazo en `vistas.js`, el selector con el mensaje y la prueba
     de claves; 2) todas las vistas; 3) main y la terminal; 4) opcional: README y web (`docs/index.html`) en inglés.
     Correr las pruebas de lo que se toca en cada fase (`SOLO=`), y la batería entera al final (lo toca todo).

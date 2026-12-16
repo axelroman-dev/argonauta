@@ -17,7 +17,7 @@
   button.abierto svg { transform: rotate(180deg) }
 </style>
 <header>
-  <h1>Mocks de API</h1>
+  <h1>{{Mocks de API}}</h1>
   <input id=host list=hl placeholder="host:puerto" spellcheck=false><datalist id=hl></datalist>
 </header>
 <div id=rows></div>
@@ -37,10 +37,10 @@
   const save = () => {
     if (locked) return
     clearTimeout(t)
-    if (bad.size) return status('Hay campos inválidos (en naranja): no se guardó', true)
+    if (bad.size) return status('{{Hay campos inválidos (en naranja): no se guardó}}', true)
     t = setTimeout(() => {
       for (const h in all) if (!all[h].length) delete all[h]
-      console.log('arg:mocks:' + JSON.stringify(all)); status('Guardado en ' + file + ' · se aplica al navegar (en esta página, ya)')
+      console.log('arg:mocks:' + JSON.stringify(all)); status($t('{{Guardado en {f} · se aplica al navegar (en esta página, ya)}}', { f: file }))
     }, 300)
   }
   // Marca o desmarca un campo inválido (e) y guarda si ya no queda ninguno
@@ -56,46 +56,46 @@
   function render() {
     bad.clear()
     const h = host.value.trim(), list = Array.isArray(all[h]) ? all[h] : []
-    const hd = el('div', { className: 'r hd', innerHTML: '<span></span><span>Método</span><span>Ruta (o URL completa; * vale cualquier cosa)</span><span>Estado</span><span>Retraso ms</span>' })
-    const add = el('button', { className: 'add', textContent: '+ Agregar regla', disabled: !h || locked, onclick() {
+    const hd = el('div', { className: 'r hd', innerHTML: '<span></span><span>{{Método}}</span><span>{{Ruta (o URL completa; * vale cualquier cosa)}}</span><span>{{Estado}}</span><span>{{Retraso ms}}</span>' })
+    const add = el('button', { className: 'add', textContent: '{{+ Agregar regla}}', disabled: !h || locked, onclick() {
       const r = { ruta: '/api/', json: {} }; (all[h] = list).push(r); opened.add(r); render()
       const i = [...rows.querySelectorAll('.ruta')].at(-1); i.focus(); i.setSelectionRange(5, 5)
     } })
-    rows.replaceChildren(hd, ...(list.length ? list.flatMap(row) : [el('div', { className: 'e', textContent: h ? 'Sin reglas para ' + h : 'Escribe un host' })]), add, ...others(all, h, x => { host.value = x; render() }))
+    rows.replaceChildren(hd, ...(list.length ? list.flatMap(row) : [el('div', { className: 'e', textContent: h ? $t('{{Sin reglas para {h}}}', { h }) : '{{Escribe un host}}' })]), add, ...others(all, h, x => { host.value = x; render() }))
   }
 
   function row(r, i, list) {
     const line = el('div', { className: 'r' + (r.activo === false ? ' off' : '') }), dis = locked
-    const sw = el('button', { className: 'sw' + (r.activo === false ? '' : ' on'), title: r.activo === false ? 'Activar' : 'Desactivar', disabled: dis,
+    const sw = el('button', { className: 'sw' + (r.activo === false ? '' : ' on'), title: r.activo === false ? '{{Activar}}' : '{{Desactivar}}', disabled: dis,
       onclick() { r.activo === false ? delete r.activo : r.activo = false; save(); render() } })
     const m = el('select', { disabled: dis, onchange() { this.value ? r.metodo = this.value : delete r.metodo; save() } })
-    m.append(...METHODS.map(v => el('option', { value: v, textContent: v || 'cualquiera' })))
+    m.append(...METHODS.map(v => el('option', { value: v, textContent: v || '{{cualquiera}}' })))
     m.value = METHODS.includes(String(r.metodo ?? '').toUpperCase()) ? String(r.metodo ?? '').toUpperCase() : ''
     const ruta = el('input', { className: 'ruta', value: r.ruta ?? '', placeholder: '/api/usuarios', spellcheck: false, disabled: dis,
       oninput() { r.ruta = this.value; mark(this, !!this.value.trim()) } })
     const est = el('input', { value: r.estado ?? '', placeholder: '200', disabled: dis, oninput: num(r, 'estado') })
     const ret = el('input', { value: r.retraso ?? '', placeholder: '0', disabled: dis, oninput: num(r, 'retraso') })
-    const more = el('button', { title: 'Cuerpo y encabezados', className: opened.has(r) ? 'abierto' : '', innerHTML: svg(ICON.more),
+    const more = el('button', { title: '{{Cuerpo y encabezados}}', className: opened.has(r) ? 'abierto' : '', innerHTML: svg(ICON.more),
       onclick() { opened.has(r) ? opened.delete(r) : opened.add(r); render() } })
     const drop = () => { list.splice(i, 1); save(); render() }
-    const del = el('button', { title: 'Borrar', innerHTML: svg(ICON.del), disabled: dis,
-      onclick: () => !r.ruta || r.ruta === '/api/' ? drop() : confirmDel(line, '¿Borrar la regla ' + r.ruta + '?', drop, render) })
+    const del = el('button', { title: '{{Borrar}}', innerHTML: svg(ICON.del), disabled: dis,
+      onclick: () => !r.ruta || r.ruta === '/api/' ? drop() : confirmDel(line, $t('{{¿Borrar la regla {r}?}}', { r: r.ruta }), drop, render) })
     line.append(sw, m, ruta, est, ret, more, del)
     if (!opened.has(r)) return [line]
 
     // Detalle: el cuerpo (JSON o texto) y los encabezados (un objeto JSON)
     const det = el('div', { className: 'det' }), json = r.texto === undefined
     const tipo = el('select', { disabled: dis })
-    tipo.append(el('option', { value: 'json', textContent: 'JSON' }), el('option', { value: 'texto', textContent: 'Texto' }))
+    tipo.append(el('option', { value: 'json', textContent: 'JSON' }), el('option', { value: 'texto', textContent: '{{Texto}}' }))
     tipo.value = json ? 'json' : 'texto'
-    const body = el('textarea', { spellcheck: false, disabled: dis, placeholder: json ? '{ "ok": true }' : 'Respuesta en texto',
+    const body = el('textarea', { spellcheck: false, disabled: dis, placeholder: json ? '{ "ok": true }' : '{{Respuesta en texto}}',
       value: json ? JSON.stringify(r.json ?? {}, null, 2) : String(r.texto) })
     const setBody = () => {
       if (tipo.value === 'texto') { r.texto = body.value; delete r.json; return mark(body, true) }
       try { r.json = JSON.parse(body.value); delete r.texto; mark(body, true) } catch { mark(body, false) }
     }
     body.oninput = setBody
-    tipo.onchange = () => { body.placeholder = tipo.value === 'json' ? '{ "ok": true }' : 'Respuesta en texto'; setBody() }
+    tipo.onchange = () => { body.placeholder = tipo.value === 'json' ? '{ "ok": true }' : '{{Respuesta en texto}}'; setBody() }
     const head = el('textarea', { className: 'h', spellcheck: false, disabled: dis, placeholder: '{ "X-Version": "2" }',
       value: r.encabezados ? JSON.stringify(r.encabezados, null, 2) : '' })
     head.oninput = () => {
@@ -103,8 +103,8 @@
       try { const o = JSON.parse(head.value); const ok = o && typeof o === 'object' && !Array.isArray(o); if (ok) r.encabezados = o; mark(head, ok) }
       catch { mark(head, false) }
     }
-    const lab = el('div', { className: 'tipo' }); lab.append(el('label', { textContent: 'Cuerpo' }), tipo)
-    det.append(lab, body, el('label', { textContent: 'Encabezados' }), head)
+    const lab = el('div', { className: 'tipo' }); lab.append(el('label', { textContent: '{{Cuerpo}}' }), tipo)
+    det.append(lab, body, el('label', { textContent: '{{Encabezados}}' }), head)
     return [line, det]
   }
 

@@ -15,11 +15,11 @@
   small { display: block; margin-top: 10px; color: #666 }
 </style>
 <div id=c>
-  <h1>Autenticación</h1>
+  <h1>{{Autenticación}}</h1>
   <p id=w></p>
-  <input id=u placeholder=usuario spellcheck=false>
-  <input id=k type=password placeholder=clave>
-  <small>Enter entra · Esc cancela</small>
+  <input id=u placeholder="{{usuario}}" spellcheck=false>
+  <input id=k type=password placeholder="{{clave}}">
+  <small>{{Enter entra · Esc cancela}}</small>
 </div>
 <script>
   function ask(where) { w.textContent = where; u.value = k.value = ''; u.focus() }
