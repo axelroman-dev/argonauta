@@ -627,73 +627,98 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   }
   const jump = n => { const w = [...wins].find(x => x.n === n); if (!w) return note(`No hay ventana ${n}`); if (w !== me) w.focus() }
   const isoWin = () => blank() && !failed ? open('about:blank', true, { iso: true }) : open(failed || wc.getURL(), false, { iso: true })
-  const CMDS = [
-    ['Abrir una URL', 'Ctrl+L', showBar, 'barra direccion ir navegar'],
-    ['Atrás', 'Alt+←', () => hist(-1), 'volver'], ['Adelante', 'Alt+→', () => hist(1), ''],
-    ['Información de la página: carga, Web Vitals, servidor, framework, almacenamiento', 'Ctrl+Alt+I', () => dv.toggleInfo(), 'rendimiento tiempo lcp cls cookies storage react vue'],
-    ['Reporte de error: captura, información, errores y peticiones en Markdown', 'Ctrl+Alt+R', () => dv.report(), 'bug ticket issue copiar compartir'],
-    ['Recargar', 'Ctrl+R', reload, 'refrescar'], ['Recargar sin caché', 'Ctrl+Shift+R', hard, 'refrescar forzar'],
-    ['Buscar en la página', 'Ctrl+F', showFind, 'texto encontrar'],
-    ['Ventana nueva en blanco (en este perfil)', 'Ctrl+N', () => fresh(), ''],
-    ['Ventana aislada con esta página', 'Ctrl+Shift+N', isoWin, 'incognito privada sesion'],
-    ['Otra ventana con esta página', 'Ctrl+Alt+N', dup, 'duplicar copia'],
-    ['Cerrar la ventana', 'Ctrl+W', () => win.close(), 'salir'],
-    ['Reabrir la última ventana cerrada', 'Ctrl+Shift+T', () => reopen(), 'deshacer recuperar restaurar'],
-    ['Sesiones guardadas de este sitio: cambiar de usuario o guardar la actual', 'Ctrl+Alt+U', () => showSessions(), 'usuario login cuenta cookies rol perfil'],
-    ['Ventana nueva en otro perfil (o crear uno)', 'Ctrl+Alt+P', () => showPerfiles(), 'perfil profile trabajo cliente proyecto cuenta'],
-    ['Ajustes › Perfiles: crear, renombrar, borrar y sincronizar con git', '', () => panel.open('perfiles'), 'perfil profile sync git repo maquinas sincronizar'],
-    ['Restaurar las ventanas de la última vez', '', () => { restored = false; restoreLast() }, 'sesion anterior recuperar abrir'],
-    ['Nombre de este puerto de localhost (en la marca verde)', '', () => nameIt(), 'alias proyecto etiqueta renombrar'],
-    ['Siguiente ventana', 'Ctrl+Tab', () => sw.direct(1), 'cambiar alternar visor'], ['Ventana anterior', 'Ctrl+Shift+Tab', () => sw.direct(-1), 'cambiar alternar visor'],
-    ['Acercar', 'Ctrl+=', () => zoom(1), 'zoom'], ['Alejar', 'Ctrl+-', () => zoom(-1), 'zoom'], ['Zoom al 100 %', 'Ctrl+0', () => zoom(0), 'restablecer'],
-    ['Pantalla completa', 'F11', () => { f11 = !f11; fullscreen() }, ''],
-    ['Borde fino', 'Ctrl+B', () => { border = !border; layout() }, 'marco'],
-    ['URL junto al título: siempre, al cambiar o nunca', 'Ctrl+Shift+L', () => ajustes.setUrlMode(MODES[(MODES.indexOf(ajustes.urlMode) + 1) % 3]), 'barra titulo'],
-    ['Usuarios de prueba del login', 'Ctrl+U', () => users(true), 'credenciales rellenar entrar'],
-    ['Ajustes', 'Ctrl+,', () => panel.open(panel.last), 'configuracion preferencias'],
-    ['Ajustes › General', '', () => panel.open('general'), 'configuracion escritorio carpeta'],
-    ['Guardar en marcadores, moverlo o quitarlo', 'Ctrl+D', () => showMark(), 'marcador favorito bookmark carpeta estrella'],
-    ['Historial: buscar y abrir', 'Ctrl+H', () => showHist(), 'visitas historial'],
-    ['Ajustes › Historial: borrar visitas o todo', '', () => panel.open('historial'), 'visitas limpiar'],
-    ['Buscar en marcadores', 'Ctrl+Shift+B', () => showMarks(), 'favoritos bookmarks abrir'],
-    ['Ajustes › Marcadores: organizar en carpetas', '', () => panel.open('marcadores'), 'favoritos bookmarks carpetas renombrar'],
-    ['Ajustes › Credenciales', 'Ctrl+Shift+U', () => panel.open('credenciales'), 'usuarios claves login'],
-    ['Ajustes › Sesiones guardadas: renombrar o borrar', '', () => panel.open('sesiones'), 'usuarios cookies login administrar'],
-    ['Ajustes › Extensiones', 'Ctrl+Shift+K', () => panel.open('extensiones'), 'react vue redux devtools'],
-    ['Ajustes › Mocks de API', '', () => panel.open('mocks'), 'respuestas falsas fetch'],
-    ['Ajustes › URLs bloqueadas', '', () => panel.open('bloqueos'), 'bloquear peticiones'],
-    ['Ajustes › Encabezados extra por host', '', () => panel.open('encabezados'), 'headers authorization token tenant cabeceras'],
-    ['Problemas: peticiones que fallaron (respuesta y curl) y errores de la consola (con su stack)', '', () => dv.showDetails(), 'errores red api fetch xhr 500 respuesta excepciones consola stack'],
-    ['Ajustes › Acerca de: versión y repositorio', '', () => panel.open('acerca'), 'informacion version autor github licencia'],
-    ['Almacenamiento: ver y editar localStorage, sessionStorage y cookies', 'Ctrl+Alt+S', () => alm.toggle(), 'storage cookies localstorage sessionstorage editar valores token'],
-    ['Borrar los datos de este sitio', 'Ctrl+Shift+Supr', wipe, 'cookies storage cache limpiar'],
-    ['Esquema de color: sistema, oscuro o claro', 'Ctrl+Shift+D', () => theme(), 'dark light modo prefers-color-scheme'],
-    ['Tamaño: móvil, tablet o escritorio', 'Ctrl+Shift+M', nextSize, 'movil celular responsive dispositivo'],
-    ['Captura de lo visible', 'Ctrl+Shift+S', () => shot(false), 'screenshot pantallazo imagen'],
-    ['Captura de la página entera', 'Ctrl+Shift+Alt+S', () => shot(true), 'screenshot pantallazo imagen completa'],
-    ['Capturas en móvil, tablet y escritorio', 'Ctrl+Alt+M', () => shots(), 'responsive screenshot pantallazo tamaños diseño'],
-    ['Red: normal, 3G lento o sin conexión', 'Ctrl+Shift+O', () => network(), 'offline lenta conexion'],
-    ['CPU lenta: normal, 4× o 6×', 'Ctrl+Shift+C', () => cpu(), 'procesador rendimiento'],
-    ['Región: idioma y zona horaria', 'Ctrl+Shift+G', () => region(), 'locale hora pais'],
-    ['Activar o desactivar CORS', 'Ctrl+Shift+X', cors, 'seguridad'],
-    ['Siempre encima', 'Ctrl+Shift+A', top, 'fijar'],
-    ['Copiar la URL de red', 'Ctrl+Shift+E', lan, 'ip celular otro dispositivo'],
-    ['DevTools', 'F12', () => dt.toggle(), 'inspeccionar consola herramientas'],
-    ['DevTools: a la derecha, abajo, a la izquierda o en otra ventana', 'Alt+F12', () => dt.nextSide(), 'acoplar lado dock'],
-    ['Ayuda: los atajos', 'F1', toggleHelp, 'teclas'],
-    ['Bienvenida: el recorrido inicial y la configuración', '', () => showWelcome(), 'tour inicio primeros pasos ayuda'],
-    ['Novedades de esta versión', '', () => showWelcome(true), 'nuevo cambios version perfiles sync'],
-  ]
+  // Paleta de comandos: [nombre, atajo, acción, otras palabras, categoría]. Sin buscar se ven por categoría, en este orden
+  const CMDS = Object.entries({
+    'Navegar': [
+      ['Abrir una URL', 'Ctrl+L', showBar, 'barra direccion ir navegar'],
+      ['Atrás', 'Alt+←', () => hist(-1), 'volver'],
+      ['Adelante', 'Alt+→', () => hist(1), ''],
+      ['Recargar', 'Ctrl+R', reload, 'refrescar'],
+      ['Recargar sin caché', 'Ctrl+Shift+R', hard, 'refrescar forzar'],
+      ['Buscar en la página', 'Ctrl+F', showFind, 'texto encontrar'],
+      ['Historial: buscar y abrir', 'Ctrl+H', () => showHist(), 'visitas historial'],
+      ['Buscar en marcadores', 'Ctrl+Shift+B', () => showMarks(), 'favoritos bookmarks abrir'],
+      ['Guardar en marcadores, moverlo o quitarlo', 'Ctrl+D', () => showMark(), 'marcador favorito bookmark carpeta estrella'],
+    ],
+    'Ventanas': [
+      ['Ventana nueva en blanco (en este perfil)', 'Ctrl+N', () => fresh(), ''],
+      ['Ventana aislada con esta página', 'Ctrl+Shift+N', isoWin, 'incognito privada sesion'],
+      ['Otra ventana con esta página', 'Ctrl+Alt+N', dup, 'duplicar copia'],
+      ['Siguiente ventana', 'Ctrl+Tab', () => sw.direct(1), 'cambiar alternar visor'],
+      ['Ventana anterior', 'Ctrl+Shift+Tab', () => sw.direct(-1), 'cambiar alternar visor'],
+      ['Cerrar la ventana', 'Ctrl+W', () => win.close(), 'salir'],
+      ['Reabrir la última ventana cerrada', 'Ctrl+Shift+T', () => reopen(), 'deshacer recuperar restaurar'],
+      ['Restaurar las ventanas de la última vez', '', () => { restored = false; restoreLast() }, 'sesion anterior recuperar abrir'],
+      ['Siempre encima', 'Ctrl+Shift+A', top, 'fijar'],
+    ],
+    'Perfiles y sesiones': [
+      ['Ventana nueva en otro perfil (o crear uno)', 'Ctrl+Alt+P', () => showPerfiles(), 'perfil profile trabajo cliente proyecto cuenta'],
+      ['Sesiones guardadas de este sitio: cambiar de usuario o guardar la actual', 'Ctrl+Alt+U', () => showSessions(), 'usuario login cuenta cookies rol perfil'],
+      ['Usuarios de prueba del login', 'Ctrl+U', () => users(true), 'credenciales rellenar entrar'],
+      ['Borrar los datos de este sitio', 'Ctrl+Shift+Supr', wipe, 'cookies storage cache limpiar'],
+    ],
+    'Desarrollo': [
+      ['DevTools', 'F12', () => dt.toggle(), 'inspeccionar consola herramientas'],
+      ['DevTools: a la derecha, abajo, a la izquierda o en otra ventana', 'Alt+F12', () => dt.nextSide(), 'acoplar lado dock'],
+      ['Información de la página: carga, Web Vitals, servidor, framework, almacenamiento', 'Ctrl+Alt+I', () => dv.toggleInfo(), 'rendimiento tiempo lcp cls cookies storage react vue'],
+      ['Problemas: peticiones que fallaron (respuesta y curl) y errores de la consola (con su stack)', '', () => dv.showDetails(), 'errores red api fetch xhr 500 respuesta excepciones consola stack'],
+      ['Almacenamiento: ver y editar localStorage, sessionStorage y cookies', 'Ctrl+Alt+S', () => alm.toggle(), 'storage cookies localstorage sessionstorage editar valores token'],
+      ['Reporte de error: captura, información, errores y peticiones en Markdown', 'Ctrl+Alt+R', () => dv.report(), 'bug ticket issue copiar compartir'],
+      ['Copiar la URL de red', 'Ctrl+Shift+E', lan, 'ip celular otro dispositivo'],
+      ['Nombre de este puerto de localhost (en la marca verde)', '', () => nameIt(), 'alias proyecto etiqueta renombrar'],
+    ],
+    'Simular': [
+      ['Tamaño: móvil, tablet o escritorio', 'Ctrl+Shift+M', nextSize, 'movil celular responsive dispositivo'],
+      ['Esquema de color: sistema, oscuro o claro', 'Ctrl+Shift+D', () => theme(), 'dark light modo prefers-color-scheme'],
+      ['Red: normal, 3G lento o sin conexión', 'Ctrl+Shift+O', () => network(), 'offline lenta conexion'],
+      ['CPU lenta: normal, 4× o 6×', 'Ctrl+Shift+C', () => cpu(), 'procesador rendimiento'],
+      ['Región: idioma y zona horaria', 'Ctrl+Shift+G', () => region(), 'locale hora pais'],
+      ['Activar o desactivar CORS', 'Ctrl+Shift+X', cors, 'seguridad'],
+    ],
+    'Capturas': [
+      ['Captura de lo visible', 'Ctrl+Shift+S', () => shot(false), 'screenshot pantallazo imagen'],
+      ['Captura de la página entera', 'Ctrl+Shift+Alt+S', () => shot(true), 'screenshot pantallazo imagen completa'],
+      ['Capturas en móvil, tablet y escritorio', 'Ctrl+Alt+M', () => shots(), 'responsive screenshot pantallazo tamaños diseño'],
+    ],
+    'Vista': [
+      ['Acercar', 'Ctrl+=', () => zoom(1), 'zoom'],
+      ['Alejar', 'Ctrl+-', () => zoom(-1), 'zoom'],
+      ['Zoom al 100 %', 'Ctrl+0', () => zoom(0), 'restablecer'],
+      ['Pantalla completa', 'F11', () => { f11 = !f11; fullscreen() }, ''],
+      ['Borde fino', 'Ctrl+B', () => { border = !border; layout() }, 'marco'],
+      ['URL junto al título: siempre, al cambiar o nunca', 'Ctrl+Shift+L', () => ajustes.setUrlMode(MODES[(MODES.indexOf(ajustes.urlMode) + 1) % 3]), 'barra titulo'],
+    ],
+    'Ajustes': [
+      ['Ajustes', 'Ctrl+,', () => panel.open(panel.last), 'configuracion preferencias'],
+      ['Ajustes › General', '', () => panel.open('general'), 'configuracion escritorio carpeta'],
+      ['Ajustes › Perfiles: crear, renombrar, borrar y sincronizar con git', '', () => panel.open('perfiles'), 'perfil profile sync git repo maquinas sincronizar'],
+      ['Ajustes › Historial: borrar visitas o todo', '', () => panel.open('historial'), 'visitas limpiar'],
+      ['Ajustes › Marcadores: organizar en carpetas', '', () => panel.open('marcadores'), 'favoritos bookmarks carpetas renombrar'],
+      ['Ajustes › Credenciales', 'Ctrl+Shift+U', () => panel.open('credenciales'), 'usuarios claves login'],
+      ['Ajustes › Sesiones guardadas: renombrar o borrar', '', () => panel.open('sesiones'), 'usuarios cookies login administrar'],
+      ['Ajustes › Extensiones', 'Ctrl+Shift+K', () => panel.open('extensiones'), 'react vue redux devtools'],
+      ['Ajustes › Mocks de API', '', () => panel.open('mocks'), 'respuestas falsas fetch'],
+      ['Ajustes › URLs bloqueadas', '', () => panel.open('bloqueos'), 'bloquear peticiones'],
+      ['Ajustes › Encabezados extra por host', '', () => panel.open('encabezados'), 'headers authorization token tenant cabeceras'],
+      ['Ajustes › Acerca de: versión y repositorio', '', () => panel.open('acerca'), 'informacion version autor github licencia'],
+    ],
+    'Ayuda': [
+      ['Ayuda: los atajos', 'F1', toggleHelp, 'teclas'],
+      ['Bienvenida: el recorrido inicial y la configuración', '', () => showWelcome(), 'tour inicio primeros pasos ayuda'],
+      ['Novedades de esta versión', '', () => showWelcome(true), 'nuevo cambios version perfiles sync'],
+    ],
+  }).flatMap(([c, l]) => l.map(x => [...x, c]))
+
   const used = [] // índices de CMDS, lo último usado primero (mientras dure la ventana)
   let others = [] // las ventanas que se ofrecen en la paleta, en el orden en que se mostraron
   let palMode = '', sesList = [], sesUrl = '' // palMode 'ses': la paleta muestra las sesiones guardadas del sitio; 'perfil', los perfiles
   const showPalette = () => {
     palMode = ''; bar.setVisible(false); mkv.setVisible(false); panel.hide()
-    const order = [...used, ...CMDS.keys()].filter((x, j, l) => l.indexOf(x) === j)
+    const recent = used.slice(0, 5), order = [...recent, ...CMDS.keys()].filter((x, j, l) => l.indexOf(x) === j) // los 5 últimos usados, en «Recientes»
     const t = tree().filter(([w]) => w !== me); others = t.map(([w]) => w) // primero, para saltar rápido; en árbol
-    const go = t.map(([w, d], j) => ({ i: 'w' + j, n: `Ir a: ${w.n} · ${w.title() || 'ventana en blanco'}`, k: w.n <= 9 ? `Ctrl+${w.n}` : '', a: `ventana ${w.url()}`, d }))
+    const go = t.map(([w, d], j) => ({ i: 'w' + j, n: `Ir a: ${w.n} · ${w.title() || 'ventana en blanco'}`, k: w.n <= 9 ? `Ctrl+${w.n}` : '', a: `ventana ${w.url()}`, d, g: 'Ventanas abiertas' }))
     mkv.setVisible(false); pal.setVisible(true); pal.webContents.focus()
-    pal.webContents.executeJavaScript(`open(${JSON.stringify([...go, ...order.map(j => ({ i: 'c' + j, n: CMDS[j][0], k: CMDS[j][1], a: CMDS[j][3] }))])})`).catch(() => {})
+    pal.webContents.executeJavaScript(`open(${JSON.stringify([...go, ...order.map(j => ({ i: 'c' + j, n: CMDS[j][0], k: CMDS[j][1], a: CMDS[j][3], g: CMDS[j][4], r: recent.includes(j) }))])})`).catch(() => {})
   }
   const hidePalette = () => { pal.setVisible(false); rest() }
   // Sesiones guardadas (Ctrl+Alt+U), en la paleta: elegir una la carga y recarga; escribir un nombre guarda la actual

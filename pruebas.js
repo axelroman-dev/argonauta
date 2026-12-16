@@ -265,6 +265,13 @@ web.on('listening', () => tls.on('listening', () => {
       key(pal.webContents, 'Return'); await until(() => !pal.getVisible(), 'se cierra al ejecutar')
       await until(() => wc().getZoomFactor() > 1.09, 'zoom 110 %')
       await openPal(); if (await ev('shown[0].n') !== 'Acercar') throw new Error('lo último usado no va primero')
+      // Sin buscar, por categoría: «Recientes» primero y después las de CMDS; al buscar, sin títulos y con la categoría al lado
+      const gs = await ev('[...l.querySelectorAll(".g")].map(g => g.textContent).join("|")')
+      if (gs !== 'Recientes|Navegar|Ventanas|Perfiles y sesiones|Desarrollo|Simular|Capturas|Vista|Ajustes|Ayuda') throw new Error(`categorías: ${gs}`)
+      if (await ev('l.querySelector(".g + .p span").textContent') !== 'Acercar') throw new Error('«Acercar» no está en Recientes')
+      pal.webContents.insertText('capt'); await until(async () => await ev('!l.querySelector(".g") && l.querySelector(".p small")?.textContent') === 'Capturas', 'buscando: la categoría al lado')
+      key(pal.webContents, 'Down'); if (await ev('l.querySelector(".p.s") === l.querySelectorAll(".p")[1]') !== true) throw new Error('↓ no baja a la segunda')
+      await ev('i.value = ""; i.oninput(), 1')
       pal.webContents.insertText('movil'); await until(async () => /móvil/.test(await ev('shown[0]?.n')), 'sin tildes: «movil» encuentra «móvil»')
       await ev('i.value = "zoom 100"; i.oninput()'); await until(async () => await ev('shown.length') === 1, 'una sola: Zoom al 100 %')
       const r = await ev('JSON.stringify(l.firstChild.getBoundingClientRect())').then(JSON.parse)

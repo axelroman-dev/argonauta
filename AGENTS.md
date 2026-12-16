@@ -126,7 +126,10 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   Electron, para OAuth; lo demás, una ventana de argonauta (ver «Sin pestañas»).
 - **Paleta de comandos** (`Ctrl+Shift+P`, `paleta.html`): para no tener que recordar ~35 atajos. Se eligió frente a
   mover la ayuda de F1 a los ajustes con un buscador: la paleta ejecuta, y muestra el atajo para aprenderlo. Los
-  comandos están en `CMDS` (ventana.js); al agregar un atajo, sumarlo ahí también. Lo último usado va primero.
+  comandos están en `CMDS` (ventana.js), **por categoría** (diciembre de 2026, pedido del usuario: Navegar, Ventanas,
+  Perfiles y sesiones, Desarrollo, Simular, Capturas, Vista, Ajustes, Ayuda); al agregar un atajo, sumarlo ahí también, en
+  la suya. Sin buscar se ven con títulos: las ventanas abiertas, «Recientes» (los 5 últimos usados) y las categorías; al
+  buscar, una lista sola por coincidencia con la categoría al lado.
 - **DevTools dentro de la ventana** (diciembre de 2026; antes, siempre aparte): `setDevToolsWebContents` en una
   `WebContentsView` propia, en la sesión de la página (así aparecen los paneles de React DevTools y otras extensiones,
   probado), que ocupa **todo** el área, acoplada (`mode: right/bottom/left`) como en Chrome; la página va encima, en el
