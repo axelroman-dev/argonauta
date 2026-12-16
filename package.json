@@ -17,7 +17,7 @@
     "capturas": "electron capturas.js",
     "dist:win": "electron-builder --win nsis",
     "dist:rpm": "electron-builder --linux rpm",
-    "instalar": "electron-builder --linux rpm && sudo dnf install -y dist/argonauta-$npm_package_version.x86_64.rpm && sudo update-alternatives --install /usr/bin/argonauta argonauta /opt/argonauta/argonauta 100"
+    "instalar": "sh build/instalar.sh"
   },
   "license": "MIT",
   "devDependencies": {

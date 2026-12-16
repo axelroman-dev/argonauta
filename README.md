@@ -556,7 +556,7 @@ a sabiendas de que eso reduce el aislamiento de todos los programas.
 
 ```sh
 bun run dist:rpm   # dist/argonauta-<versión>.x86_64.rpm
-bun run instalar   # lo genera y lo instala con dnf (pide sudo); reemplaza la versión anterior
+bun run instalar   # lo genera y lo instala con dnf (pide sudo); con la misma versión, lo reinstala
 ```
 
 Se instala en `/opt/argonauta`, con el `.desktop` y `/usr/bin/argonauta`. Para tener también `argo`:
