@@ -100,9 +100,11 @@ Dentro de un editor de la página (`contenteditable` o un iframe), `Ctrl+B` y `C
 
 ## La primera vez
 
-Al abrir argonauta por primera vez (sin `ajustes.json`) aparece una bienvenida de cuatro pasos: qué es, los atajos
-esenciales, lo que avisa y revisa mientras desarrollas, y una configuración inicial de un clic (agregarlo al menú de aplicaciones, instalar React, Vue o Redux
-DevTools y el modo de la URL). Se puede saltar (Esc) y volver a ver desde la paleta: «Bienvenida».
+Al abrir argonauta por primera vez (sin `ajustes.json`) aparece una bienvenida de cinco pasos: qué es, los atajos
+esenciales, lo que avisa y revisa mientras desarrollas, tus máquinas (los perfiles y conectar un repo para el
+[sync](#sync-entre-máquinas-git)) y una configuración inicial de un clic (agregarlo al menú de aplicaciones, instalar React, Vue o Redux
+DevTools y el modo de la URL). Se puede saltar (Esc) y volver a ver desde la paleta: «Bienvenida». Quien ya la vio en
+una versión anterior ve, una vez, una tarjeta con las novedades (también en la paleta: «Novedades»).
 
 ## Páginas y permisos
 

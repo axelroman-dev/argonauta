@@ -675,6 +675,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     ['DevTools: a la derecha, abajo, a la izquierda o en otra ventana', 'Alt+F12', () => dt.nextSide(), 'acoplar lado dock'],
     ['Ayuda: los atajos', 'F1', toggleHelp, 'teclas'],
     ['Bienvenida: el recorrido inicial y la configuración', '', () => showWelcome(), 'tour inicio primeros pasos ayuda'],
+    ['Novedades de esta versión', '', () => showWelcome(true), 'nuevo cambios version perfiles sync'],
   ]
   const used = [] // índices de CMDS, lo último usado primero (mientras dure la ventana)
   let others = [] // las ventanas que se ofrecen en la paleta, en el orden en que se mostraron
@@ -803,7 +804,9 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (o.nueva) { hideMarks(); twin(fix(o.u)) } else { mkv.setVisible(false); nav(o.u); wc.focus() }
   }) })
   // Bienvenida (la primera vez, o desde la paleta): una vista encima de todo, creada al abrirla (wel)
-  const showWelcome = () => {
+  let welNov = false // novedades: una sola tarjeta con lo nuevo
+  const showWelcome = (nov = false) => {
+    welNov = nov
     if (!wel) {
       wel = new WebContentsView({ webPreferences: mem }); wel.setBackgroundColor('#0000'); win.contentView.addChildView(wel)
       wel.webContents.loadURL(WELCOME); onEsc(wel, hideWelcome); msg(wel, welcomeMsg); layout()
@@ -811,16 +814,23 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     } else welLoad()
     bar.setVisible(false); pal.setVisible(false); mkv.setVisible(false); wel.setVisible(true); wel.webContents.focus()
   }
-  const welLoad = () => wel.webContents.executeJavaScript(`load(${JSON.stringify({ version: require('../package.json').version, desk: desktopInstalled(),
-    url: ajustes.urlMode, exts: extList().map(x => x.dir) })})`).catch(() => {})
-  const hideWelcome = () => { if (!wel?.getVisible()) return; wel.setVisible(false); ajustes.save({ bienvenida: require('../package.json').version }); rest() }
+  const welLoad = () => wel.webContents.executeJavaScript(`load(${JSON.stringify({ version: require('../package.json').version, novedades: welNov, desk: desktopInstalled(),
+    url: ajustes.urlMode, exts: extList().map(x => x.dir), repos: require('./sincronizar').S.repos() })})`).catch(() => {})
+  const hideWelcome = () => { if (!wel?.getVisible()) return; wel.setVisible(false); ajustes.save({ bienvenida: ajustes.vista(require('../package.json').version) }); rest() }
   const welDone = (k, m, ok) => wel.webContents.executeJavaScript(`done(${JSON.stringify(k)}, ${JSON.stringify(m)}, ${ok})`).catch(() => {})
   const welcomeMsg = async m => {
     if (!m.startsWith('arg:bienvenida:')) return
     let o; try { o = JSON.parse(m.slice(15)) } catch { return }
     if (o.op === 'fin') return hideWelcome()
     if (o.op === 'url' && MODES.includes(o.v)) return ajustes.setUrlMode(o.v)
+    if (o.op === 'ir' && ['perfiles', 'sync'].includes(o.s)) { hideWelcome(); return panel.open(o.s) }
     try {
+      if (o.op === 'sync' && typeof o.remoto === 'string') { // conecta el principal (o trae los perfiles que ya tenga el repo)
+        const sx = require('./sincronizar'), r = await sx.S.conectar(o.remoto.trim(), 'personal', null, typeof o.frase === 'string' ? o.frase : '')
+        sx.tras({ personal: r })
+        const q = r.traidos.length ? 'se trajo lo del repo' : r.subidos.length ? 'se subió lo de aquí' : 'al día'
+        return welDone('sync', `Conectado: ${q}${r.cifrado === 'falta' ? ' (las credenciales necesitan la frase del repo)' : ''}`, true)
+      }
       if (o.op === 'escritorio') { const t = installDesktop(app.isPackaged); welDone('escritorio', t[0].toUpperCase() + t.slice(1), desktopInstalled() !== false) }
       else if (o.op === 'ext' && ['react', 'vue', 'redux'].includes(o.dir)) welDone(o.dir, await extOp({ op: 'install', dir: o.dir }), true)
     } catch (e) { welDone(o.op === 'ext' ? o.dir : o.op, `No se pudo: ${e.message}`, false) }
@@ -887,7 +897,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   else mount(url), url === 'about:blank' ? wc.loadURL(url) : nav(url) // about:blank se carga igual: sin documento no llegan las teclas
   if (v?.maximized) win.maximize() // después de mount: en Windows maximizar emite resize en el acto, y layout() necesita la página
   ask ? showBar() : wc.focus()
-  if (ajustes.firstRun && !welcomed) { welcomed = true; showWelcome() } // la primera vez que se abre argonauta
+  if (!welcomed && (ajustes.firstRun || ajustes.novedades())) { welcomed = true; showWelcome(!ajustes.firstRun) } // la primera vez, o con novedades
 }
 abrir.open = open
 

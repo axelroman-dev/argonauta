@@ -98,8 +98,11 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   (sesiones.json, con el usuario como nombre), «No», «Nunca en este sitio» (`noGuardar`). Solo localhost y perfiles
   con nombre (elección del usuario: los externos no, por la clave en texto plano).
 - **Bienvenida** (diciembre de 2026, `bienvenida.html`, vista `wel`): la primera vez (`ajustes.firstRun`: no había
-  `ajustes.json`, o solo lo creó el sync), en la primera ventana; cuatro pasos (qué es, atajos, lo que avisa y revisa al desarrollar, configuración de un clic). Al cerrarla anota
-  `bienvenida: <versión>`. `pruebas.js` y `capturas.js` crean `ajustes.json` antes para que no aparezca.
+  `ajustes.json`, o solo lo creó el sync), en la primera ventana; cinco pasos (qué es, atajos, lo que avisa y revisa al desarrollar, «Tus máquinas»: perfiles y
+  conectar un repo del sync, configuración de un clic). Al cerrarla anota `bienvenida: <versión>` (`ajustes.vista`: la
+  de las novedades si es mayor, así no vuelven a salir antes de sacar la versión). **Novedades** (`load({ novedades })`,
+  una sola tarjeta, `#nov`): una vez, si la anotada es menor que `NOVEDADES` en `ajustes.js` (subirla al cambiar la
+  tarjeta); también en la paleta. `pruebas.js` y `capturas.js` crean `ajustes.json` antes para que no aparezca.
 - **Credenciales de prueba:** `usuarios.json` por host; desplegable en los login (mundo aislado 1001) y editor en
   Ajustes › Credenciales (`Ctrl+Shift+U`).
 - **Ajustes:** al principio, sin interfaz (se probó un botón y se quitó). En diciembre de 2026 el usuario cambió de
@@ -232,7 +235,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   viajan) avisan por `comun.alCambiar`; 30 s después del último (`ARGONAUTA_SYNC_MS` en las pruebas) y cada 10 min.
   **Conflictos**: toast con «Resolver» → Ajustes › Sincronización, las dos versiones con las líneas distintas marcadas
   (comparadas con los valores reales: en credenciales y encabezados, tapados hasta «Ver»); lo que trae se avisa con el
-  tipo `sync` (se puede apagar). Pendiente: el paso «Tus máquinas» en la bienvenida.
+  tipo `sync` (se puede apagar).
 - **Archivos locales:** `fix()` convierte en `file://` una ruta que existe: absoluta o con `~` (también en la barra) y
   relativa solo en la línea de comandos (`fix(arg, true)`, contra `OWD` o `cwd`). Se abren en el perfil temporal.
 

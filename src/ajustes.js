@@ -7,6 +7,9 @@ const COMPARTIDOS = ['url', 'avisos', 'nombres', 'noGuardar', 'extensiones', 'ap
 const PREFS = path.join(DIR, 'ajustes.json'), MODES = ['siempre', 'cambio', 'nunca']
 // Los avisos (toasts) que se pueden apagar: los que llegan solos. Los que responden a algo que hizo el usuario
 // («Captura guardada», «No se pudo…») no: sin ellos no sabría si funcionó. [clave, nombre, detalle]
+const NOVEDADES = '0.5.0' // la versión de la tarjeta de novedades de la bienvenida (subirla al cambiarla)
+const ver = s => /^\d+\.\d+\.\d+$/.test(s) ? s.split('.').map(Number) : null
+const cmp = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]
 const AVISOS = [
   ['peticiones', 'Peticiones que fallan', 'fetch y XHR con 4xx, 5xx o sin respuesta, en localhost y perfiles con nombre'],
   ['cors', 'Bloqueos de CORS', 'Qué origen rechazó la petición y por qué, con el botón para desactivarlo'],
@@ -26,6 +29,12 @@ const A = module.exports = {
   // La primera vez que se abre (se muestra la bienvenida): sin ajustes.json, o con uno que solo trajo el sync (sin la
   // bienvenida ni la última ventana, que se guarda al cerrar cualquiera y no se sincroniza)
   firstRun: !fs.existsSync(PREFS) || !['bienvenida', 'ventana'].some(k => k in read()),
+  // ¿Mostrar las novedades? Si ya vio la bienvenida en una versión anterior a la de las novedades (NOVEDADES); una que no
+  // es una versión (las pruebas) no cuenta, y quien llegó antes de que existiera la bienvenida tampoco (lo nuevo es todo)
+  novedades(v = A.prefs.bienvenida) { const a = ver(v); return !!a && cmp(a, ver(NOVEDADES)) < 0 },
+  // Lo que se anota al cerrar la bienvenida: la versión, o la de las novedades si es mayor (antes de sacarla), para que
+  // no vuelvan a salir
+  vista(v) { return ver(v) && cmp(ver(v), ver(NOVEDADES)) >= 0 ? v : NOVEDADES },
   urlMode: 'siempre',
   save(patch) { // relee antes de escribir: otro proceso pudo cambiarlo
     A.prefs = { ...read(A.prefs), ...patch }

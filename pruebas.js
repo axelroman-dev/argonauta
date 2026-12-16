@@ -1045,7 +1045,9 @@ web.on('listening', () => tls.on('listening', () => {
         for (const [f, v] of [['usuarios.json', before.u], ['sesiones.json', before.s]]) v ? fs.writeFileSync(path.join(A, f), v) : fs.rmSync(path.join(A, f), { force: true })
       }
     })
-    await check('bienvenida: cuatro pasos, desde la paleta; Esc la cierra y queda anotada en ajustes.json', async () => {
+    await check('bienvenida: cinco pasos (Tus máquinas conecta un repo), desde la paleta; Esc la cierra y queda anotada; las novedades', async () => {
+      const ajustes = require('./src/ajustes')
+      if (!ajustes.novedades('0.4.11') || ajustes.novedades('0.5.0') || ajustes.novedades('prueba') || ajustes.vista('0.4.11') !== '0.5.0' || ajustes.vista('0.6.1') !== '0.6.1') throw new Error('novedades()')
       if (require('./src/ajustes').firstRun) throw new Error('con ajustes.json no es la primera vez')
       shift('P'); const pal = await until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta')
       await js(pal.webContents, 'i.value = "bienvenida"; i.oninput(), 1'); key(pal.webContents, 'Return')
@@ -1054,12 +1056,30 @@ web.on('listening', () => tls.on('listening', () => {
       await ev('sig.click(), 1'); if (await ev('document.querySelector(".paso.on").id') !== 'p2') throw new Error('Siguiente')
       key(w.webContents, 'Right'); await until(async () => await ev('document.querySelector(".paso.on").id') === 'p3', 'mientras desarrollas')
       if (!/Ctrl\+Alt\+S[\s\S]*Ctrl\+Alt\+M/.test(await ev('p3.innerText'))) throw new Error('sin lo nuevo')
+      key(w.webContents, 'Right'); await until(async () => await ev('document.querySelector(".paso.on").id') === 'pm', 'tus máquinas')
+      if (!/Ctrl\+Alt\+P/.test(await ev('pm.innerText'))) throw new Error('sin los perfiles')
+      const { execFileSync } = require('child_process'), bare = path.join(dir, 'bien.git'); execFileSync('git', ['init', '-q', '--bare', bare]); execFileSync('git', ['-C', bare, 'symbolic-ref', 'HEAD', 'refs/heads/main'])
+      const sx = require('./src/sincronizar')
+      try {
+        await ev(`remoto.value = ${JSON.stringify(bare)}; con.click(), 1`)
+        await until(async () => /Conectado/.test(await ev('st.textContent')) && !(await ev('syok.hidden')), 'conectado desde la bienvenida', 20000)
+        if (!sx.S.repos().includes('personal')) throw new Error('sin el repo')
+      } finally { try { sx.S.desconectar('personal') } catch {} }
       key(w.webContents, 'Right'); await until(async () => await ev('document.querySelector(".paso.on").id + sig.textContent') === 'p4Empezar', 'último paso: Empezar')
       await ev('document.querySelector("#url [data-v=cambio]").click(), 1'); await until(() => require('./src/ajustes').urlMode === 'cambio', 'modo de la URL')
       await ev('document.querySelector("#url [data-v=siempre]").click(), 1'); await until(() => require('./src/ajustes').urlMode === 'siempre', 'de vuelta a siempre')
       key(w.webContents, 'Escape'); await until(() => !w.getVisible(), 'Esc la cierra')
       const b = JSON.parse(fs.readFileSync(path.join(dir, 'argonauta', 'ajustes.json'), 'utf8')).bienvenida
-      if (b !== require('./package.json').version) throw new Error(`bienvenida: ${b}`)
+      if (b !== ajustes.vista(require('./package.json').version)) throw new Error(`bienvenida: ${b}`)
+      // Las novedades: una tarjeta; su enlace abre Ajustes › Perfiles
+      shift('P'); const pal2 = await until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta')
+      await js(pal2.webContents, 'i.value = "novedades"; i.oninput(), 1'); key(pal2.webContents, 'Return')
+      await until(() => w.getVisible(), 'novedades visibles')
+      await until(async () => await ev('document.querySelector(".paso.on").id + "|" + sig.textContent + "|" + dots.style.visibility + "|" + atras.hidden') === 'nov|Listo|hidden|true', 'una sola tarjeta')
+      await ev('document.querySelector("#nov a[data-s=perfiles]").click(), 1')
+      const sec = await until(() => view('perfiles')?.getVisible() && view('perfiles'), 'Ajustes › Perfiles')
+      if (w.getVisible()) throw new Error('las novedades siguen abiertas')
+      key(sec.webContents, 'Escape'); await until(() => !sec.getVisible(), 'ajustes cerrados')
     })
     await check('Ajustes › Acerca de: versión, autor y repositorio (el enlace se abre fuera)', async () => {
       const { shell } = require('electron'), opened = [], real = shell.openExternal; shell.openExternal = async u => { opened.push(u) }
