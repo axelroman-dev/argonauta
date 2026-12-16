@@ -6,6 +6,7 @@
 // a abrir argonauta; con el AppImage, baja el nuevo junto al actual y lo pone en su lugar. Comprueba el tamaño y el
 // sha256 que da GitHub (digest), y solo baja del repo. Instalado de otra forma, «Descargar» abre la página del release.
 const { app, net, shell } = require('electron')
+const { t } = require('./idioma')
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), { spawn } = require('child_process')
 const ajustes = require('./ajustes'), { wins } = require('./comun'), pkg = require('../package.json')
 
@@ -25,7 +26,7 @@ const check = async (force = false) => {
   if (force || !(Date.now() - a.revisado < DIA)) try {
     const r = await net.fetch(api(), { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'argonauta' } })
     if (!r.ok) return
-    const j = await r.json(), t = target(), f = t && (j.assets || []).find(x => t.re.test(x.name || ''))
+    const j = await r.json(), tg = target(), f = tg && (j.assets || []).find(x => tg.re.test(x.name || ''))
     a = { ...a, revisado: Date.now(), ultima: String(j.tag_name || ''), pagina: String(j.html_url || ''),
       archivo: f && fromRepo(f.browser_download_url) ? { url: f.browser_download_url, nombre: String(f.name), size: +f.size || 0, digest: String(f.digest || '') } : null }
     ajustes.save({ actualizacion: a })
@@ -34,21 +35,21 @@ const check = async (force = false) => {
   const w = win(); if (!w) return
   ajustes.save({ actualizacion: { ...a, avisada: Date.now() } })
   const solo = !!(target() && a.archivo)
-  w.note(`Hay una versión nueva de argonauta: ${a.ultima.replace(/^v/, '')} (tienes ${pkg.version})${solo ? ' · al actualizar se reinicia' : ''}`,
-    { tipo: 'version', id: 'version', boton: solo ? 'Actualizar y reiniciar' : 'Descargar', accion: () => solo ? update() : page(a), ms: 15000 })
+  w.note(t('Hay una versión nueva de argonauta: {v} (tienes {a})', { v: a.ultima.replace(/^v/, ''), a: pkg.version }) + (solo ? ' · ' + t('al actualizar se reinicia') : ''),
+    { tipo: 'version', id: 'version', boton: solo ? t('Actualizar y reiniciar') : t('Descargar'), accion: () => solo ? update() : page(a), ms: 15000 })
 }
 const page = a => shell.openExternal(a.pagina?.startsWith(pkg.homepage + '/') ? a.pagina : `${pkg.homepage}/releases/latest`).catch(() => {}) // solo hacia el repo
 
 let busy = false
 const update = async () => {
-  const a = ajustes.prefs.actualizacion || {}, f = a.archivo, t = target(), v = String(a.ultima).replace(/^v/, '')
-  if (busy || !t || !f || !fromRepo(f.url)) return; busy = true
+  const a = ajustes.prefs.actualizacion || {}, f = a.archivo, tg = target(), v = String(a.ultima).replace(/^v/, '')
+  if (busy || !tg || !f || !fromRepo(f.url)) return; busy = true
   const say = (text, o = {}) => win()?.note(text, { id: 'version', ms: 120000, ...o })
   // El AppImage nuevo, en la misma carpeta (renombrarlo encima es atómico); el instalador, en los temporales
-  const tmp = t.kind === 'appimage' ? `${t.file}.nuevo` : path.join(app.getPath('temp'), f.nombre.replace(/[^\w.-]/g, '_'))
+  const tmp = tg.kind === 'appimage' ? `${tg.file}.nuevo` : path.join(app.getPath('temp'), f.nombre.replace(/[^\w.-]/g, '_'))
   try {
     say(`Descargando argonauta ${v}…`)
-    const r = await net.fetch(f.url, { headers: { 'User-Agent': 'argonauta' } }); if (!r.ok) throw new Error(`la descarga respondió ${r.status}`)
+    const r = await net.fetch(f.url, { headers: { 'User-Agent': 'argonauta' } }); if (!r.ok) throw new Error(t('la descarga respondió {s}', { s: r.status }))
     const total = +r.headers.get('content-length') || f.size, hash = crypto.createHash('sha256'), out = fs.createWriteStream(tmp, { mode: 0o755 })
     let got = 0, shown = 0
     try {
@@ -58,21 +59,21 @@ const update = async () => {
         const pct = total ? Math.floor(got / total * 10) * 10 : 0; if (pct > shown) { shown = pct; say(`Descargando argonauta ${v}… ${pct} %`) }
       }
     } finally { await new Promise((ok, no) => out.end(e => e ? no(e) : ok())) }
-    if (f.size && got !== f.size) throw new Error(`se bajaron ${got} bytes de ${f.size}`)
-    if (/^sha256:/.test(f.digest) && f.digest !== 'sha256:' + hash.digest('hex')) throw new Error('el archivo no coincide con el del release (sha256)')
-    if (t.kind === 'appimage') { fs.chmodSync(tmp, 0o755); fs.renameSync(tmp, t.file) }
-    say(`argonauta ${v} listo: reiniciando…`, { tono: 'ok' })
-    setTimeout(() => module.exports.restart(t, tmp), 800) // que se alcance a ver el aviso
+    if (f.size && got !== f.size) throw new Error(t('se bajaron {g} bytes de {n}', { g: got, n: f.size }))
+    if (/^sha256:/.test(f.digest) && f.digest !== 'sha256:' + hash.digest('hex')) throw new Error(t('el archivo no coincide con el del release (sha256)'))
+    if (tg.kind === 'appimage') { fs.chmodSync(tmp, 0o755); fs.renameSync(tmp, tg.file) }
+    say(t('argonauta {v} listo: reiniciando…', { v }), { tono: 'ok' })
+    setTimeout(() => module.exports.restart(tg, tmp), 800) // que se alcance a ver el aviso
   } catch (e) {
     busy = false; try { fs.unlinkSync(tmp) } catch {}
-    say(`No se pudo actualizar: ${e.message}`, { tono: 'err', boton: 'Descargar', accion: () => page(a), ms: 15000 })
+    say(t('No se pudo actualizar: {e}', { e: e.message }), { tono: 'err', boton: t('Descargar'), accion: () => page(a), ms: 15000 })
   }
 }
 // Reiniciar con la versión nueva (las pruebas lo reemplazan). Las ventanas se guardan al salir (ventanas.js): la nueva
 // las ofrece en la ventana en blanco
-const restart = (t, file) => {
-  if (t.kind === 'nsis') spawn(file, ['/S', '--updated', '--force-run'], { detached: true, stdio: 'ignore' }).unref() // espera a que se cierre
-  else app.relaunch({ execPath: t.file, args: [] })
+const restart = (tg, file) => {
+  if (tg.kind === 'nsis') spawn(file, ['/S', '--updated', '--force-run'], { detached: true, stdio: 'ignore' }).unref() // espera a que se cierre
+  else app.relaunch({ execPath: tg.file, args: [] })
   app.quit()
 }
 

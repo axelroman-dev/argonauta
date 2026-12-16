@@ -5,6 +5,7 @@
 // los 200 ms (CSS). La vista se crea la primera vez. Las miniaturas las guarda cada ventana (me.thumb, ventana.js).
 // x: win, mem, me, layout, rest, note, msg, snap (captura la miniatura de esta ventana)
 const { WebContentsView } = require('electron')
+const { t } = require('./idioma')
 const { wins } = require('./comun')
 const { SWITCHER } = require('./vistas')
 
@@ -28,7 +29,7 @@ module.exports = x => {
   // Ctrl+Tab (d = 1) o Ctrl+Shift+Tab (-1) desde la ventana: abre el visor en la anterior en uso (o la última)
   const step = d => {
     if (open()) return move(d)
-    list = recent().filter(w => wins.has(w)); if (list.length < 2) return x.note('No hay otra ventana')
+    list = recent().filter(w => wins.has(w)); if (list.length < 2) return x.note(t('No hay otra ventana'))
     sel = d > 0 ? 1 : list.length - 1
     view().setVisible(true); v.webContents.focus(); paint()
     x.snap().then(paint) // la miniatura de esta, al momento
@@ -52,7 +53,7 @@ module.exports = x => {
   }
   x.win.on('blur', hide) // se fue a otra ventana (o al escritorio) con el visor abierto
   // Sin el visor (desde la paleta): directo a la anterior en uso, o a la última
-  const direct = d => { const l = recent(); if (l.length < 2) return x.note('No hay otra ventana'); (d > 0 ? l[1] : l.at(-1)).focus() }
+  const direct = d => { const l = recent(); if (l.length < 2) return x.note(t('No hay otra ventana')); (d > 0 ? l[1] : l.at(-1)).focus() }
   // El Ctrl que se suelta puede llegarle a la página si el foco aún no pasó al visor: ventana.js lo reenvía aquí
   const keyUp = i => i.type === 'keyUp' && MOD.has(i.key) && open() && (go(), true)
   return { step, direct, keyUp, open, views: () => [v] }

@@ -1,6 +1,6 @@
 // Vistas internas: los HTML de src/vistas, como data: URLs. Avisan a main con console.log('arg:…'): no hay preload ni IPC.
 const fs = require('fs'), path = require('path')
-const { KEYS } = require('./teclas'), { esc } = require('./comun'), idioma = require('./idioma')
+const { KEYS } = require('./teclas'), { esc } = require('./comun'), idioma = require('./idioma'), { t } = idioma
 
 // Sin el comentario inicial y con los textos marcados {{…}} en el idioma de la interfaz (idioma.js); {{=nombre}} son datos
 const read = n => idioma.vista(fs.readFileSync(path.join(__dirname, 'vistas', n + '.html'), 'utf8').replace(/^<!--[\s\S]*?-->\s*/, ''))
@@ -32,14 +32,14 @@ const errorPage = (url, titulo, motivo, detalle) => {
   return data(ERROR.replace(/\{\{=(\w+)\}\}/g, (x, k) => esc(v[k])))
 }
 const WHY = {
-  [-105]: 'Ese host no existe. Revisa que esté bien escrito.',
-  [-102]: 'Nadie responde en esa dirección. ¿Está levantado el servidor?',
-  [-106]: 'No hay conexión a internet.',
-  [-118]: 'El servidor tardó demasiado en responder.',
-  [-100]: 'El servidor cerró la conexión.',
-  [-101]: 'Se cortó la conexión.',
-  [-109]: 'No se puede llegar a esa dirección.',
+  [-105]: t('Ese host no existe. Revisa que esté bien escrito.'),
+  [-102]: t('Nadie responde en esa dirección. ¿Está levantado el servidor?'),
+  [-106]: t('No hay conexión a internet.'),
+  [-118]: t('El servidor tardó demasiado en responder.'),
+  [-100]: t('El servidor cerró la conexión.'),
+  [-101]: t('Se cortó la conexión.'),
+  [-109]: t('No se puede llegar a esa dirección.'),
 }
-const why = code => WHY[code] || (code <= -200 && code > -300 ? 'El certificado del sitio no es válido.' : 'Falló la carga.')
+const why = code => WHY[code] || (code <= -200 && code > -300 ? t('El certificado del sitio no es válido.') : t('Falló la carga.'))
 
 module.exports = { TITLE, HELP, BAR, FIND, TOAST, DETAILS, INFO, ALMACEN, SWITCHER, AUTH, PALETTE, MARKS, WELCOME, SECTIONS, SECTION, errorPage, why }

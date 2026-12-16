@@ -1,5 +1,6 @@
 // Rutas y utilidades compartidas por la parte de Electron.
 const { app } = require('electron')
+const { t } = require('./idioma')
 const fs = require('fs'), os = require('os'), path = require('path'), url = require('url')
 
 // ARGONAUTA_APPDATA: otra carpeta de configuración (para las pruebas; en Windows Electron no mira XDG_CONFIG_HOME ni APPDATA)
@@ -36,7 +37,7 @@ const lanIp = () => { // IPv4 de la red local (se prefieren las privadas; sin Do
 // Archivos JSON de configuración (mocks.json, bloqueos.json): { all } o { all: {}, err } si no es un objeto JSON válido
 // (entonces no se sobrescribe); la escritura es atómica.
 const readJson = f => {
-  try { const all = JSON.parse(fs.readFileSync(f, 'utf8')); return all && typeof all === 'object' && !Array.isArray(all) ? { all } : { all: {}, err: `${f}: no es un objeto` } }
+  try { const all = JSON.parse(fs.readFileSync(f, 'utf8')); return all && typeof all === 'object' && !Array.isArray(all) ? { all } : { all: {}, err: t('{f}: no es un objeto', { f }) } }
   catch (e) { return e.code === 'ENOENT' ? { all: {} } : { all: {}, err: `${f}: ${e.message}` } }
 }
 const writeJson = (f, data, mode = 0o644) => {
@@ -71,16 +72,16 @@ const perfilDeArgs = (argv, dir = process.env.OWD || process.cwd()) => {
   const a = argv.find(x => x.startsWith('--perfil='))
   if (a !== undefined) {
     const n = a.slice(9); if (n === PRINCIPAL) return {}
-    return ok(n) ? { perfil: n } : { error: 'el nombre del perfil solo puede tener letras, números, ., _ y - (y no puede ser «principal»)' }
+    return ok(n) ? { perfil: n } : { error: t('el nombre del perfil solo puede tener letras, números, ., _ y - (y no puede ser «principal»)') }
   }
   if (argv.includes('--temp')) return {}
   for (let d = path.resolve(dir); ; d = path.dirname(d)) {
     const f = path.join(d, ARCHIVO_PERFIL)
-    let t; try { t = fs.readFileSync(f, 'utf8') } catch { t = null }
-    if (t !== null) {
-      const n = t.split('\n').map(l => l.replace(/#.*/, '').trim()).find(Boolean) || '' // la primera línea con algo (# comenta)
+    let s; try { s = fs.readFileSync(f, 'utf8') } catch { s = null }
+    if (s !== null) {
+      const n = s.split('\n').map(l => l.replace(/#.*/, '').trim()).find(Boolean) || '' // la primera línea con algo (# comenta)
       if (n === PRINCIPAL) return { archivo: f }
-      return ok(n) ? { perfil: n, archivo: f } : { error: `${f}: «${n}» no es un nombre de perfil (letras, números, ., _ y -)` }
+      return ok(n) ? { perfil: n, archivo: f } : { error: t('{f}: «{n}» no es un nombre de perfil (letras, números, ., _ y -)', { f, n }) }
     }
     if (path.dirname(d) === d) return {}
   }

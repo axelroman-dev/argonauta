@@ -2,6 +2,7 @@
 // la barra de título (pastilla y línea), en el visor de Ctrl+Tab y en Ajustes › Perfiles. Se guarda en el ajustes.json
 // del perfil (apariencia: { color, icono }) y viaja con el sync. El principal no se marca: casa gris, sin pastilla.
 const ajustes = require('./ajustes')
+const { t } = require('./idioma')
 
 // Trazos de 16×16 (sin relleno, trazo 1.4), como los íconos de los ajustes
 const ICONOS = {
@@ -41,7 +42,7 @@ const de = p => {
   return { n: p, color: COLORES[colorK], colorK, icono, svg: svg(icono), principal: false }
 }
 const guardar = (p, { color, icono } = {}) => {
-  if (!p || p === 'principal') throw new Error('el perfil principal no cambia de apariencia')
+  if (!p || p === 'principal') throw new Error(t('el perfil principal no cambia de apariencia'))
   const a = { ...porDefecto(p), ...ajustes.perfil(p).prefs.apariencia }
   if (COLORES[color]) a.color = color
   if (ICONOS[icono]) a.icono = icono

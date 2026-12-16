@@ -308,7 +308,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 - **Idiomas: español e inglés** (plan aprobado por el usuario el 15 de diciembre de 2026; **fase 1 hecha** el 16 de
   diciembre: `src/idioma.js`, `src/idiomas/{es,en}.json`, `idiomas/claves.js` (`bun run claves` y una prueba), el
   selector en Ajustes › General; **fase 2 hecha** el mismo día: las 27 vistas marcadas, ~390 claves en `en.json`;
-  faltan las fases 3 y 4). **El inglés es el principal** (decisión del usuario, 16 de diciembre de 2026): sin elección
+  **fase 3 hecha** el mismo día: main y la terminal, ~1000 claves en total; falta la 4, opcional). **El inglés es el principal** (decisión del usuario, 16 de diciembre de 2026): sin elección
   en `ajustes.json`, inglés aunque el sistema esté en español (`POR_DEFECTO` en `idioma.js`); «Automático» sigue al
   sistema. Las claves siguen siendo el texto en español. Decisiones:
   - **Archivos** `src/idiomas/es.json` y `en.json`; la **clave es el texto en español** (estilo gettext) y el valor la
@@ -342,6 +342,14 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
     sola (la marca no cruza saltos de línea). Lo que llega de main (toasts, `CMDS`, `AVISOS`, `x.why`, `c.que`, los
     mensajes del pie de los ajustes) es de la fase 3. No se tradujeron los datos: `'personal'` como nombre de repo, ni
     los `'principal'` que se envían a main.
+  - **Cómo quedó la fase 3**: `t()` en todos los módulos de main (toasts, chips, `CMDS` con sus categorías, menú
+    contextual, `AVISOS`, panel ⓘ, reporte, sync, `--help` y `KEYS`, mensajes de `comandos.js`). **Ojo con las variables
+    locales `t`**: tapan la función (pasó en `version.js`, `comun.js`, `panel.js`): en los módulos que importan `t`,
+    no usar `t` como nombre local. Las etiquetas de emulación (`NETS`, ciudades de `REGIONS`) se traducen en los datos;
+    `'móvil'`/`'tablet'` siguen siendo claves internas (`DEVICES`) y se traducen al mostrarlas. Los mensajes del pie de
+    los ajustes ya no se reconocen como error por el texto (`/^No /`): main manda `bad`. Los números con coma decimal
+    solo en español (`dec()` en `info.js`). El `.desktop` sigue en español. La prueba de Ctrl+Alt+M falla en una
+    pantalla escalada (sale 1,25×); en CI (Xvfb) no.
   - **Fases**: 1) base: `idioma.js`, los archivos, el reemplazo en `vistas.js`, el selector con el mensaje y la prueba
     de claves; 2) todas las vistas; 3) main y la terminal; 4) opcional: README y web (`docs/index.html`) en inglés.
     Correr las pruebas de lo que se toca en cada fase (`SOLO=`), y la batería entera al final (lo toca todo).

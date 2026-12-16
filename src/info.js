@@ -49,68 +49,70 @@ const FRAMEWORK = `(() => { const w = window, d = document, f = []
   else if (d.querySelector('script[src*="webpack"], script[src*="/_next/static/chunks/webpack"]')) f.push('webpack')
   return f })()`
 
-const ms = x => x == null || !(x >= 0) ? '—' : x < 1000 ? `${Math.round(x)} ms` : `${(x / 1000).toFixed(2).replace('.', ',')} s`
-const kb = b => b == null ? '—' : b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(1).replace('.', ',')} KB` : `${(b / 1048576).toFixed(1).replace('.', ',')} MB`
+const { t, actual } = require('./idioma')
+const dec = s => actual === 'es' ? s.replace('.', ',') : s // la coma decimal, en español
+const ms = x => x == null || !(x >= 0) ? '—' : x < 1000 ? `${Math.round(x)} ms` : `${dec((x / 1000).toFixed(2))} s`
+const kb = b => b == null ? '—' : b < 1024 ? `${b} B` : b < 1048576 ? `${dec((b / 1024).toFixed(1))} KB` : `${dec((b / 1048576).toFixed(1))} MB`
 const vital = (x, ok, mal) => x == null ? '' : x <= ok ? 'ok' : x <= mal ? 'warn' : 'err' // como web.dev: bueno, a mejorar, malo
-const plural = (n, una, varias) => n === 1 ? una : `${n} ${varias}`
 
 // d: { u, failed, live, p (PERF), fw (FRAMEWORK), ck (cookies), doc (respuesta del documento, CDP), status, statusText,
 // nFail, errors, lastErr, zoom, device, prof, mocks, mockN, hdrN, hdrHosts, noCors }
 const secciones = d => {
   const { u, p, doc, ck = [] } = d, n = p?.nav, secs = []
   const st = doc?.status || d.status, stt = doc?.statusText || d.statusText
-  secs.push({ t: 'Página', filas: [
-    ...(d.failed ? [['Estado', 'No se pudo abrir (página de error)', 'err']] : []),
+  secs.push({ t: t('Página'), filas: [
+    ...(d.failed ? [[t('Estado'), t('No se pudo abrir (página de error)'), 'err']] : []),
     ...(d.fw?.length ? [['Framework', d.fw.join(' · ')]] : []),
-    ...(st ? [['Estado HTTP', `${st} ${stt || ''}`.trim(), st >= 400 ? 'err' : st >= 300 ? 'warn' : 'ok']] : []),
-    ...(n?.proto || doc?.proto ? [['Protocolo', (n?.proto || doc.proto) + (doc?.tls ? ` · ${doc.tls}` : '')]] : []),
-    ...(doc?.ip ? [['Servidor', `${doc.ip.includes(':') && !doc.ip.startsWith('[') ? `[${doc.ip}]` : doc.ip}:${doc.port}`]] : []),
-    ...(n ? [['Navegación', { navigate: 'normal', reload: 'recarga', back_forward: 'atrás/adelante', prerender: 'prerender' }[n.type] || n.type]] : []),
+    ...(st ? [[t('Estado HTTP'), `${st} ${stt || ''}`.trim(), st >= 400 ? 'err' : st >= 300 ? 'warn' : 'ok']] : []),
+    ...(n?.proto || doc?.proto ? [[t('Protocolo'), (n?.proto || doc.proto) + (doc?.tls ? ` · ${doc.tls}` : '')]] : []),
+    ...(doc?.ip ? [[t('Servidor'), `${doc.ip.includes(':') && !doc.ip.startsWith('[') ? `[${doc.ip}]` : doc.ip}:${doc.port}`]] : []),
+    ...(n ? [[t('Navegación'), { navigate: t('normal'), reload: t('recarga'), back_forward: t('atrás/adelante'), prerender: 'prerender' }[n.type] || n.type]] : []),
   ] })
-  if (n) secs.push({ t: 'Carga', filas: [
-    ['Primera respuesta', ms(n.ttfb), n.ttfb > 800 ? 'warn' : '', 'TTFB: cuánto tardó el servidor en empezar a responder el documento'],
-    ['DOM listo', ms(n.dcl), '', 'DOMContentLoaded'],
-    ['Carga completa', ms(n.load), n.load > 3000 ? 'warn' : '', 'Evento load: la página y sus recursos'],
-    ['FCP', ms(p.fcp), vital(p.fcp, 1800, 3000), 'First Contentful Paint: el primer contenido pintado (bueno: ≤ 1,8 s)'],
-    ['LCP', ms(p.lcp), vital(p.lcp, 2500, 4000), 'Largest Contentful Paint: el elemento más grande pintado (bueno: ≤ 2,5 s)'],
-    ['CLS', (p.cls || 0).toFixed(3).replace('.', ','), vital(p.cls || 0, 0.1, 0.25), 'Cumulative Layout Shift: cuánto se movió el contenido (bueno: ≤ 0,1)'],
-    ['Documento', `${kb(n.size)} transferidos · ${kb(n.body)} de HTML`],
+  if (n) secs.push({ t: t('Carga'), filas: [
+    [t('Primera respuesta'), ms(n.ttfb), n.ttfb > 800 ? 'warn' : '', t('TTFB: cuánto tardó el servidor en empezar a responder el documento')],
+    [t('DOM listo'), ms(n.dcl), '', 'DOMContentLoaded'],
+    [t('Carga completa'), ms(n.load), n.load > 3000 ? 'warn' : '', t('Evento load: la página y sus recursos')],
+    ['FCP', ms(p.fcp), vital(p.fcp, 1800, 3000), t('First Contentful Paint: el primer contenido pintado (bueno: ≤ 1,8 s)')],
+    ['LCP', ms(p.lcp), vital(p.lcp, 2500, 4000), t('Largest Contentful Paint: el elemento más grande pintado (bueno: ≤ 2,5 s)')],
+    ['CLS', dec((p.cls || 0).toFixed(3)), vital(p.cls || 0, 0.1, 0.25), t('Cumulative Layout Shift: cuánto se movió el contenido (bueno: ≤ 0,1)')],
+    [t('Documento'), t('{a} transferidos · {b} de HTML', { a: kb(n.size), b: kb(n.body) })],
   ] })
-  if (p) secs.push({ t: 'Recursos', filas: [
-    ['Peticiones', `${p.res.n} · ${kb(p.res.size)} transferidos`],
-    ['Por tipo', `${p.res.js} scripts · ${p.res.css} estilos · ${p.res.img} imágenes · ${p.res.api} fetch/XHR`],
-    ...(d.nFail ? [['Fallidas', String(d.nFail), 'err']] : []),
-    ...(d.errors ? [['Errores de consola', String(d.errors), 'err', d.lastErr]] : []),
+  if (p) secs.push({ t: t('Recursos'), filas: [
+    [t('Peticiones'), `${p.res.n} · ` + t('{a} transferidos', { a: kb(p.res.size) })],
+    [t('Por tipo'), t('{js} scripts · {css} estilos · {img} imágenes · {api} fetch/XHR', p.res)],
+    ...(d.nFail ? [[t('Fallidas'), String(d.nFail), 'err']] : []),
+    ...(d.errors ? [[t('Errores de consola'), String(d.errors), 'err', d.lastErr]] : []),
   ] })
   const H = ['server', 'x-powered-by', 'content-type', 'cache-control', 'content-security-policy', 'strict-transport-security', 'access-control-allow-origin', 'set-cookie']
   const hs = doc?.headers ? Object.entries(doc.headers).filter(([k]) => H.includes(k.toLowerCase())) : []
-  if (hs.length) secs.push({ t: 'Encabezados del documento', filas: hs.map(([k, v]) => [k, v.length > 160 ? v.slice(0, 159) + '…' : v, '', v]) })
-  if (p) secs.push({ t: 'Almacenamiento', filas: [
+  if (hs.length) secs.push({ t: t('Encabezados del documento'), filas: hs.map(([k, v]) => [k, v.length > 160 ? v.slice(0, 159) + '…' : v, '', v]) })
+  const claves = n => n === 1 ? t('1 clave') : t('{n} claves', { n })
+  if (p) secs.push({ t: t('Almacenamiento'), filas: [
     ['Cookies', `${ck.length}${ck.length ? ` (${ck.filter(c => c.httpOnly).length} HttpOnly)` : ''}`, '', ck.map(c => c.name).join(', ')],
-    ['localStorage', p.ls ? `${p.ls[0]} clave${p.ls[0] === 1 ? '' : 's'} · ${kb(p.ls[1])}` : '—'],
-    ['sessionStorage', p.ss ? `${p.ss[0]} clave${p.ss[0] === 1 ? '' : 's'} · ${kb(p.ss[1])}` : '—'],
-    ['IndexedDB', p.idb.length ? p.idb.join(', ') : 'ninguna'],
-    ['Service workers', p.sw.length ? p.sw.join(', ') : 'ninguno', p.sw.length ? 'warn' : '', p.sw.length ? 'Un service worker puede servir versiones viejas: Ctrl+Shift+Supr lo borra' : ''],
-    ['Cache Storage', p.caches.length ? p.caches.join(', ') : 'nada'],
+    ['localStorage', p.ls ? `${claves(p.ls[0])} · ${kb(p.ls[1])}` : '—'],
+    ['sessionStorage', p.ss ? `${claves(p.ss[0])} · ${kb(p.ss[1])}` : '—'],
+    ['IndexedDB', p.idb.length ? p.idb.join(', ') : t('ninguna')],
+    ['Service workers', p.sw.length ? p.sw.join(', ') : t('ninguno'), p.sw.length ? 'warn' : '', p.sw.length ? t('Un service worker puede servir versiones viejas: Ctrl+Shift+Supr lo borra') : ''],
+    ['Cache Storage', p.caches.length ? p.caches.join(', ') : t('nada')],
   ] })
-  if (p) secs.push({ t: 'Pantalla', filas: [
-    ['Viewport', `${p.vw} × ${p.vh} · DPR ${String(p.dpr).replace('.', ',')}${d.zoom !== 100 ? ` · zoom ${d.zoom} %` : ''}${d.device ? ` · ${d.device}` : ''}`],
-    ['Elementos del DOM', p.dom.toLocaleString('es'), p.dom > 1500 ? 'warn' : '', 'Más de 1500 hace lento el estilo y el layout'],
+  if (p) secs.push({ t: t('Pantalla'), filas: [
+    ['Viewport', `${p.vw} × ${p.vh} · DPR ${dec(String(p.dpr))}${d.zoom !== 100 ? ` · zoom ${d.zoom} %` : ''}${d.device ? ` · ${d.device}` : ''}`],
+    [t('Elementos del DOM'), p.dom.toLocaleString(actual), p.dom > 1500 ? 'warn' : '', t('Más de 1500 hace lento el estilo y el layout')],
   ] })
-  if (p) { const a = p.a11y, w = x => x ? 'warn' : 'ok', ej = l => l.length ? 'Por ejemplo: ' + l.join(', ') : ''
-    secs.push({ t: 'Accesibilidad (revisión rápida)', filas: [
-      ['Imágenes sin alt', String(a.img), w(a.img), ej(a.imgs) || 'Las decorativas llevan alt=""'],
-      ['Campos sin etiqueta', String(a.inputs), w(a.inputs), ej(a.inputsEj) || 'Con <label>, aria-label o title (el placeholder no cuenta)'],
-      ['Botones o enlaces sin texto', String(a.btns), w(a.btns), ej(a.btnsEj) || 'Un ícono solo necesita aria-label'],
-      ['Encabezados', `${plural(a.h1, '1 h1', 'h1')}${a.jumps ? ` · ${plural(a.jumps, '1 salto de nivel', 'saltos de nivel')}` : ''}`, a.h1 !== 1 || a.jumps ? 'warn' : 'ok', 'Uno solo h1, y sin saltar niveles (h2 → h4)'],
-      ['Idioma (lang)', p.lang || 'falta en <html>', p.lang ? 'ok' : 'warn', 'Los lectores de pantalla lo usan para pronunciar'],
-      ...(a.title ? [] : [['Título', 'falta <title>', 'warn']]),
+  if (p) { const a = p.a11y, w = x => x ? 'warn' : 'ok', ej = l => l.length ? t('Por ejemplo: {l}', { l: l.join(', ') }) : ''
+    secs.push({ t: t('Accesibilidad (revisión rápida)'), filas: [
+      [t('Imágenes sin alt'), String(a.img), w(a.img), ej(a.imgs) || t('Las decorativas llevan alt=""')],
+      [t('Campos sin etiqueta'), String(a.inputs), w(a.inputs), ej(a.inputsEj) || t('Con <label>, aria-label o title (el placeholder no cuenta)')],
+      [t('Botones o enlaces sin texto'), String(a.btns), w(a.btns), ej(a.btnsEj) || t('Un ícono solo necesita aria-label')],
+      [t('Encabezados (h1…h6)'), (a.h1 === 1 ? '1 h1' : `${a.h1} h1`) + (a.jumps ? ' · ' + t(a.jumps === 1 ? '1 salto de nivel' : '{n} saltos de nivel', { n: a.jumps }) : ''), a.h1 !== 1 || a.jumps ? 'warn' : 'ok', t('Uno solo h1, y sin saltar niveles (h2 → h4)')],
+      [t('Idioma (lang)'), p.lang || t('falta en <html>'), p.lang ? 'ok' : 'warn', t('Los lectores de pantalla lo usan para pronunciar')],
+      ...(a.title ? [] : [[t('Título'), t('falta <title>'), 'warn']]),
     ] }) }
-  secs.push({ t: 'Esta ventana', filas: [['Perfil', d.prof],
-    ...(d.mocks ? [['Mocks', `${d.mocks} regla${d.mocks === 1 ? '' : 's'} · ${d.mockN} respuesta${d.mockN === 1 ? '' : 's'}`, 'warn']] : []),
-    ...(d.hdrN ? [['Encabezados extra', `${d.hdrN} petici${d.hdrN === 1 ? 'ón' : 'ones'} · ${d.hdrHosts.join(', ')}`, 'warn']] : []),
-    ...(d.noCors ? [['CORS', 'desactivado', 'err']] : [])] })
-  const acc = [['reporte', 'Reporte de error'], ...(d.nFail ? [['det', 'Peticiones fallidas']] : []), ['copiar', 'Copiar como texto'], ['dt', 'DevTools'], ...(d.live ? [['almacen', 'Ver y editar el almacenamiento'], ['borrar', 'Borrar datos del sitio']] : [])]
+  secs.push({ t: t('Esta ventana'), filas: [[t('Perfil'), d.prof],
+    ...(d.mocks ? [['Mocks', t(d.mocks === 1 ? '1 regla' : '{n} reglas', { n: d.mocks }) + ' · ' + t(d.mockN === 1 ? '1 respuesta' : '{n} respuestas', { n: d.mockN }), 'warn']] : []),
+    ...(d.hdrN ? [[t('Encabezados extra'), t(d.hdrN === 1 ? '1 petición' : '{n} peticiones', { n: d.hdrN }) + ' · ' + d.hdrHosts.join(', '), 'warn']] : []),
+    ...(d.noCors ? [['CORS', t('desactivado'), 'err']] : [])] })
+  const acc = [['reporte', t('Reporte de error')], ...(d.nFail ? [['det', t('Peticiones fallidas')]] : []), ['copiar', t('Copiar como texto')], ['dt', 'DevTools'], ...(d.live ? [['almacen', t('Ver y editar el almacenamiento')], ['borrar', t('Borrar datos del sitio')]] : [])]
   return { url: u, secs, acc }
 }
 const texto = o => `${o.url}\n` + o.secs.map(s => `\n${s.t}\n` + s.filas.map(([k, v]) => `  ${k}: ${v}`).join('\n')).join('\n') // «Copiar como texto»

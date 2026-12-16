@@ -6,13 +6,14 @@
 // mkv, wc, ses, page, failed, own, iso, perfil, pageTitle, status, statusText, device, mocks, mockN, noCors, blank,
 // chips, note, paintSoon, layout, rest, onEsc, msg, dt (devtools.js), wipe, cors, storage (almacen.js), isLocal (la sesión es la de localhost)
 const { app, WebContentsView, clipboard, shell } = require('electron')
+const { t } = require('./idioma')
 const fs = require('fs'), path = require('path')
 const { local, home } = require('./comun')
 const { DETAILS, INFO } = require('./vistas')
 const red = require('./red'), info = require('./info'), reporte = require('./reporte')
 
 const isHmr = (u, proto = '') => /vite-hmr|webpack|hmr/i.test(proto) || /[?&]token=|\/ws\/?(\?|$)|hmr|sockjs|_next\/|__vite/i.test(u)
-const frameAt = f => `${f.functionName || '(anónima)'} (${f.url || '?'}:${f.lineNumber + 1}:${f.columnNumber + 1})`
+const frameAt = f => `${f.functionName || t('(anónima)')} (${f.url || '?'}:${f.lineNumber + 1}:${f.columnNumber + 1})`
 const frames = s => (s?.callFrames || []).map(f => '    at ' + frameAt(f)).join('\n')
 
 module.exports = x => {
@@ -62,22 +63,22 @@ module.exports = x => {
     else if (method === 'Network.webSocketCreated') socks.set(id, { url: p.url, proto: socks.get(id)?.proto || '' })
     else if (method === 'Network.webSocketHandshakeResponseReceived') {
       const s = socks.get(id); if (!s || !hmrDown || !isHmr(s.url, s.proto)) return
-      hmrDown = false; note('Volvió el servidor de desarrollo', { tono: 'ok', id: 'hmr', tipo: 'hmr' })
+      hmrDown = false; note(t('Volvió el servidor de desarrollo'), { tono: 'ok', id: 'hmr', tipo: 'hmr' })
     } else if (method === 'Network.webSocketClosed') {
       const s = socks.get(id); socks.delete(id); if (!s || !isHmr(s.url, s.proto) || !devPage()) return
       const seq = navSeq // si la página navega o se recarga, el cierre es por eso: no se avisa
       setTimeout(() => {
         if (seq !== navSeq || w !== x.wc || w.isDestroyed() || w.isLoading()) return
         hmrDown = true; let h = ''; try { h = new URL(s.url).host } catch {}
-        note(`Se cortó la conexión con el servidor de desarrollo${h ? ` (\`${h}\`)` : ''}: ¿se detuvo?`, { tono: 'warn', id: 'hmr', tipo: 'hmr', ms: 8000 })
+        note(h ? t('Se cortó la conexión con el servidor de desarrollo ({h}): ¿se detuvo?', { h: '`' + h + '`' }) : t('Se cortó la conexión con el servidor de desarrollo: ¿se detuvo?'), { tono: 'warn', id: 'hmr', tipo: 'hmr', ms: 8000 })
       }, 500)
     }
   }
   const cdpErr = (method, p) => { // excepciones, console.error/assert y los errores del navegador (red, seguridad), con su stack
     if (method === 'Runtime.exceptionThrown') {
-      const d = p.exceptionDetails, desc = d.exception?.description || d.exception?.value || d.text || 'Excepción'
+      const d = p.exceptionDetails, desc = d.exception?.description || d.exception?.value || d.text || t('Excepción')
       const stack = /\n\s+at /.test(desc) ? desc : `${desc}${d.stackTrace ? '\n' + frames(d.stackTrace) : ''}`
-      addErr({ tipo: 'excepción', msg: 'Uncaught ' + String(desc).split('\n')[0], src: d.url ? `${d.url}:${d.lineNumber + 1}:${d.columnNumber + 1}` : '', stack })
+      addErr({ tipo: t('excepción'), msg: 'Uncaught ' + String(desc).split('\n')[0], src: d.url ? `${d.url}:${d.lineNumber + 1}:${d.columnNumber + 1}` : '', stack })
     } else if (method === 'Runtime.consoleAPICalled') {
       if (p.type !== 'error' && p.type !== 'assert') return
       const v = a => a.type === 'string' ? a.value : a.description ?? (a.value !== undefined ? JSON.stringify(a.value) : a.unserializableValue ?? a.type)
@@ -101,7 +102,7 @@ module.exports = x => {
   const consoleMsg = (text, isErr, src, viaCdp) => {
     if (isErr) {
       errors++; lastErr = text.slice(0, 300); x.paintSoon()
-      if (!viaCdp) addErr({ tipo: 'consola', msg: text, src, stack: '' })
+      if (!viaCdp) addErr({ tipo: t('consola'), msg: text, src, stack: '' })
     }
     const c = /^Access to (?:fetch|XMLHttpRequest) at '([^']+)' from origin '([^']+)' has been blocked by CORS policy: ?(.*)/s.exec(text)
     return !!c && (corsHit(c[1], c[2], c[3]), true)
@@ -115,30 +116,30 @@ module.exports = x => {
     const l = fails; fails = []
     if (!l.length || x.wc.isDestroyed()) return
     const base = x.wc.getURL(), last = l.at(-1), one = `\`${last.method} ${red.short(last.url, base)}\` → ${red.why(last)}`
-    note(l.length === 1 ? one : `${l.length} peticiones fallaron · la última: ${one}`,
-      { tono: 'err', id: 'peticiones', tipo: 'peticiones', boton: 'Detalles', accion: () => showDetails(last.n) })
+    note(l.length === 1 ? one : t('{n} peticiones fallaron · la última: {u}', { n: l.length, u: one }),
+      { tono: 'err', id: 'peticiones', tipo: 'peticiones', boton: t('Detalles'), accion: () => showDetails(last.n) })
   }
   const corsHit = (to, from, text) => { // «Access to fetch at '…' from origin '…' has been blocked by CORS policy: …»
     let host; try { host = new URL(to).host } catch { return }
     if (!devPage() || corsSeen.has(host)) return; corsSeen.add(host) // una vez por origen y por página
-    const why = /preflight/i.test(text) ? ' · falló el preflight (`OPTIONS`)' : /Access-Control-Allow-Origin/.test(text) ? ' · falta `Access-Control-Allow-Origin`' : ''
+    const why = /preflight/i.test(text) ? ' · ' + t('falló el preflight (`OPTIONS`)') : /Access-Control-Allow-Origin/.test(text) ? ' · ' + t('falta `Access-Control-Allow-Origin`') : ''
     const off = local(x.failed || x.wc.getURL()) && !x.noCors
-    note(`CORS: \`${host}\` no acepta peticiones desde \`${from.replace(/^https?:\/\//, '')}\`${why}`,
-      { tono: 'warn', id: 'cors', tipo: 'cors', ms: 8000, ...(off && { boton: 'Desactivar CORS', accion: () => x.cors() }) })
+    note(t('CORS: {h} no acepta peticiones desde {o}', { h: '`' + host + '`', o: '`' + from.replace(/^https?:\/\//, '') + '`' }) + why,
+      { tono: 'warn', id: 'cors', tipo: 'cors', ms: 8000, ...(off && { boton: t('Desactivar CORS'), accion: () => x.cors() }) })
   }
   const showRedirs = u => { // al terminar de navegar: de dónde a dónde, con los códigos (302, 301…)
     const l = redirs; redirs = []
     if (!l.length || !devPage()) return
     const from = l[0].url, bare = y => y.replace(/^https?:\/\//, '').replace(/\/$/, '')
     if (bare(from) === bare(u)) return // solo cambió el esquema o la barra final: no es interesante
-    note(`Redirigida: \`${red.short(from, u)}\` → \`${red.short(u, u)}\` (${l.map(d => d.statusCode).join(' → ')})`, { id: 'redir', tipo: 'redir' })
+    note(t('Redirigida: {a} → {b} ({c})', { a: '`' + red.short(from, u) + '`', b: '`' + red.short(u, u) + '`', c: l.map(d => d.statusCode).join(' → ') }), { id: 'redir', tipo: 'redir' })
   }
   // La navegación: empieza (lo de la anterior ya no vale), llega (did-navigate: los errores vuelven a cero) y termina
   const navStart = () => { selfNav = mine; mine = false; redirs = []; corsSeen.clear(); navSeq++; reqs.clear(); socks.clear() }
   const navigated = (u, data) => { errors = 0; errList = []; if (!data) showRedirs(u) }
   const loaded = w => { // al terminar de cargar: ¿se recargó sola? (y la información de la página, si está abierta, se pone al día)
     if (!selfNav && devPage()) w.executeJavaScriptInIsolatedWorld(1001, [{ code: "performance.getEntriesByType('navigation')[0]?.type" }])
-      .then(t => t === 'reload' && w === x.wc && note('La página se recargó sola (`location.reload()`, p. ej. el HMR)', { icono: 'recargar', id: 'recarga', tipo: 'recargas' })).catch(() => {})
+      .then(ty => ty === 'reload' && w === x.wc && note(t('La página se recargó sola (`location.reload()`, p. ej. el HMR)'), { icono: 'recargar', id: 'recarga', tipo: 'recargas' })).catch(() => {})
     if (inf?.getVisible()) setTimeout(() => inf.getVisible() && showInfo(infX), 300) // con el load ya medido
   }
 
@@ -175,7 +176,7 @@ module.exports = x => {
       w.executeJavaScript(info.FRAMEWORK).catch(() => []),
       x.ses.cookies.get({ url: u }).catch(() => []),
     ]) : [null, [], []]
-    const prof = x.iso ? 'Ventana aislada (sesión propia, se borra al cerrar)' : x.own ? `Perfil «${x.perfil}» (persistente)` : x.isLocal() ? 'Perfil de localhost (persistente)' : 'Temporal (se borra al salir)'
+    const prof = x.iso ? t('Ventana aislada (sesión propia, se borra al cerrar)') : x.own ? t('Perfil «{p}» (persistente)', { p: x.perfil }) : x.isLocal() ? t('Perfil de localhost (persistente)') : t('Temporal (se borra al salir)')
     return info.secciones({ u, failed: x.failed, live, p, fw, ck, doc: docs.get(u) || docs.get(u.replace(/#.*/, '')), status: x.status, statusText: x.statusText,
       nFail: failList.filter(r => r.page === u).length, errors, lastErr, zoom: Math.round(w.getZoomFactor() * 100), device: x.device, prof,
       mocks: x.mocks.length, mockN: x.mockN, hdrN, hdrHosts: [...hdrHosts], noCors: x.noCors })
@@ -184,12 +185,12 @@ module.exports = x => {
     if (!inf) { inf = overlay(INFO, hideInfo, m => {
       if (m === 'arg:info-close') return hideInfo()
       const a = /^arg:info:act:(\w+)$/.exec(m)?.[1]; if (!a) return
-      if (a === 'copiar') return pageInfo().then(o => clipboard.writeText(info.texto(o)).then(() => note('Información copiada', 'ok'))).catch(() => {})
+      if (a === 'copiar') return pageInfo().then(o => clipboard.writeText(info.texto(o)).then(() => note(t('Información copiada'), 'ok'))).catch(() => {})
       hideInfo()
       if (a === 'det') showDetails(); else if (a === 'dt') x.dt.open(); else if (a === 'borrar') x.wipe(); else if (a === 'reporte') report(); else if (a === 'almacen') x.storage()
     }); x.layout() }
     if (pos == null) pos = await x.title.webContents.executeJavaScript('Math.round(inf.getBoundingClientRect().left)').catch(() => 8)
-    infX = pos; const o = await pageInfo().catch(e => ({ url: x.wc.getURL(), secs: [{ t: 'Error', filas: [['No se pudo leer', e.message, 'err']] }], acc: [] }))
+    infX = pos; const o = await pageInfo().catch(e => ({ url: x.wc.getURL(), secs: [{ t: 'Error', filas: [[t('No se pudo leer'), e.message, 'err']] }], acc: [] }))
     if (!inf.getVisible()) raise(inf)
     whenLoaded(inf, () => inf.webContents.executeJavaScript(`open(${JSON.stringify({ ...o, x: Math.max(0, pos - 8) })})`).catch(() => {}))
   }
@@ -199,7 +200,7 @@ module.exports = x => {
   // Reporte de error (Ctrl+Alt+R, la paleta o el panel ⓘ): captura, información de la página, errores con su stack y
   // peticiones que fallaron (como curl, sin secretos), en Markdown al portapapeles y en un .md junto a la captura
   const report = async () => {
-    if (x.blank() && !x.failed) return note('No hay una página para reportar', 'warn')
+    if (x.blank() && !x.failed) return note(t('No hay una página para reportar'), 'warn')
     const w = x.wc, u = x.failed || w.getURL(), when = new Date(), stamp = when.toLocaleString('sv-SE').replace(' ', '_').replace(/:/g, '')
     const dir = path.join(app.getPath('pictures'), 'argonauta'), png = path.join(dir, `reporte-${stamp}.png`)
     let shotOk = true
@@ -210,8 +211,8 @@ module.exports = x => {
       states: x.chips().filter(c => c[4] !== 't' && !['ask', 'btn'].includes(c[1])).map(c => c[0].replace(/ ✕$/, '')) })
     try { fs.writeFileSync(png.replace(/\.png$/, '.md'), text) } catch {}
     await clipboard.writeText(text).catch(() => {})
-    note(`Reporte copiado en Markdown (${errs.length} error${errs.length === 1 ? '' : 'es'}, ${fails.length} petici${fails.length === 1 ? 'ón' : 'ones'})${shotOk ? ` · captura y .md en ${home(dir)}` : ''}`,
-      { tono: 'ok', id: 'reporte', ...(shotOk && { boton: 'Abrir carpeta', accion: () => shell.showItemInFolder(png) }) })
+    note(t('Reporte copiado en Markdown ({e}, {p})', { e: t(errs.length === 1 ? '1 error' : '{n} errores', { n: errs.length }), p: t(fails.length === 1 ? '1 petición' : '{n} peticiones', { n: fails.length }) }) + (shotOk ? ' · ' + t('captura y .md en {d}', { d: home(dir) }) : ''),
+      { tono: 'ok', id: 'reporte', ...(shotOk && { boton: t('Abrir carpeta'), accion: () => shell.showItemInFolder(png) }) })
   }
 
   return {

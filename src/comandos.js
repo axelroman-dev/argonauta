@@ -1,5 +1,6 @@
 // Comandos que no abren ventanas: corren igual con bun/node o dentro de Electron (p. ej. en el AppImage).
 const fs = require('fs'), path = require('path'), os = require('os')
+const { t } = require('./idioma')
 const { CFG, STORE, storeId, crx } = require('./crx')
 const { WIN, sockPath } = require('./rutas')
 
@@ -16,25 +17,25 @@ async function extensiones(op, names) {
         return `  ${d.padEnd(12)}${m.name} ${m.version}`
       } catch { return '' }
     }).filter(Boolean)
-    console.log((l.length ? `instaladas (${dir}):\n${l.join('\n')}` : 'no hay extensiones instaladas') +
-      `\n\nconocidas: ${Object.keys(STORE).join(', ')}; o el id de la Chrome Web Store (32 letras)`)
+    console.log((l.length ? t('instaladas ({d}):', { d: dir }) + '\n' + l.join('\n') : t('no hay extensiones instaladas')) +
+      '\n\n' + t('conocidas: {l}; o el id de la Chrome Web Store (32 letras)', { l: Object.keys(STORE).join(', ') }))
   }
   for (const n of names) {
     const id = storeId(n), dest = path.join(dir, n)
     try {
       if (op === 'quitar') {
-        if (!fs.existsSync(dest)) throw new Error('no está instalada')
+        if (!fs.existsSync(dest)) throw new Error(t('no está instalada'))
         fs.rmSync(dest, { recursive: true, force: true })
-        console.log(`${n}: quitada`)
+        console.log(`${n}: ${t('quitada')}`)
         continue
       }
-      if (!id) throw new Error(`no la conozco: usa ${Object.keys(STORE).join(', ')} o el id de la Chrome Web Store`)
+      if (!id) throw new Error(t('no la conozco: usa {l} o el id de la Chrome Web Store', { l: Object.keys(STORE).join(', ') }))
       fs.mkdirSync(dir, { recursive: true })
       const m = await crx(id, dest)
       console.log(`${n}: ${m.name} ${m.version}`)
     } catch (e) { bad++; console.error(`${n}: ${e.message}`) }
   }
-  if (names.length && bad < names.length) console.log('Reinicia argonauta para que se apliquen los cambios.')
+  if (names.length && bad < names.length) console.log(t('Reinicia argonauta para que se apliquen los cambios.'))
   process.exit(bad ? 1 : 0)
 }
 
@@ -46,7 +47,7 @@ const desktop = () => {
 }
 const desktopInstalled = () => WIN ? null : fs.existsSync(desktop().desk) // null: no aplica (Windows)
 const installDesktop = packaged => { // packaged: dentro del AppImage o de Electron empaquetado; devuelve el mensaje
-  if (WIN) return 'en Windows el acceso directo lo crea el instalador'
+  if (WIN) return t('en Windows el acceso directo lo crea el instalador')
   const { desk, icons, png, svg } = desktop(), q = s => `"${s}"`
   const exec = process.env.APPIMAGE ? q(process.env.APPIMAGE) : packaged ? q(process.execPath) : `${q(process.execPath)} ${q(path.join(RAIZ, 'main.js'))}`
   for (const f of [desk, png, svg]) fs.mkdirSync(path.dirname(f), { recursive: true })
@@ -56,15 +57,15 @@ const installDesktop = packaged => { // packaged: dentro del AppImage o de Elect
     `Exec=${exec} %u\nIcon=argonauta\nTerminal=false\nCategories=Development;\nKeywords=browser;web;localhost;navegador;\nStartupWMClass=argonauta\n`)
   for (const [c, ...a] of [['update-desktop-database', path.dirname(desk)], ['gtk-update-icon-cache', '-q', '-t', icons]])
     try { require('child_process').execFileSync(c, a, { stdio: 'ignore' }) } catch {} // si no están, no pasa nada
-  return `instalados ${desk.replace(os.homedir(), '~')} y el ícono: argonauta aparece en el menú de aplicaciones`
+  return t('instalados {d} y el ícono: argonauta aparece en el menú de aplicaciones', { d: desk.replace(os.homedir(), '~') })
 }
 const removeDesktop = () => {
   const { desk, png, svg } = desktop()
   for (const f of [desk, png, svg]) fs.rmSync(f, { force: true })
-  return 'quitados el .desktop y el ícono'
+  return t('quitados el .desktop y el ícono')
 }
 function escritorio(quitar, packaged) {
-  if (WIN) { console.log('argo: en Windows el acceso directo lo crea el instalador'); process.exit(0) }
+  if (WIN) { console.log('argo: ' + t('en Windows el acceso directo lo crea el instalador')); process.exit(0) }
   console.log('argo: ' + (quitar ? removeDesktop() : installDesktop(packaged)))
   process.exit(0)
 }
@@ -73,11 +74,11 @@ function escritorio(quitar, packaged) {
 function recargar(u = '') {
   const r = [], c = require('net').connect(sockPath(path.join(CFG(), 'localhost')), () => c.write(`arg:reload ${u}\n`))
   c.on('data', b => r.push(b))
-    .on('error', () => { console.error('argo: no hay un argonauta abierto con el perfil de localhost'); process.exit(1) })
+    .on('error', () => { console.error('argo: ' + t('no hay un argonauta abierto con el perfil de localhost')); process.exit(1) })
     .on('close', err => {
       if (err) return
       const n = parseInt(Buffer.concat(r)) || 0
-      console.log(`argo: ${n || 'ninguna'} ventana${n === 1 ? '' : 's'} recargada${n === 1 ? '' : 's'}`)
+      console.log('argo: ' + (n === 1 ? t('1 ventana recargada') : n ? t('{n} ventanas recargadas', { n }) : t('ninguna ventana recargada')))
       process.exit(n ? 0 : 1)
     })
 }
@@ -92,63 +93,63 @@ async function sync(cli, has) {
   // La frase (--frase): de ARGONAUTA_FRASE o preguntada sin mostrarla; nueva: dos veces
   const frase = async nueva => {
     if (process.env.ARGONAUTA_FRASE) return process.env.ARGONAUTA_FRASE
-    if (!process.stdin.isTTY) throw new Error('para --frase hace falta una terminal (o ARGONAUTA_FRASE)')
+    if (!process.stdin.isTTY) throw new Error(t('para --frase hace falta una terminal (o ARGONAUTA_FRASE)'))
     const pide = q => new Promise(ok => {
       const rl = require('readline').createInterface({ input: process.stdin, output: process.stdout, terminal: true })
-      rl._writeToOutput = t => { if (t.includes(q)) rl.output.write(q) } // no muestra lo que se escribe
+      rl._writeToOutput = s => { if (s.includes(q)) rl.output.write(q) } // no muestra lo que se escribe
       rl.question(q, a => { rl.close(); process.stdout.write('\n'); ok(a) })
     })
-    const a = await pide(nueva ? 'Frase nueva para cifrar credenciales y encabezados (8 o más caracteres): ' : 'Frase del repo: ')
-    if (nueva && a !== await pide('Otra vez: ')) throw new Error('las dos frases no coinciden')
+    const a = await pide(nueva ? t('Frase nueva para cifrar credenciales y encabezados (8 o más caracteres): ') : t('Frase del repo: '))
+    if (nueva && a !== await pide(t('Otra vez: '))) throw new Error(t('las dos frases no coinciden'))
     return a
   }
-  const corto = v => v === undefined ? '(no está)' : JSON.stringify(v).slice(0, 100)
+  const corto = v => v === undefined ? t('(no está)') : JSON.stringify(v).slice(0, 100)
   const muestra = (n, r) => {
     if (r.error) return console.error(`${n}: ${r.error}`)
     const l = [...r.traidos.map(f => `↓ ${f}`), ...r.subidos.map(f => `↑ ${f}`)]
-    console.log(`${n}: ${l.length ? l.join(' · ') : 'al día'}`)
-    for (const c of r.conflictos) console.log(`  conflicto · ${c.perfil} · ${S.describir(c.archivo, c.clave)}\n    tuya:   ${corto(c.mia)}\n    remota: ${corto(c.remota)}`)
-    if (r.conflictos.length) console.log('  elige con argo --sync --mia (quedan las tuyas) o argo --sync --remota')
-    for (const p of r.sacados || []) console.log(`  ${p}: otra máquina lo sacó del repo; aquí ya no se sincroniza (sus datos siguen)`)
-    if (r.cifrado === 'falta') console.log('  el repo tiene credenciales y encabezados cifrados: argo --sync --frase para traerlos')
+    console.log(`${n}: ${l.length ? l.join(' · ') : t('al día')}`)
+    for (const c of r.conflictos) console.log(`  ${t('conflicto')} · ${c.perfil} · ${S.describir(c.archivo, c.clave)}\n    ${t('tuya:  ')} ${corto(c.mia)}\n    ${t('remota:')} ${corto(c.remota)}`)
+    if (r.conflictos.length) console.log('  ' + t('elige con argo --sync --mia (quedan las tuyas) o argo --sync --remota'))
+    for (const p of r.sacados || []) console.log(`  ${p}: ${t('otra máquina lo sacó del repo; aquí ya no se sincroniza (sus datos siguen)')}`)
+    if (r.cifrado === 'falta') console.log('  ' + t('el repo tiene credenciales y encabezados cifrados: argo --sync --frase para traerlos'))
   }
   const uno = () => { // el repo de --repo=, o el único que hay
     const l = s.repos()
     if (repo) return repo
     if (l.length === 1) return l[0]
-    throw new Error(l.length ? `hay varios repos (${l.join(', ')}): elige uno con --repo=nombre` : 'no hay ningún repo conectado: argo --sync <remoto>')
+    throw new Error(l.length ? t('hay varios repos ({l}): elige uno con --repo=nombre', { l: l.join(', ') }) : t('no hay ningún repo conectado: argo --sync <remoto>'))
   }
   try {
     if (has('--sync-estado')) {
-      const l = s.repos(); if (!l.length) console.log('sin sync: conecta un repo git con argo --sync <remoto>')
+      const l = s.repos(); if (!l.length) console.log(t('sin sync: conecta un repo git con argo --sync <remoto>'))
       for (const n of l) {
         const st = s.estado(n), p = Object.entries(st.pendientes || {})
-        const pf = Object.entries(st.perfiles || {}).map(([p, c]) => p === c ? p : `${p} (carpeta ${c})`)
-        console.log(`${n}: ${st.remoto}\n  perfiles: ${pf.join(', ') || 'ninguno'}\n  última vez: ${st.ultimo ? new Date(st.ultimo).toLocaleString() : 'nunca'}` +
-          `\n  credenciales y encabezados: ${{ si: 'cifrados en el repo', falta: 'cifrados, falta la frase (argo --sync --frase)' }[st.cifrado] || 'no viajan (argo --sync --frase para cifrarlos)'}` +
-          (st.error ? `\n  error: ${st.error}` : '') + (p.length ? `\n  ${p.length} conflicto${p.length === 1 ? '' : 's'} sin resolver (argo --sync los muestra)` : ''))
+        const pf = Object.entries(st.perfiles || {}).map(([p, c]) => p === c ? p : `${p} (${t('carpeta {c}', { c })})`)
+        console.log(`${n}: ${st.remoto}\n  ${t('perfiles: {l}', { l: pf.join(', ') || t('ninguno') })}\n  ${t('última vez: {f}', { f: st.ultimo ? new Date(st.ultimo).toLocaleString() : t('nunca') })}` +
+          `\n  ${t('credenciales y encabezados: {c}', { c: { si: t('cifrados en el repo'), falta: t('cifrados, falta la frase (argo --sync --frase)') }[st.cifrado] || t('no viajan (argo --sync --frase para cifrarlos)') })}` +
+          (st.error ? `\n  error: ${st.error}` : '') + (p.length ? '\n  ' + t(p.length === 1 ? '1 conflicto sin resolver (argo --sync lo muestra)' : '{n} conflictos sin resolver (argo --sync los muestra)', { n: p.length }) : ''))
       }
-    } else if (has('--sync-desconectar')) { const n = uno(); s.desconectar(n); console.log(`${n}: desconectado (los datos de esta máquina siguen igual)`) }
+    } else if (has('--sync-desconectar')) { const n = uno(); s.desconectar(n); console.log(`${n}: ${t('desconectado (los datos de esta máquina siguen igual)')}`) }
     else if (has('--frase') && !cli[0]) {
       const n = uno(), st = s.estado(n), nueva = st.cifrado !== 'falta' && st.cifrado !== 'si'
-      const r = await s.ponerFrase(n, await frase(nueva)); console.log(r.nueva ? 'frase creada: las credenciales y los encabezados se suben cifrados' : 'frase correcta')
+      const r = await s.ponerFrase(n, await frase(nueva)); console.log(r.nueva ? t('frase creada: las credenciales y los encabezados se suben cifrados') : t('frase correcta'))
       muestra(n, await s.sincronizar(n))
     }
     else if (opt('agregar')) { const n = uno(); muestra(n, await s.agregar(n, opt('agregar'))) }
     else if (opt('sacar')) {
       const n = uno(), r = await s.sacar(n, opt('sacar'), has('--borrar-del-repo'))
-      console.log(`${n}: ${opt('sacar')} ya no se sincroniza (sus datos aquí siguen igual)${r ? '; su carpeta se borró del repo' : ''}`)
+      console.log(`${n}: ` + t('{p} ya no se sincroniza (sus datos aquí siguen igual)', { p: opt('sacar') }) + (r ? '; ' + t('su carpeta se borró del repo') : ''))
     }
     else if (cli[0]) {
       const n = repo || 'personal', pf = opt('perfiles')?.split(',').map(p => p.trim()).filter(Boolean)
       const f = has('--frase') ? await frase(true) : '' // dos veces: si el repo está vacío, la crea
-      console.log(`conectando ${cli[0]}…`); muestra(n, await s.conectar(cli[0], n, pf?.length ? pf : null, f))
-      console.log(`perfiles: ${Object.keys(s.estado(n).perfiles).join(', ')}`)
-      console.log(`conectado como «${n}»: argonauta sincroniza al abrir y al cerrar; argo --sync, cuando quieras`)
+      console.log(t('conectando {r}…', { r: cli[0] })); muestra(n, await s.conectar(cli[0], n, pf?.length ? pf : null, f))
+      console.log(t('perfiles: {l}', { l: Object.keys(s.estado(n).perfiles).join(', ') }))
+      console.log(t('conectado como «{n}»: argonauta sincroniza al abrir y al cerrar; argo --sync, cuando quieras', { n }))
     }
     else if (has('--mia') || has('--remota')) { const n = uno(); muestra(n, await s.resolver(n, has('--mia') ? 'mia' : 'remota')) }
     else {
-      const l = repo ? [repo] : s.repos(); if (!l.length) throw new Error('no hay ningún repo conectado: argo --sync <remoto>')
+      const l = repo ? [repo] : s.repos(); if (!l.length) throw new Error(t('no hay ningún repo conectado: argo --sync <remoto>'))
       let bad = 0; for (const n of l) await s.sincronizar(n).then(r => muestra(n, r), e => { bad++; muestra(n, { error: e.message }) })
       process.exit(bad ? 1 : 0)
     }

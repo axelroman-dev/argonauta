@@ -2,29 +2,30 @@
 // de localhost; lo que no alcance se sube la próxima vez). Lo que llega se relee y los conflictos se avisan. También lo
 // usa Ajustes › Perfiles (conectar, sincronizar ahora, qué perfil va en qué repo).
 const { app } = require('electron')
+const { t } = require('./idioma')
 const path = require('path')
 const { DIR, wins, wait, alCambiar } = require('./comun'), ajustes = require('./ajustes')
 const S = require('./sync')(DIR) // la carpeta de la app (en las pruebas, otra: no la de ~/.config)
 
 // Después de sincronizar: res es { repo: resultado | { error } }. Relee lo que llegó y avisa: lo que trajo (se puede
 // apagar), los conflictos (con «Resolver»: Ajustes › Sincronización) y si falta la frase (una vez por proceso)
-const QUE = { 'marcadores.json': 'marcadores', 'mocks.json': 'mocks', 'bloqueos.json': 'bloqueos', 'ajustes.json': 'ajustes', 'usuarios.json': 'credenciales', 'encabezados.json': 'encabezados' }
+const QUE = { 'marcadores.json': t('marcadores'), 'mocks.json': t('mocks'), 'bloqueos.json': t('bloqueos'), 'ajustes.json': t('ajustes'), 'usuarios.json': t('credenciales'), 'encabezados.json': t('encabezados') }
 let faltaAvisada = false
 const tras = res => {
   const l = Object.entries(res), conf = l.reduce((n, [, r]) => n + (r?.conflictos?.length || 0), 0)
-  for (const [n, r] of l) if (r?.error) console.error(`argonauta: sync ${n}: ${r.error}`)
+  for (const [n, r] of l) if (r?.error) console.error(t('argonauta: sync {n}: {e}', { n, e: r.error }))
   const traidos = l.flatMap(([, r]) => r?.traidos || [])
   if (traidos.length) { ajustes.reload(); require('./red').load(); for (const w of wins) w.paint() }
   const w = [...wins].find(w => w.focused()) || [...wins][0]; if (!w) return res
-  const ir = { boton: 'Resolver', accion: () => w.ajustes('sync') }
-  if (conf) w.note(`${conf} conflicto${conf === 1 ? '' : 's'} de sync: cada máquina conserva lo suyo hasta que elijas`, { tono: 'warn', id: 'sync', ms: 20000, ...ir })
+  const ir = { boton: t('Resolver'), accion: () => w.ajustes('sync') }
+  if (conf) w.note(t(conf === 1 ? '1 conflicto de sync: cada máquina conserva lo suyo hasta que elijas' : '{n} conflictos de sync: cada máquina conserva lo suyo hasta que elijas', { n: conf }), { tono: 'warn', id: 'sync', ms: 20000, ...ir })
   else if (traidos.length) {
     const que = [...new Set(traidos.map(f => QUE[f.split('/')[1]] || f))]
-    w.note(`De otra máquina: ${que.join(', ')}`, { id: 'sync', tipo: 'sync', icono: 'ok' })
+    w.note(t('De otra máquina: {q}', { q: que.join(', ') }), { id: 'sync', tipo: 'sync', icono: 'ok' })
   }
   if (!faltaAvisada && l.some(([, r]) => r?.cifrado === 'falta')) {
     faltaAvisada = true
-    w.note('El repo tiene credenciales y encabezados cifrados: pon su frase para traerlos', { tono: 'warn', id: 'sync-frase', ms: 15000, boton: 'Poner la frase', accion: () => w.ajustes('sync') })
+    w.note(t('El repo tiene credenciales y encabezados cifrados: pon su frase para traerlos'), { tono: 'warn', id: 'sync-frase', ms: 15000, boton: t('Poner la frase'), accion: () => w.ajustes('sync') })
   }
   return res
 }

@@ -1,9 +1,12 @@
 // Desplegable de usuarios de prueba en los login. picker() no corre en main: se serializa (String(picker)) y se ejecuta en la
 // página, en el mundo aislado 1001 (comparte el DOM, no las variables). Elegir avisa arg:login:<i>[:s]; main responde con
-// __arg.fill(usuario, clave, enviar). list: [{ n: nombre, u: usuario }]; show: abrirlo ya (Ctrl+U); warn: usuarios.json legible por otros.
+// __arg.fill(usuario, clave, enviar). list: [{ n: nombre, u: usuario }]; show: abrirlo ya (Ctrl+U); warn: usuarios.json legible por otros;
+// T: los textos (pickerT()).
 
-function picker(list, show, warn) {
-  const A = window.__arg ||= {}; A.list = list; A.warn = warn
+const { t } = require('./idioma')
+
+function picker(list, show, warn, T) {
+  const A = window.__arg ||= {}; A.list = list; A.warn = warn; A.T = T
   if (!A.box) {
     const host = A.box = document.createElement('argonauta-usuarios'), root = host.attachShadow({ mode: 'closed' })
     host.style.cssText = 'all:initial;position:fixed;z-index:2147483647;display:none'
@@ -23,14 +26,14 @@ function picker(list, show, warn) {
       const r = field.getBoundingClientRect(); Object.assign(host.style, { top: r.bottom + 4 + 'px', left: r.left + 'px', transform: '' })
     }
     const render = msg => {
-      const items = msg ? [div('m', msg)] : !A.list.length ? [div('m', `No hay usuarios para ${location.host} en usuarios.json`)]
+      const items = msg ? [div('m', msg)] : !A.list.length ? [div('m', A.T.nadie.replace('{h}', location.host))]
         : A.list.map((x, i) => {
           // el usuario, que es lo que se escribe, en blanco; el nombre (la descripción: «admin», «sin permisos»), en gris
           const d = div('i' + (i === sel ? ' s' : '')); d.append(Object.assign(document.createElement('b'), { textContent: x.u || x.n }))
           if (x.u && x.n && x.u !== x.n) d.append(Object.assign(document.createElement('span'), { textContent: x.n }))
           d.dataset.i = i; return d
-        }).concat(div('m', 'Clic o Enter rellena · con Shift, también envía · Esc cierra'))
-      if (A.warn) items.push(div('w', 'usuarios.json lo pueden leer otros usuarios: chmod 600'))
+        }).concat(div('m', A.T.ayuda))
+      if (A.warn) items.push(div('w', A.T.permisos))
       b.replaceChildren(...items)
     }
     // Ratón, en el contenedor: si cada ítem volviera a dibujar la lista al pasar por encima, el nodo bajo el cursor
@@ -59,7 +62,7 @@ function picker(list, show, warn) {
     }
     A.open = () => { // Ctrl+U
       const a = document.activeElement, e = login(a) || text(a) ? a : [...document.querySelectorAll('input[type=password]')].find(shown)
-      if (!e) return open(null, 'No hay un campo de usuario o contraseña en esta página')
+      if (!e) return open(null, A.T.campo)
       if (e !== a) { A.filling = true; e.focus(); A.filling = false }
       open(e)
     }
@@ -80,4 +83,8 @@ function picker(list, show, warn) {
   if (show) A.open()
 }
 
-module.exports = { picker }
+// Los textos del desplegable, ya traducidos (picker no ve t: corre en la página)
+const pickerT = () => ({ nadie: t('No hay usuarios para {h} en usuarios.json'), ayuda: t('Clic o Enter rellena · con Shift, también envía · Esc cierra'),
+  permisos: t('usuarios.json lo pueden leer otros usuarios: chmod 600'), campo: t('No hay un campo de usuario o contraseña en esta página') })
+
+module.exports = { picker, pickerT }

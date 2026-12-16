@@ -4,6 +4,7 @@
 // x: win, mem, P (el perfil de sus datos), help, bar, pal, mkv, wc, failed, layout, rest, onEsc, msg, users, rules, paintTitle, paintAll, twin,
 // nav, useSession (usar una sesión guardada en esta ventana)
 const { app, WebContentsView, shell } = require('electron')
+const { t } = require('./idioma')
 const fs = require('fs'), os = require('os')
 const comun = require('./comun'), { DIR, home, fix, readJson } = comun, idioma = require('./idioma'), pkg = require('../package.json')
 const ajustes = require('./ajustes'), { MODES } = ajustes
@@ -17,7 +18,7 @@ const sesionesM = require('./sesiones'), marcadoresM = require('./marcadores'), 
 
 const saveIf = (o, save, file) => { // { host: [...] } desde una sección
   if (!o || typeof o !== 'object' || Array.isArray(o)) return false
-  try { save(o); return true } catch (e) { console.error(`argonauta: no se pudo guardar ${file}: ${e.message}`); return false }
+  try { save(o); return true } catch (e) { console.error(t('argonauta: no se pudo guardar {f}: {e}', { f: file, e: e.message })); return false }
 }
 
 // Los únicos enlaces que abren las secciones (en el navegador del sistema): los del repositorio
@@ -39,7 +40,7 @@ module.exports = x => {
   })()
   const run = (name, code) => secs[name]?.v.webContents.executeJavaScript(code).catch(() => {})
   const hostOf = () => { const u = x.failed || x.wc.getURL(); return /^https?:/.test(u) ? new URL(u).host : '' } // la sección abre con este host
-  const notFixed = (err, file, short) => err && `${err.replace(file, short)}. Corrígelo a mano: así no se sobrescribe`
+  const notFixed = (err, file, short) => err && t('{e}. Corrígelo a mano: así no se sobrescribe', { e: err.replace(file, short) })
   const fileLoad = (name, { all, err }, file) => { // credenciales, mocks, bloqueos y encabezados: load(datos, host, archivo, error)
     const short = home(file)
     return run(name, `load(${[all, hostOf(), short, notFixed(err, file, short) || ''].map(v => JSON.stringify(v))})`)
@@ -56,7 +57,7 @@ module.exports = x => {
       return run(name, `load(${JSON.stringify({ version: p.version, autor: p.author, repo: p.homepage, electron: process.versions.electron,
         chrome: process.versions.chrome, plataforma: `${os.type()} ${os.release()} (${process.arch})` })})`) },
     marcadores: () => { const { list, err } = marcadores.read(), f = home(marcadores.MARCADORES)
-      return run(name, `load(${JSON.stringify({ list, file: f, err: notFixed(err, marcadores.MARCADORES, f), msg: text })})`) },
+      return run(name, `load(${JSON.stringify({ list, file: f, err: notFixed(err, marcadores.MARCADORES, f), msg: text, bad })})`) },
     perfiles: () => { const S = sincro().S, est = n => S.estado(n) || {}
       const pf = perfiles.lista().map(p => { const repo = S.repoDe(p.n || 'principal') || '', st = repo && est(repo), a = apariencia.de(p.n)
         return { ...p, aqui: p.n === x.P, repo, ap: { color: a.color, colorK: a.colorK, icono: a.icono, svg: a.svg },
@@ -71,7 +72,7 @@ module.exports = x => {
         return { n, remoto: st.remoto, ultimo: st.ultimo, error: st.error, cifrado: st.cifrado || 'no', conflictos, perfiles: Object.keys(st.perfiles || {}).map(ap) } })
       return run(name, `load(${JSON.stringify({ repos, msg: text, bad, busy })})`) },
     sesiones: () => { const { all, err } = sesiones.summary(), f = home(sesiones.SESIONES)
-      return run(name, `load(${JSON.stringify({ all, host: hostOf(), file: f, err: notFixed(err, sesiones.SESIONES, f), msg: text })})`) },
+      return run(name, `load(${JSON.stringify({ all, host: hostOf(), file: f, err: notFixed(err, sesiones.SESIONES, f), msg: text, bad })})`) },
   })[name]()
   const open = async name => { // muestra la nueva antes de ocultar la anterior: sin parpadeo
     const prev = shown && shown !== name && secs[shown]; shown = last = name
@@ -86,7 +87,7 @@ module.exports = x => {
   // Ctrl+, abre la última sección; Ctrl+Shift+U y Ctrl+Shift+K, la suya. Con el panel abierto en esa sección (o con Ctrl+,), lo cierran
   const toggle = name => shown && (!name || name === shown) ? close() : open(name || last)
   const extDo = async o => { // una operación del gestor de extensiones; mientras tanto, los botones quedan desactivados
-    const name = o.dir; fill('extensiones', { install: `Instalando ${name}…`, update: `Actualizando ${name}…` }[o.op] || '', false, true)
+    const name = o.dir; fill('extensiones', { install: t('Instalando {n}…', { n: name }), update: t('Actualizando {n}…', { n: name }) }[o.op] || '', false, true)
     try { fill('extensiones', await extOp(o)) } catch (e) { fill('extensiones', `${name}: ${e.message}`, true) }
   }
   // Ajustes › Perfiles: crear, renombrar, borrar y abrir; el sync (conectar un repo, qué perfil va en cuál)
@@ -97,19 +98,19 @@ module.exports = x => {
     try {
       if (o.op === 'abrir') return perfiles.abrirEn(str(o.n))
       if (o.op === 'crear') {
-        const n = str(o.n); perfiles.crear(n); apariencia.guardar(n, o); perfiles.abrirEn(n); text = `Perfil «${n}» creado: se abrió una ventana con él`
+        const n = str(o.n); perfiles.crear(n); apariencia.guardar(n, o); perfiles.abrirEn(n); text = t('Perfil «{n}» creado: se abrió una ventana con él', { n })
       } else if (o.op === 'editar') {
         let n = str(o.n); const b = str(o.nombre)
         if (b && b !== n) { perfiles.renombrar(n, b); S.renombrar(n, b); n = b }
-        apariencia.guardar(n, o); x.paintAll(); text = `Perfil «${n}» guardado`
+        apariencia.guardar(n, o); x.paintAll(); text = t('Perfil «{n}» guardado', { n })
       }
-      else if (o.op === 'borrar') { const r = S.repoDe(str(o.n)); perfiles.borrar(str(o.n)); if (r) await S.sacar(r, str(o.n)); text = `Perfil «${str(o.n)}» borrado` }
+      else if (o.op === 'borrar') { const r = S.repoDe(str(o.n)); perfiles.borrar(str(o.n)); if (r) await S.sacar(r, str(o.n)); text = t('Perfil «{n}» borrado', { n: str(o.n) }) }
       else if (o.op === 'repo') {
         const p = str(o.n), antes = S.repoDe(p), a = str(o.repo)
         if (antes === (a || null)) return fill('perfiles')
         if (antes) await S.sacar(antes, p)
-        if (a) { fill('perfiles', `Sincronizando «${p}» con ${a}…`, false, true); const r = await S.agregar(a, p); sincro().tras({ [a]: r }); text = `«${p}» se sincroniza con ${a}` }
-        else text = `«${p}» ya no se sincroniza (sus datos aquí siguen igual)`
+        if (a) { fill('perfiles', t('Sincronizando «{p}» con {a}…', { p, a }), false, true); const r = await S.agregar(a, p); sincro().tras({ [a]: r }); text = t('«{p}» se sincroniza con {a}', { p, a }) }
+        else text = t('«{p}» ya no se sincroniza (sus datos aquí siguen igual)', { p })
       }
     } catch (e) { text = e.message[0].toUpperCase() + e.message.slice(1); bad = true }
     fill('perfiles', text, bad)
@@ -120,23 +121,24 @@ module.exports = x => {
     let text = '', bad = false
     try {
       if (o.op === 'conectar') {
-        const n = str(o.nombre) || 'personal'; fill('sync', `Conectando ${str(o.remoto)}…`, false, true)
+        const n = str(o.nombre) || 'personal'; fill('sync', t('Conectando {r}…', { r: str(o.remoto) }), false, true)
         const r = await S.conectar(str(o.remoto), n, null, typeof o.frase === 'string' ? o.frase : ''); sincro().tras({ [n]: r }); run('sync', `remoto.value = ''; frase.value = ''`)
-        text = `Conectado: ${Object.keys(S.estado(n).perfiles).join(', ')}${r.conflictos.length ? ` · ${r.conflictos.length} conflicto${r.conflictos.length === 1 ? '' : 's'}: elige con argo --sync` : ''}`
+        const c = r.conflictos.length
+        text = t('Conectado: {p}', { p: Object.keys(S.estado(n).perfiles).join(', ') }) + (c ? ' · ' + t(c === 1 ? '1 conflicto: elige con argo --sync' : '{n} conflictos: elige con argo --sync', { n: c }) : '')
       }
       else if (o.op === 'sync') {
-        fill('sync', `Sincronizando ${str(o.repo)}…`, false, true); const r = await uno(str(o.repo)), t = r.traidos.length, u = r.subidos.length
-        text = `${str(o.repo)}: ${t || u ? `${t} archivo${t === 1 ? '' : 's'} traído${t === 1 ? '' : 's'}, ${u} subido${u === 1 ? '' : 's'}` : 'al día'}`
+        fill('sync', t('Sincronizando {r}…', { r: str(o.repo) }), false, true); const r = await uno(str(o.repo)), tr = r.traidos.length, u = r.subidos.length
+        text = str(o.repo) + ': ' + (tr || u ? t(tr === 1 ? '1 archivo traído' : '{n} archivos traídos', { n: tr }) + ', ' + t(u === 1 ? '1 subido' : '{n} subidos', { n: u }) : t('al día'))
       }
-      else if (o.op === 'desconectar') { S.desconectar(str(o.repo)); text = `${str(o.repo)} desconectado` }
+      else if (o.op === 'desconectar') { S.desconectar(str(o.repo)); text = t('{r} desconectado', { r: str(o.repo) }) }
       else if (o.op === 'frase') {
-        fill('sync', 'Comprobando la frase…', false, true); const r = await S.ponerFrase(str(o.repo), typeof o.frase === 'string' ? o.frase : '')
-        await uno(str(o.repo)); text = r.nueva ? 'Frase creada: las credenciales y los encabezados se suben cifrados' : 'Frase correcta: se trajeron las credenciales y los encabezados'
+        fill('sync', t('Comprobando la frase…'), false, true); const r = await S.ponerFrase(str(o.repo), typeof o.frase === 'string' ? o.frase : '')
+        await uno(str(o.repo)); text = r.nueva ? t('Frase creada: las credenciales y los encabezados se suben cifrados') : t('Frase correcta: se trajeron las credenciales y los encabezados')
       }
       else if (o.op === 'resolver' && ['mia', 'remota'].includes(o.eleccion)) {
-        fill('sync', 'Sincronizando…', false, true)
+        fill('sync', t('Sincronizando…'), false, true)
         sincro().tras({ [str(o.repo)]: await S.resolver(str(o.repo), o.eleccion, k => !o.id || k === o.id) })
-        text = o.id ? `Quedó ${o.eleccion === 'mia' ? 'la tuya' : 'la remota'}` : `Quedaron ${o.eleccion === 'mia' ? 'las tuyas' : 'las remotas'}`
+        text = o.id ? t(o.eleccion === 'mia' ? 'Quedó la tuya' : 'Quedó la remota') : t(o.eleccion === 'mia' ? 'Quedaron las tuyas' : 'Quedaron las remotas')
       }
     } catch (e) { text = e.message[0].toUpperCase() + e.message.slice(1); bad = true }
     fill('sync', text, bad)
@@ -171,19 +173,19 @@ module.exports = x => {
     else if (name === 'sync' && j[1] === 'sync') syncOp(o)
     else if (name === 'sesiones' && j[1] === 'sesiones') { // renombrar, borrar o usarla en esta ventana
       if (o.op === 'use' && typeof o.n === 'string') { close(); return x.useSession(o.n) }
-      let text = ''
+      let text = '', bad = false
       try {
-        if (o.op === 'rename' && typeof o.to === 'string' && o.to.trim()) { sesiones.rename(o.h, o.from, o.to.trim()); text = `«${o.from}» ahora es «${o.to.trim()}»` }
-        else if (o.op === 'del') { sesiones.remove(o.h, o.n); text = `Sesión «${o.n}» borrada` }
-      } catch (e) { text = `No se pudo: ${e.message}` }
-      fill('sesiones', text)
+        if (o.op === 'rename' && typeof o.to === 'string' && o.to.trim()) { sesiones.rename(o.h, o.from, o.to.trim()); text = t('«{a}» ahora es «{b}»', { a: o.from, b: o.to.trim() }) }
+        else if (o.op === 'del') { sesiones.remove(o.h, o.n); text = t('Sesión «{n}» borrada', { n: o.n }) }
+      } catch (e) { text = t('No se pudo: {e}', { e: e.message }); bad = true }
+      fill('sesiones', text, bad)
     }
     else if (name === 'acerca' && j[1] === 'acerca') { // solo los enlaces del autor y el repositorio, en el navegador del sistema
       if (o.op === 'link' && (repoLink(o.u) || o.u === `https://github.com/${pkg.author}`)) shell.openExternal(o.u).catch(() => {})
     }
     else if (name === 'marcadores' && j[1] === 'marcadores') { // abrir uno (aquí, o en otra ventana) o guardar el árbol entero
       if (o.op === 'go' && typeof o.u === 'string' && o.u.trim()) return o.nueva ? x.twin(fix(o.u.trim())) : (close(), x.nav(o.u.trim()))
-      if (o.op === 'save' && Array.isArray(o.list)) try { marcadores.write(o.list); x.paintAll() } catch (e) { fill('marcadores', `No se pudo guardar: ${e.message}`) }
+      if (o.op === 'save' && Array.isArray(o.list)) try { marcadores.write(o.list); x.paintAll() } catch (e) { fill('marcadores', t('No se pudo guardar: {e}', { e: e.message }), true) }
     }
     else if (name === 'historial' && j[1] === 'historial') { // abrir una entrada, borrarla o vaciarlo (si no lo usa otro proceso)
       if (o.op === 'go' && typeof o.u === 'string') return close(), x.nav(o.u)

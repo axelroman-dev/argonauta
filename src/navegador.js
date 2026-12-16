@@ -1,5 +1,6 @@
 // Arranque del navegador (dentro de Electron).
 const { app, Menu } = require('electron')
+const { t } = require('./idioma')
 const fs = require('fs'), os = require('os'), path = require('path'), net = require('net')
 const { TMP, rm, fix, persist, perfilDeArgs } = require('./comun'), { sockPath } = require('./rutas')
 
@@ -12,7 +13,7 @@ for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => app.quit())
 Menu.setApplicationMenu(null)
 
 const cdp = /^--cdp(?:=(\d+))?$/.exec(process.argv.find(a => a.startsWith('--cdp')) || '') // para Playwright, Puppeteer o un agente
-if (cdp) { app.commandLine.appendSwitch('remote-debugging-port', cdp[1] || '9222'); console.log(`argonauta: CDP en http://127.0.0.1:${cdp[1] || 9222}`) }
+if (cdp) { app.commandLine.appendSwitch('remote-debugging-port', cdp[1] || '9222'); console.log(t('argonauta: CDP en {u}', { u: `http://127.0.0.1:${cdp[1] || 9222}` })) }
 
 process.removeAllListeners('warning') // se calla solo "Failed to load URL" (ya se ve la página de error); el resto se muestra
 process.on('warning', w => /Failed to load URL/.test(w.message) || w.name === 'ExtensionLoadWarning' || console.warn(`${w.name}: ${w.message}`))

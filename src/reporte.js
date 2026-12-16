@@ -1,7 +1,7 @@
 // Reporte de error (Ctrl+Alt+R, problemas.js): la petición como curl, sin secretos, y el Markdown. Sin efectos: quien
 // lo llama guarda la captura, el .md y lo copia al portapapeles.
 const os = require('os')
-const red = require('./red'), { home } = require('./comun')
+const red = require('./red'), { home } = require('./comun'), { t, actual } = require('./idioma')
 
 const curl = r => { // la petición como curl, con sus encabezados (sin los de HTTP/2 ni Content-Length) y su cuerpo
   const q = x => `'${String(x).replace(/'/g, "'\\''")}'`
@@ -25,20 +25,20 @@ const stackOf = e => e.stack && e.stack.startsWith(e.msg.replace(/^Uncaught /, '
 
 // o: { titulo, u, when, size: [ancho, alto], states, png (o ''), errs, fails (ya sin secretos), secs (info.secciones) }
 const markdown = o => {
-  const pkg = require('../package.json'), out = [`# Reporte: ${o.titulo || o.u}`, '',
-    `- **URL:** ${o.u}`, `- **Fecha:** ${o.when.toLocaleString('es')}`,
-    `- **Navegador:** argonauta ${pkg.version} · Electron ${process.versions.electron} · Chromium ${process.versions.chrome} · ${os.type()} ${os.release()}`,
-    `- **Página:** ${o.size[0]} × ${o.size[1]}${o.states.length ? ` · ${o.states.join(' · ')}` : ''}`,
-    ...(o.png ? [`- **Captura:** ${home(o.png)}`] : []), '']
-  out.push(`## Errores de la consola (${o.errs.length})`, '')
-  if (!o.errs.length) out.push('Ninguno.', '')
+  const pkg = require('../package.json'), out = [`# ${t('Reporte: {t}', { t: o.titulo || o.u })}`, '',
+    `- **URL:** ${o.u}`, `- **${t('Fecha')}:** ${o.when.toLocaleString(actual)}`,
+    `- **${t('Navegador')}:** argonauta ${pkg.version} · Electron ${process.versions.electron} · Chromium ${process.versions.chrome} · ${os.type()} ${os.release()}`,
+    `- **${t('Página')}:** ${o.size[0]} × ${o.size[1]}${o.states.length ? ` · ${o.states.join(' · ')}` : ''}`,
+    ...(o.png ? [`- **${t('Captura')}:** ${home(o.png)}`] : []), '']
+  out.push(`## ${t('Errores de la consola ({n})', { n: o.errs.length })}`, '')
+  if (!o.errs.length) out.push(t('Ninguno.'), '')
   o.errs.forEach((e, i) => out.push(`### ${i + 1}. ${e.msg.split('\n')[0].slice(0, 200)}${e.count > 1 ? ` (× ${e.count})` : ''}`, '',
     `${e.tipo}${e.src ? ` · \`${e.src}\`` : ''}`, '', fence('text', stackOf(e)), ''))
-  out.push(`## Peticiones que fallaron (${o.fails.length})`, '')
-  if (!o.fails.length) out.push('Ninguna.', '')
+  out.push(`## ${t('Peticiones que fallaron ({n})', { n: o.fails.length })}`, '')
+  if (!o.fails.length) out.push(t('Ninguna.'), '')
   o.fails.forEach((r, i) => out.push(`### ${i + 1}. \`${r.method} ${red.short(r.url, o.u)}\` → ${red.why(r)}`, '', fence('bash', curl(r)), '',
-    ...(r.body ? ['Respuesta' + (r.body.length > 3000 ? ' (los primeros 3000 caracteres)' : '') + ':', '', fence(/json/.test(r.mime || '') ? 'json' : 'text', r.body.slice(0, 3000)), ''] : [])))
-  out.push('## Información de la página', '', ...o.secs.flatMap(s => [`**${s.t}**`, '', ...s.filas.map(([k, v]) => `- ${k}: ${v}`), '']))
+    ...(r.body ? [(r.body.length > 3000 ? t('Respuesta (los primeros 3000 caracteres)') : t('Respuesta')) + ':', '', fence(/json/.test(r.mime || '') ? 'json' : 'text', r.body.slice(0, 3000)), ''] : [])))
+  out.push('## ' + t('Información de la página'), '', ...o.secs.flatMap(s => [`**${s.t}**`, '', ...s.filas.map(([k, v]) => `- ${k}: ${v}`), '']))
   return out.join('\n')
 }
 

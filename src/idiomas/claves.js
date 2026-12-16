@@ -7,9 +7,11 @@ const fs = require('fs'), path = require('path'), { MARCA } = require('../idioma
 const SRC = path.join(__dirname, '..'), RAIZ = path.join(SRC, '..')
 const archivos = (d, ext) => fs.readdirSync(d, { withFileTypes: true }).flatMap(e =>
   e.isDirectory() ? archivos(path.join(d, e.name), ext) : e.name.endsWith(ext) ? [path.join(d, e.name)] : [])
-// t('…'), t("…") o t(`…`) sin ${}: el primer argumento literal
+// t('…'), t("…") o t(`…`) sin ${}: el primer argumento literal (o las dos ramas de un ternario, abajo)
 const LLAMADA = /(?<![\w$.])t\(\s*(?:'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\$]|\\.)*)`)/g
 const sinEscapes = s => s.replace(/\\(.)/g, '$1')
+// t(cond ? '…' : '…', { n }): las dos ramas
+const TERNARIO = /(?<![\w$.])t\(\s*(?:[^'"`()\n?]|'[^'\n]*')*?\?\s*'((?:[^'\\\n]|\\.)*)'\s*:\s*'((?:[^'\\\n]|\\.)*)'/g
 
 const usadas = () => {
   const out = new Map() // clave -> primer archivo donde aparece
@@ -17,7 +19,9 @@ const usadas = () => {
   for (const f of archivos(path.join(SRC, 'vistas'), '.html')) for (const m of fs.readFileSync(f, 'utf8').matchAll(MARCA)) add(m[1], f)
   for (const f of [path.join(RAIZ, 'main.js'), ...archivos(SRC, '.js')]) {
     if (f === __filename || f === require.resolve('../idioma')) continue // los ejemplos de sus comentarios no son textos
-    for (const m of fs.readFileSync(f, 'utf8').matchAll(LLAMADA)) add(sinEscapes(m[1] ?? m[2] ?? m[3]), f)
+    const src = fs.readFileSync(f, 'utf8')
+    for (const m of src.matchAll(LLAMADA)) add(sinEscapes(m[1] ?? m[2] ?? m[3]), f)
+    for (const m of src.matchAll(TERNARIO)) add(sinEscapes(m[1]), f), add(sinEscapes(m[2]), f)
   }
   return out
 }

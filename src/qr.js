@@ -4,6 +4,7 @@
 // svg(texto) devuelve el SVG (negro sobre blanco, con el margen de 4 módulos que piden los lectores).
 
 // Por versión (índice 1 a 40), nivel M: palabras de corrección por bloque y cantidad de bloques
+const { t } = require('./idioma')
 const ECC = [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28]
 const BLOCKS = [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49]
 const FORMAT_M = 0 // bits del nivel en la información de formato (L 1, M 0, Q 3, H 2)
@@ -35,7 +36,7 @@ const encode = text => {
   const bytes = [...Buffer.from(String(text), 'utf8')]
   let v = 1
   for (; v <= 40; v++) if (4 + (v <= 9 ? 8 : 16) + bytes.length * 8 <= dataCodewords(v) * 8) break
-  if (v > 40) throw new Error('demasiado largo para un QR')
+  if (v > 40) throw new Error(t('demasiado largo para un QR'))
   // Los datos: modo bytes (0100), la cantidad, los bytes, el terminador y el relleno (0xEC, 0x11…)
   const bits = [], put = (x, n) => { for (let i = n - 1; i >= 0; i--) bits.push((x >>> i) & 1) }
   put(4, 4); put(bytes.length, v <= 9 ? 8 : 16); for (const b of bytes) put(b, 8)

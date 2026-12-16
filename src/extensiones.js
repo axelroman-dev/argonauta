@@ -1,6 +1,7 @@
 // Extensiones (argo --instalar react, o Ajustes › Extensiones): las de ~/.config/argonauta/extensiones, en todas las sesiones.
 // Las páginas esperan a que carguen (ready), para que el hook de React DevTools esté desde la primera carga.
 const { WebContentsView } = require('electron')
+const { t } = require('./idioma')
 const fs = require('fs'), path = require('path')
 const { DIR, wait } = require('./comun'), ajustes = require('./ajustes'), { STORE, storeId, crx } = require('./crx')
 
@@ -22,7 +23,7 @@ const loadExts = s => { // una vez por sesión (desde guard): las activas
 const loadInto = async (s, names) => { // carga y espera a sus service workers
   const before = new Set(Object.values(s.serviceWorkers.getAllRunning()).map(w => w.scope))
   for (const d of names)
-    await s.extensions.loadExtension(path.join(EXTS, d), { allowFileAccess: true }).catch(e => console.error(`argonauta: extensión ${d}: ${e.message}`))
+    await s.extensions.loadExtension(path.join(EXTS, d), { allowFileAccess: true }).catch(e => console.error(t('argonauta: extensión {d}: {e}', { d, e: e.message })))
   // Sus service workers arrancan con la primera navegación de la sesión y recién ahí registran sus scripts (el hook de
   // React DevTools): una navegación de calentamiento, para que la primera página ya los tenga. Solo se espera a los nuevos.
   const want = s.extensions.getAllExtensions().filter(e => e.manifest.background?.service_worker && names.includes(path.basename(e.path)))
@@ -48,8 +49,8 @@ const extInfo = d => { // nombre y versión del manifest (con __MSG_x__ resuelto
   const dir = path.join(EXTS, d), m = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'))
   let msgs = {}
   try { msgs = JSON.parse(fs.readFileSync(path.join(dir, '_locales', m.default_locale || 'en', 'messages.json'), 'utf8')) } catch {}
-  const t = v => String(v ?? '').replace(/^__MSG_(\w+)__$/, (x, k) => Object.entries(msgs).find(([n]) => n.toLowerCase() === k.toLowerCase())?.[1].message ?? x)
-  return { dir: d, name: t(m.name) || d, version: m.version || '', desc: t(m.description), on: !off().has(d), store: !!storeId(d) }
+  const loc = v => String(v ?? '').replace(/^__MSG_(\w+)__$/, (x, k) => Object.entries(msgs).find(([n]) => n.toLowerCase() === k.toLowerCase())?.[1].message ?? x)
+  return { dir: d, name: loc(m.name) || d, version: m.version || '', desc: loc(m.description), on: !off().has(d), store: !!storeId(d) }
 }
 const extList = () => extDirs().map(d => { try { return extInfo(d) } catch { return null } }).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name))
 
@@ -58,7 +59,7 @@ const extOp = async ({ op, dir, on }) => { // toggle, remove, install o update; 
   if (op === 'toggle') {
     const o = off(); on ? o.delete(dir) : o.add(dir); setOff(o)
     for (const s of all) on ? await loadInto(s, [dir]) : unload(s, dir)
-    return `${extInfo(dir).name}: ${on ? 'activada' : 'desactivada'}. Se aplica al recargar la página; sus paneles, al reabrir las DevTools`
+    return t(on ? '{n}: activada. Se aplica al recargar la página; sus paneles, al reabrir las DevTools' : '{n}: desactivada. Se aplica al recargar la página; sus paneles, al reabrir las DevTools', { n: extInfo(dir).name })
   }
   if (op === 'remove') {
     const n = extInfo(dir).name
@@ -68,12 +69,12 @@ const extOp = async ({ op, dir, on }) => { // toggle, remove, install o update; 
     return `${n}: quitada`
   }
   const id = storeId(dir)
-  if (!id) throw new Error(`no la conozco: usa ${Object.keys(STORE).join(', ')} o el id de la Chrome Web Store (32 letras)`)
+  if (!id) throw new Error(t('no la conozco: usa {l} o el id de la Chrome Web Store (32 letras)', { l: Object.keys(STORE).join(', ') }))
   for (const s of all) unload(s, dir)
   fs.mkdirSync(EXTS, { recursive: true })
   const m = await crx(id, path.join(EXTS, dir)), x = extInfo(dir)
   if (x.on) for (const s of all) await loadInto(s, [dir])
-  return `${x.name} ${m.version}: ${op === 'update' ? 'actualizada' : 'instalada'}. Recarga la página y reabre las DevTools para verla`
+  return t(op === 'update' ? '{n} {v}: actualizada. Recarga la página y reabre las DevTools para verla' : '{n} {v}: instalada. Recarga la página y reabre las DevTools para verla', { n: x.name, v: m.version })
 }
 
 module.exports = { ready, loadExts, extList, extOp }

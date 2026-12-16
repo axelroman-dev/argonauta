@@ -3,6 +3,7 @@
 // iniciar sesión. Se guardan las cookies que el navegador mandaría a ese origen (también las HttpOnly), y el
 // localStorage y el sessionStorage de la página. No IndexedDB. Con permisos 600: llevan tokens.
 const path = require('path')
+const { t } = require('./idioma')
 const { readJson, writeJson, porPerfil } = require('./comun')
 
 const key = u => new URL(u).host
@@ -31,7 +32,7 @@ const save = async (wc, ses, u, name) => {
 
 // Reemplaza la sesión del sitio por la guardada: borra sus cookies y pone las de entonces; después, los storages
 const load = async (wc, ses, u, name) => {
-  const s = all()[key(u)]?.[name]; if (!s) throw new Error(`no hay una sesión «${name}»`)
+  const s = all()[key(u)]?.[name]; if (!s) throw new Error(t('no hay una sesión «{n}»', { n: name }))
   const { origin, hostname } = new URL(u)
   for (const c of await ses.cookies.get({ url: origin + '/' })) // las que se mandarían a este sitio
     await ses.cookies.remove(`${c.secure ? 'https' : 'http'}://${c.domain.replace(/^\./, '')}${c.path}`, c.name).catch(() => {})
@@ -42,7 +43,7 @@ const load = async (wc, ses, u, name) => {
       ...(c.hostOnly ? {} : { domain: c.domain }), path: c.path, secure: c.secure, httpOnly: c.httpOnly,
       ...(c.expirationDate && !c.session ? { expirationDate: c.expirationDate } : {}),
       ...(c.sameSite && c.sameSite !== 'unspecified' ? { sameSite: c.sameSite } : {}),
-    }).catch(e => console.error(`argonauta: la cookie ${c.name} no se pudo restaurar: ${e.message}`))
+    }).catch(e => console.error(t('argonauta: la cookie {c} no se pudo restaurar: {e}', { c: c.name, e: e.message })))
   }
   await wc.executeJavaScript(LOAD({ local: s.local || [], session: s.session || [] }))
 }
@@ -62,8 +63,8 @@ const edit = (h, f) => { // cambia las sesiones de un host (h: «host:puerto»):
 }
 const remove = (h, name) => edit(h, l => { delete l[name]; return l })
 const rename = (h, from, to) => edit(h, l => { // en el mismo lugar de la lista
-  if (!l[from]) throw new Error(`no hay una sesión «${from}»`)
-  if (from !== to && l[to]) throw new Error(`ya hay una sesión «${to}»`)
+  if (!l[from]) throw new Error(t('no hay una sesión «{n}»', { n: from }))
+  if (from !== to && l[to]) throw new Error(t('ya hay una sesión «{n}»', { n: to }))
   return Object.fromEntries(Object.entries(l).map(([k, v]) => [k === from ? to : k, v]))
 })
 

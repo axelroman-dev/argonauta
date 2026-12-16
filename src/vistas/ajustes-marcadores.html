@@ -42,9 +42,9 @@
   const marcadores = n => n === 1 ? '{{1 marcador}}' : $t('{{{n} marcadores}}', { n })
   const info = () => marcadores(count(list)) + ' · ' + $t('{{{f} · Ctrl+D guarda la página}}', { f: file })
 
-  function load({ list: l, file: f, err, msg }) {
+  function load({ list: l, file: f, err, msg, bad }) {
     list = l; file = f; ro = !!err
-    status(err || msg || info(), !!err || /^No /.test(msg || ''))
+    status(err || msg || info(), !!err || !!bad)
     nuevo.disabled = carpeta.disabled = ro
     render(); if (document.activeElement === document.body) q.focus()
   }

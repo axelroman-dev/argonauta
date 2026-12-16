@@ -271,7 +271,7 @@ web.on('listening', () => tls.on('listening', () => {
       if (gs !== 'Recientes|Navegar|Ventanas|Perfiles y sesiones|Desarrollo|Simular|Capturas|Vista|Ajustes|Ayuda') throw new Error(`categorías: ${gs}`)
       if (await ev('l.querySelector(".g + .p span").textContent') !== 'Acercar') throw new Error('«Acercar» no está en Recientes')
       pal.webContents.insertText('capt'); await until(async () => await ev('!l.querySelector(".g") && l.querySelector(".p small")?.textContent') === 'Capturas', 'buscando: la categoría al lado')
-      key(pal.webContents, 'Down'); if (await ev('l.querySelector(".p.s") === l.querySelectorAll(".p")[1]') !== true) throw new Error('↓ no baja a la segunda')
+      key(pal.webContents, 'Down'); await until(async () => await ev('l.querySelector(".p.s") === l.querySelectorAll(".p")[1]') === true, '↓ baja a la segunda')
       await ev('i.value = ""; i.oninput(), 1')
       pal.webContents.insertText('movil'); await until(async () => /móvil/.test(await ev('shown[0]?.n')), 'sin tildes: «movil» encuentra «móvil»')
       await ev('i.value = "zoom 100"; i.oninput()'); await until(async () => await ev('shown.length') === 1, 'una sola: Zoom al 100 %')
@@ -650,7 +650,7 @@ web.on('listening', () => tls.on('listening', () => {
       await go(`${L}/a11y`, 'Accesible'); key(wc(), 'I', ['control', 'alt']); await until(() => view('info')?.getVisible(), 'panel')
       await until(async () => /Accesibilidad/i.test(await js(view('info').webContents, 'c.innerText')), 'sección de accesibilidad')
       const t = await js(view('info').webContents, 'c.innerText')
-      for (const re of [/Imágenes sin alt\s+1\b/, /Campos sin etiqueta\s+1\b/, /Botones o enlaces sin texto\s+1\b/, /Encabezados\s+1 h1 · 1 salto de nivel/, /Idioma \(lang\)\s+falta/])
+      for (const re of [/Imágenes sin alt\s+1\b/, /Campos sin etiqueta\s+1\b/, /Botones o enlaces sin texto\s+1\b/, /Encabezados \(h1…h6\)\s+1 h1 · 1 salto de nivel/, /Idioma \(lang\)\s+falta/])
         if (!re.test(t)) throw new Error(`falta ${re}:\n${t.slice(t.search(/Accesibilidad/i), t.search(/Accesibilidad/i) + 400)}`)
       key(view('info').webContents, 'Escape'); await until(() => !view('info').getVisible(), 'cerrado')
       await go(`${L}/dos`, 'Dos') // las que siguen empiezan ahí

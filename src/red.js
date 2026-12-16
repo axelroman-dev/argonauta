@@ -4,6 +4,7 @@
 //   localhost, por ejemplo): se registra una vez y se reparte a cada ventana por webContentsId.
 // - Las peticiones que fallan (con su respuesta, para «Detalles») salen del CDP de cada ventana: ver ventana.js.
 const path = require('path'), { STATUS_CODES } = require('http')
+const { t } = require('./idioma')
 const { datos, readJson, writeJson } = require('./comun')
 
 const sessions = new Map(), byId = new Map() // sesión -> su perfil ('' el principal)
@@ -67,9 +68,9 @@ load('')
 
 // Para los avisos: por qué falló (500 Internal Server Error, «conexión rechazada…») y cómo se muestra la URL
 const ERRS = {
-  ERR_CONNECTION_REFUSED: 'conexión rechazada: ¿está corriendo?', ERR_NAME_NOT_RESOLVED: 'el host no existe',
-  ERR_TIMED_OUT: 'tiempo agotado', ERR_CONNECTION_RESET: 'se cortó la conexión', ERR_EMPTY_RESPONSE: 'respuesta vacía',
-  ERR_CERT_AUTHORITY_INVALID: 'certificado no válido', ERR_CONNECTION_CLOSED: 'se cerró la conexión',
+  ERR_CONNECTION_REFUSED: t('conexión rechazada: ¿está corriendo?'), ERR_NAME_NOT_RESOLVED: t('el host no existe'),
+  ERR_TIMED_OUT: t('tiempo agotado'), ERR_CONNECTION_RESET: t('se cortó la conexión'), ERR_EMPTY_RESPONSE: t('respuesta vacía'),
+  ERR_CERT_AUTHORITY_INVALID: t('certificado no válido'), ERR_CONNECTION_CLOSED: t('se cerró la conexión'),
 }
 const why = r => { // r: { status, statusText, error } (de CDP)
   if (r.status >= 400) return `${r.status} ${r.statusText || STATUS_CODES[r.status] || ''}`.trim()

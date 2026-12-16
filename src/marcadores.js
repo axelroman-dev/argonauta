@@ -3,6 +3,7 @@
 // Son de todos los perfiles (también los sitios externos): los guarda el usuario, no son un rastro como el historial.
 // Ctrl+D guarda la página (la paleta elige la carpeta); Ajustes › Marcadores (Ctrl+Shift+B) los organiza.
 const fs = require('fs'), path = require('path')
+const { t } = require('./idioma')
 const { writeJson, porPerfil } = require('./comun')
 
 const isDir = x => Array.isArray(x?.marcadores)
@@ -21,7 +22,7 @@ const read = () => {
   if (cache && m === at) return cache
   try {
     const l = JSON.parse(fs.readFileSync(MARCADORES, 'utf8'))
-    cache = Array.isArray(l) ? { list: clean(l) } : { list: [], err: `${MARCADORES}: no es una lista` }
+    cache = Array.isArray(l) ? { list: clean(l) } : { list: [], err: t('{f}: no es una lista', { f: MARCADORES }) }
   } catch (e) { cache = { list: [], err: `${MARCADORES}: ${e.message}` } }
   at = m; return cache
 }

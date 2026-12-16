@@ -27,10 +27,10 @@
     return days < 1 ? $t('{{hoy {h}}}', { h: hm }) : days < 2 ? $t('{{ayer {h}}}', { h: hm }) : days < 30 ? $t('{{hace {n} días}}', { n: days }) : d.toLocaleDateString($lang)
   }
 
-  function load({ all: a, host, file: f, err, msg }) {
+  function load({ all: a, host, file: f, err, msg, bad }) {
     all = a; here = host; file = f; ro = !!err
     const n = Object.values(a).reduce((t, l) => t + l.length, 0)
-    status(err || msg || (n === 1 ? '{{1 sesión}}' : $t('{{{n} sesiones}}', { n })) + ' · ' + $t('{{{f} (permisos 600) · Ctrl+Alt+U las usa y guarda}}', { f }), !!err || /^No /.test(msg || ''))
+    status(err || msg || (n === 1 ? '{{1 sesión}}' : $t('{{{n} sesiones}}', { n })) + ' · ' + $t('{{{f} (permisos 600) · Ctrl+Alt+U las usa y guarda}}', { f }), !!err || !!bad)
     render(); if (document.activeElement === document.body) q.focus()
   }
 

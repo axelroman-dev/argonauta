@@ -7,6 +7,7 @@
 // llega a Electron (las acoplaría dentro de la vista de la página): argonauta las cierra y las abre dentro.
 // x: win, wc, ses, page, area (el área de la página y las DevTools), layout, note
 const { WebContentsView } = require('electron')
+const { t } = require('./idioma')
 const ajustes = require('./ajustes')
 
 const SIDES = ['right', 'bottom', 'left', 'detach']
@@ -80,7 +81,7 @@ module.exports = x => {
     const now = dtv ? side : x.wc.isDevToolsOpened() ? 'detach' : side
     side = SIDES[(SIDES.indexOf(now) + 1) % SIDES.length]; saveDT()
     close(); setTimeout(() => open(side), 50) // closeDevTools de las de otra ventana no es inmediato
-    x.note({ right: 'DevTools a la derecha', bottom: 'DevTools abajo', left: 'DevTools a la izquierda', detach: 'DevTools en otra ventana' }[side] + ' · Alt+F12 cambia', { id: 'dt' })
+    x.note({ right: t('DevTools a la derecha'), bottom: t('DevTools abajo'), left: t('DevTools a la izquierda'), detach: t('DevTools en otra ventana') }[side] + ' · ' + t('Alt+F12 cambia'), { id: 'dt' })
   }
   const toggle = alt => alt ? nextSide() : isOpen() ? close() : open()
   const panel = (name = 'network') => { // abiertas en un panel (Red: solo muestra lo que pasa desde que se abren; Consola)

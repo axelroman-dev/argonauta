@@ -1,15 +1,16 @@
 // Red simulada, CPU lenta, región, móvil/tablet, mocks y URLs bloqueadas, por CDP (webContents.debugger, por ventana):
 // session.enableNetworkEmulation no tiene efecto en Electron 45. El debugger convive con las DevTools abiertas.
 const { mockPattern } = require('./mocks')
+const { t } = require('./idioma')
 
-const NETS = [['', {}], ['3G lento', { latency: 400, downloadThroughput: 50000, uploadThroughput: 50000 }], ['sin conexión', { offline: true }]]
+const NETS = [['', {}], [t('3G lento'), { latency: 400, downloadThroughput: 50000, uploadThroughput: 50000 }], [t('sin conexión'), { offline: true }]]
 // Tamaños de la página (no de la ventana); los de móvil y tablet también simulan el toque y el user-agent de Android.
 const SIZES = [[375, 812, 'móvil'], [768, 1024, 'tablet'], [1280, 800], [1440, 900]]
 const DEVICES = { móvil: ['Pixel 8', true], tablet: ['Pixel Tablet', false] } // modelo, mobile (en el user-agent y en los client hints)
 const CPUS = [1, 4, 6] // CPU más lenta: 4× y 6×, como las DevTools
 // Región: idioma (Intl, navigator.language y Accept-Language) y zona horaria. Husos negativos, positivos y de media hora, y un idioma RTL.
-const REGIONS = [['', '', ''], ['en-US', 'America/New_York', 'Nueva York'], ['es-ES', 'Europe/Madrid', 'Madrid'], ['en-GB', 'UTC', 'UTC'],
-  ['ja-JP', 'Asia/Tokyo', 'Tokio'], ['hi-IN', 'Asia/Kolkata', 'Calcuta'], ['ar-EG', 'Africa/Cairo', 'El Cairo']]
+const REGIONS = [['', '', ''], ['en-US', 'America/New_York', t('Nueva York')], ['es-ES', 'Europe/Madrid', t('Madrid')], ['en-GB', 'UTC', 'UTC'],
+  ['ja-JP', 'Asia/Tokyo', t('Tokio')], ['hi-IN', 'Asia/Kolkata', t('Calcuta')], ['ar-EG', 'Africa/Cairo', t('El Cairo')]]
 
 // net, cpu y region: índices en NETS, CPUS y REGIONS; device: '', 'móvil' o 'tablet'; mocks: las reglas de la página;
 // blocked: patrones de URL bloqueadas; dev: es una página de desarrollo (localhost o perfil con nombre: se escucha la red

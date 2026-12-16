@@ -2,6 +2,7 @@
 // ventana (al cerrar), las extensiones desactivadas (desde el gestor), los avisos apagados y el idioma (Ajustes › General;
 // lo lee idioma.js, sin Electron, y no viaja con el sync).
 const fs = require('fs'), path = require('path')
+const { t } = require('./idioma')
 const { DIR, wins, datos, cambio } = require('./comun')
 const COMPARTIDOS = ['url', 'avisos', 'nombres', 'noGuardar', 'extensiones', 'apariencia'] // los que viajan con el sync
 
@@ -12,15 +13,15 @@ const NOVEDADES = '0.5.1' // la versión de la tarjeta de novedades de la bienve
 const ver = s => /^\d+\.\d+\.\d+$/.test(s) ? s.split('.').map(Number) : null
 const cmp = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]
 const AVISOS = [
-  ['peticiones', 'Peticiones que fallan', 'fetch y XHR con 4xx, 5xx o sin respuesta, en localhost y perfiles con nombre'],
-  ['cors', 'Bloqueos de CORS', 'Qué origen rechazó la petición y por qué, con el botón para desactivarlo'],
-  ['redir', 'Redirecciones de la página', 'Redirigida: /dashboard → /login (302)'],
-  ['recargas', 'Recargas que no hiciste tú', 'location.reload() de la página (el HMR) y argo --reload'],
-  ['sincache', 'Recarga sin caché', 'Ctrl+Shift+R, Shift+clic o el menú del botón de recargar'],
-  ['hmr', 'Servidor de desarrollo', 'Cuando se corta (y cuando vuelve) la conexión del HMR: Vite, webpack, Next'],
-  ['version', 'Versión nueva de argonauta', 'Una vez al día mira el último release en GitHub (solo la versión instalada); apagado, no pregunta'],
-  ['tam', 'Tamaño de la página', 'Al cambiar el tamaño de la ventana, unos segundos'],
-  ['sync', 'Cambios de otras máquinas', 'Lo que trae el sync con git: «Marcadores y mocks de otra máquina»'],
+  ['peticiones', t('Peticiones que fallan'), t('fetch y XHR con 4xx, 5xx o sin respuesta, en localhost y perfiles con nombre')],
+  ['cors', t('Bloqueos de CORS'), t('Qué origen rechazó la petición y por qué, con el botón para desactivarlo')],
+  ['redir', t('Redirecciones de la página'), t('Redirigida: /dashboard → /login (302)')],
+  ['recargas', t('Recargas que no hiciste tú'), t('location.reload() de la página (el HMR) y argo --reload')],
+  ['sincache', t('Recarga sin caché'), t('Ctrl+Shift+R, Shift+clic o el menú del botón de recargar')],
+  ['hmr', t('Servidor de desarrollo'), t('Cuando se corta (y cuando vuelve) la conexión del HMR: Vite, webpack, Next')],
+  ['version', t('Versión nueva de argonauta'), t('Una vez al día mira el último release en GitHub (solo la versión instalada); apagado, no pregunta')],
+  ['tam', t('Tamaño de la página'), t('Al cambiar el tamaño de la ventana, unos segundos')],
+  ['sync', t('Cambios de otras máquinas'), t('Lo que trae el sync con git: «Marcadores y mocks de otra máquina»')],
 ]
 const read = (old = {}) => { try { return JSON.parse(fs.readFileSync(PREFS, 'utf8')) } catch { return old } } // si no se puede leer, lo que había
 
