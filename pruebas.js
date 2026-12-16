@@ -747,6 +747,34 @@ web.on('listening', () => tls.on('listening', () => {
       await until(async () => new RegExp(`Abrir la ruta en|^localhost:${S}/dos`).test(await ev('shown[0]?.n')), 'ofrece el escrito (o el conocido que coincide)')
       key(pal.webContents, 'Return'); await until(() => wc().getURL() === `https://localhost:${S}/dos?x=1#h`, 'la misma ruta en el otro host')
     })
+    await check('parámetros guardados por host (Ctrl+Alt+K y la ☆ del inspector): guardar, prender, apagar y olvidar', async () => {
+      const F = path.join(dir, 'argonauta', 'params.json'), saved = () => { try { return JSON.parse(fs.readFileSync(F, 'utf8'))[`localhost:${P}`] || [] } catch { return [] } }
+      await go(`${L}/insp?a=1`, 'Seguro')
+      key(wc(), 'L', ['control', 'alt']); await until(() => view('inspector')?.getVisible(), 'inspector'); const v = view('inspector').webContents
+      await until(() => js(v, 'document.querySelectorAll(".estrella").length === 1'), 'la ☆')
+      await js(v, 'document.querySelector(".estrella").click(), 1'); await until(() => saved().some(x => x.k === 'a' && x.v === '1'), 'a=1 en params.json')
+      await until(() => js(v, 'document.querySelector(".estrella").textContent === "★" && gs.querySelector(".g.on")?.textContent.startsWith("a=1")'), 'la ★ y el interruptor prendido')
+      key(v, 'Escape'); await until(() => !view('inspector').getVisible(), 'cerrado')
+      // la paleta: escribir uno lo guarda y lo agrega; elegirlo lo apaga
+      const pal = async () => { key(wc(), 'K', ['control', 'alt']); const p = await until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta'); await until(() => js(p.webContents, 'document.activeElement === i'), 'foco'); return p }
+      let p = await pal(); p.webContents.insertText('debug=true'); await until(() => js(p.webContents, 'shown[0]?.i === "n:debug=true"'), 'ofrece guardarlo')
+      key(p.webContents, 'Return'); await until(() => /[?&]debug=true/.test(wc().getURL()) && /a=1/.test(wc().getURL()), 'agregado a la URL')
+      if (!saved().some(x => x.k === 'debug')) throw new Error('debug no se guardó')
+      await until(() => !wc().isLoading(), 'cargada')
+      p = await pal(); await until(async () => (await js(p.webContents, 'shown.map(x => x.n).join("|")')) === '✓ a=1|✓ debug=true', 'los dos, prendidos')
+      p.webContents.insertText('debug'); await until(() => js(p.webContents, 'shown[0]?.n === "✓ debug=true"'), 'filtrado')
+      key(p.webContents, 'Return'); await until(() => !/debug/.test(wc().getURL()), 'apagado en la URL')
+      await until(() => !wc().isLoading(), 'cargada')
+      // en el inspector, el interruptor lo vuelve a prender; Shift+Supr en la paleta lo olvida
+      key(wc(), 'L', ['control', 'alt']); await until(() => view('inspector').getVisible(), 'inspector')
+      await until(() => js(v, '[...gs.querySelectorAll(".g button:first-child")].some(b => b.textContent === "debug=true")'), 'el guardado')
+      await js(v, '[...gs.querySelectorAll(".g button:first-child")].find(b => b.textContent === "debug=true").click(), 1')
+      if (!/debug=true/.test(await js(v, 'full.value'))) throw new Error('el interruptor no lo agregó')
+      key(v, 'Escape'); await until(() => !view('inspector').getVisible(), 'cerrado')
+      p = await pal(); await until(() => js(p.webContents, 'shown.length === 2'), 'lista')
+      key(p.webContents, 'Delete', ['shift']); await until(() => saved().length === 1, 'olvidado')
+      key(p.webContents, 'Escape'); fs.rmSync(F, { force: true })
+    })
     await check('Ctrl+Alt+M: capturas en móvil, tablet y escritorio, sin cambiar la página', async () => {
       const before = JSON.stringify(win.contentView.children[1].getBounds())
       key(wc(), 'M', ['control', 'alt']); await until(async () => /Capturas en móvil, tablet y escritorio/.test(await avisos()), 'aviso')
@@ -1423,12 +1451,14 @@ web.on('listening', () => tls.on('listening', () => {
       const m = r(A, 'mocks.json'); m['localhost:5173'].pop(); w(A, 'mocks.json', m)
       w(A, 'marcadores.json', r(A, 'marcadores.json').reverse())
       w(B, 'bloqueos.json', { '*': ['*analytics*'] })
+      w(A, 'params.json', { 'localhost:5173': [{ k: 'debug', v: 'true' }] })
       await Promise.all([a.sincronizar('personal'), b.sincronizar('personal')])
       await a.sincronizar('personal'); await b.sincronizar('personal')
       for (const d of [A, B]) {
         eq(r(d, 'mocks.json')['localhost:5173'].map(x => x.ruta), ['/api/u'], `baja en ${path.basename(d)}`)
         eq(r(d, 'marcadores.json').map(x => x.carpeta || x.nombre), ['Panel', 'GH'], `orden en ${path.basename(d)}`)
         eq(r(d, 'bloqueos.json'), { '*': ['*analytics*'] }, `bloqueos en ${path.basename(d)}`)
+        eq(r(d, 'params.json'), { 'localhost:5173': [{ k: 'debug', v: 'true' }] }, `params en ${path.basename(d)}`)
       }
       // Un repo con otros archivos no se usa, y un remoto que no responde deja el error en el estado
       const otro = path.join(t, 'otro'); execFileSync('git', ['init', '-q', '-b', 'main', otro]); fs.writeFileSync(path.join(otro, 'x'), '1')

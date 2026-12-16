@@ -2,7 +2,8 @@
   Inspector de la URL (Ctrl+Alt+L, clic derecho en la URL de la barra de título, la paleta o el panel ⓘ): la URL entera,
   sus partes (esquema, host, puerto, ruta, hash) y los parámetros en una tabla (editar, apagar sin borrar, agregar,
   quitar), con lo que se pueda decodificar (JWT, JSON, base64: la pieza «decodificar»). Lo apagado se recuerda mientras
-  la vista vive, para esa ruta. main llama a load({ url }). Avisa arg:url:{ op: go, u, nueva } (Enter; Ctrl+Enter en otra
+  la vista vive, para esa ruta. Los guardados del host (params.json: ☆ en una fila) van debajo, como interruptores.
+  main llama a load({ url, titulo, guardados: [{ k, v }] }) y a guardados(lista) tras arg:url:{ op: guardar | olvidar, k, v }. Avisa arg:url:{ op: go, u, nueva } (Enter; Ctrl+Enter en otra
   ventana), arg:url:{ op: otro } («En otro host…»: la paleta de Ctrl+Alt+O), arg:url:{ op: copiar, como: curl | fetch, u } (main pone las cookies y los encabezados extra),
   arg:url:{ op: texto, v, que } (la URL, los params como JSON o un enlace en Markdown) y arg:url-close.
 -->
@@ -26,7 +27,12 @@
   input[type=text]:focus { border-color: #8ab4f8 } input.mal { border-color: #d08a3a }
   #full { font-size: 12.5px; padding: 8px 10px }
   #partes { display: grid; grid-template-columns: 90px 1fr 80px 1.6fr 1fr; gap: 8px; margin-top: 12px }
-  #ps { display: grid; grid-template-columns: 22px minmax(120px, 1fr) 2fr 26px; gap: 6px 8px; align-items: start }
+  #ps { display: grid; grid-template-columns: 22px minmax(120px, 1fr) 2fr 26px 26px; gap: 6px 8px; align-items: start }
+  .estrella { all: unset; color: #77777d; cursor: pointer; text-align: center; padding: 5px 0; border-radius: 6px } .estrella:hover { color: #fdd663; background: #2a2a1f } .estrella.si { color: #fdd663 }
+  #gs { display: flex; flex-wrap: wrap; gap: 6px } #gs .vacio { padding: 2px }
+  .g { display: inline-flex; align-items: center; border-radius: 14px; border: 1px solid #3a3a40; background: #232327; font: 12px ui-monospace, monospace; color: #bbb; overflow: hidden }
+  .g button { all: unset; cursor: pointer; padding: 4px 10px } .g button + button { padding: 4px 8px 4px 2px; color: #77777d } .g button + button:hover { color: #f28b82 }
+  .g.on { background: #1f3350; border-color: #2b4f80; color: #e4efff } .g.on button:first-child::before { content: '✓ '; color: #8ab4f8 }
   #ps .cab { font: 11px system-ui; color: #66666e; padding-left: 2px }
   #ps input[type=checkbox] { margin: 8px 0 0 4px; accent-color: #8ab4f8 }
   input.off, .off > input[type=text] { color: #66666e; text-decoration: line-through }
@@ -54,6 +60,8 @@
     <h3>{{Parámetros}} <i id=np></i></h3>
     <div id=ps></div>
     <button class=b id=mas>{{+ Agregar parámetro}}</button>
+    <h3 id=hg></h3>
+    <div id=gs></div>
   </div>
   <div id=pie>
     <button class="b pri" id=ir title="Enter">{{Abrir}}</button><button class=b id=otra title="Ctrl+Enter">{{En otra ventana}}</button><button class=b id=enotro title="Ctrl+Alt+O">{{En otro host…}}</button>
@@ -66,7 +74,7 @@
 <script>
   // M: el modelo. params: [{ k, v, on, solo }] (solo: «?debug», sin «=»); orig: la query original, que se conserva tal
   // cual mientras no se toquen los parámetros (así no cambia la codificación)
-  let M = null, titulo = '', tocado = false
+  let M = null, titulo = '', tocado = false, G = [] // G: los parámetros guardados del host
   const apagados = new Map() // origen + ruta -> los parámetros apagados (se ofrecen de nuevo al volver a esa ruta)
   const el = (t, p = {}) => Object.assign(document.createElement(t), p)
   const say = o => console.log('arg:url:' + JSON.stringify(o))
@@ -85,7 +93,7 @@
   }
   const clave = () => `${M.pr}://${M.ho}:${M.pt}${M.ru}`
   function load(d) {
-    titulo = d.titulo || ''; tocado = false
+    titulo = d.titulo || ''; tocado = false; G = d.guardados || []
     try { M = parse(d.url) } catch { M = null; return }
     for (const p of apagados.get(clave()) || []) if (!M.params.some(x => x.k === p.k && x.v === p.v)) M.params.push({ ...p, on: false })
     if (M.params.some(p => !p.on)) tocado = true
@@ -98,21 +106,38 @@
   }
   function render() {
     for (const k of ['pr', 'ho', 'pt', 'ru', 'ha']) { const i = document.getElementById(k); i.value = M[k]; i.oninput = () => { M[k] = i.value; sync() } }
-    ps.replaceChildren(...(M.params.length ? [el('span'), el('span', { className: 'cab', textContent: '{{Clave}}' }), el('span', { className: 'cab', textContent: '{{Valor}}' }), el('span'),
+    ps.replaceChildren(...(M.params.length ? [el('span'), el('span', { className: 'cab', textContent: '{{Clave}}' }), el('span', { className: 'cab', textContent: '{{Valor}}' }), el('span'), el('span'),
       ...M.params.flatMap(fila)] : [el('div', { className: 'vacio', textContent: '{{Sin parámetros}}' })]))
-    sync()
+    sync(); pintarG()
   }
+  const etiqueta = g => g.v === '' ? g.k : `${g.k}=${g.v}`
+  const prendido = g => M.params.some(p => p.on && p.k === g.k && p.v === g.v)
+  function pintarG() { // los guardados del host: clic los prende o los apaga en la URL (otro valor de la misma clave se reemplaza)
+    hg.textContent = $t('{{Guardados para {h}}}', { h: M.ho + (M.pt ? ':' + M.pt : '') }); hg.hidden = !/^https?$/.test(M.pr)
+    gs.hidden = hg.hidden
+    gs.replaceChildren(...(G.length ? G.map(g => {
+      const c = el('span', { className: 'g' + (prendido(g) ? ' on' : '') })
+      c.append(el('button', { textContent: etiqueta(g), title: '{{Prenderlo o apagarlo en la URL}}', onclick: () => {
+        M.params = prendido(g) ? M.params.filter(p => !(p.k === g.k && p.v === g.v)) : [...M.params.filter(p => p.k !== g.k), { k: g.k, v: g.v, on: true }]
+        tocado = true; render()
+      } }), el('button', { textContent: '✕', title: '{{Olvidarlo}}', onclick: () => say({ op: 'olvidar', k: g.k, v: g.v }) }))
+      return c
+    }) : [el('div', { className: 'vacio', textContent: '{{Guarda los que uses seguido con la ☆ de su fila: se ofrecen en todas las páginas de este host (y en Ctrl+Alt+K).}}' })]))
+  }
+  function guardados(l) { G = l; pintarG(); for (const s of document.querySelectorAll('.estrella')) pintarE(s) }
+  const pintarE = s => { const si = G.some(g => g.k === s.p.k && g.v === s.p.v); s.classList.toggle('si', si); s.textContent = si ? '★' : '☆'; s.title = si ? '{{Guardado para este host: clic para olvidarlo}}' : '{{Guardarlo para este host}}' }
   function fila(p) {
     const on = el('input', { type: 'checkbox', checked: p.on, title: '{{Apagar sin borrarlo}}' })
     const k = el('input', { type: 'text', value: p.k, spellcheck: false, placeholder: '{{clave}}' }), v = el('input', { type: 'text', value: p.v, spellcheck: false, placeholder: '{{valor}}' })
     const box = el('div'), celda = el('div'); celda.append(v, box)
     const deco = () => box.replaceChildren(...[$decodeBox(p.v)].filter(Boolean))
     const x = el('button', { className: 'quitar', textContent: '✕', title: '{{Quitar}}', onclick: () => { M.params.splice(M.params.indexOf(p), 1); tocado = true; render() } })
+    const st = el('button', { className: 'estrella', onclick: () => { if (!p.k) return k.focus(); say({ op: st.classList.contains('si') ? 'olvidar' : 'guardar', k: p.k, v: p.v }) } }); st.p = p; pintarE(st)
     const marca = () => [on, k, celda, x].forEach(e => e.classList.toggle('off', !p.on))
-    on.onchange = () => { p.on = on.checked; tocado = true; marca(); sync() }
-    k.oninput = () => { p.k = k.value; tocado = true; sync() }
-    v.oninput = () => { p.v = v.value; tocado = true; deco(); sync() }
-    deco(); marca(); return [on, k, celda, x]
+    on.onchange = () => { p.on = on.checked; tocado = true; marca(); sync(); pintarG() }
+    k.oninput = () => { p.k = k.value; tocado = true; sync(); pintarE(st); pintarG() }
+    v.oninput = () => { p.v = v.value; tocado = true; deco(); sync(); pintarE(st); pintarG() }
+    deco(); marca(); return [on, k, celda, st, x]
   }
   full.oninput = () => {
     try { const m = parse(full.value.trim()); M = m; tocado = false; full.classList.remove('mal'); render(); full.focus() }

@@ -9,7 +9,7 @@ const S = require('./sync')(DIR) // la carpeta de la app (en las pruebas, otra: 
 
 // Después de sincronizar: res es { repo: resultado | { error } }. Relee lo que llegó y avisa: lo que trajo (se puede
 // apagar), los conflictos (con «Resolver»: Ajustes › Sincronización) y si falta la frase (una vez por proceso)
-const QUE = { 'marcadores.json': t('marcadores'), 'mocks.json': t('mocks'), 'bloqueos.json': t('bloqueos'), 'ajustes.json': t('ajustes'), 'usuarios.json': t('credenciales'), 'encabezados.json': t('encabezados') }
+const QUE = { 'marcadores.json': t('marcadores'), 'mocks.json': t('mocks'), 'bloqueos.json': t('bloqueos'), 'params.json': t('parámetros'), 'ajustes.json': t('ajustes'), 'usuarios.json': t('credenciales'), 'encabezados.json': t('encabezados') }
 let faltaAvisada = false
 const tras = res => {
   const l = Object.entries(res), conf = l.reduce((n, [, r]) => n + (r?.conflictos?.length || 0), 0)
@@ -34,7 +34,7 @@ const uno = n => S.sincronizar(n).then(r => (tras({ [n]: r }), r), e => { tras({
 
 // Después de cada guardado (de lo que viaja): 30 s después del último cambio, para juntar varios en un commit. Y cada
 // 10 min, para traer lo de las otras máquinas. ARGONAUTA_SYNC_MS acorta la espera (las pruebas).
-const VIAJAN = new Set(['marcadores.json', 'mocks.json', 'bloqueos.json', 'ajustes.json', 'usuarios.json', 'encabezados.json'])
+const VIAJAN = new Set(['marcadores.json', 'mocks.json', 'bloqueos.json', 'params.json', 'ajustes.json', 'usuarios.json', 'encabezados.json'])
 const ESPERA = +process.env.ARGONAUTA_SYNC_MS || 30000
 let pronto = null
 const despues = f => {

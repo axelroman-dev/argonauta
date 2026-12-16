@@ -42,6 +42,7 @@ const porHost = (f, clave, orden) => ({ // { "host:puerto": [ … ] }: mocks (po
 })
 const mocks = porHost('mocks.json', r => r && typeof r === 'object' && typeof r.ruta === 'string' ? `${String(r.metodo || '*').toUpperCase()} ${r.ruta}` : null, true)
 const bloqueos = porHost('bloqueos.json', p => typeof p === 'string' && p ? p : null)
+const params = porHost('params.json', p => p && typeof p === 'object' && typeof p.k === 'string' ? `${p.k}=${p.v ?? ''}` : null, true) // por clave=valor
 
 // ajustes.json: solo lo que es del usuario y no de la máquina (la ventana, el lado de las DevTools, la bienvenida, la
 // última actualización y el idioma se quedan en cada una)
@@ -116,7 +117,7 @@ const encabezados = {
   join: items => { const out = {}; for (const [id, v] of Object.entries(items)) { const i = id.indexOf(T); (out[id.slice(0, i)] ||= {})[id.slice(i + 1)] = v } return out },
 }
 
-const ARCHIVOS = [marcadores, mocks, bloqueos, ajustes, usuarios, encabezados]
+const ARCHIVOS = [marcadores, mocks, bloqueos, params, ajustes, usuarios, encabezados]
 
 // Cifrado: AES-256-GCM con una clave sacada de la frase del repo (scrypt, con el salt de argonauta-sync.json). check: un
 // texto conocido cifrado con esa clave, para saber si una frase es la correcta.
@@ -134,7 +135,7 @@ const CHECK = 'argonauta'
 const valida = (key, marca) => { try { return descifrar(key, marca.check) === CHECK } catch { return false } }
 
 // Un elemento, para mostrarlo: «Mocks · localhost:5173 · GET /api/u», «Marcadores · https://…»
-const QUE = { 'marcadores.json': t('Marcadores'), 'mocks.json': 'Mocks', 'bloqueos.json': t('Bloqueos'), 'ajustes.json': t('Ajustes'), 'usuarios.json': t('Credenciales'), 'encabezados.json': t('Encabezados') }
+const QUE = { 'marcadores.json': t('Marcadores'), 'mocks.json': 'Mocks', 'bloqueos.json': t('Bloqueos'), 'params.json': t('Parámetros'), 'ajustes.json': t('Ajustes'), 'usuarios.json': t('Credenciales'), 'encabezados.json': t('Encabezados') }
 const AJ = { avisos: t('aviso'), nombres: t('nombre de'), noGuardar: t('no guardar en'), desactivada: t('extensión desactivada'), apariencia: t('apariencia:') }
 const describir = (archivo, clave) => {
   const [g, ...r] = clave.split(T)

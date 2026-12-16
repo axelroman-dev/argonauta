@@ -69,6 +69,7 @@ URL bar, absolute or with `~` (`~/project/index.html`). It opens in the temporar
 | `Ctrl+R`         | Reload (also the button next to the arrows, which stops while loading; right-click or Shift+click it to skip the cache). While the page loads, a strip runs under the title bar |
 | `Ctrl+Shift+R`   | Reload without cache (a toast at the bottom right says so; the normal one doesn't) |
 | `Ctrl+Alt+L`     | URL inspector: parts, parameters, decoded JWTs and copy as curl or fetch |
+| `Ctrl+Alt+K`     | Saved parameters of this host (`?debug=true`, `?lang=en`): turn them on or off in the URL |
 | `Ctrl+Alt+O`     | Open this path on another host or port (same path, query and hash) |
 | `Ctrl+Alt+Q`     | Requests: the latest fetch and XHR, to copy as curl or fetch or repeat them |
 | `Ctrl+Alt+S`     | Storage: view and edit localStorage, sessionStorage and cookies |
@@ -309,6 +310,10 @@ format, and the same in every language.
   A JWT shows its payload and when it expires ("expired 5 minutes ago"); JSON and base64 are shown formatted. `Enter`
   opens the result, `Ctrl+Enter` in another window. "Copy as": URL, curl (with the session's cookies and the extra
   headers, to reproduce the request with the login), `fetch()`, the parameters as JSON or a Markdown link.
+- **Saved parameters** (`Ctrl+Alt+K`, the palette or the ☆ on a row of the inspector): the ones you always add
+  (`?debug=true`, `?lang=en`, `?mock=1`), saved per host in `params.json`. Picking one turns it on or off in the URL
+  (another value of the same key is replaced); typing `key=value` saves it and adds it. In the inspector they are
+  switches below the table. They travel with the sync.
 - **Open this path on…** (`Ctrl+Alt+O`, the palette or "On another host…" in the inspector): the same path, query and
   hash on another host. It offers the known ones (localhost history, open windows, bookmarks, port names), the most
   recent first; you can also type one: `8080` (same host, another port), `localhost:3000` or `staging.example.com`.

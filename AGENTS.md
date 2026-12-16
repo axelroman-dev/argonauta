@@ -360,8 +360,8 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   - **Fases**: 1) base: `idioma.js`, los archivos, el reemplazo en `vistas.js`, el selector con el mensaje y la prueba
     de claves; 2) todas las vistas; 3) main y la terminal; 4) opcional: README y web (`docs/index.html`) en inglés.
     Correr las pruebas de lo que se toca en cada fase (`SOLO=`), y la batería entera al final (lo toca todo).
-- **Herramientas de URL para desarrollar** (sugeridas el 16 de diciembre de 2026, el usuario pidió anotarlas; empezó
-  por la 1 con la 3 adentro). **Hechas la 1 y la 3** (16 de diciembre): `inspector.js` + `inspector.html` (vista `#inspector`,
+- **Herramientas de URL para desarrollar** (hechas todas, sin versión todavía; sugeridas el 16 de diciembre de 2026, el
+  usuario pidió anotarlas; empezó por la 1 con la 3 adentro y después pidió el resto). **Hechas la 1 y la 3** (16 de diciembre): `inspector.js` + `inspector.html` (vista `#inspector`,
   mensajes `arg:url:`), `Ctrl+Alt+L`, clic derecho en `#u` de `titulo.html`, la paleta (Desarrollo) y el panel ⓘ.
   La query original se conserva tal cual hasta tocar un parámetro (así no cambia su codificación); los apagados se
   recuerdan por ruta mientras vive la vista. curl y fetch los arma main (cookies de la sesión para esa URL y
@@ -376,6 +376,12 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   `Ctrl+Alt+O`, la paleta en modo `otro` (`showOtro` en `ventana.js`, como `nombre` o `perfil`): los orígenes de las
   ventanas abiertas, el historial, los nombres de puertos y los marcadores, sin el actual; lo escrito pasa por
   `origenDe` (un número es otro puerto del mismo host). También «En otro host…» en el inspector (`arg:url:{op:otro}`).
+  **Hecha la 4** (16 de diciembre): `params.js` (`porPerfil`, `params.json` por host: `[{ k, v }]`; `alternar` y
+  `tiene` cambian la query a mano para no recodificar el resto, y prender uno reemplaza otro valor de su clave),
+  `Ctrl+Alt+K` (la paleta en modo `params`: Enter prende o apaga y navega, `clave=valor` lo guarda, Shift+Supr lo
+  olvida) y en el inspector la ☆ de cada fila y los interruptores «Guardados para host» (sin navegar: cambian la
+  tabla). Viaja con el sync (`porHost` en `sync.js`, por `clave=valor`; `VIAJAN` en `sincronizar.js`). Sin sección en
+  Ajustes (se administra desde el inspector y la paleta). **Las cinco herramientas de URL están hechas.**
   Ojo en las vistas: `onclick = e => a && b` devuelve `false` y **cancela el clic** (los checkbox no cambiaban): llaves.
   1. **Inspector de la URL** (un atajo, p. ej. `Ctrl+Alt+L`, o clic derecho en la URL de la barra de título): las partes
      separadas (esquema, host, puerto, ruta, hash; cambiar host o puerto abre la misma ruta en otro lado); los query

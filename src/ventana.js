@@ -13,7 +13,7 @@ const { ready, extList, extOp } = require('./extensiones')
 const guardar = require('./guardar')
 const mocksM = require('./mocks'), { mockHit, fulfill } = mocksM, usuariosM = require('./usuarios')
 const { picker, pickerT } = require('./selector')
-const bloqueosM = require('./bloqueos')
+const bloqueosM = require('./bloqueos'), paramsM = require('./params')
 const { desktopInstalled, installDesktop } = require('./comandos')
 const { NETS, SIZES, CPUS, REGIONS, active, emulate: cdp, fullShot, responsive } = require('./emulacion')
 const { contextMenu, reloadMenu } = require('./menu')
@@ -48,7 +48,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   // De qué perfil son sus datos (marcadores, mocks, credenciales, sesiones, nombres de puertos…): '' el principal
   const P = own ? perfil : ''
   const { mocksFor } = mocksM.de(P), { usersFor, loose } = usuariosM.de(P), { blocksFor } = bloqueosM.de(P)
-  const sesiones = sesionesM.de(P), marcadores = marcadoresM.de(P), prefsP = ajustes.perfil(P)
+  const sesiones = sesionesM.de(P), marcadores = marcadoresM.de(P), prefsP = ajustes.perfil(P), params = paramsM.de(P)
   // Tamaño (y posición, en la primera ventana) de la última que se cerró
   const v = ajustes.prefs.ventana, ok = n => Number.isFinite(n) && n >= 200
   const at = v && !wins.size && screen.getAllDisplays().some(({ workArea: a }) => v.x >= a.x && v.y >= a.y && v.x < a.x + a.width - 50 && v.y < a.y + a.height - 50)
@@ -102,7 +102,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     isLocal: () => isLocalSes(ses), blank: () => blank(), chips: () => chips(), note: (s, o) => note(s, o), paintSoon: () => paintSoon(),
     paintTitle: () => paintTitle(), paintAll: () => paintAll(), layout: () => layout(), rest: () => rest(), onEsc: (v, f) => onEsc(v, f),
     msg: (v, f) => msg(v, f), wipe: () => wipe(), cors: () => cors(), users: show => users(show), rules: u => rules(u), twin: u => twin(u),
-    nav: u => nav(u), useSession: n => { sesUrl = failed || wc.getURL(); loadSession(n) }, reload: () => reload(), storage: () => alm.toggle(), inspector: () => ins.toggle(), otro: () => showOtro(),
+    nav: u => nav(u), useSession: n => { sesUrl = failed || wc.getURL(); loadSession(n) }, reload: () => reload(), storage: () => alm.toggle(), inspector: () => ins.toggle(), otro: () => showOtro(), params: () => params,
     get me() { return me }, snap: () => snap() }
   const dv = problemas(ctx), dt = devtools(ctx), panel = ajustesPanel(ctx), alm = almacen(ctx), sw = cambiar(ctx), ins = inspector(ctx)
   const layout = () => {
@@ -415,6 +415,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     else if (c && i.alt && !i.shift && k === 'l') ins.toggle()
     else if (c && i.alt && !i.shift && k === 'q') dv.showRequests()
     else if (c && i.alt && !i.shift && k === 'o') showOtro()
+    else if (c && i.alt && !i.shift && k === 'k') showParams()
     else if (c && i.alt && !i.shift && k === 'm') shots()
     else if (c && i.key === 'Tab') sw.step(i.shift ? -1 : 1)
     else if (c && !i.shift && !i.alt && /^Digit[1-9]$/.test(i.code)) jump(+i.code[5]) // por la tecla, no el carácter
@@ -641,6 +642,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       [t('Recargar sin caché'), 'Ctrl+Shift+R', hard, 'refrescar forzar'],
       [t('Buscar en la página'), 'Ctrl+F', showFind, 'texto encontrar'],
       [t('Abrir esta ruta en otro host o puerto'), 'Ctrl+Alt+O', () => showOtro(), 'ruta path host puerto port staging produccion entorno cambiar'],
+      [t('Parámetros guardados de este host: prenderlos o apagarlos en la URL'), 'Ctrl+Alt+K', () => showParams(), 'params query debug lang parametros guardados interruptor'],
       [t('Historial: buscar y abrir'), 'Ctrl+H', () => showHist(), 'visitas historial'],
       [t('Buscar en marcadores'), 'Ctrl+Shift+B', () => showMarks(), 'favoritos bookmarks abrir'],
       [t('Guardar en marcadores, moverlo o quitarlo'), 'Ctrl+D', () => showMark(), 'marcador favorito bookmark carpeta estrella'],
@@ -810,6 +812,29 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (!o) return note(t('No es un host válido'), 'warn')
     const cur = new URL(otroUrl).origin; nav(o + otroUrl.slice(cur.length))
   }
+  // Parámetros guardados del host (Ctrl+Alt+K, la paleta; también en el inspector), en la paleta: elegir uno lo prende
+  // o lo apaga en la URL y navega; escribir «clave=valor» lo guarda y lo agrega. Shift+Supr lo olvida (params.json)
+  let parUrl = '', parList = []
+  const showParams = () => {
+    const u = failed || (blank() ? '' : wc.getURL())
+    if (!/^https?:/.test(u)) return note(t('Los parámetros guardados son de un sitio: abre primero la página'), 'warn')
+    parUrl = u; parList = params.paramsFor(u); palMode = 'params'
+    const h = new URL(u).host, items = parList.map((p, j) => { const on = paramsM.tiene(u, p.k, p.v), s = p.v === '' ? p.k : `${p.k}=${p.v}`
+      return { i: 'k' + j, n: (on ? '✓ ' : '') + s, nombre: s, k: on ? t('en la URL: quitarlo') : t('agregarlo'), a: s, del: true } })
+    bar.setVisible(false); mkv.setVisible(false); panel.hide()
+    pal.setVisible(true); pal.webContents.focus()
+    pal.webContents.executeJavaScript(`open(${JSON.stringify(items)}, ${JSON.stringify({
+      ph: t('Parámetros de {h}: elige uno para prenderlo o apagarlo, o escribe clave=valor', { h }), nuevo: t('Guardar «%» y agregarlo a la URL'), reemplazar: '',
+      vacio: t('Escribe un parámetro para guardarlo (p. ej. debug=true o lang=en)'), pie: t('Enter lo prende o lo apaga · Shift+Supr lo olvida · se guardan por host (params.json)'),
+    })})`).catch(() => {})
+  }
+  const toggleParam = (k, v) => nav(paramsM.alternar(parUrl, k, v))
+  const newParam = s => {
+    const i = s.indexOf('='), k = (i < 0 ? s : s.slice(0, i)).trim(), v = i < 0 ? '' : s.slice(i + 1).trim()
+    if (!k) return note(t('Escribe clave=valor (p. ej. debug=true)'), 'warn')
+    params.add(parUrl, k, v); if (!paramsM.tiene(parUrl, k, v)) toggleParam(k, v)
+    note(t('«{p}» guardado para {h}', { p: v === '' ? k : `${k}=${v}`, h: new URL(parUrl).host }), 'ok')
+  }
   // Nombre del puerto (clic en la marca verde, o la paleta): «Panel» → la marca dice «Panel · 5173». En ajustes.json
   let nameHost = ''
   const nameIt = () => {
@@ -918,6 +943,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   }
   const runCmd = id => {
     if (palMode === 'marcar') return hidePalette(), mark(id)
+    if (palMode === 'params') { hidePalette(); if (id.startsWith('n:')) return newParam(id.slice(2)); const p = parList[+id.slice(1)]; return p && toggleParam(p.k, p.v) }
     if (palMode === 'otro') { hidePalette(); return goOtro(id.startsWith('n:') ? origenDe(id.slice(2)) : otroList[+id.slice(1)]) }
     if (palMode === 'nombre') { hidePalette(); return id.startsWith('n:') ? setName(id.slice(2).trim()) : id === 'q' && setName('') }
     if (palMode === 'perfil') {
@@ -944,6 +970,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     else if (m.startsWith('arg:cmd:')) runCmd(m.slice(8))
     else if (m.startsWith('arg:del:') && palMode === 'ses') { // Shift+Supr: borrar una sesión guardada
       const n = sesList[+m.slice(9)]; if (n) { try { sesiones.remove(sesiones.key(sesUrl), n); note(t('Sesión «{n}» borrada', { n }), 'ok') } catch (e) { note(e.message, 'err') } showSessions() }
+    } else if (m.startsWith('arg:del:') && palMode === 'params') { // Shift+Supr: olvidar un parámetro guardado
+      const p = parList[+m.slice(9)]; if (p) { params.remove(parUrl, p.k, p.v); note(t('«{p}» olvidado', { p: p.v === '' ? p.k : `${p.k}=${p.v}` }), 'ok'); showParams() }
     }
   }) })
   const ctl = { perfil: () => panel.open('perfiles'), marcar: () => showMark(), nombre: () => nameIt(), back: () => hist(-1), fwd: () => hist(1), reload: () => reload(), hard, recmenu: () => (!blank() || failed) && reloadMenu(win, { reload, hard }), stop: () => wc.stop(), bar: () => showBar(), inspector: () => ins.toggle(), ajustes: () => panel.toggle(), min: () => win.minimize(),
