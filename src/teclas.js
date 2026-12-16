@@ -52,6 +52,8 @@ const USO = "uso: argo [--temp] [--fg] [--url=modo] [--cdp[=puerto]] ['url' | ar
   '  --temp   no usar el perfil persistente de localhost\n' +
   '  --perfil=nombre  perfil con nombre (~/.config/argonauta/perfiles/nombre): sus cookies y sus propios marcadores,\n' +
   '                   mocks, credenciales…; p. ej. uno por proyecto o para staging (Ctrl+Alt+P, Ajustes › Perfiles)\n' +
+  '                   Sin --perfil, el de un .argonauta-perfil (con su nombre) en esta carpeta o una de arriba;\n' +
+  '                   --perfil=principal lo ignora\n' +
   '  --url=siempre|cambio|nunca   URL junto al título (solo esta vez; Ctrl+Shift+L la cambia y la recuerda)\n' +
   '  --fg     quedarse en primer plano, con los mensajes en la terminal (por defecto se separa de ella)\n' +
   '  --cdp[=puerto]   abrir el puerto de depuración remota (CDP, por defecto 9222) para Playwright, Puppeteer…\n' +

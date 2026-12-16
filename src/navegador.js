@@ -1,7 +1,7 @@
 // Arranque del navegador (dentro de Electron).
 const { app, Menu } = require('electron')
 const fs = require('fs'), os = require('os'), path = require('path'), net = require('net')
-const { TMP, rm, fix, persist } = require('./comun'), { sockPath } = require('./rutas')
+const { TMP, rm, fix, persist, perfilDeArgs } = require('./comun'), { sockPath } = require('./rutas')
 
 // Perfil temporal en /tmp/argonauta-<pid>: se borra al salir, y al arrancar se limpian los restos de cierres bruscos
 const alive = pid => { try { return process.kill(pid, 0) } catch (e) { return e.code === 'EPERM' } }
@@ -25,8 +25,8 @@ app.on('window-all-closed', () => app.quit())
 require('./sincronizar').iniciar() // sync con git (argo --sync <remoto>): al arrancar y al salir
 app.whenReady().then(() => { // sin URL: ventana en blanco con la barra lista (y el historial de localhost)
   setTimeout(() => require('./version').check(), 5000) // ¿hay una versión nueva? (una vez al día, solo la instalada)
-  const perfil = /^--perfil=(.*)$/.exec(process.argv.find(a => a.startsWith('--perfil=')) || '')?.[1]
-  if (perfil !== undefined && (!/^[\w.-]+$/.test(perfil) || perfil === 'principal')) { console.error('argonauta: el nombre del perfil solo puede tener letras, números, ., _ y - (y no puede ser «principal»)'); return app.exit(2) }
+  const { perfil, error } = perfilDeArgs(process.argv) // --perfil=, o el .argonauta-perfil del proyecto
+  if (error) { console.error(`argonauta: ${error}`); return app.exit(2) }
   const u = arg ? fix(arg, true) : 'about:blank', mine = () => open(u, !arg, perfil ? { perfil } : {}), d = perfil ? path.join(PERFILES, perfil) : LOCAL
   // Al dueño del perfil: las del perfil con nombre, y las URLs de localhost y las ventanas en blanco (para que, al navegar, usen ese perfil)
   if (!(perfil || (arg ? persist(u) : !process.argv.includes('--temp'))) || !holder(d)) return mine()

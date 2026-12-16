@@ -61,4 +61,28 @@ const porPerfil = make => {
 const wins = new Set()
 const abrir = { open: null }
 
-module.exports = { DIR, TMP, PRINCIPAL, datos, porPerfil, alCambiar, cambio, rm, wait, home, esc, fix, local, persist, lanIp, readJson, writeJson, wins, abrir }
+// El perfil de la línea de comandos: --perfil=nombre, o el de un .argonauta-perfil en la carpeta desde donde se corrió argo
+// (o en una de arriba, la más cercana): así cada proyecto abre el suyo. --perfil=principal y --temp no lo miran.
+// Devuelve { perfil, archivo } (perfil undefined: el principal) o { error }.
+const ARCHIVO_PERFIL = '.argonauta-perfil'
+const perfilDeArgs = (argv, dir = process.env.OWD || process.cwd()) => {
+  const ok = n => /^[\w.-]+$/.test(n) && n !== PRINCIPAL
+  const a = argv.find(x => x.startsWith('--perfil='))
+  if (a !== undefined) {
+    const n = a.slice(9); if (n === PRINCIPAL) return {}
+    return ok(n) ? { perfil: n } : { error: 'el nombre del perfil solo puede tener letras, números, ., _ y - (y no puede ser «principal»)' }
+  }
+  if (argv.includes('--temp')) return {}
+  for (let d = path.resolve(dir); ; d = path.dirname(d)) {
+    const f = path.join(d, ARCHIVO_PERFIL)
+    let t; try { t = fs.readFileSync(f, 'utf8') } catch { t = null }
+    if (t !== null) {
+      const n = t.split('\n').map(l => l.replace(/#.*/, '').trim()).find(Boolean) || '' // la primera línea con algo (# comenta)
+      if (n === PRINCIPAL) return { archivo: f }
+      return ok(n) ? { perfil: n, archivo: f } : { error: `${f}: «${n}» no es un nombre de perfil (letras, números, ., _ y -)` }
+    }
+    if (path.dirname(d) === d) return {}
+  }
+}
+
+module.exports = { DIR, TMP, PRINCIPAL, datos, porPerfil, perfilDeArgs, ARCHIVO_PERFIL, alCambiar, cambio, rm, wait, home, esc, fix, local, persist, lanIp, readJson, writeJson, wins, abrir }

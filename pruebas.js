@@ -997,6 +997,21 @@ web.on('listening', () => tls.on('listening', () => {
       shift('X'); await until(async () => /solo se permite/.test(await avisos()), 'aviso en un sitio externo')
       await hasnt('CORS desactivado')
     })
+    await check('.argonauta-perfil: el perfil del proyecto (en la carpeta o una de arriba); --perfil y --temp mandan', async () => {
+      const { perfilDeArgs } = require('./src/comun'), t = path.join(dir, 'proy'), sub = path.join(t, 'app', 'src'); fs.mkdirSync(sub, { recursive: true })
+      const q = (argv, d) => JSON.stringify(perfilDeArgs(argv, d))
+      const sinArchivo = q([], sub)
+      if (sinArchivo !== '{}' && !/"archivo"/.test(sinArchivo)) throw new Error(sinArchivo) // (sin uno en las carpetas de arriba del tmp)
+      fs.writeFileSync(path.join(t, '.argonauta-perfil'), '# el perfil de este proyecto\n\n  cliente-a  \n')
+      const f = path.join(t, '.argonauta-perfil')
+      if (q([], sub) !== JSON.stringify({ perfil: 'cliente-a', archivo: f })) throw new Error(q([], sub))
+      if (q(['--perfil=otro'], sub) !== '{"perfil":"otro"}' || q(['--perfil=principal'], sub) !== '{}' || q(['--temp'], sub) !== '{}') throw new Error('--perfil / --temp')
+      fs.writeFileSync(path.join(t, 'app', '.argonauta-perfil'), 'principal') // el más cercano manda
+      if (q([], sub) !== JSON.stringify({ archivo: path.join(t, 'app', '.argonauta-perfil') })) throw new Error(q([], sub))
+      fs.writeFileSync(path.join(t, 'app', '.argonauta-perfil'), 'mal nombre')
+      if (!/no es un nombre de perfil/.test(perfilDeArgs([], sub).error)) throw new Error('aceptó un nombre inválido')
+      if (!/invalido|letras/.test(perfilDeArgs(['--perfil=a/b'], sub).error)) throw new Error('--perfil=a/b')
+    })
     await check('--perfil=nombre: persistente, de un solo proceso, y la segunda instancia le pasa la URL', async () => {
       const flags = process.argv.filter(a => a.startsWith('--') && !a.startsWith('--perfil'))
       const run = () => require('child_process').spawn(process.execPath, [path.join(__dirname, 'main.js'), ...flags, '--perfil=prueba', `${L}/perfil`],

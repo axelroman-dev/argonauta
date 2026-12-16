@@ -389,6 +389,16 @@ credenciales, encabezados extra, sesiones guardadas y nombres de los puertos (en
 proyectos en `localhost:5173` no mezclan sus mocks ni sus logins. La interfaz y las extensiones son las mismas en todos.
 Sirve para cualquier sitio, también externo: sigues logueado en staging o en un panel sin mezclarlo con nada más.
 
+**Un perfil por proyecto, sin acordarse del nombre:** un archivo `.argonauta-perfil` en el proyecto con el nombre del
+perfil hace que `argo`, corrido desde esa carpeta o una de adentro, lo use (como `--perfil=`). Se puede subir al repo
+del proyecto, para que todo el equipo use el mismo nombre. `--perfil=otro` y `--temp` mandan sobre él, y
+`--perfil=principal` lo ignora.
+
+```sh
+echo cliente-a > ~/proyectos/cliente-a/.argonauta-perfil
+cd ~/proyectos/cliente-a/web && argo localhost:5173   # en el perfil cliente-a
+```
+
 Cada perfil tiene un **color y un ícono** (de un set propio): la barra de título lleva una pastilla con ellos y una
 línea de ese color abajo, y el visor de `Ctrl+Tab` también los muestra, así se distingue de lejos en qué perfil está
 cada ventana. El principal no lleva nada. `Ctrl+Alt+P` abre una ventana en otro perfil (escribir un nombre nuevo lo
