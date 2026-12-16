@@ -89,7 +89,11 @@ const only = process.env.SOLO && new RegExp(process.env.SOLO, 'i') // SOLO=zoom 
 const check = async (name, f) => { // cada prueba, como mucho 60 s: una trabada no detiene a las demás
   if (only && !only.test(name)) return
   let t; const limit = new Promise((r, no) => t = setTimeout(() => no(new Error('más de 60 s')), 60000))
-  try { await Promise.race([f(), limit]); console.log(`✓ ${name}`) } catch (e) { fails++; console.log(`✗ ${name}: ${e.message}`); if (process.env.PILA) console.log(e.stack) }
+  const antes = new Set(BaseWindow.getAllWindows())
+  try { await Promise.race([f(), limit]); console.log(`✓ ${name}`) } catch (e) {
+    fails++; console.log(`✗ ${name}: ${e.message}`); if (process.env.PILA) console.log(e.stack)
+    for (const w of BaseWindow.getAllWindows()) if (!antes.has(w) && !w.isDestroyed()) w.destroy() // las que abrió: que no arrastren a las siguientes
+  }
   clearTimeout(t)
 }
 // Sin esto, en Windows una excepción del proceso principal abre un cuadro de error que bloquea todo
@@ -107,7 +111,7 @@ web.on('listening', () => tls.on('listening', () => {
     let title, find, auth // se buscan cuando ya cargaron (antes, su URL está vacía); buscar y auth se crean al usarlas
     const pg = () => win.contentView.children[1], wc = () => pg().webContents
     const js = (w, code) => w.executeJavaScript(code, true)
-    const titled = (t, w = wc()) => until(() => w.getTitle() === t, `título «${t}» (hay «${w.getTitle()}»)`)
+    const titled = (t, w = wc()) => until(() => w.getTitle() === t, `título «${t}» (hay «${w.getTitle()}», ${w.getURL() || 'sin URL'}${w.isLoading() ? ', cargando' : ''})`)
     const chips = (w = win) => w.contentView.children[0].webContents.executeJavaScript('k.textContent + " | " + r2.textContent') // las dos filas
     const has = (t, w) => until(async () => (await chips(w)).includes(t), `chip «${t}»`)
     const hasnt = (t, w) => until(async () => !(await chips(w)).includes(t), `sin el chip «${t}»`)
