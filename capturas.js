@@ -1,4 +1,4 @@
-// Capturas del README (docs/capturas/*.png): `bun run capturas`. Como pruebas.js, abre una ventana de verdad unos segundos.
+// Capturas del README (docs/capturas/*.png, en inglés; con ARGONAUTA_IDIOMA=es, docs/capturas/es/): `bun run capturas`. Como pruebas.js, abre una ventana de verdad unos segundos.
 // Usa un HOME temporal (las rutas salen como ~/.config/argonauta y no se toca la configuración real) y sirve en
 // localhost:5173 una app de ejemplo cuyos datos vienen de mocks.json. Cada captura junta la barra de título, la página y
 // la vista que esté encima (con su transparencia). En el sandbox de Claude, con los flags de las pruebas.
@@ -7,28 +7,32 @@ const fs = require('fs'), os = require('os'), path = require('path'), http = req
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'argonauta-capturas-')), cfg = path.join(home, '.config'), A = path.join(cfg, 'argonauta')
 process.env.HOME = home; process.env.XDG_DATA_HOME = path.join(home, '.local', 'share')
 app.setPath('appData', cfg); app.setPath('pictures', home)
-process.env.ARGONAUTA_IDIOMA ||= 'es' // las capturas del README, en español
+process.env.ARGONAUTA_IDIOMA ||= 'en' // las del README en inglés; las de README.es.md y docs/es, con ARGONAUTA_IDIOMA=es
+const ES = process.env.ARGONAUTA_IDIOMA === 'es', x = (es, en) => ES ? es : en // la app de ejemplo, en el mismo idioma
+const [PED, CLI, PRO, PAG, NOT] = ES ? ['pedidos', 'clientes', 'productos', 'pagos', 'notificaciones'] : ['orders', 'customers', 'products', 'payments', 'notifications'] // sus rutas
 fs.mkdirSync(A, { recursive: true }); fs.writeFileSync(path.join(A, 'ajustes.json'), '{ "bienvenida": "capturas" }') // sin la bienvenida
-const OUT = path.join(__dirname, 'docs', 'capturas'); fs.mkdirSync(OUT, { recursive: true })
+const OUT = path.join(__dirname, 'docs', 'capturas', ...(ES ? ['es'] : [])); fs.mkdirSync(OUT, { recursive: true })
 const P = 5173, H = `localhost:${P}`, L = `http://${H}`
 
 // Configuración de ejemplo
 const json = (f, v, mode) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(v, null, 2), { mode }) }
 json(path.join(A, 'mocks.json'), { [H]: [
-  { ruta: '/api/pedidos', metodo: 'GET', json: [
+  { ruta: `/api/${PED}`, metodo: 'GET', json: [
     { id: 1042, cliente: 'Lucía Fernández', total: 1890, estado: 'Enviado' }, { id: 1041, cliente: 'Martín Rojas', total: 640, estado: 'Pendiente' },
     { id: 1040, cliente: 'Sofía Herrera', total: 2315, estado: 'Entregado' }, { id: 1039, cliente: 'Diego Castro', total: 980, estado: 'Cancelado' },
-    { id: 1038, cliente: 'Valentina Ruiz', total: 1470, estado: 'Entregado' }, { id: 1037, cliente: 'Tomás Navarro', total: 3120, estado: 'Enviado' }] },
-  { ruta: '/api/pagos/*', metodo: 'POST', estado: 500, texto: 'Error interno', retraso: 1500 },
-  { ruta: '/api/notificaciones', activo: false, json: [] }] })
+    { id: 1038, cliente: 'Valentina Ruiz', total: 1470, estado: 'Entregado' }, { id: 1037, cliente: 'Tomás Navarro', total: 3120, estado: 'Enviado' }]
+    .map(p => ES ? p : { id: p.id, customer: p.cliente, total: p.total, status: { Enviado: 'Shipped', Pendiente: 'Pending', Entregado: 'Delivered', Cancelado: 'Cancelled' }[p.estado] }) },
+  { ruta: `/api/${PAG}/*`, metodo: 'POST', estado: 500, texto: x('Error interno', 'Internal error'), retraso: 1500 },
+  { ruta: `/api/${NOT}`, activo: false, json: [] }] })
 json(path.join(A, 'bloqueos.json'), { '*': ['*google-analytics.com*', '*googletagmanager.com*'] })
 json(path.join(A, 'usuarios.json'), { [H]: [{ nombre: 'Admin', usuario: 'admin@test.com', clave: 'admin' }] }, 0o600)
 json(path.join(A, 'localhost', 'historial.json'), [
-  { u: `${L}/pedidos`, t: 'Pedidos · Panel' }, { u: `${L}/clientes`, t: 'Clientes · Panel' }, { u: `${L}/pedidos/1041`, t: 'Pedido 1041 · Panel' },
-  { u: 'http://localhost:3000/docs', t: 'API de pedidos' }, { u: 'http://localhost:8080/admin', t: 'Administración' }, { u: `${L}/login`, t: 'Entrar · Panel' }])
+  { u: `${L}/${PED}`, t: x('Pedidos · Panel', 'Orders · Dashboard') }, { u: `${L}/${CLI}`, t: x('Clientes · Panel', 'Customers · Dashboard') },
+  { u: `${L}/${PED}/1041`, t: x('Pedido 1041 · Panel', 'Order 1041 · Dashboard') }, { u: 'http://localhost:3000/docs', t: x('API de pedidos', 'Orders API') },
+  { u: 'http://localhost:8080/admin', t: x('Administración', 'Admin') }, { u: `${L}/login`, t: x('Entrar · Panel', 'Sign in · Dashboard') }])
 
 // La app de ejemplo: un panel de pedidos que pide sus datos a /api/pedidos (respondido por los mocks)
-const page = `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Pedidos · Panel</title><style>
+const page = `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>${x('Pedidos · Panel', 'Orders · Dashboard')}</title><style>
   *{box-sizing:border-box}body{margin:0;font:14px system-ui;color:#1f2328;background:#f6f7f9;display:flex;min-height:100vh}
   aside{width:210px;background:#fff;border-right:1px solid #e5e7eb;padding:20px 12px}aside b{display:block;font-size:16px;margin:0 10px 18px}
   aside a{display:block;padding:8px 10px;border-radius:7px;color:#57606a;text-decoration:none}aside a.on{background:#eef2ff;color:#3b5bdb;font-weight:600}
@@ -38,19 +42,19 @@ const page = `<!doctype html><meta charset=utf-8><meta name=viewport content="wi
   table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden}
   th,td{text-align:left;padding:11px 16px;border-bottom:1px solid #eef0f2}th{color:#6e7781;font-weight:500;font-size:12px;background:#fafbfc}
   td.n{font-variant-numeric:tabular-nums;white-space:nowrap}.e{padding:3px 9px;border-radius:999px;font-size:12px;font-weight:500}
-  .Enviado{background:#e7f0ff;color:#1f5bd8}.Pendiente{background:#fff4d6;color:#8a6100}.Entregado{background:#dcf5e3;color:#1a7f37}.Cancelado{background:#fde2e1;color:#c0362c}
+  .Enviado,.Shipped{background:#e7f0ff;color:#1f5bd8}.Pendiente,.Pending{background:#fff4d6;color:#8a6100}.Entregado,.Delivered{background:#dcf5e3;color:#1a7f37}.Cancelado,.Cancelled{background:#fde2e1;color:#c0362c}
   @media (max-width:600px){aside{display:none}main{padding:20px 16px}.c,.f{display:none}}
-</style><aside><b>◆ Panel</b><a class=on href=/pedidos>Pedidos</a><a href=/clientes>Clientes</a><a href=/productos>Productos</a><a href=/ajustes>Ajustes</a></aside>
-<main><h1>Pedidos</h1><div class=k><div><small>Hoy</small><strong>24</strong></div><div><small>Ingresos</small><strong>$ 10.415</strong></div>
-<div><small>Pendientes</small><strong>3</strong></div></div><table><thead><tr><th>#<th>Cliente<th class=f>Fecha<th>Total<th>Estado</thead><tbody id=t></tbody></table></main>
-<script>const sec = { '/clientes': 'Clientes', '/productos': 'Productos' }[location.pathname] // otras secciones, para el visor de ventanas
-if (sec) { document.title = sec + ' · Panel'; document.querySelector('h1').textContent = sec; for (const a of document.querySelectorAll('aside a')) a.classList.toggle('on', a.textContent === sec) }
-fetch('/api/pedidos').then(r => r.json()).then(l => t.innerHTML = l.map(p => '<tr><td class=n>' + p.id + '<td>' + p.cliente +
-  '<td class=f>10 dic<td class=n>$ ' + p.total.toLocaleString('de-DE') + '<td><span class="e ' + p.estado + '">' + p.estado + '</span>').join(''))</script>`
+</style><aside><b>◆ ${x('Panel', 'Dashboard')}</b><a class=on href=/${PED}>${x('Pedidos', 'Orders')}</a><a href=/${CLI}>${x('Clientes', 'Customers')}</a><a href=/${PRO}>${x('Productos', 'Products')}</a><a href=/ajustes>${x('Ajustes', 'Settings')}</a></aside>
+<main><h1>${x('Pedidos', 'Orders')}</h1><div class=k><div><small>${x('Hoy', 'Today')}</small><strong>24</strong></div><div><small>${x('Ingresos', 'Revenue')}</small><strong>$ ${x('10.415', '10,415')}</strong></div>
+<div><small>${x('Pendientes', 'Pending')}</small><strong>3</strong></div></div><table><thead><tr><th>#<th>${x('Cliente', 'Customer')}<th class=f>${x('Fecha', 'Date')}<th>Total<th>${x('Estado', 'Status')}</thead><tbody id=t></tbody></table></main>
+<script>const sec = { '/${CLI}': '${x('Clientes', 'Customers')}', '/${PRO}': '${x('Productos', 'Products')}' }[location.pathname] // otras secciones, para el visor de ventanas
+if (sec) { document.title = sec + ' · ${x('Panel', 'Dashboard')}'; document.querySelector('h1').textContent = sec; for (const a of document.querySelectorAll('aside a')) a.classList.toggle('on', a.textContent === sec) }
+fetch('/api/${PED}').then(r => r.json()).then(l => t.innerHTML = l.map(p => '<tr><td class=n>' + p.id + '<td>' + (p.cliente ?? p.customer) +
+  '<td class=f>${x('10 dic', 'Dec 10')}<td class=n>$ ' + p.total.toLocaleString('${x('de-DE', 'en-US')}') + '<td><span class="e ' + (p.estado ?? p.status) + '">' + (p.estado ?? p.status) + '</span>').join(''))</script>`
 const srv = http.createServer((q, r) => r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(page))
 
 srv.listen(P, () => {
-  process.argv.push(`${L}/pedidos`)
+  process.argv.push(`${L}/${PED}`)
   require('./main.js')
   app.whenReady().then(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms))
@@ -67,9 +71,9 @@ srv.listen(P, () => {
       const fit = (f, v) => { const r = v.getBounds(); return ['(', f, '-resize', `${r.width}x${r.height}!`, ')', '-geometry', `+0+${r.y}`, '-composite'] }
       execFileSync('magick', ['-size', `${w}x${h}`, 'xc:#666', ...fit(t, view('titulo')), ...fit(p, pg()),
         ...(o ? fit(o, over) : []), '-bordercolor', '#3a3a40', '-border', '1', '-strip', path.join(OUT, name + '.png')])
-      console.log(`docs/capturas/${name}.png`)
+      console.log(path.relative(__dirname, path.join(OUT, name + '.png')))
     }
-    await until(() => wc().getTitle() === 'Pedidos · Panel' && view('titulo'), 'página')
+    await until(() => wc().getTitle() === x('Pedidos · Panel', 'Orders · Dashboard') && view('titulo'), 'página')
     await until(() => wc().executeJavaScript('t.children.length'), 'datos de los mocks')
 
     key(wc(), 'C', ['control', 'shift']); await wait(3500) // CPU lenta: un chip más, y que se vaya el aviso
@@ -82,13 +86,13 @@ srv.listen(P, () => {
     key(wc(), ',', ['control']); await until(() => view('general')?.getVisible(), 'ajustes')
     await view('general').webContents.executeJavaScript('document.querySelector("nav [data-s=mocks]").click()')
     const mocks = await until(() => view('mocks')?.getVisible() && view('mocks'), 'mocks'); await wait(300)
-    await mocks.webContents.executeJavaScript('document.querySelector(".r:not(.hd) button[title^=Cuerpo]").click()')
+    await mocks.webContents.executeJavaScript(`document.querySelector('.r:not(.hd) button[title="${x('Cuerpo y encabezados', 'Body and headers')}"]').click()`)
     await shot('ajustes', mocks)
     key(mocks.webContents, 'Escape'); await wait(300)
 
     // El visor de ventanas (Ctrl+Tab): otras dos secciones en sus ventanas, y esta como la más reciente
     const { wins, abrir } = require('./src/comun')
-    abrir.open(`${L}/clientes`); abrir.open(`${L}/productos`)
+    abrir.open(`${L}/${CLI}`); abrir.open(`${L}/${PRO}`)
     await until(() => BaseWindow.getAllWindows().length === 3, 'tres ventanas'); await wait(2500) // sus miniaturas
     for (const w of wins) if (w.n === 1) w.used = Date.now()
     key(wc(), 'Tab', ['control']); const sw = await until(() => view('cambiar')?.getVisible() && view('cambiar'), 'visor')

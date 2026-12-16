@@ -1,370 +1,381 @@
 # argonauta
 
-Navegador minimalista para Linux y Windows hecho con Electron. Como el argón: inerte, sin extras.
-Una ventana sin marco con una barra de título mínima (título de la web, minimizar, maximizar, cerrar) y la página. Nada de pestañas (Ctrl+N abre otra ventana), menús (salvo uno contextual mínimo) ni telemetría; extensiones, solo las que instales.
+**English** · [Español](README.es.md)
 
-![argonauta con una app en localhost: título y URL en la barra, y los estados activos (mocks, URLs bloqueadas, CPU lenta) como chips](docs/capturas/principal.png)
+A minimal browser for Linux and Windows, built with Electron. Like argon: inert, no extras.
+A frameless window with a minimal title bar (the page title, minimize, maximize, close) and the page. No tabs (Ctrl+N opens another window), no menus (except a minimal context menu) and no telemetry; extensions, only the ones you install.
 
-## Instalar
+The interface is in English and Spanish: Settings › General › Language (Automatic follows the system; it applies after
+a restart). Another language? Copy `src/idiomas/en.json`, translate it and open a PR.
 
-- **Windows:** descarga `argonauta-<versión>-setup.exe` de la [última versión](https://github.com/axelroman-dev/argonauta/releases/latest)
-  y ábrelo. Se instala para tu usuario (sin permisos de administrador) y crea los accesos directos en el escritorio y
-  en el menú Inicio. Como no está firmado, SmartScreen avisa de un «editor desconocido»: «Más información» ›
-  «Ejecutar de todas formas». La configuración queda en `%APPDATA%\argonauta` (donde dice `~/.config/argonauta`).
-- **Linux:** el `.AppImage` de la misma página (ver [Empaquetar](#empaquetar)), o desde el código con bun (abajo).
+![argonauta with an app on localhost: title and URL in the bar, and the active states (mocks, blocked URLs, slow CPU) as chips](docs/capturas/principal.png)
 
-## Uso
+## Install
+
+- **Windows:** download `argonauta-<version>-setup.exe` from the [latest release](https://github.com/axelroman-dev/argonauta/releases/latest)
+  and open it. It installs for your user (no administrator rights) and creates shortcuts on the desktop and in the
+  Start menu. Since it is not signed, SmartScreen warns about an "unknown publisher": "More info" ›
+  "Run anyway". The configuration lives in `%APPDATA%\argonauta` (wherever this says `~/.config/argonauta`).
+- **Linux:** the `.AppImage` from the same page (see [Packaging](#packaging)), or from source with bun (below).
+
+## Usage
 
 ```sh
 bun install
 bun start example.com
-bun link                     # instala los comandos `argonauta` y `argo` en ~/.bun/bin
-argo --escritorio            # lo agrega al menú de aplicaciones, con su ícono (opcional)
-argo                         # ventana en blanco: la barra de URL, el perfil, comandos y marcadores
+bun link                     # installs the `argonauta` and `argo` commands in ~/.bun/bin
+argo --escritorio            # adds it to the applications menu, with its icon (optional)
+argo                         # blank window: the URL bar, the profile, commands and bookmarks
 argo localhost:5173          # -> http://localhost:5173
 argo github.com              # -> https://github.com
-argo docs/index.html         # -> file:///…/docs/index.html (un archivo o carpeta que exista)
+argo docs/index.html         # -> file:///…/docs/index.html (an existing file or folder)
 ```
 
-`argo --escritorio` instala `argonauta.desktop` y el ícono (la vela) en `~/.local/share`, para que argonauta aparezca
-en el menú de aplicaciones y su ventana tenga ícono en la barra de tareas (en Wayland lo toma de ahí). Si mueves el
-proyecto, vuelve a correrlo. `argo --escritorio quitar` los quita.
+`argo --escritorio` installs `argonauta.desktop` and the icon (the sail) in `~/.local/share`, so argonauta shows up in
+the applications menu and its window has an icon in the taskbar (on Wayland it is taken from there). If you move the
+project, run it again. `argo --escritorio quitar` removes them.
 
-`argo` se separa de la terminal: el prompt vuelve al instante y cerrar la terminal no cierra el navegador.
-Con `argo --fg` se queda en primer plano y muestra los mensajes (útil para depurar).
+`argo` detaches from the terminal: the prompt comes back right away and closing the terminal doesn't close the browser.
+With `argo --fg` it stays in the foreground and prints its messages (useful for debugging).
 
-Si una URL no carga (host inexistente, servidor caído), se muestra una página de error con el motivo;
-`Ctrl+R` reintenta y `Ctrl+L` permite corregirla.
+If a URL doesn't load (unknown host, server down), an error page shows the reason; `Ctrl+R` retries and `Ctrl+L`
+lets you fix it.
 
-`argo --help` muestra el uso y los atajos. Si la URL lleva parámetros, ponla entre comillas:
+`argo --help` shows the usage and the shortcuts. If the URL has parameters, quote it:
 `argo 'localhost:8080/app?id=5&debug=true'`.
 
-Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo demás.
-Una ruta a un archivo o carpeta que existe se abre como `file://`: relativa a la carpeta actual en la línea de
-comandos; en la barra de URL, absoluta o con `~` (`~/proyecto/index.html`). Se abre en el perfil temporal.
+Without a protocol, `http://` is added for localhost/127.0.0.1 and `https://` for everything else.
+A path to an existing file or folder opens as `file://`: relative to the current folder on the command line; in the
+URL bar, absolute or with `~` (`~/project/index.html`). It opens in the temporary profile.
 
-## Atajos
+## Shortcuts
 
-| Tecla            | Acción                              |
+| Key              | Action                              |
 | ---------------- | ----------------------------------- |
-| `Ctrl+N`         | Ventana nueva en blanco, en el mismo perfil, con la barra lista (en una ventana sin página, la barra no se cierra: `Esc` la vacía) |
-| `Ctrl+Shift+N`   | Ventana aislada con esta página (sesión propia en memoria) |
-| `Ctrl+Alt+N`     | Otra ventana con esta página, con el mismo perfil (o la misma sesión aislada) |
-| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Visor de ventanas: un grid con miniatura, número, título y host, por uso reciente. Con `Ctrl` apretado, `Tab`, las flechas o un número eligen y al soltarlo va a esa ventana (`Esc` cancela); un toque rápido vuelve a la anterior sin mostrarlo. En la paleta, «Ir a: …» las lista en árbol (cada una seguida de las que abrió su página), con sangría |
-| `Ctrl+1` … `Ctrl+9` | Ir a la ventana con ese número. Con más de una ventana, cada una lleva su número en la barra y en el título del sistema (barra de tareas, Alt+Tab); al cerrar una, su número queda libre para la próxima |
-| Rueda / `Ctrl`+clic | Abrir el enlace en otra ventana (también `Shift`+clic y el menú contextual) |
-| `Ctrl+H`         | Historial de localhost: buscar y abrir (`Shift+Supr` borra una; borrar todo, en Ajustes › Historial) |
-| `Ctrl+D`         | Guardar la página en marcadores, eligiendo la carpeta (o crear una); si ya está, moverla o quitarla. También la estrella de la barra de título |
-| `Ctrl+Shift+B`   | Buscar en marcadores, agrupados por carpeta: Enter abre, `Ctrl+Enter` en otra ventana; «Organizar en carpetas…» lleva a los ajustes |
-| `Ctrl+Shift+P`   | Paleta de comandos: busca cualquier acción por su nombre (sin tildes) y la ejecuta, con su atajo al lado |
-| `Ctrl+L`         | Barra de URL (Enter confirma; Esc o clic fuera cierra) |
-| `Alt+←` / `Alt+→` | Atrás / adelante (también las flechas de la barra de título y los botones laterales del ratón) |
-| `Ctrl+W`         | Cerrar la ventana                   |
-| `Ctrl+Shift+T`   | Reabrir la última ventana cerrada, con su historial (atrás y adelante); al empezar, las ventanas de la última vez |
-| `Ctrl+R`         | Recargar (también el botón junto a las flechas, que mientras carga detiene; su clic derecho o Shift+clic, sin caché). Mientras la página carga, una franja corre bajo la barra de título |
-| `Ctrl+Shift+R`   | Recargar sin caché (avisa con un toast abajo a la derecha; la normal no avisa) |
-| `Ctrl+Alt+S`     | Almacenamiento: ver y editar localStorage, sessionStorage y cookies |
-| `Ctrl+Alt+R`     | Reporte de error: captura, información, errores y peticiones en Markdown, sin secretos |
-| `Ctrl+Alt+I`     | Información de la página: carga, Web Vitals, servidor, framework, almacenamiento (también el botón ⓘ) |
-| `Ctrl+F`         | Buscar en la página (Enter siguiente, Shift+Enter anterior, Esc cierra) |
-| `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom (también `Ctrl`+rueda); fuera del 100 % se ve en la barra, clic lo restablece |
-| `F11`            | Pantalla completa                   |
-| `Ctrl+B`         | Alternar borde fino                 |
-| `Ctrl+Shift+L`   | URL junto al título: siempre → al cambiar → nunca |
-| `Ctrl+U`         | Usuarios de prueba del login        |
-| `Ctrl+Alt+U`     | Sesiones guardadas del sitio: cambiar de usuario sin iniciar sesión, o guardar la actual |
-| `Ctrl+Alt+P`     | Ventana nueva en otro perfil (cada uno con sus cookies, marcadores, mocks…); escribir un nombre lo crea |
-| `Ctrl+,`         | Ajustes (o el botón de la barra de título) |
-| `Ctrl+Shift+U`   | Ajustes › credenciales de prueba |
-| `Ctrl+Shift+Supr` | Borrar los datos de este sitio y recargar |
-| `Ctrl+Shift+D`   | `prefers-color-scheme`: sistema → oscuro → claro |
-| `Ctrl+Shift+M`   | Tamaño de la página: móvil 375×812 → tablet 768×1024 → 1280×800 → 1440×900 |
-| `Ctrl+Shift+S`   | Captura de lo visible (portapapeles y `~/Imágenes/argonauta`) |
-| `Ctrl+Shift+Alt+S` | Captura de la página entera, con scroll incluido |
-| `Ctrl+Alt+M`     | Capturas de lo visible en móvil, tablet y escritorio, de una vez |
-| `Ctrl+Shift+O`   | Red simulada: normal → 3G lento → sin conexión |
-| `Ctrl+Shift+C`   | CPU más lenta: normal → 4× → 6× |
-| `Ctrl+Shift+G`   | Región (idioma y zona horaria): sistema → Nueva York → Madrid → UTC → Tokio → Calcuta → El Cairo |
-| `Ctrl+Shift+X`   | Desactivar o activar CORS en esta ventana (solo localhost) |
-| `Ctrl+Shift+K`   | Ajustes › extensiones |
-| `Ctrl+Shift+A`   | Siempre encima (solo X11; ver abajo) |
-| `Ctrl+Shift+E`   | Copiar la URL de red (IP local en lugar de localhost) |
-| `F12` o `Ctrl+Shift+I` | DevTools dentro de la ventana, acopladas como en Chrome: su menú ⋮ › «Dock side», `Ctrl+Shift+D` y su divisor funcionan, y el lado se recuerda |
-| `Alt+F12`        | DevTools a la derecha → abajo → a la izquierda → en otra ventana |
-| `F1`             | Ver los atajos (Esc o clic cierra)  |
+| `Ctrl+N`         | New blank window, in the same profile, with the bar ready (in a window without a page, the bar doesn't close: `Esc` clears it) |
+| `Ctrl+Shift+N`   | Isolated window with this page (its own in-memory session) |
+| `Ctrl+Alt+N`     | Another window with this page, in the same profile (or the same isolated session) |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Window switcher: a grid with thumbnail, number, title and host, by recent use. Holding `Ctrl`, `Tab`, the arrows or a number pick one, and releasing it goes to that window (`Esc` cancels); a quick tap goes back to the previous one without showing it. In the palette, "Go to: …" lists them as a tree (each followed by the ones its page opened), indented |
+| `Ctrl+1` … `Ctrl+9` | Go to the window with that number. With more than one window, each shows its number in the bar and in the system title (taskbar, Alt+Tab); when one closes, its number is free for the next |
+| Wheel / `Ctrl`+click | Open the link in another window (also `Shift`+click and the context menu) |
+| `Ctrl+H`         | localhost history: search and open (`Shift+Del` deletes one; delete everything in Settings › History) |
+| `Ctrl+D`         | Bookmark the page, choosing the folder (or creating one); if it's already there, move or remove it. Also the star in the title bar |
+| `Ctrl+Shift+B`   | Search bookmarks, grouped by folder: Enter opens, `Ctrl+Enter` in another window; "Organize into folders…" goes to the settings |
+| `Ctrl+Shift+P`   | Command palette: find any action by its name (accents optional) and run it, with its shortcut next to it |
+| `Ctrl+L`         | URL bar (Enter confirms; Esc or clicking outside closes it) |
+| `Alt+←` / `Alt+→` | Back / forward (also the arrows in the title bar and the mouse side buttons) |
+| `Ctrl+W`         | Close the window                    |
+| `Ctrl+Shift+T`   | Reopen the last closed window, with its history (back and forward); at startup, the windows from last time |
+| `Ctrl+R`         | Reload (also the button next to the arrows, which stops while loading; right-click or Shift+click it to skip the cache). While the page loads, a strip runs under the title bar |
+| `Ctrl+Shift+R`   | Reload without cache (a toast at the bottom right says so; the normal one doesn't) |
+| `Ctrl+Alt+S`     | Storage: view and edit localStorage, sessionStorage and cookies |
+| `Ctrl+Alt+R`     | Bug report: screenshot, information, errors and requests in Markdown, without secrets |
+| `Ctrl+Alt+I`     | Page information: load, Web Vitals, server, framework, storage (also the ⓘ button) |
+| `Ctrl+F`         | Find in page (Enter next, Shift+Enter previous, Esc closes) |
+| `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom (also `Ctrl`+wheel); away from 100 % it shows in the bar, and a click resets it |
+| `F11`            | Full screen                         |
+| `Ctrl+B`         | Toggle thin border                  |
+| `Ctrl+Shift+L`   | URL next to the title: always → on change → never |
+| `Ctrl+U`         | Test users for the login            |
+| `Ctrl+Alt+U`     | Saved sessions for the site: switch user without logging in, or save the current one |
+| `Ctrl+Alt+P`     | New window in another profile (each with its own cookies, bookmarks, mocks…); typing a name creates it |
+| `Ctrl+,`         | Settings (or the title bar button) |
+| `Ctrl+Shift+U`   | Settings › test credentials |
+| `Ctrl+Shift+Del` | Clear this site's data and reload |
+| `Ctrl+Shift+D`   | `prefers-color-scheme`: system → dark → light |
+| `Ctrl+Shift+M`   | Page size: mobile 375×812 → tablet 768×1024 → 1280×800 → 1440×900 |
+| `Ctrl+Shift+S`   | Screenshot of the visible area (clipboard and `~/Pictures/argonauta`) |
+| `Ctrl+Shift+Alt+S` | Screenshot of the whole page, scroll included |
+| `Ctrl+Alt+M`     | Screenshots of the visible area on mobile, tablet and desktop, at once |
+| `Ctrl+Shift+O`   | Simulated network: normal → slow 3G → offline |
+| `Ctrl+Shift+C`   | Slower CPU: normal → 4× → 6× |
+| `Ctrl+Shift+G`   | Region (language and time zone): system → New York → Madrid → UTC → Tokyo → Kolkata → Cairo |
+| `Ctrl+Shift+X`   | Disable or enable CORS in this window (localhost only) |
+| `Ctrl+Shift+K`   | Settings › extensions |
+| `Ctrl+Shift+A`   | Always on top (X11 only; see below) |
+| `Ctrl+Shift+E`   | Copy the network URL (the local IP instead of localhost) |
+| `F12` or `Ctrl+Shift+I` | DevTools inside the window, docked as in Chrome: its ⋮ menu › "Dock side", `Ctrl+Shift+D` and its divider work, and the side is remembered |
+| `Alt+F12`        | DevTools right → bottom → left → in another window |
+| `F1`             | Show the shortcuts (Esc or a click closes) |
 
-Para mover la ventana, arrastra la barra de título.
+To move the window, drag the title bar.
 
-Dentro de un editor de la página (`contenteditable` o un iframe), `Ctrl+B` y `Ctrl+U` le llegan a la página
-(negrita y subrayado) en lugar de ser atajos.
+Inside an editor on the page (`contenteditable` or an iframe), `Ctrl+B` and `Ctrl+U` reach the page (bold and
+underline) instead of being shortcuts.
 
-## La primera vez
+## The first time
 
-Al abrir argonauta por primera vez (sin `ajustes.json`) aparece una bienvenida de cinco pasos: qué es, los atajos
-esenciales, lo que avisa y revisa mientras desarrollas, tus máquinas (los perfiles y conectar un repo para el
-[sync](#sync-entre-máquinas-git)) y una configuración inicial de un clic (agregarlo al menú de aplicaciones, instalar React, Vue o Redux
-DevTools y el modo de la URL). Se puede saltar (Esc) y volver a ver desde la paleta: «Bienvenida». Quien ya la vio en
-una versión anterior ve, una vez, una tarjeta con las novedades (también en la paleta: «Novedades»).
+The first time argonauta opens (without `ajustes.json`) a five-step welcome shows up: what it is, the essential
+shortcuts, what it warns about and checks while you develop, your machines (profiles and connecting a repo for
+[sync](#sync-between-machines-git)) and a one-click initial setup (add it to the applications menu, install React, Vue
+or Redux DevTools and the URL mode). You can skip it (Esc) and see it again from the palette: "Welcome". Whoever saw it
+in an earlier version gets, once, a card with what's new (also in the palette: "What's new").
 
-## Páginas y permisos
+## Pages and permissions
 
-- **¿Guardar el inicio de sesión?** Al entrar en un login de localhost o de un perfil con nombre (`--perfil=`), si el
-  formulario desaparece (el login funcionó), la segunda fila de la barra pregunta si guardar **el usuario y la clave**
-  (en Credenciales: el desplegable del login los ofrece con `Ctrl+U`) o **la sesión** (cookies y storage, para volver
-  sin iniciar sesión con `Ctrl+Alt+U`), o ninguna; «Nunca en este sitio» no vuelve a preguntar ahí (`noGuardar` en
-  `ajustes.json`). Si ya estaba todo guardado, no pregunta. En los sitios externos nunca: van en un perfil temporal y
-  `usuarios.json` es texto plano, para usuarios de prueba.
+- **Save the login?** When you log in on localhost or in a named profile (`--perfil=`), if the form goes away (the
+  login worked), the second row of the bar asks whether to save **the username and password** (in Credentials: the
+  login dropdown offers them with `Ctrl+U`) or **the session** (cookies and storage, to come back without logging in
+  with `Ctrl+Alt+U`), or neither; "Never on this site" doesn't ask there again (`noGuardar` in `ajustes.json`). If
+  everything was already saved, it doesn't ask. Never on external sites: they use a temporary profile, and
+  `usuarios.json` is plain text, for test users.
 
-- **Clic derecho:** menú mínimo según dónde se hace: cortar, copiar, pegar y seleccionar todo en un campo; copiar
-  el texto elegido, un enlace o una imagen; si no hay nada de eso, atrás, adelante y recargar. Siempre está «Inspeccionar».
+- **Right-click:** a minimal menu depending on where you click: cut, copy, paste and select all in a field; copy the
+  selected text, a link or an image; if none of those, back, forward and reload. "Inspect" is always there.
 
-- **Popups:** `window.open` con tamaño (los de OAuth, pagos…) abre un popup de verdad, con `window.opener`, que se
-  cierra con su ventana. `window.open` sin tamaño y los enlaces o formularios con `target=_blank` abren otra ventana
-  de argonauta, con `window.opener`, el nombre de la ventana y, en un formulario, el POST (como los botones de reportes
-  de Jasper). Los PDF se ven con el visor de Chromium (con descarga e impresión). Esas ventanas llevan el chip
-  «↖ Abierta desde «título»» (clic: se va a esa ventana; «ya cerrada» si no está); en «Ir a» de la paleta van justo
-  después de ella, con sangría, y en el visor de `Ctrl+Tab`, con «↖» antes del título. Las que abres tú (rueda, `Ctrl`/`Shift`+clic) no lo llevan.
-- **Otra ventana:** el clic con la rueda, `Ctrl`+clic o `Shift`+clic en un enlace, `target=_blank`, y «Abrir enlace
-  en otra ventana» del menú contextual, lo abren en otra ventana de argonauta con el mismo perfil (la sesión de localhost, el perfil
-  con nombre o la sesión aislada de esa ventana); `Ctrl+Alt+N` hace lo mismo con la página actual.
-- **Visor de ventanas** (`Ctrl+Tab`): las ventanas de argonauta como tarjetas, con su miniatura, número, título y host,
-  por uso reciente. Con `Ctrl` apretado, `Tab` (o las flechas) elige y al soltarlo vas a esa ventana; un número va
-  directo, `Esc` cancela. Un toque rápido vuelve a la anterior sin mostrarlo. Con más de una ventana, cada una lleva su
-  número en la barra y en el título del sistema, y `Ctrl+1`…`Ctrl+9` va a ella.
+- **Popups:** `window.open` with a size (OAuth, payments…) opens a real popup, with `window.opener`, that closes with
+  its window. `window.open` without a size and links or forms with `target=_blank` open another argonauta window, with
+  `window.opener`, the window name and, for a form, the POST (like Jasper report buttons). PDFs show in Chromium's
+  viewer (with download and print). Those windows get the chip "↖ Opened from «title»" (click: go to that window;
+  "now closed" if it's gone); in the palette's "Go to" they come right after it, indented, and in the `Ctrl+Tab`
+  switcher with "↖" before the title. The ones you open yourself (wheel, `Ctrl`/`Shift`+click) don't get it.
+- **Another window:** middle click, `Ctrl`+click or `Shift`+click on a link, `target=_blank`, and "Open link in another
+  window" from the context menu open it in another argonauta window with the same profile (the localhost session, the
+  named profile or that window's isolated session); `Ctrl+Alt+N` does the same with the current page.
+- **Window switcher** (`Ctrl+Tab`): argonauta's windows as cards, with thumbnail, number, title and host, by recent
+  use. Holding `Ctrl`, `Tab` (or the arrows) picks one and releasing it takes you there; a number goes straight to it,
+  `Esc` cancels. A quick tap goes back to the previous one without showing it. With more than one window, each shows
+  its number in the bar and in the system title, and `Ctrl+1`…`Ctrl+9` goes to it.
 
-  ![Visor de ventanas (Ctrl+Tab): tres ventanas del mismo panel como tarjetas con su miniatura, número, título y host; la elegida, resaltada](docs/capturas/ventanas.png)
-- **Permisos:** localhost recibe los que pida (cámara, micrófono, ubicación, notificaciones…). Los sitios externos
-  solo los inofensivos (pantalla completa, escribir en el portapapeles, bloquear el puntero); el resto se rechaza.
-- **HTTPS en localhost:** se aceptan certificados propios (mkcert, `vite --https`). En otros hosts, un certificado
-  inválido muestra la página de error.
-- **Autenticación HTTP** (usuario y clave del servidor, o de un proxy): se piden en un diálogo; Esc cancela.
-- Si el proceso de la página se cae (por ejemplo, sin memoria), se muestra una página de error; `Ctrl+R` la recarga.
+  ![Window switcher (Ctrl+Tab): three windows of the same dashboard as cards with thumbnail, number, title and host; the chosen one highlighted](docs/capturas/ventanas.png)
+- **Permissions:** localhost gets whatever it asks for (camera, microphone, location, notifications…). External sites
+  only the harmless ones (full screen, writing to the clipboard, pointer lock); the rest are denied.
+- **HTTPS on localhost:** self-signed certificates are accepted (mkcert, `vite --https`). On other hosts, an invalid
+  certificate shows the error page.
+- **HTTP authentication** (server or proxy username and password): asked in a dialog; Esc cancels.
+- If the page's process crashes (for example, out of memory), an error page shows; `Ctrl+R` reloads it.
 
-## Ajustes
+## Settings
 
-`Ctrl+,` o el botón de la barra de título abre el panel de ajustes, con una sección para cada cosa:
+`Ctrl+,` or the title bar button opens the settings panel, with a section for each thing:
 
-![Panel de ajustes, sección Mocks de API: reglas por host con método, ruta, estado y retraso, y el cuerpo JSON de una de ellas](docs/capturas/ajustes.png)
+![Settings panel, API mocks section: rules per host with method, path, status and delay, and the JSON body of one of them](docs/capturas/ajustes.png)
 
-- **General:** la URL junto al título, la carpeta de configuración y el menú de aplicaciones (como `argo --escritorio`).
-- **Marcadores** (desde el buscador, `Ctrl+Shift+B` › «Organizar en carpetas…», o la paleta): en árbol, con carpetas dentro de otras. Se edita el nombre y la URL en el lugar,
-  se arrastran por el asa (sobre una carpeta van dentro; sobre un marcador, antes de él), y el botón de abrir los
-  abre en la ventana (`Ctrl`+clic o la rueda, en otra). El buscador filtra por nombre, URL o carpeta.
-- **Historial**: el de localhost, lo último primero (para buscar y abrir rápido, `Ctrl+H` lo muestra en su propia
-  vista, como el buscador de marcadores). Se busca por URL o título, un clic abre la página en
-  la ventana y se puede borrar cada entrada o todo. Si otro proceso de argonauta es el dueño del perfil, solo se ve.
-- **Perfiles:** una tarjeta por perfil con su color e ícono: abrir una ventana en él, editarlo, elegir con qué repo se
-  sincroniza y borrarlo; «+ Nuevo perfil» (ver [Perfiles con nombre](#perfiles-con-nombre)).
-- **Sincronización:** los repos git conectados, con sus perfiles y su estado; conectar uno, sincronizar ahora o
-  desconectarlo (ver [Sync](#sync-entre-máquinas-git)).
-- **Sesiones:** las guardadas con `Ctrl+Alt+U`, por sitio (el de la ventana, primero): renombrar (se edita el nombre),
-  usarla en esta ventana o borrarla. Sin los valores de las cookies.
-- **Acerca de** (la última): la versión, el autor, el repositorio y las versiones de Electron y Chromium.
-- **Credenciales** (`Ctrl+Shift+U`), **Extensiones** (`Ctrl+Shift+K`), **Mocks de API** y **URLs bloqueadas**: editores
-  por host (viene puesto el de la página; «También en» lleva a los otros que tienen datos).
+- **General:** the language, the URL next to the title, the configuration folder, the applications menu (like
+  `argo --escritorio`) and the notifications that arrive by themselves.
+- **Bookmarks** (from the search, `Ctrl+Shift+B` › "Organize into folders…", or the palette): a tree, with folders
+  inside folders. Name and URL are edited in place, they are dragged by the handle (onto a folder they go inside; onto
+  a bookmark, before it), and the open button opens them in the window (`Ctrl`+click or the wheel, in another one).
+  The search filters by name, URL or folder.
+- **History**: localhost's, newest first (to search and open quickly, `Ctrl+H` shows it in its own view, like the
+  bookmark search). Search by URL or title, a click opens the page in the window, and each entry or everything can be
+  deleted. If another argonauta process owns the profile, it is read-only.
+- **Profiles:** a card per profile with its color and icon: open a window in it, edit it, choose which repo it syncs
+  with and delete it; "+ New profile" (see [Named profiles](#named-profiles)).
+- **Sync:** the connected git repos, with their profiles and status; connect one, sync now or disconnect it (see
+  [Sync](#sync-between-machines-git)).
+- **Sessions:** the ones saved with `Ctrl+Alt+U`, per site (the window's first): rename (edit the name), use it in this
+  window or delete it. Without the cookie values.
+- **About** (the last one): the version, the author, the repository and the Electron and Chromium versions.
+- **Credentials** (`Ctrl+Shift+U`), **Extensions** (`Ctrl+Shift+K`), **API mocks**, **Blocked URLs** and **Headers**:
+  editors per host (the page's comes preselected; "Also in" leads to the others that have data).
 
-Todo se guarda solo, en los mismos archivos de `~/.config/argonauta` (que se pueden seguir editando a mano). Un campo
-inválido se marca en naranja y no se guarda hasta corregirlo; si el archivo tiene un error de JSON, la sección lo
-muestra y no lo toca. Los mocks y los bloqueos se aplican al guardar en la página abierta, y en las demás al navegar.
-Las simulaciones de cada ventana (red, CPU, región, móvil, CORS, esquema de color) no son ajustes: siguen con sus
-atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
+Everything saves by itself, to the same files in `~/.config/argonauta` (which you can still edit by hand). An invalid
+field is marked in orange and isn't saved until it's fixed; if the file has a JSON error, the section shows it and
+doesn't touch it. Mocks and blocks apply on save to the open page, and to the others when they navigate. Each window's
+simulations (network, CPU, region, mobile, CORS, color scheme) aren't settings: they keep their shortcuts and chips.
+Esc, `Ctrl+,` or the ✕ close the panel.
 
-## Para desarrollar
+The file names and the keys inside them (`ruta`, `metodo`, `usuario`, `clave`…) are in Spanish: they are the data
+format, and the same in every language.
 
-- **Historial de localhost:** con el perfil persistente, las URLs de localhost visitadas (con su título) se guardan
-  en `~/.config/argonauta/localhost/historial.json` (las últimas 300). Al escribir en `Ctrl+L` aparecen las que
-  coinciden (en una ventana en blanco, como al abrir `argo` sin URL, aparecen las últimas con un clic en la barra o ↓;
-  arriba se ve el perfil de la ventana, que con un clic cambia a otro, y debajo los comandos más usados con su atajo);
-  las flechas ponen una en la barra, Enter la abre y `Shift+Supr` la borra. Además, lo que se escribe se completa
-  en línea con la URL más reciente que empieza igual: primero el host (`loc` → `localhost:5173`) y, después de la
-  `/`, la ruta. Lo completado queda seleccionado: Enter lo acepta, `Supr` o `Retroceso` lo quitan y `Tab` o `→` lo
-  dejan para seguir escribiendo. Al abrirla, el host se resalta y el cursor queda al final (`Ctrl+A` para reemplazarla entera); al editar, el texto pasa a blanco para leerlo bien.
-  Los sitios externos y `--temp` no dejan historial.
+## For development
 
-  ![Barra de URL (Ctrl+L) con el historial de localhost filtrado por lo escrito](docs/capturas/barra.png)
+- **localhost history:** with the persistent profile, the localhost URLs you visit (with their title) are saved in
+  `~/.config/argonauta/localhost/historial.json` (the last 300). Typing in `Ctrl+L` shows the ones that match (in a
+  blank window, as when opening `argo` without a URL, the latest show up with a click on the bar or ↓; above is the
+  window's profile, which a click switches to another, and below the most used commands with their shortcut); the
+  arrows put one in the bar, Enter opens it and `Shift+Del` deletes it. Also, what you type is completed inline with
+  the most recent URL that starts the same: first the host (`loc` → `localhost:5173`) and, after the `/`, the path.
+  The completion stays selected: Enter accepts it, `Del` or `Backspace` remove it and `Tab` or `→` keep it to go on
+  typing. When it opens, the host is highlighted and the cursor is at the end (`Ctrl+A` to replace it all); while
+  editing, the text turns white to read it well. External sites and `--temp` leave no history.
 
-- **Marcadores:** para no depender del historial, y de cualquier sitio (también los externos y con `--temp`).
-  `Ctrl+D` o la estrella de la barra de título abren la paleta con las carpetas: Enter guarda ahí; escribir un nombre
-  crea la carpeta (`Cliente A/API`, una dentro de otra). Si la página ya está guardada (★), la mueve o la quita.
-  `Ctrl+Shift+B` es su buscador, aparte de la barra de URL (que sigue siendo solo del historial): agrupados por carpeta,
-  con el nombre y la URL debajo, sin tildes. En la ventana en blanco se ven como tarjetas, una por carpeta, debajo de
-  la barra (clic abre; `Ctrl`+clic o la rueda, en otra ventana).
-  Se guardan en `~/.config/argonauta/marcadores.json`, que se puede editar a mano:
-  `[{ "nombre": "Panel", "url": "http://localhost:5173/" }, { "carpeta": "Cliente A", "marcadores": [ … ] }]`.
-- **Estado HTTP:** si el documento responde 4xx o 5xx, la barra de título lo muestra (`500`), aunque la página
-  tenga contenido.
-- **Información de la página** (el botón ⓘ junto a recargar, `Ctrl+Alt+I` o la paleta): una tarjeta con lo que sirve
-  al desarrollar, para no llenar la barra:
-  - **Página:** framework detectado (React, Vue, Angular, Next.js, Nuxt, Svelte, jQuery, Vite en desarrollo, con su
-    versión si la expone), estado HTTP, protocolo (`h2`, `http/1.1`, TLS), IP y puerto del servidor y tipo de navegación.
-  - **Carga:** primera respuesta (TTFB), DOM listo, `load` y las Web Vitals (FCP, LCP, CLS, en verde, amarillo o rojo
-    según los umbrales de web.dev), y el peso del documento.
-  - **Recursos:** cuántas peticiones y cuánto pesan, por tipo; las que fallaron y los errores de consola.
-  - **Encabezados del documento** que importan (`Server`, `Cache-Control`, `Content-Security-Policy`, CORS…).
-  - **Almacenamiento:** cookies (cuántas HttpOnly), localStorage y sessionStorage (claves y tamaño), IndexedDB,
-    service workers (avisa: pueden servir versiones viejas) y Cache Storage.
-  - **Pantalla y ventana:** viewport, DPR, zoom, elementos del DOM, perfil, mocks, encabezados extra y CORS.
-  - **Accesibilidad (revisión rápida):** imágenes sin `alt`, campos sin etiqueta (el placeholder no cuenta), botones o
-    enlaces sin texto, cuántos `h1` y si los encabezados saltan de nivel, `lang` y `<title>`. El tooltip da ejemplos.
-    Para una revisión completa, Lighthouse en las DevTools.
+  ![URL bar (Ctrl+L) with the localhost history filtered by what was typed](docs/capturas/barra.png)
 
-  Con «Reporte de error», «Copiar como texto», «Peticiones fallidas», «DevTools», «Ver y editar el almacenamiento» y
-  «Borrar datos del sitio». Si está
-  abierta, se pone al día cuando la página termina de cargar. Esc o un clic fuera la cierran.
-- **Errores:** la barra de título cuenta los errores de consola de la página (excepciones, `console.error`,
-  recursos que no cargaron): `● 3`. Se reinicia al navegar; el tooltip muestra el último y el clic abre la lista
-  (Problemas › Errores): cada uno con su tipo, de dónde viene (`archivo:línea:columna`) y su stack, los iguales juntos
-  (`× 5`), con «Copiar» y «Abrir DevTools (Consola)». En localhost y los perfiles con nombre el stack sale del
-  protocolo de las DevTools, así que no hace falta tenerlas abiertas.
-- **Reporte de error** (`Ctrl+Alt+R`, la paleta o el panel ⓘ): junta la captura, la información de la página, los
-  errores de la consola con su stack y las peticiones que fallaron (como curl, con la respuesta) en Markdown, al
-  portapapeles y en un `.md` junto a la captura (`~/Imágenes/argonauta/reporte-…`), para pegarlo en un ticket o
-  mandárselo a alguien. **Sin secretos:** `Authorization`, `Cookie`, los encabezados extra y las claves del cuerpo
-  (`password`, `token`, `clave`…) salen como `<oculto>`.
-- **Avisos (toasts):** abajo a la derecha de la página, hasta 3 a la vez, de 3 s (con el ratón encima no se van;
-  un clic los cierra). Azul informa, verde confirma (captura guardada, sesión, marcador), amarillo advierte y rojo es
-  un error. En localhost y en los perfiles con nombre avisan además de:
-  - **Peticiones que fallan:** las `fetch` y XHR de la página que responden 4xx o 5xx, o que no llegan
-    (`GET /api/users → conexión rechazada: ¿está corriendo?`). Las de un mismo momento van juntas
-    («3 peticiones fallaron · la última: …»). No avisan las imágenes ni los scripts (eso lo cuenta `● 3`), las
-    canceladas, las bloqueadas ni las de la red simulada sin conexión. **«Detalles»** abre las últimas que fallaron
-    en esa ventana (también desde la paleta): la respuesta (el JSON con formato, o el stack del backend), el cuerpo
-    de la petición y los encabezados de las dos, con «Copiar como curl» (con las cookies), «Copiar respuesta» y
-    «Abrir DevTools (Red)». No hace falta tener las DevTools abiertas cuando fallan. Es la misma ventana que la lista
-    de errores (Problemas), en otra pestaña.
-  - **CORS:** cuando el navegador bloquea una petición a otro origen, dice cuál y por qué
-    (`localhost:8080 no acepta peticiones desde localhost:5173 · falta Access-Control-Allow-Origin`, o que falló el
-    preflight), una vez por origen y por página, con «Desactivar CORS» (como `Ctrl+Shift+X`).
-  - **Redirecciones** de la página: `Redirigida: /dashboard → /login (302)`, útil cuando el backend te saca por la
-    sesión vencida. No las que solo cambian el esquema o la barra final.
-  - **Servidor de desarrollo:** «Se cortó la conexión con el servidor de desarrollo (`localhost:5173`): ¿se detuvo?»
-    cuando se cierra el WebSocket del HMR (Vite, webpack, Next) sin que la página navegue, y «Volvió el servidor de
-    desarrollo» cuando se reconecta. Útil cuando el proceso muere en otra terminal y no lo ves.
-  - **Versión nueva de argonauta:** una vez al día (solo la versión instalada, no desde el repo) mira el último release
-    en GitHub y, si hay uno más nuevo, avisa. Como mucho un aviso al día; si se apaga en los ajustes, no pregunta nada.
-    Con el instalador de Windows o el AppImage, **«Actualizar y reiniciar»** la baja (se ve el avance), comprueba que
-    sea la del release (tamaño y sha256) y reinicia con ella: en Windows corre el instalador en silencio; en Linux pone
-    el AppImage nuevo en lugar del actual (hace falta poder escribir en su carpeta). Las ventanas de localhost se
-    ofrecen al volver, como siempre. Instalado de otra forma, «Descargar» abre la página del release.
-  - **Recargas que no hiciste tú:** «La página se recargó sola» cuando la página llama a `location.reload()` (el HMR de
-    Vite o webpack cuando no puede cambiar en caliente) y «Recargada por `argo --reload`». Las de `Ctrl+R` no avisan;
-    las de `Ctrl+Shift+R`, sí («Recargada sin caché»).
+- **Bookmarks:** so you don't depend on the history, and for any site (external ones and `--temp` too). `Ctrl+D` or
+  the star in the title bar open the palette with the folders: Enter saves there; typing a name creates the folder
+  (`Client A/API`, one inside another). If the page is already saved (★), it moves or removes it. `Ctrl+Shift+B` is
+  its search, separate from the URL bar (which stays history only): grouped by folder, with name and URL below,
+  accents optional. In the blank window they show as cards, one per folder, below the bar (click opens; `Ctrl`+click
+  or the wheel, in another window). They are saved in `~/.config/argonauta/marcadores.json`, which you can edit by hand:
+  `[{ "nombre": "Dashboard", "url": "http://localhost:5173/" }, { "carpeta": "Client A", "marcadores": [ … ] }]`.
+- **HTTP status:** if the document answers 4xx or 5xx, the title bar shows it (`500`), even if the page has content.
+- **Page information** (the ⓘ button next to reload, `Ctrl+Alt+I` or the palette): a card with what's useful while
+  developing, so the bar doesn't fill up:
+  - **Page:** detected framework (React, Vue, Angular, Next.js, Nuxt, Svelte, jQuery, Vite in development, with its
+    version if exposed), HTTP status, protocol (`h2`, `http/1.1`, TLS), server IP and port and navigation type.
+  - **Load:** first response (TTFB), DOM ready, `load` and the Web Vitals (FCP, LCP, CLS, in green, yellow or red by
+    web.dev's thresholds), and the document's weight.
+  - **Resources:** how many requests and how much they weigh, by type; the failed ones and the console errors.
+  - **Document headers** that matter (`Server`, `Cache-Control`, `Content-Security-Policy`, CORS…).
+  - **Storage:** cookies (how many HttpOnly), localStorage and sessionStorage (keys and size), IndexedDB, service
+    workers (with a warning: they can serve old versions) and Cache Storage.
+  - **Screen and window:** viewport, DPR, zoom, DOM elements, profile, mocks, extra headers and CORS.
+  - **Accessibility (quick check):** images without `alt`, fields without a label (the placeholder doesn't count),
+    buttons or links without text, how many `h1` and whether headings skip levels, `lang` and `<title>`. The tooltip
+    gives examples. For a full audit, Lighthouse in the DevTools.
 
-  Los que llegan solos (los de arriba, la recarga sin caché y el tamaño de la página al redimensionar) se apagan por
-  tipo en Ajustes › General › Avisos (`avisos` en `ajustes.json`). Los que responden a algo que hiciste se ven siempre.
-- **Ventana aislada** (`Ctrl+Shift+N`): la misma página en una sesión propia y en memoria (cookies y storage
-  aparte), para tener dos usuarios logueados a la vez. Cada ventana aislada tiene la suya; se olvida al cerrarla.
-- **Borrar datos del sitio** (`Ctrl+Shift+Supr`): localStorage, IndexedDB, service workers y caché de ese origen
-  (`localhost:3000`), y la caché HTTP de la sesión; después recarga. Las cookies son por host: se van las de todos
-  los puertos de ese host.
-- **Estados de la ventana** (esquema de color, red simulada, CPU lenta, región, móvil, zoom, siempre encima, mocks,
-  URLs bloqueadas, sin CORS, aislada, quién la abrió): se ven en una segunda fila debajo de la barra de título, que
-  aparece solo si hay alguno; los que llevan ✕ se quitan con un clic. Todo es de esa ventana, salvo el esquema, que es
-  de todas. Los errores de consola (`● 3`) y el estado HTTP (`500`) siguen arriba: llegan solos, y así la página no
-  cambia de tamaño en medio de una prueba. En localhost, una marca verde con el host y el puerto
-  (`localhost:5173`, `https · …` si es https) antes del título, y la URL muestra solo la ruta. Un clic en la marca le
-  da un nombre al puerto («Panel» → `Panel · 5173`), que se guarda en `ajustes.json` para todas sus ventanas.
-- **Ventanas de la última vez:** al salir se guardan las ventanas abiertas con su historial (si se cierran de a una, la
-  última); al abrir `argo` sin URL, la ventana en blanco ofrece restaurarlas (también `Ctrl+Shift+T`, o «Restaurar las
-  ventanas» en la paleta). Las guarda el proceso dueño del perfil de localhost, en `ventanas.json` (permisos `600`).
-- **Siempre encima:** en Wayland una aplicación no puede ponerse encima de las demás, así que `Ctrl+Shift+A` solo
-  avisa: usa el menú de la ventana de tu escritorio (en GNOME, `Alt+Espacio` → «Siempre encima»; en KDE, `Alt+F3` →
-  «Más acciones» → «Mantener por encima»). Para tener el atajo, abre `argo --ozone-platform=x11` (por XWayland).
-- **CPU lenta** (`Ctrl+Shift+C`; antes `Ctrl+Shift+T`, que ahora reabre la ventana cerrada, como en Chrome): 4 o 6 veces más lenta, como en las DevTools, para ver la app como en un
-  celular barato. Se combina con la red simulada y con móvil.
-- **Región** (`Ctrl+Shift+G`): idioma (`Intl`, `navigator.language` y `Accept-Language`) y zona horaria de la
-  ventana, para probar fechas y traducciones: husos negativos, positivos y de media hora (Calcuta) y un idioma que
-  se escribe de derecha a izquierda (árabe). `Intl` y `Date` cambian al instante; `navigator.language`, al recargar.
-- **Captura** (`Ctrl+Shift+S`): lo visible, al portapapeles y a `~/Imágenes/argonauta`. Con `Alt`, la página entera
-  (hasta 16384 px de alto). Si la página hace scroll dentro de un contenedor y no en el documento, sale solo lo visible.
-- **Capturas responsive** (`Ctrl+Alt+M`): lo visible en móvil (375 × 812), tablet (768 × 1024) y escritorio
-  (1440 × 900), en tres archivos en `~/Imágenes/argonauta` (`responsive-…-movil-375x812.png`…), sin cambiar el tamaño
-  de la ventana ni de la página. Solo el tamaño y el modo móvil del viewport, sin barras de desplazamiento: si la página
-  elige el diseño por el user-agent, usa `Ctrl+Shift+M` y recarga.
-- **Almacenamiento** (`Ctrl+Alt+S`, la paleta o el panel ⓘ): localStorage, sessionStorage y las cookies del sitio
-  (también las HttpOnly), cada una en su pestaña, con un filtro. Se puede editar un valor (el JSON se puede formatear),
-  renombrar la clave, agregar una nueva, borrar una o vaciar la pestaña. Las cookies conservan sus atributos (dominio,
-  ruta, HttpOnly, Secure, SameSite, caducidad), que se ven debajo; una nueva es solo de ese host, de sesión. La página
-  ve los cambios cuando vuelve a leerlos: «Recargar la página» está a mano. `Ctrl+Enter` guarda.
-- **Tamaños y móvil** (`Ctrl+Shift+M`): en móvil y tablet, además del tamaño, se simulan el toque, el modo
-  móvil del viewport (`<meta name=viewport>`) y el user-agent y los client hints de Android; la página ve el
-  user-agent al recargar. El chip `Móvil ✕`/`Tablet ✕` vuelve a escritorio con un clic. Al cambiar el tamaño de la
-  ventana, un aviso muestra unos segundos el de la página.
+  With "Bug report", "Copy as text", "Failed requests", "DevTools", "View and edit storage" and "Clear site data". If
+  it's open, it updates when the page finishes loading. Esc or a click outside closes it.
+- **Errors:** the title bar counts the page's console errors (exceptions, `console.error`, resources that didn't
+  load): `● 3`. It resets on navigation; the tooltip shows the last one and a click opens the list (Problems ›
+  Errors): each with its type, where it comes from (`file:line:column`) and its stack, identical ones grouped (`× 5`),
+  with "Copy" and "Open DevTools (Console)". On localhost and named profiles the stack comes from the DevTools
+  protocol, so there's no need to have them open.
+- **Bug report** (`Ctrl+Alt+R`, the palette or the ⓘ panel): gathers the screenshot, the page information, the
+  console errors with their stack and the failed requests (as curl, with the response) in Markdown, to the clipboard
+  and to a `.md` next to the screenshot (`~/Pictures/argonauta/reporte-…`), to paste into a ticket or send to someone.
+  **No secrets:** `Authorization`, `Cookie`, the extra headers and the body keys (`password`, `token`, `clave`…) come
+  out as `<oculto>`.
+- **Notifications (toasts):** at the bottom right of the page, up to 3 at a time, for 3 s (they stay while the mouse
+  is over them; a click closes them). Blue informs, green confirms (screenshot saved, session, bookmark), yellow
+  warns and red is an error. On localhost and named profiles they also tell you about:
+  - **Failing requests:** the page's `fetch` and XHR that answer 4xx or 5xx, or never arrive
+    (`GET /api/users → connection refused: is it running?`). The ones from the same moment go together ("3 requests
+    failed · the last one: …"). Images and scripts don't notify (`● 3` counts those), nor do cancelled or blocked
+    ones or those of the simulated offline network. **"Details"** opens the latest ones that failed in that window
+    (also from the palette): the response (formatted JSON, or the backend's stack), the request body and both sets of
+    headers, with "Copy as curl" (with the cookies), "Copy response" and "Open DevTools (Network)". The DevTools don't
+    need to be open when they fail. It's the same window as the error list (Problems), in another tab.
+  - **CORS:** when the browser blocks a request to another origin, it says which one and why
+    (`localhost:8080 does not accept requests from localhost:5173 · Access-Control-Allow-Origin is missing`, or that
+    the preflight failed), once per origin and page, with "Disable CORS" (like `Ctrl+Shift+X`).
+  - **Page redirects:** `Redirected: /dashboard → /login (302)`, handy when the backend kicks you out because the
+    session expired. Not the ones that only change the scheme or the trailing slash.
+  - **Dev server:** "The connection to the dev server (`localhost:5173`) dropped: did it stop?" when the HMR
+    WebSocket (Vite, webpack, Next) closes without the page navigating, and "The dev server is back" when it
+    reconnects. Handy when the process dies in another terminal and you don't see it.
+  - **New argonauta version:** once a day (installed version only, not from the repo) it checks the latest release on
+    GitHub and, if there's a newer one, says so. At most one notice a day; turned off in the settings, it asks nothing.
+    With the Windows installer or the AppImage, **"Update and restart"** downloads it (with progress), checks that it's
+    the release's (size and sha256) and restarts with it: on Windows it runs the installer silently; on Linux it puts
+    the new AppImage in place of the current one (its folder must be writable). The localhost windows are offered when
+    it comes back, as always. Installed any other way, "Download" opens the release page.
+  - **Reloads you didn't do:** "The page reloaded by itself" when the page calls `location.reload()` (Vite's or
+    webpack's HMR when it can't hot-swap) and "Reloaded by `argo --reload`". `Ctrl+R` reloads don't notify;
+    `Ctrl+Shift+R` ones do ("Reloaded without cache").
 
-  <img src="docs/capturas/movil.png" width="260" alt="Modo móvil (Ctrl+Shift+M): la página a 375 × 812, con el chip «Móvil ✕» en la segunda fila">
+  The ones that arrive by themselves (the above, the reload without cache and the page size while resizing) can be
+  turned off by type in Settings › General › Notifications (`avisos` in `ajustes.json`). The ones that answer
+  something you did always show.
+- **Isolated window** (`Ctrl+Shift+N`): the same page in its own in-memory session (separate cookies and storage), to
+  have two users logged in at once. Each isolated window has its own; it's forgotten when it closes.
+- **Clear site data** (`Ctrl+Shift+Del`): localStorage, IndexedDB, service workers and cache of that origin
+  (`localhost:3000`), and the session's HTTP cache; then it reloads. Cookies are per host: those of every port of
+  that host go away.
+- **Window states** (color scheme, simulated network, slow CPU, region, mobile, zoom, always on top, mocks, blocked
+  URLs, no CORS, isolated, who opened it): they show in a second row under the title bar, which appears only if there
+  is any; those with ✕ go away with a click. Everything belongs to that window, except the color scheme, which applies
+  to all. Console errors (`● 3`) and the HTTP status (`500`) stay on top: they arrive by themselves, and this way the
+  page doesn't change size in the middle of a test. On localhost, a green badge with host and port (`localhost:5173`,
+  `https · …` if it's https) goes before the title, and the URL shows only the path. A click on the badge gives the
+  port a name ("Dashboard" → `Dashboard · 5173`), saved in `ajustes.json` for all its windows.
+- **Windows from last time:** on exit the open windows are saved with their history (if they're closed one by one, the
+  last one); when you open `argo` without a URL, the blank window offers to restore them (also `Ctrl+Shift+T`, or
+  "Restore the windows from last time" in the palette). The process that owns the localhost profile saves them, in
+  `ventanas.json` (permissions `600`).
+- **Always on top:** on Wayland an application can't put itself above the others, so `Ctrl+Shift+A` only says so: use
+  your desktop's window menu (on GNOME, `Alt+Space` → "Always on Top"; on KDE, `Alt+F3` → "More Actions" → "Keep
+  Above Others"). To have the shortcut, open `argo --ozone-platform=x11` (through XWayland).
+- **Slow CPU** (`Ctrl+Shift+C`; formerly `Ctrl+Shift+T`, which now reopens the closed window, as in Chrome): 4 or 6
+  times slower, as in the DevTools, to see the app as on a cheap phone. It combines with the simulated network and
+  mobile.
+- **Region** (`Ctrl+Shift+G`): the window's language (`Intl`, `navigator.language` and `Accept-Language`) and time
+  zone, to test dates and translations: negative, positive and half-hour offsets (Kolkata) and a right-to-left
+  language (Arabic). `Intl` and `Date` change right away; `navigator.language`, on reload.
+- **Screenshot** (`Ctrl+Shift+S`): the visible area, to the clipboard and `~/Pictures/argonauta`. With `Alt`, the
+  whole page (up to 16384 px tall). If the page scrolls inside a container instead of the document, only the visible
+  part comes out.
+- **Responsive screenshots** (`Ctrl+Alt+M`): the visible area on mobile (375 × 812), tablet (768 × 1024) and desktop
+  (1440 × 900), in three files in `~/Pictures/argonauta` (`responsive-…-movil-375x812.png`…), without changing the
+  size of the window or the page. Only the viewport's size and mobile mode, without scrollbars: if the page picks its
+  layout by user agent, use `Ctrl+Shift+M` and reload.
+- **Storage** (`Ctrl+Alt+S`, the palette or the ⓘ panel): localStorage, sessionStorage and the site's cookies (HttpOnly
+  ones too), each in its tab, with a filter. You can edit a value (JSON can be formatted), rename the key, add a new
+  one, delete one or empty the tab. Cookies keep their attributes (domain, path, HttpOnly, Secure, SameSite, expiry),
+  shown below; a new one is host-only and a session cookie. The page sees the changes when it reads them again:
+  "Reload the page" is at hand. `Ctrl+Enter` saves.
+- **Sizes and mobile** (`Ctrl+Shift+M`): on mobile and tablet, besides the size, touch, the viewport's mobile mode
+  (`<meta name=viewport>`) and Android's user agent and client hints are simulated; the page sees the user agent on
+  reload. The `Mobile ✕`/`Tablet ✕` chip goes back to desktop with a click. When the window is resized, a notice shows
+  the page's size for a few seconds.
 
-- **URL de red** (`Ctrl+Shift+E`): copia la URL con la IP local (`http://192.168.1.5:5173/…`) y la muestra como
-  **código QR** en un toast (20 s; con el ratón encima no se va), para abrirla en el celular con la cámara, y avisa si
-  el servidor no responde ahí (escucha solo en localhost: `vite --host`, `next dev -H 0.0.0.0`…).
-- **Ventana:** se recuerdan el tamaño y la posición de la última ventana que se cerró (en `ajustes.json`; la
-  posición, solo para la primera ventana y donde el sistema lo permite: en Wayland no).
+  <img src="docs/capturas/movil.png" width="260" alt="Mobile mode (Ctrl+Shift+M): the page at 375 × 812, with the «Mobile ✕» chip in the second row">
 
-### Extensiones (React, Vue, Redux DevTools)
+- **Network URL** (`Ctrl+Shift+E`): copies the URL with the local IP (`http://192.168.1.5:5173/…`) and shows it as a
+  **QR code** in a toast (20 s; it stays while the mouse is over it), to open it on your phone with the camera, and
+  warns if the server doesn't answer there (it listens only on localhost: `vite --host`, `next dev -H 0.0.0.0`…).
+- **Window:** the size and position of the last window closed are remembered (in `ajustes.json`; the position only
+  for the first window and where the system allows it: not on Wayland).
+
+### Extensions (React, Vue, Redux DevTools)
 
 ```sh
-argo --instalar react vue redux   # descarga de la Chrome Web Store (también sirve para actualizarlas)
-argo --instalar                   # lista las instaladas
-argo --instalar <id>              # cualquier otra, por su id de la Chrome Web Store (32 letras)
+argo --instalar react vue redux   # downloads from the Chrome Web Store (also updates them)
+argo --instalar                   # lists the installed ones
+argo --instalar <id>              # any other one, by its Chrome Web Store id (32 letters)
 argo --quitar vue
 ```
 
-También se manejan desde Ajustes › Extensiones (`Ctrl+Shift+K`): instalar por nombre o id,
-activar y desactivar, actualizar y quitar, sin reiniciar; los cambios se ven al recargar la página y, los paneles,
-al reabrir las DevTools. Las desactivadas se recuerdan en `ajustes.json`.
+They are also managed from Settings › Extensions (`Ctrl+Shift+K`): install by name or id, enable and disable, update
+and remove, without restarting; the changes show when the page reloads and, the panels, when the DevTools reopen.
+The disabled ones are remembered in `ajustes.json`.
 
-Quedan en `~/.config/argonauta/extensiones/<nombre>` (también puedes poner ahí una extensión desempaquetada) y se
-cargan en todas las ventanas al arrancar; lo instalado desde la terminal se aplica al reiniciar argonauta. Sus paneles aparecen en las
-DevTools (`F12`): Components y Profiler de React, Vue, Redux. Electron implementa solo una parte de la API de
-extensiones: las de DevTools funcionan; otras pueden no hacerlo. No hay botones de cada extensión ni popups.
+They live in `~/.config/argonauta/extensiones/<name>` (you can also put an unpacked extension there) and load in every
+window at startup; what you install from the terminal applies after restarting argonauta. Their panels appear in the
+DevTools (`F12`): React's Components and Profiler, Vue, Redux. Electron implements only part of the extensions API:
+the DevTools ones work; others may not. There are no extension buttons or popups.
 
-### Mocks de API y CORS
+### API mocks and CORS
 
-Para simular respuestas sin tocar el backend, crea reglas en Ajustes › Mocks de API, o escríbelas por host en
+To fake responses without touching the backend, create rules in Settings › API mocks, or write them per host in
 `~/.config/argonauta/mocks.json`:
 
 ```json
 {
   "localhost:5173": [
-    { "ruta": "/api/usuarios", "metodo": "GET", "json": [{ "id": 1, "nombre": "Ana" }] },
-    { "ruta": "/api/pagos/*", "estado": 500, "texto": "Error interno", "retraso": 1500 },
-    { "ruta": "http://localhost:8080/api/perfil", "json": { "ok": true }, "encabezados": { "X-Version": "2" } },
-    { "ruta": "/api/lento", "activo": false, "json": [] }
+    { "ruta": "/api/users", "metodo": "GET", "json": [{ "id": 1, "name": "Ana" }] },
+    { "ruta": "/api/payments/*", "estado": 500, "texto": "Internal error", "retraso": 1500 },
+    { "ruta": "http://localhost:8080/api/profile", "json": { "ok": true }, "encabezados": { "X-Version": "2" } },
+    { "ruta": "/api/slow", "activo": false, "json": [] }
   ]
 }
 ```
 
-- `ruta`: relativa al origen de la página o una URL completa (otra API); `*` vale cualquier cosa y la query se
-  ignora salvo que la ruta lleve `?`. `metodo` es opcional (por defecto, cualquiera).
-- `estado` (200 por defecto), `json` o `texto`, `encabezados`, `retraso` en ms, `activo: false` para apagarla.
-- Las respuestas falsas llevan los encabezados de CORS y responden el *preflight*, así que funcionan también contra
-  otro origen. Las demás peticiones van al servidor como siempre.
-- Se relee en cada navegación. La barra de título muestra `mocks N` (las reglas activas); el tooltip las lista
-  con cuántas respuestas dio y el clic abre los ajustes.
+- `ruta` (path): relative to the page's origin or a full URL (another API); `*` matches anything, and the query is
+  ignored unless the path has a `?`. `metodo` (method) is optional (any, by default).
+- `estado` (status, 200 by default), `json` or `texto` (text), `encabezados` (headers), `retraso` (delay) in ms,
+  `activo: false` (active) to turn it off.
+- Fake responses carry the CORS headers and answer the *preflight*, so they also work against another origin. Every
+  other request goes to the server as usual.
+- It's reread on every navigation. The title bar shows `Mocks: N rules` (the active ones); the tooltip lists them with
+  how many responses they gave, and a click opens the settings.
 
-`Ctrl+Shift+X` desactiva la política del mismo origen en esa ventana (chip `CORS desactivado ✕`), para cuando el backend de
-desarrollo no manda los encabezados. Solo en localhost: si la página navega a otro sitio, se reactiva sola. Vuelve a
-crear la vista, así que se pierde el historial de atrás/adelante de esa ventana.
+`Ctrl+Shift+X` disables the same-origin policy in that window (chip `CORS disabled ✕`), for when the development
+backend doesn't send the headers. Localhost only: if the page navigates to another site, it's re-enabled by itself.
+It recreates the view, so that window's back/forward history is lost.
 
-### URLs bloqueadas
+### Blocked URLs
 
-Para probar sin analytics, sin scripts de terceros o con un servicio caído, agrega patrones en Ajustes › URLs
-bloqueadas, o escríbelos en `~/.config/argonauta/bloqueos.json`; `"*"` vale para todos los sitios:
+To test without analytics, without third-party scripts or with a service down, add patterns in Settings › Blocked
+URLs, or write them in `~/.config/argonauta/bloqueos.json`; `"*"` applies to every site:
 
 ```json
 {
   "*": ["*google-analytics.com*", "*googletagmanager.com*"],
-  "localhost:5173": ["*/api/notificaciones*"]
+  "localhost:5173": ["*/api/notifications*"]
 }
 ```
 
-`*` vale cualquier cosa. La página ve esas peticiones fallar como un error de red. Se relee en cada navegación; la
-barra de título muestra `bloqueadas N` (las peticiones bloqueadas en esta página), el tooltip lista los patrones y
-el clic abre los ajustes.
+`*` matches anything. The page sees those requests fail as a network error. It's reread on every navigation; the
+title bar shows `Blocked: N` (the requests blocked on this page), the tooltip lists the patterns and a click opens the
+settings.
 
-### Encabezados extra por host
+### Extra headers per host
 
-Para llamar a una API que pide un token o un tenant sin tocar el código, agrégalos en Ajustes › Encabezados, o en
-`~/.config/argonauta/encabezados.json` (con permisos `600`, porque suelen ser tokens):
+To call an API that needs a token or a tenant without touching the code, add them in Settings › Headers, or in
+`~/.config/argonauta/encabezados.json` (with permissions `600`, since they're usually tokens):
 
 ```json
 {
@@ -372,209 +383,210 @@ Para llamar a una API que pide un token o un tenant sin tocar el código, agrég
 }
 ```
 
-El host es el **de la petición**, no el de la página: para una app en `localhost:5173` que llama a `localhost:8080`, va
-`localhost:8080`. Se agregan a todas las peticiones a ese host, desde cualquier página y ventana (y reemplazan a los
-que manden la página con el mismo nombre). No hay `"*"`: un token no debe salir hacia cualquier sitio. Se relee en cada
-navegación y al guardar en los ajustes; la segunda fila muestra `Encabezados: N` (las peticiones de esta página que los
-llevaron) y el tooltip, a qué hosts y cuáles. En los ajustes los valores se ven como contraseña (el ojo los muestra).
+The host is **the request's**, not the page's: for an app on `localhost:5173` that calls `localhost:8080`, use
+`localhost:8080`. They're added to every request to that host, from any page and window (and replace the page's
+headers with the same name). There's no `"*"`: a token shouldn't go out to any site. It's reread on every navigation
+and when saved in the settings; the second row shows `Headers: N` (this page's requests that carried them) and the
+tooltip, to which hosts and which ones. In the settings the values show as passwords (the eye reveals them).
 
-### Perfiles con nombre
-
-```sh
-argo --perfil=staging staging.miapp.com
-argo --perfil=cliente localhost:3000
-```
-
-Como los perfiles de Firefox: uno por proyecto, trabajo o cliente, cada uno con sus cookies, storage y sesiones
-iniciadas (en `~/.config/argonauta/perfiles/<nombre>`) y **sus propios datos**: marcadores, mocks, URLs bloqueadas,
-credenciales, encabezados extra, sesiones guardadas y nombres de los puertos (en `perfiles/<nombre>/config`). Así dos
-proyectos en `localhost:5173` no mezclan sus mocks ni sus logins. La interfaz y las extensiones son las mismas en todos.
-Sirve para cualquier sitio, también externo: sigues logueado en staging o en un panel sin mezclarlo con nada más.
-
-**Un perfil por proyecto, sin acordarse del nombre:** un archivo `.argonauta-perfil` en el proyecto con el nombre del
-perfil hace que `argo`, corrido desde esa carpeta o una de adentro, lo use (como `--perfil=`). Se puede subir al repo
-del proyecto, para que todo el equipo use el mismo nombre. `--perfil=otro` y `--temp` mandan sobre él, y
-`--perfil=principal` lo ignora.
+### Named profiles
 
 ```sh
-echo cliente-a > ~/proyectos/cliente-a/.argonauta-perfil
-cd ~/proyectos/cliente-a/web && argo localhost:5173   # en el perfil cliente-a
+argo --perfil=staging staging.myapp.com
+argo --perfil=client localhost:3000
 ```
 
-Cada perfil tiene un **color y un ícono** (de un set propio): la barra de título lleva una pastilla con ellos y una
-línea de ese color abajo, y el visor de `Ctrl+Tab` también los muestra, así se distingue de lejos en qué perfil está
-cada ventana. El principal no lleva nada. `Ctrl+Alt+P` abre una ventana en otro perfil (escribir un nombre nuevo lo
-crea), y **Ajustes › Perfiles** los muestra como tarjetas: «Abrir», y en el menú `⋯` editar el nombre, el color y el
-ícono, con qué repo se sincroniza y borrar; la tarjeta «+ Nuevo perfil» lo crea. Como el de
-localhost, un perfil lo usa un solo proceso: un segundo `argo --perfil=staging` le pasa la URL y el primero abre la
-ventana. «principal» es el nombre del perfil de siempre (localhost y lo temporal), con sus datos en `~/.config/argonauta`.
+Like Firefox profiles: one per project, job or client, each with its own cookies, storage and logged-in sessions (in
+`~/.config/argonauta/perfiles/<name>`) and **its own data**: bookmarks, mocks, blocked URLs, credentials, extra
+headers, saved sessions and port names (in `perfiles/<name>/config`). That way two projects on `localhost:5173` don't
+mix their mocks or their logins. The interface and the extensions are the same in all of them. It works for any site,
+external ones too: you stay logged in to staging or a dashboard without mixing it with anything else.
 
-### Sync entre máquinas (git)
+**One profile per project, without remembering its name:** a `.argonauta-perfil` file in the project with the
+profile's name makes `argo`, run from that folder or one inside it, use it (like `--perfil=`). It can be committed to
+the project's repo, so the whole team uses the same name. `--perfil=other` and `--temp` take precedence, and
+`--perfil=principal` ignores it.
 
 ```sh
-argo --sync git@github.com:yo/argonauta-config.git   # conecta un repo vacío (o uno creado por argonauta)
-argo --sync --frase                                   # cifra credenciales y encabezados con una frase (en otra máquina: la pide para traerlos)
-argo --sync --agregar=trabajo                         # sincroniza también ese perfil (--sacar=trabajo deja de hacerlo)
-argo --sync git@gitlab.empresa.com:qa/argo.git --repo=equipo --perfiles=cliente-a   # otro repo, compartido con el equipo
-argo --sync                                           # sincroniza ahora (también lo hace solo: al abrir, al cerrar y tras cada cambio)
-argo --sync-estado                                    # repos conectados, última vez y conflictos sin resolver
-argo --sync --mia                                     # en los conflictos, quedan los de esta máquina (--remota: los otros)
-argo --sync-desconectar                               # deja de sincronizar; los datos de aquí siguen igual
+echo client-a > ~/projects/client-a/.argonauta-perfil
+cd ~/projects/client-a/web && argo localhost:5173   # in the client-a profile
 ```
 
-Marcadores, mocks, URLs bloqueadas y los ajustes que son tuyos (nombres de los puertos, modo de la URL, avisos
-apagados, extensiones desactivadas) van a un repo git tuyo, una carpeta por perfil (`principal/`, `trabajo/`). Un repo
-puede guardar varios perfiles, y cada perfil va a un solo repo: el personal a uno tuyo y el de un cliente a uno del
-equipo, por ejemplo. Al conectar un repo que ya tiene perfiles (en otra máquina), los trae y crea los que falten. Todo
-esto también se hace desde Ajustes › Sincronización y el menú `⋯` de cada perfil. Viajan también el color y el
-ícono de cada perfil. No van el
-historial, las ventanas, las sesiones guardadas ni lo que depende de la máquina (tamaño de la ventana, lado de las
-DevTools).
+Each profile has a **color and an icon** (from its own set): the title bar carries a pill with them and a line of that
+color at the bottom, and the `Ctrl+Tab` switcher shows them too, so you can tell from afar which profile each window
+is in. The main one has none. `Ctrl+Alt+P` opens a window in another profile (typing a new name creates it), and
+**Settings › Profiles** shows them as cards: "Open", and in the `⋯` menu edit the name, color and icon, which repo it
+syncs with, and delete; the "+ New profile" card creates one. Like the localhost one, a profile is used by a single
+process: a second `argo --perfil=staging` passes it the URL and the first one opens the window. "principal" is the name
+of the usual profile (localhost and the temporary one), with its data in `~/.config/argonauta`.
 
-Las credenciales y los encabezados extra viajan solo si el repo tiene una **frase** (al conectar, o después con
-`argo --sync --frase`): van cifrados (AES-256-GCM, con una clave sacada de la frase con scrypt), así que el repo nunca
-los ve en texto plano. Es la misma en todas tus máquinas; cada una guarda la clave (no la frase) en
-`repos/<repo>.clave`, con permisos 600. Una máquina que todavía no la puso sincroniza todo lo demás y avisa.
-
-Se sincroniza al abrir, al cerrar, unos 30 s después de cada cambio (así varios van en un solo commit) y cada 10 min,
-para traer lo de las otras máquinas. argonauta fusiona elemento por elemento (un mock, un marcador, el nombre de un
-puerto, un usuario), así que lo que cambies en dos máquinas se junta. Si las dos cambiaron distinto lo mismo, es un
-conflicto: cada una se queda con lo suyo, no se sube, y un aviso con «Resolver» abre Ajustes › Sincronización, con las
-dos versiones lado a lado (las líneas distintas marcadas; en las credenciales, las claves tapadas hasta «Ver»): «Usar
-esta» en cada una, o todas las tuyas o todas las remotas. `argo --sync` también las muestra. Usa tu git (llaves SSH o el *credential helper*) y nunca
-pide una clave: si el remoto no responde, lo dice `--sync-estado`. El clon está en `~/.config/argonauta/repos/`.
-
-### Desde la terminal
+### Sync between machines (git)
 
 ```sh
-argo --reload                  # recarga todas las ventanas (p. ej. al final de un build sin HMR)
-argo --reload localhost:5173   # solo las de ese origen; sale con 1 si ninguna coincide
-argo --cdp localhost:3000      # puerto de depuración remota en 127.0.0.1:9222 (--cdp=9333 para otro)
+argo --sync git@github.com:me/argonauta-config.git   # connect an empty repo (or one created by argonauta)
+argo --sync --frase                                   # encrypt credentials and headers with a passphrase (on another machine: asks for it to bring them)
+argo --sync --agregar=work                            # sync that profile too (--sacar=work stops doing it)
+argo --sync git@gitlab.company.com:qa/argo.git --repo=team --perfiles=client-a   # another repo, shared with the team
+argo --sync                                           # sync now (it also does it by itself: on open, on close and after each change)
+argo --sync-estado                                    # connected repos, last time and unresolved conflicts
+argo --sync --mia                                     # in conflicts, this machine's win (--remota: the others')
+argo --sync-desconectar                               # stop syncing; the data here stays as it is
 ```
 
-`--reload` le habla al argonauta que tiene el perfil de localhost, por su socket. `--cdp` permite conectar
-Playwright (`chromium.connectOverCDP('http://127.0.0.1:9222')`), Puppeteer o un agente a la ventana real;
-cualquier programa local puede usarlo mientras esté abierto. Vale para el proceso que abre la ventana: si ya hay
-uno con el perfil de localhost, la URL va a ese y `--cdp` no hace nada.
+Bookmarks, mocks, blocked URLs and the settings that are yours (port names, URL mode, notifications turned off,
+disabled extensions) go to a git repo of yours, one folder per profile (`principal/`, `work/`). A repo can hold several
+profiles, and each profile goes to a single repo: your personal one to a repo of yours and a client's to a team repo,
+for example. When you connect a repo that already has profiles (from another machine), it brings them and creates the
+missing ones. All this can also be done from Settings › Sync and each profile's `⋯` menu. Each profile's color and
+icon travel too. History, windows, saved sessions and what depends on the machine (window size, DevTools side, the
+language) don't.
 
-## URL en la barra de título
+Credentials and extra headers travel only if the repo has a **passphrase** (when connecting, or later with
+`argo --sync --frase`): they go encrypted (AES-256-GCM, with a key derived from the passphrase with scrypt), so the
+repo never sees them in plain text. It's the same on all your machines; each one keeps the key (not the passphrase) in
+`repos/<repo>.clave`, with permissions 600. A machine that hasn't set it yet syncs everything else and says so.
 
-La barra de título muestra `Título de la página | URL`, con el host resaltado; clic en la URL para editarla.
-`Ctrl+Shift+L` (o Ajustes › General) cambia el modo, que se guarda en `~/.config/argonauta/ajustes.json`; `argo --url=<modo>` lo fija solo esa vez:
+It syncs on open, on close, about 30 s after each change (so several go in a single commit) and every 10 min, to
+bring what the other machines did. argonauta merges item by item (a mock, a bookmark, a port name, a user), so what
+you change on two machines comes together. If both changed the same thing differently, it's a conflict: each keeps its
+own, it isn't uploaded, and a notice with "Resolve" opens Settings › Sync, with both versions side by side (the
+differing lines marked; for credentials, the passwords hidden until "Show"): "Use this one" on each, or all yours or
+all the remote ones. `argo --sync` shows them too. It uses your git (SSH keys or the *credential helper*) and never
+asks for a password: if the remote doesn't answer, `--sync-estado` says so. The clone lives in
+`~/.config/argonauta/repos/`.
 
-- **siempre** (por defecto): título y URL.
-- **cambio**: solo el título; cada vez que cambia la URL (también rutas de SPA y `#hash`) se ve `| URL` durante 3 s.
-- **nunca**: solo el título.
+### From the terminal
 
-## Usuarios de prueba
+```sh
+argo --reload                  # reloads every window (e.g. at the end of a build without HMR)
+argo --reload localhost:5173   # only those of that origin; exits with 1 if none matches
+argo --cdp localhost:3000      # remote debugging port on 127.0.0.1:9222 (--cdp=9333 for another)
+```
 
-Para no escribir credenciales de prueba a cada rato, guárdalas por host. Ajustes › Credenciales
-(`Ctrl+Shift+U`): elige el host (viene puesto el de la página), agrega, edita o borra usuarios;
-se guarda solo, con permisos `600`, en `~/.config/argonauta/usuarios.json`. También puedes editar ese archivo a mano:
+`--reload` talks to the argonauta that has the localhost profile, through its socket. `--cdp` lets you connect
+Playwright (`chromium.connectOverCDP('http://127.0.0.1:9222')`), Puppeteer or an agent to the real window; any local
+program can use it while it's open. It applies to the process that opens the window: if there's already one with the
+localhost profile, the URL goes to that one and `--cdp` does nothing.
+
+## URL in the title bar
+
+The title bar shows `Page title | URL`, with the host highlighted; click the URL to edit it. `Ctrl+Shift+L` (or
+Settings › General) changes the mode, saved in `~/.config/argonauta/ajustes.json`; `argo --url=<mode>` sets it for
+that time only:
+
+- **siempre** (always, the default): title and URL.
+- **cambio** (on change): only the title; each time the URL changes (SPA routes and `#hash` too) `| URL` shows for 3 s.
+- **nunca** (never): only the title.
+
+## Test users
+
+To avoid typing test credentials over and over, save them per host. Settings › Credentials (`Ctrl+Shift+U`): pick the
+host (the page's comes preselected), add, edit or delete users; it saves by itself, with permissions `600`, in
+`~/.config/argonauta/usuarios.json`. You can also edit that file by hand:
 
 ```json
 {
   "localhost:3000": [
-    { "nombre": "Admin",   "usuario": "admin@test.com",   "clave": "admin123" },
-    { "nombre": "Cliente", "usuario": "cliente@test.com", "clave": "1234" }
+    { "nombre": "Admin",    "usuario": "admin@test.com",    "clave": "admin123" },
+    { "nombre": "Customer", "usuario": "customer@test.com", "clave": "1234" }
   ]
 }
 ```
 
-Al enfocar el campo de usuario o de contraseña de un login de ese host, aparece un desplegable con los usuarios (el
-usuario en blanco y el nombre, en gris)
-(también en SPA, aunque el formulario aparezca sin recargar). Con un clic, o con las flechas y `Enter`, se rellena;
-con `Shift` (`Shift+clic`, `Shift+Enter`) además se envía; `Esc` cierra. `Ctrl+U` lo abre a mano. La clave `"localhost:3000"` también puede ser solo
-`"localhost"` para cualquier puerto. El archivo se relee en cada página, así que no hace falta reiniciar.
+(`nombre` is the name shown, `usuario` the username and `clave` the password.) When you focus the username or password
+field of a login on that host, a dropdown shows the users (the username in white and the name in gray), also in SPAs,
+even if the form appears without a reload. A click, or the arrows and `Enter`, fills it in; with `Shift`
+(`Shift+click`, `Shift+Enter`) it's also submitted; `Esc` closes. `Ctrl+U` opens it by hand. The key `"localhost:3000"`
+can also be just `"localhost"` for any port. The file is reread on every page, so no restart is needed.
 
-- Las claves quedan en texto plano: úsalo solo con usuarios de prueba y dale `chmod 600` (si no, el desplegable lo avisa).
-  Para contraseñas reales, KeePassXC con Auto-Type.
-- La página solo recibe nombre y usuario; la clave se escribe en el campo al elegir. El desplegable corre en un
-  mundo aislado: el JavaScript de la página no ve su código.
+- Passwords are stored in plain text: use it only with test users and `chmod 600` it (otherwise the dropdown warns).
+  For real passwords, KeePassXC with Auto-Type.
+- The page only receives the name and username; the password is typed into the field when you pick one. The
+  dropdown runs in an isolated world: the page's JavaScript doesn't see its code.
 
-### Sesiones guardadas
+### Saved sessions
 
-Para revisar permisos con varios usuarios sin cerrar e iniciar sesión cada vez: entra como «admin», pulsa
-`Ctrl+Alt+U`, escribe `admin` y `Enter`. Haz lo mismo con «vendedor». Después, `Ctrl+Alt+U` lista las sesiones de ese
-sitio (`host:puerto`): elegir una pone sus cookies (también las HttpOnly) y su `localStorage`/`sessionStorage`, y
-recarga. Escribir un nombre que ya existe ofrece reemplazarla con la sesión actual; `Shift+Supr` borra la elegida.
-Para renombrarlas o borrarlas con calma, **Ajustes › Sesiones**.
+To check permissions with several users without logging out and in every time: log in as "admin", press
+`Ctrl+Alt+U`, type `admin` and `Enter`. Do the same with "seller". Then `Ctrl+Alt+U` lists that site's sessions
+(`host:port`): picking one sets its cookies (HttpOnly ones too) and its `localStorage`/`sessionStorage`, and reloads.
+Typing a name that already exists offers to replace it with the current session; `Shift+Del` deletes the selected one.
+To rename or delete them at leisure, **Settings › Sessions**.
 
-Se guardan en `~/.config/argonauta/sesiones.json` con permisos `600`: llevan tokens de sesión, así que úsalo con
-usuarios de prueba. No incluye IndexedDB. Si el backend invalida la sesión (al cerrar sesión o porque caducó), vuelve a
-entrar y reemplázala.
-- No funciona en logins dentro de un iframe de otro origen.
+They're saved in `~/.config/argonauta/sesiones.json` with permissions `600`: they carry session tokens, so use it with
+test users. IndexedDB isn't included. If the backend invalidates the session (on logout or because it expired), log in
+again and replace it.
+- It doesn't work for logins inside an iframe from another origin.
 
-## Perfil
+## Profile
 
-- **Sitios externos:** perfil temporal. El directorio de datos y la sesión viven en `/tmp/argonauta-<pid>` y se
-  borran al salir. No queda historial, cookies ni caché entre ejecuciones (salvo con `--perfil=`).
-- **localhost / 127.0.0.1:** perfil persistente en `~/.config/argonauta/localhost`, para no tener
-  que loguearse en tu app cada vez. Se conservan cookies, localStorage e IndexedDB. También las cookies de sesión
-  (sin `Expires` ni `Max-Age`, como las de `express-session` o `PHPSESSID`), que Chrome borra al cerrar: al salir se
-  guardan con 30 días de caducidad. Para probar que la sesión se cierra con el navegador, `--temp` o `Ctrl+Shift+N`.
-  En los perfiles con nombre no se hace: ahí se borran al cerrar, como en Chrome.
-  Lo decide la URL con la que se abre la ventana. Si desde ahí navegas a un sitio externo, también queda guardado.
-- `argo --temp localhost:3000` fuerza el modo temporal. Para olvidar todo: `rm -rf ~/.config/argonauta`.
-- Solo un proceso a la vez usa el perfil de localhost (las ventanas de `Ctrl+N` comparten el del proceso).
-  Si ya hay uno abierto, `argo localhost:…` le pide que abra una ventana nueva y termina; con `--temp`, o si una
-  ventana en blanco de otro proceso navega a localhost, se usa un perfil temporal.
-- Si un cierre brusco deja el perfil bloqueado, el lock huérfano se limpia al arrancar.
+- **External sites:** temporary profile. The data directory and the session live in `/tmp/argonauta-<pid>` and are
+  deleted on exit. No history, cookies or cache remain between runs (except with `--perfil=`).
+- **localhost / 127.0.0.1:** persistent profile in `~/.config/argonauta/localhost`, so you don't have to log in to your
+  app every time. Cookies, localStorage and IndexedDB are kept. Session cookies too (without `Expires` or `Max-Age`,
+  like those of `express-session` or `PHPSESSID`), which Chrome deletes on close: on exit they're saved with a 30-day
+  expiry. To test that the session ends with the browser, `--temp` or `Ctrl+Shift+N`. Named profiles don't do this:
+  there they're deleted on close, as in Chrome. The URL the window opens with decides it. If you navigate from there to
+  an external site, it's saved too.
+- `argo --temp localhost:3000` forces the temporary mode. To forget everything: `rm -rf ~/.config/argonauta`.
+- Only one process at a time uses the localhost profile (the `Ctrl+N` windows share the process's). If one is already
+  open, `argo localhost:…` asks it to open a new window and exits; with `--temp`, or if a blank window from another
+  process navigates to localhost, a temporary profile is used.
+- If an abrupt shutdown leaves the profile locked, the orphan lock is cleaned up at startup.
 
-## Pruebas
+## Tests
 
 ```sh
-bun run prueba               # abre una ventana unos segundos y prueba atajos, permisos, popups, etc.
-SOLO=zoom bun run prueba     # solo las pruebas cuyo nombre coincide
+bun run prueba               # opens a window for a few seconds and tests shortcuts, permissions, popups, etc.
+SOLO=zoom bun run prueba     # only the tests whose name matches
 ```
 
-No toca `~/.config`: usa un directorio temporal y un servidor local propio.
+It doesn't touch `~/.config`: it uses a temporary directory and its own local server. The tests run in Spanish.
 
-Las capturas de este README salen de `bun run capturas` (`capturas.js`): una app de ejemplo en `localhost:5173`, con
-sus datos en `mocks.json`, y un `HOME` temporal. Se guardan en `docs/capturas/`.
+The screenshots in this README come from `bun run capturas` (`capturas.js`): a sample app on `localhost:5173`, with
+its data in `mocks.json`, and a temporary `HOME`. They're saved in `docs/capturas/` (English) and, with
+`ARGONAUTA_IDIOMA=es bun run capturas`, in `docs/capturas/es/` (the Spanish README's).
 
-## Empaquetar
+## Packaging
 
 ```sh
-bun run dist   # genera dist/argonauta-<versión>.AppImage
+bun run dist   # builds dist/argonauta-<version>.AppImage
 chmod +x dist/argonauta-*.AppImage
 ./dist/argonauta-0.4.2.AppImage localhost:5173
 ```
 
-El AppImage lleva el ícono (`build/icon.svg`, renderizado a `build/icon.png` con `magick -background none -density 384
-build/icon.svg -resize 512x512 build/icon.png`) y un `argonauta.desktop`
-(categoría `Development`). Para que aparezca en el menú de aplicaciones, intégralo con
-Gear Lever o AppImageLauncher. A diferencia de `argo`, el AppImage no se separa de la terminal.
+The AppImage carries the icon (`build/icon.svg`, rendered to `build/icon.png` with `magick -background none -density
+384 build/icon.svg -resize 512x512 build/icon.png`) and an `argonauta.desktop` (category `Development`). To get it in
+the applications menu, integrate it with Gear Lever or AppImageLauncher. Unlike `argo`, the AppImage doesn't detach
+from the terminal.
 
-**Sandbox (Ubuntu 24.04 y otros):** dentro de un AppImage, `chrome-sandbox` no puede ser setuid, así que
-Chromium usa *user namespaces*. Ubuntu 24.04 los restringe con AppArmor
-(`kernel.apparmor_restrict_unprivileged_userns=1`) y Electron se cerraría al arrancar. No hay que hacer
-nada: el `AppRun` del AppImage prueba `unshare -Ur true` y, si falla, arranca con `--no-sandbox`. Donde
-los namespaces funcionan (Fedora, Arch, Debian…), el sandbox queda activo. Para tenerlo también en Ubuntu,
-hay que permitirlos para todo el sistema (`sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0`),
-a sabiendas de que eso reduce el aislamiento de todos los programas.
+**Sandbox (Ubuntu 24.04 and others):** inside an AppImage, `chrome-sandbox` can't be setuid, so Chromium uses *user
+namespaces*. Ubuntu 24.04 restricts them with AppArmor (`kernel.apparmor_restrict_unprivileged_userns=1`) and Electron
+would close at startup. Nothing needs to be done: the AppImage's `AppRun` tries `unshare -Ur true` and, if it fails,
+starts with `--no-sandbox`. Where namespaces work (Fedora, Arch, Debian…), the sandbox stays on. To have it on Ubuntu
+too, they must be allowed system-wide (`sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0`), knowing that it
+reduces the isolation of every program.
 
 ### Fedora (RPM)
 
 ```sh
-bun run dist:rpm   # dist/argonauta-<versión>.x86_64.rpm
-bun run instalar   # lo genera y lo instala con dnf (pide sudo); con la misma versión, lo reinstala
+bun run dist:rpm   # dist/argonauta-<version>.x86_64.rpm
+bun run instalar   # builds it and installs it with dnf (asks for sudo); with the same version, it reinstalls it
 ```
 
-Se instala en `/opt/argonauta`, con el `.desktop` y `/usr/bin/argonauta`. Para tener también `argo`:
-`sudo ln -s /usr/bin/argonauta /usr/local/bin/argo`. El RPM no se publica en las versiones de GitHub.
+It installs in `/opt/argonauta`, with the `.desktop` and `/usr/bin/argonauta`. To also have `argo`:
+`sudo ln -s /usr/bin/argonauta /usr/local/bin/argo`. The RPM isn't published in the GitHub releases.
 
 ### Windows
 
 ```sh
-bun run dist:win   # dist/argonauta-<versión>-setup.exe (en Linux hace falta wine)
+bun run dist:win   # dist/argonauta-<version>-setup.exe (on Linux it needs wine)
 ```
 
-Lo normal es dejarlo a GitHub: al subir una etiqueta `v*` (`git tag v0.4.0 && git push origin v0.4.0`), el workflow
-`version` genera el AppImage y el instalador en Linux y en Windows y los sube a la versión de esa etiqueta.
-En Windows, en lugar del socket, el dueño de un perfil escucha en un *named pipe*, y no aplican `argo --escritorio`
-(los accesos directos son del instalador), el aviso de `chmod 600` ni lo de Wayland.
+Normally you leave it to GitHub: when a `v*` tag is pushed (`git tag v0.4.0 && git push origin v0.4.0`), the `version`
+workflow builds the AppImage and the installer on Linux and Windows and uploads them to that tag's release. On
+Windows, instead of the socket, a profile's owner listens on a *named pipe*, and `argo --escritorio` (the shortcuts
+come from the installer), the `chmod 600` warning and the Wayland notes don't apply.
 
-## Licencia
+## License
 
 MIT

@@ -1,7 +1,7 @@
 {
   "name": "argonauta",
   "version": "0.5.1",
-  "description": "Navegador minimalista e inerte: una ventana, una página, nada más.",
+  "description": "A minimal, inert browser: one window, one page, nothing else.",
   "author": "axelroman-dev",
   "homepage": "https://github.com/axelroman-dev/argonauta",
   "desktopName": "argonauta.desktop",
@@ -48,7 +48,7 @@
         }
       },
       "syncDesktopName": true,
-      "description": "Navegador minimalista: una ventana, una página"
+      "description": "A minimal browser: one window, one page"
     },
     "rpm": {
       "afterRemove": "build/after-remove.sh"

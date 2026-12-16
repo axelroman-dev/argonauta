@@ -218,7 +218,8 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   el salto de línea: los named pipes no admiten cerrar un solo lado. CI corre las pruebas también en `windows-latest`.
 - **Nombre y web** (diciembre de 2026): «argonauta» está muy usado en dominios; se miraron otros nombres (puerto,
   muelle…) y se decidió **no renombrar**. La web es `argonauta.axelroman.dev`: GitHub Pages desde `main:/docs`
-  (`docs/index.html`, sin compilar; `CNAME`, `.nojekyll`; reutiliza `docs/capturas/`). Los botones de descarga piden
+  (`docs/index.html` en inglés y `docs/es/index.html` en español, sin compilar; `CNAME`, `.nojekyll`; reutiliza
+  `docs/capturas/` y `docs/capturas/es/`). Los botones de descarga piden
   el último release a la API de GitHub, así que no se tocan al sacar una versión. DNS en Cloudflare con la nube
   naranja (elección del usuario): el HTTPS lo pone Cloudflare y GitHub no tiene certificado; no activar «Enforce
   HTTPS» en GitHub con el SSL de Cloudflare en «Flexible» (bucle de redirecciones).
@@ -308,7 +309,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 - **Idiomas: español e inglés** (plan aprobado por el usuario el 15 de diciembre de 2026; **fase 1 hecha** el 16 de
   diciembre: `src/idioma.js`, `src/idiomas/{es,en}.json`, `idiomas/claves.js` (`bun run claves` y una prueba), el
   selector en Ajustes › General; **fase 2 hecha** el mismo día: las 27 vistas marcadas, ~390 claves en `en.json`;
-  **fase 3 hecha** el mismo día: main y la terminal, ~1000 claves en total; falta la 4, opcional). **El inglés es el principal** (decisión del usuario, 16 de diciembre de 2026): sin elección
+  **fase 3 hecha** el mismo día: main y la terminal, ~1000 claves en total; **fase 4 hecha** el mismo día: README y web). **El inglés es el principal** (decisión del usuario, 16 de diciembre de 2026): sin elección
   en `ajustes.json`, inglés aunque el sistema esté en español (`POR_DEFECTO` en `idioma.js`); «Automático» sigue al
   sistema. Las claves siguen siendo el texto en español. Decisiones:
   - **Archivos** `src/idiomas/es.json` y `en.json`; la **clave es el texto en español** (estilo gettext) y el valor la
@@ -350,6 +351,12 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
     los ajustes ya no se reconocen como error por el texto (`/^No /`): main manda `bad`. Los números con coma decimal
     solo en español (`dec()` en `info.js`). El `.desktop` sigue en español. La prueba de Ctrl+Alt+M falla en una
     pantalla escalada (sale 1,25×); en CI (Xvfb) no.
+  - **Cómo quedó la fase 4**: `README.md` en inglés y `README.es.md` en español (con un enlace arriba en cada uno; al
+    cambiar uno, cambiar el otro). La web: `docs/index.html` en inglés y `docs/es/index.html` en español (`hreflang`,
+    enlace en el pie de la portada). Las capturas, en los dos idiomas: `bun run capturas` (inglés por defecto, en
+    `docs/capturas/`) y `ARGONAUTA_IDIOMA=es bun run capturas` (en `docs/capturas/es/`); la app de ejemplo de
+    `capturas.js` (rutas, datos, títulos) cambia con el idioma. `description` de `package.json` en inglés. Los nombres
+    de los archivos y las claves de los JSON (`ruta`, `usuario`…) siguen en español: son el formato.
   - **Fases**: 1) base: `idioma.js`, los archivos, el reemplazo en `vistas.js`, el selector con el mensaje y la prueba
     de claves; 2) todas las vistas; 3) main y la terminal; 4) opcional: README y web (`docs/index.html`) en inglés.
     Correr las pruebas de lo que se toca en cada fase (`SOLO=`), y la batería entera al final (lo toca todo).
