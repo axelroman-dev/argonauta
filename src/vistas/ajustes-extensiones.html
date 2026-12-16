@@ -50,5 +50,5 @@
 
   const install = () => { const v = n.value.trim().toLowerCase(); if (v && !busy) ask({ op: 'install', dir: v }), n.value = '' }
   i.onclick = install
-  n.onkeydown = e => e.key === 'Enter' && install()
+  n.onkeydown = e => { if (e.key === 'Enter') install() } // sin devolver false: cancelaría la tecla
 </script>

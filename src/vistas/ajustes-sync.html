@@ -23,11 +23,11 @@
   .cx { padding: 14px; border-radius: 10px; border: 1px dashed #3a3a40 }
   .cx h3 { margin: 0 0 4px; color: #eee; font-size: 13px; font-weight: 600 }
   .cx p { margin: 0 0 10px; color: #8b8b92; font-size: 12px; line-height: 1.5 }
-  .cx .f { display: flex; gap: 8px }
-  .cx #remoto { flex: 1 } .cx #nombre { width: 120px }
+  .cx .f { display: grid; grid-template-columns: 1fr 120px 170px auto; gap: 4px 8px; align-items: end }
+  .cx label { color: #8b8b92; font-size: 11px }
+  .cx .f input { width: auto; min-width: 0 }
   .cx .pri { background: #22324a; padding: 0 14px } .cx .pri:hover { background: #2b4f80; color: #fff }
   .e2 { color: #8b8b92; padding: 2px 0 14px; line-height: 1.5 }
-  .cx #frase { width: 170px }
   /* cifrado */
   .cif { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: #9aa0a6; font-size: 12px; margin-top: 2px }
   .cif.si { color: #81c995 } .cif.falta { color: #e3c47d }
@@ -57,13 +57,16 @@
   <div class=cx>
     <h3>Conectar un repo</h3>
     <p>Un repo git <b>privado</b>, vacío o creado por argonauta: el tuyo para tus máquinas, o uno del equipo para compartir
-      mocks y usuarios de prueba. Si ya tiene perfiles (de otra máquina), se traen. Usa tu git (llaves SSH o el
+      mocks y usuarios de prueba. Si está vacío se sube el perfil <b>principal</b>; si ya tiene perfiles (de otra
+      máquina), se traen. Usa tu git (llaves SSH o el
       <i>credential helper</i>). Con una <b>frase</b> viajan también las credenciales y los encabezados, cifrados: el repo
       nunca los ve en texto plano.</p>
     <div class=f>
+      <label for=remoto>URL del repo</label><label for=nombre title="Solo para reconocerlo aquí, si conectas más de uno">Nombre aquí</label>
+      <label for=frase>Frase (opcional)</label><span></span>
       <input id=remoto placeholder="git@github.com:yo/argonauta-config.git" spellcheck=false>
-      <input id=nombre placeholder="nombre" spellcheck=false>
-      <input id=frase type=password placeholder="frase (opcional)" title="Cifra las credenciales y los encabezados: la misma en todas tus máquinas (8 o más caracteres)">
+      <input id=nombre placeholder="personal" spellcheck=false title="Solo para reconocerlo aquí, si conectas más de uno">
+      <input id=frase type=password placeholder="8 o más caracteres" title="Cifra las credenciales y los encabezados: la misma en todas tus máquinas. Sin frase, esos dos no viajan">
       <button class=pri id=conectar>Conectar</button>
     </div>
   </div>
@@ -81,7 +84,7 @@
   function load(d) {
     busy = !!d.busy
     status(d.msg || (d.repos.length ? `${d.repos.length} repo${d.repos.length === 1 ? '' : 's'}` : 'Tus perfiles solo están en esta máquina'), !!d.bad)
-    if (!nombre.value && !d.repos.some(r => r.n === 'personal')) nombre.value = 'personal'
+    nombre.placeholder = d.repos.some(r => r.n === 'personal') ? 'trabajo' : 'personal' // vacío: ese nombre
     conectar.disabled = busy
     lista.replaceChildren(...(d.repos.length ? d.repos.map(repo)
       : [el('div', { className: 'e2', textContent: 'Ningún repo conectado. Conecta uno para tener tus perfiles en otras máquinas o compartirlos con tu equipo.' })]))
@@ -117,7 +120,8 @@
         if (f1.value.length < 8) return status('La frase tiene que tener al menos 8 caracteres', true)
         send({ op: 'frase', repo: x.n, frase: f1.value })
       }
-      ok.onclick = go; for (const i of [f1, f2].filter(Boolean)) i.onkeydown = e => e.key === 'Enter' && go()
+      // Sin devolver false: en un on… eso cancela la tecla, y no se podía escribir ni pegar
+      ok.onclick = go; for (const i of [f1, f2].filter(Boolean)) i.onkeydown = e => { if (e.key === 'Enter') go() }
       c.replaceChildren(...[f1, f2, ok].filter(Boolean)); f1.focus()
     }
     const LOCK = 'M4 7.5h8v6H4zM5.5 7.5V5a2.5 2.5 0 0 1 5 0v2.5'
@@ -161,9 +165,9 @@
   const conectarYa = () => {
     const u = remoto.value.trim(); if (!u || busy) return
     if (frase.value && frase.value.length < 8) return status('La frase tiene que tener al menos 8 caracteres', true)
-    send({ op: 'conectar', remoto: u, nombre: nombre.value.trim() || 'personal', frase: frase.value })
+    send({ op: 'conectar', remoto: u, nombre: nombre.value.trim() || nombre.placeholder, frase: frase.value })
   }
   conectar.onclick = conectarYa
-  remoto.onkeydown = nombre.onkeydown = frase.onkeydown = e => e.key === 'Enter' && conectarYa()
+  remoto.onkeydown = nombre.onkeydown = frase.onkeydown = e => { if (e.key === 'Enter') conectarYa() } // sin devolver false: cancelaría la tecla
   irpf.onclick = () => console.log('arg:ajustes:perfiles')
 </script>

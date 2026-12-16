@@ -1388,6 +1388,25 @@ web.on('listening', () => tls.on('listening', () => {
         if (antes) fs.writeFileSync(MK, antes); else fs.rmSync(MK, { force: true })
       }
     })
+    await check('ajustes: en los campos de cada sección se puede escribir con el teclado (ninguno cancela las teclas)', async () => {
+      key(wc(), ',', ['control'])
+      const SEC = ['general', 'perfiles', 'sync', 'historial', 'marcadores', 'credenciales', 'sesiones', 'extensiones', 'mocks', 'bloqueos', 'encabezados']
+      let any = await until(() => win.contentView.children.find(v => SEC.some(n => v.webContents.getURL().endsWith('#' + n)) && v.getVisible()), 'ajustes'), probadas = []
+      for (const n of SEC) {
+        await js(any.webContents, `document.querySelector("nav [data-s=${n}]")?.click(), 1`)
+        const sec = await until(() => view(n)?.getVisible() && view(n), n), w = sec.webContents
+        const id = await js(w, `(() => { const i = [...document.querySelectorAll('input:not([type]), input[type=text], input[type=password], input[type=search], textarea')].find(i => i.offsetParent && !i.disabled && !i.readOnly && !i.value); if (!i) return ''; i.dataset.prueba = 1; i.focus(); return i.id || i.placeholder || 'campo' })()`)
+        if (id) {
+          w.focus(); for (const c of 'ab') { w.sendInputEvent({ type: 'keyDown', keyCode: c }); w.sendInputEvent({ type: 'char', keyCode: c }); w.sendInputEvent({ type: 'keyUp', keyCode: c }) }
+          await until(async () => await js(w, 'document.querySelector("[data-prueba]").value') === 'ab', `${n}: escribir en «${id}»`)
+          await js(w, 'const i = document.querySelector("[data-prueba]"); i.value = ""; i.oninput?.({ target: i }); delete i.dataset.prueba; 1')
+          probadas.push(n)
+        }
+        any = sec
+      }
+      if (!['sync', 'extensiones'].every(n => probadas.includes(n))) throw new Error('probadas: ' + probadas)
+      key(any.webContents, 'Escape'); await until(() => !any.getVisible(), 'ajustes cerrados')
+    })
     await check('F11 quita la barra de título y la devuelve', async () => {
       key(wc(), 'F11'); await until(() => !title.getVisible() && pg().getBounds().y === 0, 'pantalla completa')
       key(wc(), 'F11'); await until(() => title.getVisible() && pg().getBounds().y === 32, 'ventana normal')
