@@ -1100,7 +1100,7 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('bienvenida: cinco pasos (Tus máquinas conecta un repo), desde la paleta; Esc la cierra y queda anotada; las novedades', async () => {
       const ajustes = require('./src/ajustes')
-      if (!ajustes.novedades('0.5.0') || ajustes.novedades('0.5.1') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.5.1' || ajustes.vista('0.6.1') !== '0.6.1') throw new Error('novedades()')
+      if (!ajustes.novedades('0.5.1') || ajustes.novedades('0.6.0') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.6.0' || ajustes.vista('0.6.1') !== '0.6.1') throw new Error('novedades()')
       if (require('./src/ajustes').firstRun) throw new Error('con ajustes.json no es la primera vez')
       shift('P'); const pal = await until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta')
       await js(pal.webContents, 'i.value = "bienvenida"; i.oninput(), 1'); key(pal.webContents, 'Return')
@@ -1124,13 +1124,13 @@ web.on('listening', () => tls.on('listening', () => {
       key(w.webContents, 'Escape'); await until(() => !w.getVisible(), 'Esc la cierra')
       const b = JSON.parse(fs.readFileSync(path.join(dir, 'argonauta', 'ajustes.json'), 'utf8')).bienvenida
       if (b !== ajustes.vista(require('./package.json').version)) throw new Error(`bienvenida: ${b}`)
-      // Las novedades: una tarjeta; su enlace abre Ajustes › Perfiles
+      // Las novedades: una tarjeta; su enlace abre Ajustes › General (el idioma)
       shift('P'); const pal2 = await until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta')
       await js(pal2.webContents, 'i.value = "novedades"; i.oninput(), 1'); key(pal2.webContents, 'Return')
       await until(() => w.getVisible(), 'novedades visibles')
       await until(async () => await ev('document.querySelector(".paso.on").id + "|" + sig.textContent + "|" + dots.style.visibility + "|" + atras.hidden') === 'nov|Listo|hidden|true', 'una sola tarjeta')
-      await ev('document.querySelector("#nov a[data-s=perfiles]").click(), 1')
-      const sec = await until(() => view('perfiles')?.getVisible() && view('perfiles'), 'Ajustes › Perfiles')
+      await ev('document.querySelector("#nov a[data-s=general]").click(), 1')
+      const sec = await until(() => view('general')?.getVisible() && view('general'), 'Ajustes › General')
       if (w.getVisible()) throw new Error('las novedades siguen abiertas')
       key(sec.webContents, 'Escape'); await until(() => !sec.getVisible(), 'ajustes cerrados')
     })

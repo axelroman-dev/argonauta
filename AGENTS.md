@@ -306,7 +306,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   En el sandbox: `node_modules/electron/dist/electron pruebas.js` con los flags de arriba.
 
 ## Pendiente
-- **Idiomas: español e inglés** (plan aprobado por el usuario el 15 de diciembre de 2026; **fase 1 hecha** el 16 de
+- **Idiomas: español e inglés** (hecho, salió en la 0.6.0; plan aprobado por el usuario el 15 de diciembre de 2026; **fase 1 hecha** el 16 de
   diciembre: `src/idioma.js`, `src/idiomas/{es,en}.json`, `idiomas/claves.js` (`bun run claves` y una prueba), el
   selector en Ajustes › General; **fase 2 hecha** el mismo día: las 27 vistas marcadas, ~390 claves en `en.json`;
   **fase 3 hecha** el mismo día: main y la terminal, ~1000 claves en total; **fase 4 hecha** el mismo día: README y web). **El inglés es el principal** (decisión del usuario, 16 de diciembre de 2026): sin elección
@@ -360,7 +360,8 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   - **Fases**: 1) base: `idioma.js`, los archivos, el reemplazo en `vistas.js`, el selector con el mensaje y la prueba
     de claves; 2) todas las vistas; 3) main y la terminal; 4) opcional: README y web (`docs/index.html`) en inglés.
     Correr las pruebas de lo que se toca en cada fase (`SOLO=`), y la batería entera al final (lo toca todo).
-- **Sacar una versión** (la última, 0.5.1, el 16 de diciembre de 2026: inicio con el perfil y los comandos, historial
+- **Sacar una versión** (la última, 0.6.0, el 16 de diciembre de 2026: la interfaz, la ayuda, el README y la web en inglés
+  y en español, con el inglés por defecto; la 0.5.1, el mismo día: inicio con el perfil y los comandos, historial
   en su vista con Ctrl+H, paleta por categorías, Ctrl+N en el mismo perfil y el RPM con `bun run instalar`; la 0.5.0, el 15 de diciembre de 2026: perfiles como en Firefox con color e ícono,
   sync entre máquinas con git con secretos cifrados y conflictos en Ajustes › Sincronización, `.argonauta-perfil`,
   bienvenida con «Tus máquinas» y novedades; la 0.4.11, el 14 de diciembre: visor de ventanas con Ctrl+Tab, números de ventana con

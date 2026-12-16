@@ -372,10 +372,6 @@
   "Extensiones de la Chrome Web Store; sus paneles aparecen en F12": "Chrome Web Store extensions; their panels show up in F12",
   "«Al cambiar» la muestra unos segundos cada vez que cambia": "«On change» shows it for a few seconds each time it changes",
   "Novedades": "What’s new",
-  "<b>Ventana de inicio nueva</b>: arriba, el perfil en el que estás (un clic cambia a otro), y debajo los comandos y tus marcadores. El historial sale al hacer clic en la barra. <b>Ctrl+N</b> abre en el mismo perfil.": "<b>New start window</b>: at the top, the profile you are in (one click switches to another), and below, the commands and your bookmarks. History shows up when you click the bar. <b>Ctrl+N</b> opens in the same profile.",
-  "Ver perfiles": "See profiles",
-  "<b>Historial con Ctrl+H</b>: buscar y abrir lo que visitaste en localhost, en su propia vista, sin pasar por los ajustes.": "<b>History with Ctrl+H</b>: search and open what you visited on localhost, in its own view, without going through the settings.",
-  "<b>Paleta de comandos por categorías</b> (<b>Ctrl+Shift+P</b>): navegar, ventanas, desarrollo, simular, capturas… y tus recientes primero.": "<b>Command palette by category</b> (<b>Ctrl+Shift+P</b>): navigation, windows, development, simulation, screenshots… and your recent ones first.",
   "Saltar": "Skip",
   "Atrás": "Back",
   "Siguiente": "Next",
@@ -981,5 +977,8 @@
   "su carpeta se borró del repo": "its folder was deleted from the repo",
   "conectando {r}…": "connecting {r}…",
   "conectado como «{n}»: argonauta sincroniza al abrir y al cerrar; argo --sync, cuando quieras": "connected as «{n}»: argonauta syncs when it opens and closes; argo --sync, whenever you want",
-  "argonauta {v} listo: reiniciando…": "argonauta {v} ready: restarting…"
+  "argonauta {v} listo: reiniciando…": "argonauta {v} ready: restarting…",
+  "<b>argonauta en inglés y en español</b>: la interfaz, la ayuda (F1) y <b>argo --help</b>. El inglés es el idioma por defecto; para cambiarlo, Ajustes › General › Idioma («Automático» sigue al del sistema).": "<b>argonauta in English and Spanish</b>: the interface, the help (F1) and <b>argo --help</b>. English is the default language; to change it, Settings › General › Language (“Automatic” follows the system’s).",
+  "Elegir el idioma": "Choose the language",
+  "<b>¿Otro idioma?</b> Copia <b>en.json</b> del repo, tradúcelo y abre un PR: la sección General tiene los enlaces.": "<b>Another language?</b> Copy <b>en.json</b> from the repo, translate it and open a PR: the General section has the links."
 }
