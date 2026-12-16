@@ -295,6 +295,28 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   En el sandbox: `node_modules/electron/dist/electron pruebas.js` con los flags de arriba.
 
 ## Pendiente
+- **Idiomas: español e inglés** (plan aprobado por el usuario el 15 de diciembre de 2026, sin empezar). Decisiones:
+  - **Archivos** `src/idiomas/es.json` y `en.json`; la **clave es el texto en español** (estilo gettext) y el valor la
+    traducción: `"Ajustes": "Settings"`, con variables `{n}` (`"{n} conflictos": "{n} conflicts"`; plurales como
+    claves aparte). Si falta una traducción se ve el español. `es.json` puede quedar casi vacío (el texto ya es la clave).
+  - **Vistas** (`src/vistas/*.html`, 27 archivos, ~2300 líneas): textos marcados `{{Ajustes}}` (en el HTML y en el JS de
+    la vista); `vistas.js` los reemplaza al armar la `data:` URL, según el idioma.
+  - **Main** (toasts de `note()`, ~75; `CMDS` de la paleta, menú contextual, chips, títulos) y **terminal** (`--help` de
+    `teclas.js`, mensajes de `comandos.js` y del sync): una función `t('texto', { n })` en un módulo `src/idioma.js`
+    sin Electron (la CLI corre con bun/node). La terminal usa `LANG`/`LC_ALL`.
+  - **Elegirlo**: Ajustes › General, «Idioma: Automático · Español · English». Automático = el del sistema
+    (`app.getLocale()`): español si empieza con `es`, si no inglés. Se aplica **al reiniciar** (botón «Reiniciar
+    ahora»; no rehacer las vistas en caliente). Va en `ajustes.json` como clave de máquina: **no viaja con el sync**
+    (sumarla a las excluidas en `sync.js`).
+  - **Mensaje para traductores** debajo del selector: «¿Quieres argonauta en tu idioma? Copia `en.json`, tradúcelo y
+    abre un PR en el repo, o pídelo en un issue» con enlaces al repo (`homepage` de `package.json`; se abren en el
+    navegador del sistema, como en Acerca de).
+  - **Prueba de claves**: todo texto marcado (`{{…}}` en las vistas, `t('…')` en el código) está en `en.json`, y
+    `en.json` no tiene claves que ya no se usan (al cambiar un texto en español su traducción queda huérfana: así se
+    nota). Las pruebas existentes siguen en español (el idioma por defecto con el que corren: forzarlo).
+  - **Fases**: 1) base: `idioma.js`, los archivos, el reemplazo en `vistas.js`, el selector con el mensaje y la prueba
+    de claves; 2) todas las vistas; 3) main y la terminal; 4) opcional: README y web (`docs/index.html`) en inglés.
+    Correr las pruebas de lo que se toca en cada fase (`SOLO=`), y la batería entera al final (lo toca todo).
 - **Sacar una versión** (la última, 0.5.0, el 15 de diciembre de 2026: perfiles como en Firefox con color e ícono,
   sync entre máquinas con git con secretos cifrados y conflictos en Ajustes › Sincronización, `.argonauta-perfil`,
   bienvenida con «Tus máquinas» y novedades; la 0.4.11, el 14 de diciembre: visor de ventanas con Ctrl+Tab, números de ventana con
