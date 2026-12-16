@@ -4,11 +4,14 @@
   que se lee mejor mientras se edita. Debajo, el historial de localhost, que además completa en línea lo que se escribe
   (el resto queda seleccionado: Enter lo acepta, Supr/Retroceso lo quita, Tab o → lo dejan para seguir escribiendo).
   main la abre poniendo i.value y llamando a recent(lista, enBlanco, inicio, { n, fecha } | null: ofrecer restaurar las
-  ventanas de la última vez, que avisa arg:restaurar, marcadores: [{ n, u, f: carpeta }]); Enter y Esc los maneja main.
+  ventanas de la última vez, que avisa arg:restaurar, marcadores: [{ n, u, f: carpeta }], perfil: { n, c, svg, principal,
+  iso }); Enter y Esc los maneja main.
   inicio: la ventana no tiene página, así que la barra va más abajo, sin oscurecer el fondo, y no se cierra (Esc solo la
-  vacía); debajo, mientras no se escribe, los marcadores en tarjetas, una por carpeta (no se mezclan con el historial).
+  vacía). Arriba, el perfil de la ventana (clic: otro perfil); debajo, los comandos más usados con su atajo y, mientras
+  no se escribe, los marcadores en tarjetas, una por carpeta (no se mezclan con el historial). El historial no sale al
+  abrirla (el usuario prefirió ver comandos y marcadores): aparece al hacer clic en la barra, con ↓ o al escribir.
   Avisa arg:bar (clic fuera: cerrar), arg:go (clic en una sugerencia o un marcador), arg:nueva:<url JSON> (un marcador con
-  Ctrl+clic o la rueda: en otra ventana) y arg:forget:<url JSON> (Shift+Supr).
+  Ctrl+clic o la rueda: en otra ventana), arg:forget:<url JSON> (Shift+Supr) y arg:cmd:<comando> (los botones).
 -->
 <style>
   body { margin: 0; height: 100vh; overflow: hidden; background: #0005 }
@@ -53,8 +56,22 @@
   [hidden] { display: none !important }
   body.inicio { background: none }
   body.inicio #c { margin-top: 0 }
-  #ay { display: none; width: min(760px, calc(100% - 48px)); margin: 14px auto 0; text-align: center; color: #55555c; font: 12px system-ui }
-  body.inicio #ay { display: block }
+  /* Inicio: el perfil arriba del buscador y los comandos debajo, como botones con su atajo */
+  #pf { display: none; width: max-content; max-width: min(760px, calc(100% - 48px)); margin: 0 auto 12px; padding: 4px 12px 4px 9px;
+    border-radius: 999px; align-items: center; gap: 7px; cursor: pointer; font: 12.5px system-ui; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--c) 35%, transparent) }
+  #pf:hover { background: color-mix(in srgb, var(--c) 24%, transparent) }
+  #pf svg { flex: none; width: 14px; height: 14px } #pf b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  #pf small { color: #77777f; font-size: 11.5px }
+  body.inicio #pf.si { display: flex }
+  #ay { display: none; width: min(760px, calc(100% - 48px)); margin: 14px auto 0; justify-content: center; flex-wrap: wrap; gap: 6px }
+  body.inicio #ay { display: flex }
+  #ay button { all: unset; display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 8px; cursor: pointer;
+    color: #aaa; background: #1c1c1f; border: 1px solid #2e2e33; font: 12px system-ui }
+  #ay kbd { font-size: 10.5px; padding: 0 4px }
+  /* En el inicio, el historial va por encima de los comandos y los marcadores, sin moverlos */
+  body.inicio #l { position: absolute; left: 0; right: 0; z-index: 2 }
+  #ay button:hover { color: #eee; background: #24242a; border-color: #4a4a52 }
   #rs { display: none; width: max-content; margin: 18px auto 0; padding: 8px 14px; border-radius: 8px; cursor: pointer;
     color: #8ab4f8; background: #1c1c1f; border: 1px solid #3a3a40; font: 13px system-ui }
   #rs:hover { background: #24242a; border-color: #4a4a52 }
@@ -62,10 +79,12 @@
   body.inicio #rs.si { display: block }
   #ay kbd, #rs kbd { font: 11px ui-monospace, monospace; color: #888; background: #222226; border: 1px solid #333; border-radius: 4px; padding: 1px 5px }
 </style>
+<div id=pf title="El perfil de esta ventana: sus cookies, marcadores, mocks y credenciales · clic: otro perfil (Ctrl+Alt+P)"
+  onmousedown="event.preventDefault(); console.log('arg:cmd:perfil')"></div>
 <div id=c><div id=m></div><input id=i spellcheck=false placeholder="Escribe una URL o un host…"></div>
 <div id=l hidden></div>
 <div id=rs onmousedown="event.preventDefault(); console.log('arg:restaurar')"></div>
-<div id=ay><kbd>Ctrl+Shift+P</kbd> comandos · <kbd>Ctrl+Shift+B</kbd> marcadores · <kbd>Ctrl+H</kbd> historial · <kbd>Ctrl+Tab</kbd> otra ventana · <kbd>Ctrl+W</kbd> cerrar</div>
+<div id=ay></div>
 <div id=mk></div>
 <script>
   const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])
@@ -79,21 +98,37 @@
   }
 
   // Historial: aparece al escribir; en una ventana en blanco, también antes (lo último)
-  let all = [], marks = [], shown = [], sel = -1, typed = false, start = false
-  function recent(list, blank, home, last, m = []) {
+  // Los comandos de la ventana en blanco: [comando de main, nombre, atajo]
+  const CMDS = [['paleta', 'Comandos', 'Ctrl+Shift+P'], ['marcadores', 'Marcadores', 'Ctrl+Shift+B'], ['historial', 'Historial', 'Ctrl+H'],
+    ['ajustes', 'Ajustes', 'Ctrl+,']] // otro perfil: la pastilla del perfil (#pf)
+  ay.replaceChildren(...CMDS.map(([c, n, k]) => {
+    const b = el('button', ''); b.append(n, el('kbd', '', k)); b.onmousedown = e => { e.preventDefault(); console.log('arg:cmd:' + c) }
+    return b
+  }))
+  function profile(p) { // { n, c: color, svg, principal, iso }
+    pf.classList.toggle('si', !!p); if (!p) return
+    pf.style.setProperty('--c', p.iso ? '#8b8b96' : p.c)
+    pf.innerHTML = p.iso ? '' : p.svg; pf.append(el('b', '', p.iso ? 'Ventana aislada' : p.principal ? 'Perfil principal' : p.n),
+      el('small', '', p.iso ? 'sesión nueva, se borra al cerrar' : 'cambiar · Ctrl+Alt+P'))
+  }
+
+  let all = [], marks = [], shown = [], sel = -1, typed = false, start = false, home = false, hist = false
+  function recent(list, blank, inicio, last, m = [], p = null) {
     rs.classList.toggle('si', !!last)
     if (last) { // «↺ Restaurar las 3 ventanas de la última vez (ayer 18:20)  Ctrl+Shift+T»
       const d = new Date(last.fecha), days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5)
       const when = isNaN(d) ? '' : (days < 1 ? 'hoy ' : days < 2 ? 'ayer ' : d.toLocaleDateString('es') + ' ') + d.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })
       rs.innerHTML = `↺ Restaurar ${last.n === 1 ? 'la ventana' : `las ${last.n} ventanas`} de la última vez${when ? ` <span style="color:#666">(${when})</span>` : ''}<kbd>Ctrl+Shift+T</kbd>`
     }
-    all = list; marks = m; cards(); start = blank; typed = false; plain = false; sel = -1; document.body.classList.toggle('inicio', !!home); paint(); show()
+    all = list; marks = m; cards(); profile(inicio && p); start = blank; home = !!inicio; hist = false; typed = false; plain = false; sel = -1
+    document.body.classList.toggle('inicio', home); paint(); show()
   }
   // Lo escrito, sin la parte completada (la selección que llega al final)
   const own = () => i.selectionEnd === i.value.length && i.selectionStart < i.selectionEnd ? i.value.slice(0, i.selectionStart) : i.value
   function show() {
     const q = own().trim().toLowerCase()
-    shown = typed && q ? all.filter(x => (x.u + ' ' + x.t).toLowerCase().includes(q)).slice(0, 8) : start && !q ? all.slice(0, marks.length ? 5 : 8) : []
+    // en blanco y sin escribir, lo último; en el inicio, solo después de un clic en la barra o ↓ (hist)
+    shown = typed && q ? all.filter(x => (x.u + ' ' + x.t).toLowerCase().includes(q)).slice(0, 8) : start && !q && (!home || hist) ? all.slice(0, marks.length ? 5 : 8) : []
     l.hidden = !shown.length; mk.classList.toggle('si', !q && marks.length > 0) // las tarjetas, mientras no se escribe
     l.replaceChildren(el('div', 'h', 'Historial de localhost · Shift+Supr borra · Ctrl+H, todo'), ...shown.map((x, j) => {
       const d = el('div', 'p' + (j === sel ? ' s' : ''))
@@ -132,6 +167,7 @@
     if (e.key === 'Tab' && !e.shiftKey && i.selectionEnd === i.value.length && i.selectionStart < i.selectionEnd) {
       i.setSelectionRange(i.value.length, i.value.length); show(); return e.preventDefault()
     }
+    if (!n && e.key === 'ArrowDown' && home && !hist && all.length) { hist = true; show(); return e.preventDefault() }
     if (!n) return
     if (e.key === 'Delete' && e.shiftKey && sel >= 0) {
       const x = shown[sel]; all = all.filter(y => y !== x)
@@ -143,5 +179,6 @@
     e.preventDefault()
   }
   ;(function f() { m.scrollLeft = i.scrollLeft; requestAnimationFrame(f) })()
+  i.onmousedown = () => { if (home && !hist) hist = true, show() } // el historial del inicio: al hacer clic en la barra
   onmousedown = e => { if (!c.contains(e.target) && !l.contains(e.target) && !mk.contains(e.target)) console.log('arg:bar') }
 </script>

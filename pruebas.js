@@ -463,13 +463,25 @@ web.on('listening', () => tls.on('listening', () => {
       if (l.expirationDate - Date.now() / 1000 > 3700) throw new Error('cambió una cookie que ya tenía caducidad')
       await s.cookies.remove(`${L}/`, 'sesion'); await s.cookies.remove(`${L}/`, 'larga')
     })
-    await check('sin URL: ventana en blanco con la barra y lo último de localhost', async () => {
+    await check('sin URL: ventana en blanco con el perfil, los comandos y el historial al hacer clic en la barra', async () => {
       await go(`${L}/dos`, 'Dos')
       const sock = require('net').connect(require('./src/rutas').sockPath(path.join(dir, 'argonauta', 'localhost')), () => sock.write('about:blank\n'))
       const w2 = await until(() => BaseWindow.getAllWindows().find(w => w !== win && !(w instanceof BrowserWindow)), 'ventana en blanco')
       const bar = await until(() => view('barra', w2), 'barra de la ventana nueva')
       await until(() => bar.getVisible(), 'barra visible')
-      await until(async () => (await bar.webContents.executeJavaScript('shown.map(x => x.u)'))[0] === `${L}/dos`, 'historial sin escribir')
+      const bj = c => bar.webContents.executeJavaScript(c)
+      // Al abrirla: el perfil arriba y los comandos, sin el historial; sale con un clic en la barra (o ↓)
+      await until(async () => await bj('pf.classList.contains("si") && pf.textContent') === 'Perfil principalcambiar · Ctrl+Alt+P', 'el perfil arriba')
+      if (await bj('ay.textContent') !== 'ComandosCtrl+Shift+PMarcadoresCtrl+Shift+BHistorialCtrl+HAjustesCtrl+,') throw new Error(await bj('ay.textContent'))
+      await wait(200); if ((await bj('shown.length')) !== 0) throw new Error('el historial sale al abrirla')
+      await bj('i.onmousedown(), 1')
+      await until(async () => (await bj('shown.map(x => x.u)'))[0] === `${L}/dos`, 'historial con un clic en la barra')
+      key(bar.webContents, 'Escape'); await until(async () => (await bj('shown.length')) === 0, 'Esc lo oculta')
+      key(bar.webContents, 'Down'); await until(async () => (await bj('shown.length')) > 0, 'con ↓')
+      // Los botones: «Comandos» abre la paleta
+      await bj('ay.firstChild.onmousedown(new MouseEvent("mousedown")), 1')
+      const pal = await until(() => view('paleta', w2)?.getVisible() && view('paleta', w2), 'paleta desde el botón')
+      key(pal.webContents, 'Escape'); await until(() => !pal.getVisible(), 'paleta cerrada')
       w2.close(); await until(() => w2.isDestroyed(), 'cerrada')
     })
     await check('Ctrl+H: historial en los ajustes (buscar, borrar una, abrir, borrar todo)', async () => {
@@ -1209,6 +1221,7 @@ web.on('listening', () => tls.on('listening', () => {
       fs.writeFileSync(path.join(PF, 'pruebab', 'config', 'mocks.json'), JSON.stringify({ [new URL(L).host]: [{ ruta: '/api/solo', json: { de: 'pruebab' } }] }))
       const p2 = () => w2.contentView.children[1].webContents
       const bar2 = await until(() => w2.contentView.children.find(v => v.webContents.getURL().endsWith('#barra') && v.getVisible()), 'barra del perfil')
+      await until(async () => await js(bar2.webContents, 'pf.classList.contains("si") && pf.querySelector("b").textContent') === 'pruebab', 'el perfil en el inicio')
       await js(bar2.webContents, `i.value = ${JSON.stringify(L + '/')}; 1`); key(bar2.webContents, 'Return')
       await until(() => p2().getTitle() === 'Inicio', 'página en el perfil')
       const got = await until(() => p2().executeJavaScript('fetch("/api/solo").then(r => r.text())').then(t => t.includes('pruebab') && t), 'mock del perfil')

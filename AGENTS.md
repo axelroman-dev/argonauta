@@ -10,8 +10,12 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 - Ninguna dependencia además de Electron (ni en `src/`: CommonJS con `require`, sin compilar).
 
 ## Decisiones tomadas (no volver a discutir)
-- **Inicio sin URL:** `argo` abre una ventana en blanco con la barra de URL y lo último del historial de localhost
-  (antes abría `localhost:3000`). Si hay un dueño del perfil de localhost, la ventana se abre en ese proceso, para
+- **Inicio sin URL:** `argo` abre una ventana en blanco con la barra de URL (antes abría `localhost:3000`). Desde
+  diciembre de 2026 (pedido del usuario: ver comandos y marcadores, lo esencial), el **inicio** (`barra.html` con
+  `inicio`) lleva arriba la pastilla del perfil de la ventana (también el principal, con la casa, o «Ventana aislada»;
+  clic: `Ctrl+Alt+P`), debajo cuatro botones con su atajo (comandos, marcadores, historial, ajustes; «Otro perfil» se
+  quitó: lo hace la pastilla) y las tarjetas de marcadores. **El historial ya no sale al abrirla**: con un clic en la
+  barra, ↓ o al escribir, y por encima de lo demás (no lo mueve). Si hay un dueño del perfil de localhost, la ventana se abre en ese proceso, para
   que al navegar a localhost use el perfil persistente.
 - **Sin pestañas:** Ctrl+N abre otra ventana en blanco (en el perfil de la ventana: antes, siempre el principal) y el gestor de ventanas hace el resto. Ctrl+Alt+N, el clic con
   la rueda, Ctrl+clic y Shift+clic en un enlace (`background-tab` o `new-window` sin tamaño) abren otra ventana con el

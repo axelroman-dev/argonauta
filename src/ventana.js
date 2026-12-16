@@ -263,13 +263,14 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const idle = () => blank() && !failed
   const rest = () => idle() ? showBar() : wc.focus()
   const hideBar = force => {
-    if (!force && idle()) return bar.webContents.executeJavaScript('i.value = ""; paint(); show(); i.focus()').catch(() => {}) // Esc: solo borra
+    if (!force && idle()) return bar.webContents.executeJavaScript('i.value = ""; hist = false; paint(); show(); i.focus()').catch(() => {}) // Esc: solo borra
     bar.setVisible(false); wc.focus()
   }
   const showBar = () => { // historial de localhost para sugerir (con el perfil persistente o en una ventana en blanco)
     mkv.setVisible(false); bar.setVisible(true); bar.webContents.focus()
+    const a = apariencia.de(P), pf = { n: a.n, c: a.color, svg: a.svg, principal: a.principal, iso: !!iso } // en el inicio, arriba de la barra
     bar.webContents.executeJavaScript(`i.value=${JSON.stringify(failed || (blank() ? '' : wc.getURL()))};paint();i.focus();i.setSelectionRange(i.value.length,i.value.length);i.scrollLeft=i.scrollWidth;` +
-      `recent(${JSON.stringify(isLocalSes(ses) || blank() ? visits() : [])}, ${idle()}, ${idle()}, ${JSON.stringify(lastOffer())}, ${JSON.stringify(marcadores.flat())})`).catch(() => {})
+      `recent(${JSON.stringify(isLocalSes(ses) || blank() ? visits() : [])}, ${idle()}, ${idle()}, ${JSON.stringify(lastOffer())}, ${JSON.stringify(marcadores.flat())}, ${JSON.stringify(pf)})`).catch(() => {})
   }
   const go = () => bar.webContents.executeJavaScript('i.value.trim()').then(u => { if (u) nav(u), hideBar(true) })
   let finding = false, findText = ''
@@ -607,7 +608,10 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       else if (i.key === 'Enter') go()
       else return keys(e, i)
     })
+    // Los botones del inicio (barra.html)
+    const cmd = { paleta: () => showPalette(), marcadores: () => showMarks(), historial: () => panel.open('historial'), perfil: () => showPerfiles(), ajustes: () => panel.toggle() }
     msg(v, m => m === 'arg:bar' ? idle() || hideBar() : m === 'arg:go' ? go() : m === 'arg:restaurar' ? restoreLast()
+      : m.startsWith('arg:cmd:') ? cmd[m.slice(8)]?.()
       : m.startsWith('arg:nueva:') ? twin(fix(JSON.parse(m.slice(10))))
       : m.startsWith('arg:forget:') && forget(JSON.parse(m.slice(11))))
   })

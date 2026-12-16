@@ -20,7 +20,7 @@ bun install
 bun start example.com
 bun link                     # instala los comandos `argonauta` y `argo` en ~/.bun/bin
 argo --escritorio            # lo agrega al menú de aplicaciones, con su ícono (opcional)
-argo                         # ventana en blanco con la barra de URL y lo último de localhost
+argo                         # ventana en blanco: la barra de URL, el perfil, comandos y marcadores
 argo localhost:5173          # -> http://localhost:5173
 argo github.com              # -> https://github.com
 argo docs/index.html         # -> file:///…/docs/index.html (un archivo o carpeta que exista)
@@ -172,7 +172,8 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
 
 - **Historial de localhost:** con el perfil persistente, las URLs de localhost visitadas (con su título) se guardan
   en `~/.config/argonauta/localhost/historial.json` (las últimas 300). Al escribir en `Ctrl+L` aparecen las que
-  coinciden (en una ventana en blanco, como al abrir `argo` sin URL, aparecen las últimas sin escribir);
+  coinciden (en una ventana en blanco, como al abrir `argo` sin URL, aparecen las últimas con un clic en la barra o ↓;
+  arriba se ve el perfil de la ventana, que con un clic cambia a otro, y debajo los comandos más usados con su atajo);
   las flechas ponen una en la barra, Enter la abre y `Shift+Supr` la borra. Además, lo que se escribe se completa
   en línea con la URL más reciente que empieza igual: primero el host (`loc` → `localhost:5173`) y, después de la
   `/`, la ruta. Lo completado queda seleccionado: Enter lo acepta, `Supr` o `Retroceso` lo quitan y `Tab` o `→` lo
