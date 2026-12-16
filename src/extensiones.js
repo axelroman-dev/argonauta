@@ -9,7 +9,12 @@ const EXTS = path.join(DIR, 'extensiones')
 const loading = new WeakMap() // sesión -> promesa de su carga
 const sessions = new Set() // todas las sesiones con extensiones, para aplicar los cambios del gestor en caliente
 
-const ready = s => loading.get(s) || Promise.resolve()
+// Como mucho 4 s: si una extensión o la navegación de calentamiento no terminan (pasó en Windows con una sesión nueva,
+// la de una ventana aislada), la página carga igual, sin quedar en blanco
+const step = new WeakMap() // sesión -> en qué va su carga (para el aviso si se pasa)
+const ready = s => !loading.has(s) ? Promise.resolve() : Promise.race([loading.get(s), wait(4000).then(() => {
+  if (step.get(s) !== 'listo') console.error(t('argonauta: las extensiones no terminaron de cargar en 4 s ({p}): la página carga igual', { p: step.get(s) }))
+})])
 const off = () => new Set(ajustes.prefs.extensiones?.desactivadas || []) // en ajustes.json, desde el gestor (Ctrl+Shift+K)
 const setOff = o => ajustes.save({ extensiones: { ...ajustes.prefs.extensiones, desactivadas: [...o] } })
 const extDirs = () => { try { return fs.readdirSync(EXTS).filter(d => fs.existsSync(path.join(EXTS, d, 'manifest.json'))) } catch { return [] } }
@@ -17,20 +22,25 @@ const extDirs = () => { try { return fs.readdirSync(EXTS).filter(d => fs.existsS
 const loadExts = s => { // una vez por sesión (desde guard): las activas
   sessions.add(s)
   const o = off(), names = extDirs().filter(d => !o.has(d))
-  if (names.length) loading.set(s, loadInto(s, names))
+  if (names.length) loading.set(s, loadInto(s, names).catch(e => console.error(t('argonauta: extensión {d}: {e}', { d: names.join(', '), e: e.message })))
+    .finally(() => step.set(s, 'listo')))
 }
 
 const loadInto = async (s, names) => { // carga y espera a sus service workers
   const before = new Set(Object.values(s.serviceWorkers.getAllRunning()).map(w => w.scope))
-  for (const d of names)
+  for (const d of names) {
+    step.set(s, `loadExtension ${d}`)
     await s.extensions.loadExtension(path.join(EXTS, d), { allowFileAccess: true }).catch(e => console.error(t('argonauta: extensión {d}: {e}', { d, e: e.message })))
+  }
   // Sus service workers arrancan con la primera navegación de la sesión y recién ahí registran sus scripts (el hook de
   // React DevTools): una navegación de calentamiento, para que la primera página ya los tenga. Solo se espera a los nuevos.
   const want = s.extensions.getAllExtensions().filter(e => e.manifest.background?.service_worker && names.includes(path.basename(e.path)))
     .map(e => e.url).filter(u => ![...before].some(x => x.startsWith(u)))
   if (!want.length) return
+  step.set(s, 'calentamiento')
   const warm = new WebContentsView({ webPreferences: { session: s } })
-  await warm.webContents.loadURL('about:blank').catch(() => {})
+  await Promise.race([warm.webContents.loadURL('about:blank').catch(() => {}), wait(3000)])
+  step.set(s, 'service workers')
   for (let i = 0; i < 60; i++) {
     const up = Object.values(s.serviceWorkers.getAllRunning()).map(w => w.scope)
     if (want.every(u => up.some(x => x.startsWith(u)))) break

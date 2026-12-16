@@ -1046,5 +1046,6 @@
   "<b>Peticiones</b> (<b>Ctrl+Alt+Q</b>): las últimas fetch y XHR con su estado, tiempo y respuesta; copiarlas como curl o fetch y repetirlas.": "<b>Requests</b> (<b>Ctrl+Alt+Q</b>): the latest fetch and XHR calls with their status, time and response; copy them as curl or fetch and repeat them.",
   "<b>Ctrl+Alt+O</b> abre la misma ruta en otro host (otro puerto, staging…) y <b>Ctrl+Alt+K</b> prende y apaga parámetros guardados por host, como <b>?debug=true</b>.": "<b>Ctrl+Alt+O</b> opens the same path on another host (another port, staging…) and <b>Ctrl+Alt+K</b> toggles parameters saved per host, like <b>?debug=true</b>.",
   "<b>Marcadores con formulario</b> (<b>Ctrl+D</b>): nombre, URL y carpeta a la vista y editables; en el buscador, ✎ o <b>F2</b> edita cualquiera.": "<b>Bookmarks with a form</b> (<b>Ctrl+D</b>): name, URL and folder in view and editable; in the search, ✎ or <b>F2</b> edits any of them.",
-  "Organizar marcadores": "Organize bookmarks"
+  "Organizar marcadores": "Organize bookmarks",
+  "argonauta: las extensiones no terminaron de cargar en 4 s ({p}): la página carga igual": "argonauta: the extensions did not finish loading in 4 s ({p}): the page loads anyway"
 }
