@@ -819,7 +819,7 @@ web.on('listening', () => tls.on('listening', () => {
       } finally { shell.openExternal = real; delete process.env.ARGONAUTA_RELEASES; require('./src/ajustes').setAviso('version', true) }
     })
     await check('Ctrl+Shift+N abre la página en una ventana aislada', async () => {
-      await js(wc(), 'localStorage.x = "1"'); shift('N')
+      await go(`${L}/dos`, 'Dos'); await js(wc(), 'localStorage.x = "1"'); shift('N')
       const w2 = await until(() => BaseWindow.getAllWindows().find(w => w !== win && !(w instanceof BrowserWindow)), 'ventana aislada')
       const wc2 = w2.contentView.children[1].webContents; await titled('Dos', wc2)
       if (await wc2.executeJavaScript('localStorage.x ?? "vacío"') !== 'vacío') throw new Error('comparte el storage')
