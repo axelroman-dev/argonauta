@@ -1,0 +1,52 @@
+<!--
+  Pieza compartida, no es una vista: vistas.js la pone donde una vista tiene la marca «decodificar» en un comentario
+  (el inspector de la URL y Almacenamiento). $decode(valor) reconoce un JWT (también «Bearer …»), JSON o base64 con texto y devuelve { tipo, texto,
+  cabecera, notas: [[texto, 'ok' | 'bad']] } o null; $decodeBox(valor) arma el recuadro (o null si no hay nada que mostrar).
+  Las fechas relativas («vence en 5 minutos») las da Intl, en el idioma de la interfaz ($lang).
+-->
+<style>
+  .dec { margin-top: 6px; border: 1px solid #2e2e33; border-radius: 7px; background: #151517; padding: 7px 10px; font: 11.5px/1.45 ui-monospace, "JetBrains Mono", monospace;
+    color: #c9c9cf; white-space: pre-wrap; word-break: break-all; max-height: 240px; overflow: auto }
+  .dec > b { display: block; margin-bottom: 3px; font: 600 10.5px system-ui; color: #77777d; text-transform: uppercase; letter-spacing: .05em }
+  .dec .nota { font: 12px system-ui; margin-bottom: 4px } .dec .ok { color: #81c995 } .dec .bad { color: #f28b82 } .dec .cab { color: #77777d; margin-top: 4px }
+</style>
+<script>
+  const $b64 = s => { // base64 o base64url a texto UTF-8 (falla si no es texto)
+    s = s.replace(/-/g, '+').replace(/_/g, '/'); s += '='.repeat((4 - s.length % 4) % 4)
+    return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(s), c => c.charCodeAt(0)))
+  }
+  const $rel = ms => { // «en 5 minutos», «hace 2 horas»
+    const a = Math.abs(ms), [n, u] = a < 60e3 ? [a / 1e3, 'second'] : a < 3600e3 ? [a / 60e3, 'minute'] : a < 86400e3 ? [a / 3600e3, 'hour'] : [a / 86400e3, 'day']
+    return new Intl.RelativeTimeFormat($lang, { numeric: 'auto' }).format(Math.sign(ms) * Math.round(n), u)
+  }
+  const $fecha = s => new Date(s * 1000).toLocaleString($lang, { dateStyle: 'medium', timeStyle: 'medium' })
+  const $pretty = s => { try { return JSON.stringify(JSON.parse(s), null, 2) } catch { return null } }
+  function $decode(valor) {
+    let v = String(valor ?? '').trim().replace(/^Bearer\s+/i, '')
+    const jwt = /^([\w-]{8,})\.([\w-]{8,})\.([\w-]*)$/.exec(v)
+    if (jwt) try {
+      const h = JSON.parse($b64(jwt[1])), p = JSON.parse($b64(jwt[2])), notas = []
+      if (h && typeof h === 'object' && (h.alg || h.typ)) {
+        if (typeof p.exp === 'number') { const d = p.exp * 1000 - Date.now(); notas.push([$t(d < 0 ? '{{Venció {cuando} ({fecha})}}' : '{{Vence {cuando} ({fecha})}}', { cuando: $rel(d), fecha: $fecha(p.exp) }), d < 0 ? 'bad' : 'ok']) }
+        if (typeof p.nbf === 'number' && p.nbf * 1000 > Date.now()) notas.push([$t('{{Todavía no vale: desde {fecha}}}', { fecha: $fecha(p.nbf) }), 'bad'])
+        if (typeof p.iat === 'number') notas.push([$t('{{Emitido {cuando}}}', { cuando: $rel(p.iat * 1000 - Date.now()) }), ''])
+        return { tipo: 'jwt', texto: JSON.stringify(p, null, 2), cabecera: JSON.stringify(h), notas }
+      }
+    } catch {}
+    if (/^[[{]/.test(v)) { const j = $pretty(v); if (j) return { tipo: 'json', texto: j, notas: [] } }
+    if (v.length >= 12 && /^[A-Za-z0-9+/_-]+={0,2}$/.test(v) && !/^[0-9a-f-]+$/i.test(v)) try { // no un hex ni un UUID
+      const s = $b64(v)
+      if (s.length >= 6 && !/[\x00-\x08\x0e-\x1f\x7f�]/.test(s)) return { tipo: 'base64', texto: $pretty(s) ?? s, notas: [] }
+    } catch {}
+    return null
+  }
+  function $decodeBox(valor) {
+    const d = $decode(valor); if (!d) return null
+    const e = document.createElement('div'), b = document.createElement('b'); e.className = 'dec'
+    b.textContent = { jwt: '{{JWT decodificado}}', json: 'JSON', base64: '{{base64 decodificado}}' }[d.tipo]; e.append(b)
+    for (const [n, c] of d.notas) { const x = document.createElement('div'); x.className = 'nota ' + c; x.textContent = n; e.append(x) }
+    e.append(d.texto)
+    if (d.cabecera) { const x = document.createElement('div'); x.className = 'cab'; x.textContent = d.cabecera; e.append(x) }
+    return e
+  }
+</script>

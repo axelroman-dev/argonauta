@@ -12,7 +12,9 @@ const data = (html, name) => 'data:text/html;charset=utf-8,' + encodeURIComponen
 
 const TITLE = data(read('titulo'), 'titulo'), BAR = data(read('barra'), 'barra'), FIND = data(read('buscar'), 'buscar')
 const TOAST = data(read('toast'), 'toast'), DETAILS = data(read('detalle'), 'detalle'), INFO = data(read('info'), 'info')
-const ALMACEN = data(read('almacen'), 'almacen'), SWITCHER = data(read('cambiar'), 'cambiar')
+const DECODIFICAR = read('decodificar') // JWT, JSON y base64: la pieza que comparten el inspector y Almacenamiento
+const conDecodificar = html => html.replace('<!--decodificar-->', () => DECODIFICAR)
+const ALMACEN = data(conDecodificar(read('almacen')), 'almacen'), INSPECTOR = data(conDecodificar(read('inspector')), 'inspector'), SWITCHER = data(read('cambiar'), 'cambiar')
 const ICON = fs.readFileSync(path.join(__dirname, '..', 'build', 'icon.svg'), 'utf8') // la vela, en Acerca de y en la bienvenida
 const WELCOME = data(read('bienvenida').replace('<!--icono-->', () => ICON), 'bienvenida')
 const AUTH = data(read('auth'), 'auth'), PALETTE = data(read('paleta'), 'paleta'), MARKS = data(read('marcadores-buscar'), 'marcadores-buscar')
@@ -42,4 +44,4 @@ const WHY = {
 }
 const why = code => WHY[code] || (code <= -200 && code > -300 ? t('El certificado del sitio no es válido.') : t('Falló la carga.'))
 
-module.exports = { TITLE, HELP, BAR, FIND, TOAST, DETAILS, INFO, ALMACEN, SWITCHER, AUTH, PALETTE, MARKS, WELCOME, SECTIONS, SECTION, errorPage, why }
+module.exports = { TITLE, HELP, BAR, FIND, TOAST, DETAILS, INFO, ALMACEN, INSPECTOR, SWITCHER, AUTH, PALETTE, MARKS, WELCOME, SECTIONS, SECTION, errorPage, why }

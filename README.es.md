@@ -68,6 +68,7 @@ comandos; en la barra de URL, absoluta o con `~` (`~/proyecto/index.html`). Se a
 | `Ctrl+Shift+T`   | Reabrir la última ventana cerrada, con su historial (atrás y adelante); al empezar, las ventanas de la última vez |
 | `Ctrl+R`         | Recargar (también el botón junto a las flechas, que mientras carga detiene; su clic derecho o Shift+clic, sin caché). Mientras la página carga, una franja corre bajo la barra de título |
 | `Ctrl+Shift+R`   | Recargar sin caché (avisa con un toast abajo a la derecha; la normal no avisa) |
+| `Ctrl+Alt+L`     | Inspector de la URL: partes, parámetros, JWT decodificados y copiar como curl o fetch |
 | `Ctrl+Alt+S`     | Almacenamiento: ver y editar localStorage, sessionStorage y cookies |
 | `Ctrl+Alt+R`     | Reporte de error: captura, información, errores y peticiones en Markdown, sin secretos |
 | `Ctrl+Alt+I`     | Información de la página: carga, Web Vitals, servidor, framework, almacenamiento (también el botón ⓘ) |
@@ -290,7 +291,14 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   (también las HttpOnly), cada una en su pestaña, con un filtro. Se puede editar un valor (el JSON se puede formatear),
   renombrar la clave, agregar una nueva, borrar una o vaciar la pestaña. Las cookies conservan sus atributos (dominio,
   ruta, HttpOnly, Secure, SameSite, caducidad), que se ven debajo; una nueva es solo de ese host, de sesión. La página
-  ve los cambios cuando vuelve a leerlos: «Recargar la página» está a mano. `Ctrl+Enter` guarda.
+  ve los cambios cuando vuelve a leerlos: «Recargar la página» está a mano. `Ctrl+Enter` guarda. Un valor JWT, JSON o
+  base64 se ve decodificado debajo.
+- **Inspector de la URL** (`Ctrl+Alt+L`, clic derecho en la URL de la barra de título, la paleta o el panel ⓘ): la URL
+  separada en esquema, host, puerto, ruta y hash, y sus parámetros en una tabla, decodificados: editarlos, agregar uno,
+  quitarlo o apagarlo sin borrarlo (se recuerda para esa ruta). Las claves repetidas (`ids=1&ids=2`) van en filas. Un
+  JWT muestra su contenido y cuándo vence («venció hace 5 minutos»); el JSON y el base64, con formato. `Enter` abre el
+  resultado, `Ctrl+Enter` en otra ventana. «Copiar como»: URL, curl (con las cookies de la sesión y los encabezados
+  extra, para repetir la petición con el login), `fetch()`, los parámetros como JSON o un enlace en Markdown.
 - **Tamaños y móvil** (`Ctrl+Shift+M`): en móvil y tablet, además del tamaño, se simulan el toque, el modo
   móvil del viewport (`<meta name=viewport>`) y el user-agent y los client hints de Android; la página ve el
   user-agent al recargar. El chip `Móvil ✕`/`Tablet ✕` vuelve a escritorio con un clic. Al cambiar el tamaño de la

@@ -6,6 +6,7 @@
   Avisa arg:alm:{ op: set|del|clear|copiar|recargar, t: local|session|cookie, k, v, old (la clave antes de renombrarla),
   id (la cookie: name, domain, path) } y arg:alm-close (clic fuera o ✕; Esc lo maneja main). Ctrl+Enter guarda.
 -->
+<!--decodificar-->
 <style>
   :root { color-scheme: dark } /* barras de desplazamiento oscuras */
   body { margin: 0; height: 100vh; overflow: hidden; background: #0006; font: 13px system-ui; color: #ccc }
@@ -107,7 +108,8 @@
     if (i.k || i.c) acc.append(el('button', { className: 'b del', textContent: '{{Borrar}}', onclick: () => { say('del', { k: i.k, id: i.c && { name: i.c.name, domain: i.c.domain, path: i.c.path } }); sel = null } }))
     acc.append(m)
     v.onkeydown = k.onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save() } }
-    const parts = [el('label', { textContent: tab === 'cookie' ? '{{Nombre}}' : '{{Clave}}' }), k, el('label', { textContent: '{{Valor}}' }), v]
+    const deco = el('div'), upd = () => deco.replaceChildren(...[$decodeBox(v.value)].filter(Boolean)); v.addEventListener('input', upd); upd() // JWT, JSON o base64
+    const parts = [el('label', { textContent: tab === 'cookie' ? '{{Nombre}}' : '{{Clave}}' }), k, el('label', { textContent: '{{Valor}}' }), v, deco]
     if (tab === 'cookie') {
       const c = i.c, a = el('div', { id: 'attr' })
       if (c) a.append(...[c.hostOnly ? c.domain : $t('{{{d} y subdominios}}', { d: c.domain }), $t('{{ruta {p}}}', { p: c.path }), c.httpOnly && 'HttpOnly', c.secure && 'Secure',

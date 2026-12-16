@@ -68,6 +68,7 @@ URL bar, absolute or with `~` (`~/project/index.html`). It opens in the temporar
 | `Ctrl+Shift+T`   | Reopen the last closed window, with its history (back and forward); at startup, the windows from last time |
 | `Ctrl+R`         | Reload (also the button next to the arrows, which stops while loading; right-click or Shift+click it to skip the cache). While the page loads, a strip runs under the title bar |
 | `Ctrl+Shift+R`   | Reload without cache (a toast at the bottom right says so; the normal one doesn't) |
+| `Ctrl+Alt+L`     | URL inspector: parts, parameters, decoded JWTs and copy as curl or fetch |
 | `Ctrl+Alt+S`     | Storage: view and edit localStorage, sessionStorage and cookies |
 | `Ctrl+Alt+R`     | Bug report: screenshot, information, errors and requests in Markdown, without secrets |
 | `Ctrl+Alt+I`     | Page information: load, Web Vitals, server, framework, storage (also the ⓘ button) |
@@ -295,7 +296,13 @@ format, and the same in every language.
   ones too), each in its tab, with a filter. You can edit a value (JSON can be formatted), rename the key, add a new
   one, delete one or empty the tab. Cookies keep their attributes (domain, path, HttpOnly, Secure, SameSite, expiry),
   shown below; a new one is host-only and a session cookie. The page sees the changes when it reads them again:
-  "Reload the page" is at hand. `Ctrl+Enter` saves.
+  "Reload the page" is at hand. `Ctrl+Enter` saves. A JWT, JSON or base64 value is shown decoded below.
+- **URL inspector** (`Ctrl+Alt+L`, right-click on the URL in the title bar, the palette or the ⓘ panel): the URL split
+  into scheme, host, port, path and hash, and its query parameters in a table, decoded: edit them, add one, remove one
+  or turn it off without deleting it (it is remembered for that path). Repeated keys (`ids=1&ids=2`) are separate rows.
+  A JWT shows its payload and when it expires ("expired 5 minutes ago"); JSON and base64 are shown formatted. `Enter`
+  opens the result, `Ctrl+Enter` in another window. "Copy as": URL, curl (with the session's cookies and the extra
+  headers, to reproduce the request with the login), `fetch()`, the parameters as JSON or a Markdown link.
 - **Sizes and mobile** (`Ctrl+Shift+M`): on mobile and tablet, besides the size, touch, the viewport's mobile mode
   (`<meta name=viewport>`) and Android's user agent and client hints are simulated; the page sees the user agent on
   reload. The `Mobile ✕`/`Tablet ✕` chip goes back to desktop with a click. When the window is resized, a notice shows

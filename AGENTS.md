@@ -360,8 +360,14 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   - **Fases**: 1) base: `idioma.js`, los archivos, el reemplazo en `vistas.js`, el selector con el mensaje y la prueba
     de claves; 2) todas las vistas; 3) main y la terminal; 4) opcional: README y web (`docs/index.html`) en inglés.
     Correr las pruebas de lo que se toca en cada fase (`SOLO=`), y la batería entera al final (lo toca todo).
-- **Herramientas de URL para desarrollar** (sugeridas el 16 de diciembre de 2026, el usuario pidió anotarlas; sin
-  elegir todavía cuáles ni el orden). La recomendación fue empezar por la 1 con la 3 adentro:
+- **Herramientas de URL para desarrollar** (sugeridas el 16 de diciembre de 2026, el usuario pidió anotarlas; empezó
+  por la 1 con la 3 adentro). **Hechas la 1 y la 3** (16 de diciembre): `inspector.js` + `inspector.html` (vista `#inspector`,
+  mensajes `arg:url:`), `Ctrl+Alt+L`, clic derecho en `#u` de `titulo.html`, la paleta (Desarrollo) y el panel ⓘ.
+  La query original se conserva tal cual hasta tocar un parámetro (así no cambia su codificación); los apagados se
+  recuerdan por ruta mientras vive la vista. curl y fetch los arma main (cookies de la sesión para esa URL y
+  `red.headersFor(u, x.P)`; el curl de `reporte.js`). El JWT, JSON y base64 están en `decodificar.html`, una pieza que
+  `vistas.js` pone donde una vista tiene `<!--decodificar-->` (el inspector y Almacenamiento); en Detalles, todavía no.
+  Ojo en las vistas: `onclick = e => a && b` devuelve `false` y **cancela el clic** (los checkbox no cambiaban): llaves.
   1. **Inspector de la URL** (un atajo, p. ej. `Ctrl+Alt+L`, o clic derecho en la URL de la barra de título): las partes
      separadas (esquema, host, puerto, ruta, hash; cambiar host o puerto abre la misma ruta en otro lado); los query
      params en una tabla editable y decodificados (editar, agregar, quitar o apagar uno; Enter navega, `Ctrl+Enter` en

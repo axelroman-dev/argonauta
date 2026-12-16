@@ -14,6 +14,7 @@ const KEYS = [
   ['Ctrl+R', t('Recargar')],
   ['Ctrl+Shift+R', t('Recargar sin caché')],
   ['Ctrl+Alt+R', t('Reporte de error: captura, información, errores (con stack) y peticiones (como curl, sin secretos), en Markdown')],
+  ['Ctrl+Alt+L', t('Inspector de la URL: partes, parámetros (editar, apagar, agregar), JWT decodificados y copiar como curl o fetch')],
   ['Ctrl+Alt+S', t('Almacenamiento: ver y editar localStorage, sessionStorage y cookies (también HttpOnly)')],
   ['Ctrl+Alt+I', t('Información de la página: carga, Web Vitals, servidor, framework, almacenamiento (también el botón ⓘ)')],
   ['Ctrl+F', t('Buscar en la página (Enter siguiente, Shift+Enter anterior)')],

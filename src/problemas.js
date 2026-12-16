@@ -187,7 +187,7 @@ module.exports = x => {
       const a = /^arg:info:act:(\w+)$/.exec(m)?.[1]; if (!a) return
       if (a === 'copiar') return pageInfo().then(o => clipboard.writeText(info.texto(o)).then(() => note(t('Información copiada'), 'ok'))).catch(() => {})
       hideInfo()
-      if (a === 'det') showDetails(); else if (a === 'dt') x.dt.open(); else if (a === 'borrar') x.wipe(); else if (a === 'reporte') report(); else if (a === 'almacen') x.storage()
+      if (a === 'det') showDetails(); else if (a === 'dt') x.dt.open(); else if (a === 'borrar') x.wipe(); else if (a === 'reporte') report(); else if (a === 'almacen') x.storage(); else if (a === 'url') x.inspector()
     }); x.layout() }
     if (pos == null) pos = await x.title.webContents.executeJavaScript('Math.round(inf.getBoundingClientRect().left)').catch(() => 8)
     infX = pos; const o = await pageInfo().catch(e => ({ url: x.wc.getURL(), secs: [{ t: 'Error', filas: [[t('No se pudo leer'), e.message, 'err']] }], acc: [] }))

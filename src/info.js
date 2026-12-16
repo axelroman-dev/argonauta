@@ -112,7 +112,7 @@ const secciones = d => {
     ...(d.mocks ? [['Mocks', t(d.mocks === 1 ? '1 regla' : '{n} reglas', { n: d.mocks }) + ' · ' + t(d.mockN === 1 ? '1 respuesta' : '{n} respuestas', { n: d.mockN }), 'warn']] : []),
     ...(d.hdrN ? [[t('Encabezados extra'), t(d.hdrN === 1 ? '1 petición' : '{n} peticiones', { n: d.hdrN }) + ' · ' + d.hdrHosts.join(', '), 'warn']] : []),
     ...(d.noCors ? [['CORS', t('desactivado'), 'err']] : [])] })
-  const acc = [['reporte', t('Reporte de error')], ...(d.nFail ? [['det', t('Peticiones fallidas')]] : []), ['copiar', t('Copiar como texto')], ['dt', 'DevTools'], ...(d.live ? [['almacen', t('Ver y editar el almacenamiento')], ['borrar', t('Borrar datos del sitio')]] : [])]
+  const acc = [['reporte', t('Reporte de error')], ...(d.nFail ? [['det', t('Peticiones fallidas')]] : []), ['copiar', t('Copiar como texto')], ['dt', 'DevTools'], ...(d.live ? [['url', t('Inspeccionar la URL')], ['almacen', t('Ver y editar el almacenamiento')], ['borrar', t('Borrar datos del sitio')]] : [])]
   return { url: u, secs, acc }
 }
 const texto = o => `${o.url}\n` + o.secs.map(s => `\n${s.t}\n` + s.filas.map(([k, v]) => `  ${k}: ${v}`).join('\n')).join('\n') // «Copiar como texto»
