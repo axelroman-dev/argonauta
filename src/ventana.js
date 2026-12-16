@@ -121,6 +121,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   // Otra ventana con el mismo perfil (o la misma sesión aislada): Ctrl+Alt+N, clic con la rueda, Ctrl+clic, el menú contextual
   const twin = u => open(u, u === 'about:blank', own ? { perfil } : iso ? { iso } : {})
   const dup = () => twin(failed || (blank() ? 'about:blank' : wc.getURL()))
+  // Ctrl+N: en blanco, en el perfil de esta ventana (no en el principal); desde una aislada, una normal
+  const fresh = () => open('about:blank', true, own ? { perfil } : {})
 
   // Barra de título: título, URL y chips de estado
   let pageTitle = '', shownUrl = '' // pageTitle: el <title> de la página; sin él, vacío (no «argonauta»)
@@ -443,7 +445,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     else if (c && i.shift && k === 'l') ajustes.setUrlMode(MODES[(MODES.indexOf(ajustes.urlMode) + 1) % 3])
     else if (c && k === 'l') showBar()
     else if (c && k === 'f') showFind()
-    else if (c && k === 'n') open('about:blank', true)
+    else if (c && k === 'n') fresh()
     else if (c && k === 'w') win.close()
     else if (c && k === 'u') panel.toggle('credenciales') // Ctrl+Shift+U
     else if (c && (k === '=' || k === '+' || k === '-' || k === '0')) zoom(k === '0' ? 0 : k === '-' ? -1 : 1)
@@ -628,7 +630,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     ['Reporte de error: captura, información, errores y peticiones en Markdown', 'Ctrl+Alt+R', () => dv.report(), 'bug ticket issue copiar compartir'],
     ['Recargar', 'Ctrl+R', reload, 'refrescar'], ['Recargar sin caché', 'Ctrl+Shift+R', hard, 'refrescar forzar'],
     ['Buscar en la página', 'Ctrl+F', showFind, 'texto encontrar'],
-    ['Ventana nueva en blanco', 'Ctrl+N', () => open('about:blank', true), ''],
+    ['Ventana nueva en blanco (en este perfil)', 'Ctrl+N', () => fresh(), ''],
     ['Ventana aislada con esta página', 'Ctrl+Shift+N', isoWin, 'incognito privada sesion'],
     ['Otra ventana con esta página', 'Ctrl+Alt+N', dup, 'duplicar copia'],
     ['Cerrar la ventana', 'Ctrl+W', () => win.close(), 'salir'],

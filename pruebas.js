@@ -1214,6 +1214,12 @@ web.on('listening', () => tls.on('listening', () => {
       const got = await until(() => p2().executeJavaScript('fetch("/api/solo").then(r => r.text())').then(t => t.includes('pruebab') && t), 'mock del perfil')
       await go(`${L}/`, 'Inicio'); const main = await js(wc(), 'fetch("/api/solo").then(r => r.text())')
       if (main.includes('pruebab')) throw new Error(`el mock del perfil llegó a la principal: ${main} (${got})`)
+      // Ctrl+N en la ventana del perfil abre otra en blanco en ese perfil, no en el principal
+      key(p2(), 'n', ['control'])
+      const w3 = await until(() => others().find(w => w !== w2), 'Ctrl+N en el perfil')
+      const t3 = await until(() => w3.contentView.children.find(v => v.webContents.getURL().endsWith('#titulo')), 'barra de la ventana nueva')
+      await until(async () => (await js(t3.webContents, '!pf.hidden && pf.textContent')) === 'pruebab', 'Ctrl+N abre en el mismo perfil')
+      w3.close(); await until(() => !w3.isDestroyed() ? null : true, 'ventana de Ctrl+N cerrada')
       // Ajustes › Perfiles: lo lista abierto (no se puede borrar); otro que no está abierto se renombra y se borra
       fs.mkdirSync(path.join(PF, 'viejo', 'config'), { recursive: true })
       key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')

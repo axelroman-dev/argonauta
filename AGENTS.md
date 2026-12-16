@@ -13,7 +13,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 - **Inicio sin URL:** `argo` abre una ventana en blanco con la barra de URL y lo último del historial de localhost
   (antes abría `localhost:3000`). Si hay un dueño del perfil de localhost, la ventana se abre en ese proceso, para
   que al navegar a localhost use el perfil persistente.
-- **Sin pestañas:** Ctrl+N abre otra ventana en blanco y el gestor de ventanas hace el resto. Ctrl+Alt+N, el clic con
+- **Sin pestañas:** Ctrl+N abre otra ventana en blanco (en el perfil de la ventana: antes, siempre el principal) y el gestor de ventanas hace el resto. Ctrl+Alt+N, el clic con
   la rueda, Ctrl+clic y Shift+clic en un enlace (`background-tab` o `new-window` sin tamaño) abren otra ventana con el
   mismo perfil. `target=_blank` y `window.open` sin tamaño también (antes iban a la misma ventana; se cambió por los
   reportes de Jasper de un proyecto Java, que abren un POST con `target=_blank`): la ventana nueva adopta la página

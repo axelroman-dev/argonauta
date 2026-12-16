@@ -2,7 +2,7 @@
 const KEYS = [
   ['Ctrl+L', 'Barra de URL (Enter confirma, Esc cierra)'],
   ['Alt+← / Alt+→', 'Atrás / adelante (también el ratón)'],
-  ['Ctrl+N', 'Ventana nueva en blanco'],
+  ['Ctrl+N', 'Ventana nueva en blanco, en el mismo perfil'],
   ['Ctrl+Shift+N', 'Ventana aislada (sesión propia en memoria) con esta página'],
   ['Ctrl+Alt+N', 'Otra ventana con esta página (mismo perfil)'],
   ['Ctrl+Tab / Ctrl+Shift+Tab', 'Visor de ventanas por uso reciente: con Ctrl apretado, Tab elige y soltar va; un toque vuelve a la anterior'],

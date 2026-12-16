@@ -47,7 +47,7 @@ comandos; en la barra de URL, absoluta o con `~` (`~/proyecto/index.html`). Se a
 
 | Tecla            | Acción                              |
 | ---------------- | ----------------------------------- |
-| `Ctrl+N`         | Ventana nueva en blanco, con la barra lista (en una ventana sin página, la barra no se cierra: `Esc` la vacía) |
+| `Ctrl+N`         | Ventana nueva en blanco, en el mismo perfil, con la barra lista (en una ventana sin página, la barra no se cierra: `Esc` la vacía) |
 | `Ctrl+Shift+N`   | Ventana aislada con esta página (sesión propia en memoria) |
 | `Ctrl+Alt+N`     | Otra ventana con esta página, con el mismo perfil (o la misma sesión aislada) |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Visor de ventanas: un grid con miniatura, número, título y host, por uso reciente. Con `Ctrl` apretado, `Tab`, las flechas o un número eligen y al soltarlo va a esa ventana (`Esc` cancela); un toque rápido vuelve a la anterior sin mostrarlo. En la paleta, «Ir a: …» las lista en árbol (cada una seguida de las que abrió su página), con sangría |
