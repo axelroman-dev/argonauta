@@ -52,13 +52,14 @@ module.exports = x => {
     const v = dtv = new WebContentsView({ webPreferences: { session: x.ses } }); v.setBackgroundColor('#282828') // en la sesión de la página: con los paneles de las extensiones
     hole = null; x.win.contentView.addChildView(v, x.win.contentView.children.indexOf(x.page)) // debajo de la página
     v.webContents.on('dom-ready', () => v.webContents.executeJavaScript(HOOK(false)).catch(() => {}))
+    let leaving = false // pidió irse a otra ventana: lo que mande hasta cerrarse (su hueco) ya no cambia el lado
     v.webContents.on('console-message', (e, ...a) => dtMsg(e.message ?? a[1], (m, r) => {
-      if (v !== dtv) return
+      if (v !== dtv || leaving) return
       if (m === 'setInspectedPageBounds' && r) {
         hole = r; x.layout()
         const now = r.x > 0 ? 'left' : r.height < x.area.height - 2 ? 'bottom' : 'right' // el lado que eligió (menú o Ctrl+Shift+D)
         if (r.width > 0 && r.height > 0 && (now !== side || now !== docked)) { side = docked = now; saveDT() }
-      } else if (m === 'setIsDocked' && r === false) { side = 'detach'; saveDT(); setTimeout(() => { close(); setTimeout(() => open('detach'), 50) }, 0) }
+      } else if (m === 'setIsDocked' && r === false) { leaving = true; side = 'detach'; saveDT(); setTimeout(() => { close(); setTimeout(() => open('detach'), 50) }, 0) }
       else if (m === 'closeWindow') setTimeout(close, 0) // fuera del evento de las propias DevTools
     }))
     v.webContents.on('before-input-event', (e, i) => { // dentro de las DevTools, solo F12 y Ctrl+Shift+I (el resto son suyos)
