@@ -732,6 +732,21 @@ web.on('listening', () => tls.on('listening', () => {
       await until(async () => (await js(d, 'data.todas.length')) === n + 1, 'la repetida en la lista')
       key(d, 'Escape'); await until(() => !view('detalle').getVisible(), 'cerrado')
     })
+    await check('Ctrl+Alt+O: abrir la misma ruta en otro host (escrito o conocido), también desde el inspector', async () => {
+      await go(`https://localhost:${S}/seguro`, "Seguro") // queda en el historial: un host conocido
+      await go(`${L}/dos?x=1#h`, "Seguro")
+      key(wc(), 'O', ['control', 'alt']); const pal = await until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta')
+      const ev = c => js(pal.webContents, c)
+      await until(async () => (await ev('shown.map(x => x.n).join("|")')).includes(`localhost:${S}/dos?x=1#h`), 'el host conocido, con la ruta')
+      if ((await ev('shown.map(x => x.n).join("|")')).includes(`localhost:${P}/`)) throw new Error('ofrece el host actual')
+      key(pal.webContents, 'Escape'); await until(() => !pal.getVisible(), 'cerrada')
+      // desde el inspector, escribiendo el host
+      key(wc(), 'L', ['control', 'alt']); await until(() => view('inspector')?.getVisible(), 'inspector')
+      await js(view('inspector').webContents, 'enotro.click(), 1'); await until(() => pal.getVisible() && !view('inspector').getVisible(), 'la paleta desde el inspector')
+      await until(() => ev('document.activeElement === i'), 'foco'); pal.webContents.insertText(`https://localhost:${S}`)
+      await until(async () => new RegExp(`Abrir la ruta en|^localhost:${S}/dos`).test(await ev('shown[0]?.n')), 'ofrece el escrito (o el conocido que coincide)')
+      key(pal.webContents, 'Return'); await until(() => wc().getURL() === `https://localhost:${S}/dos?x=1#h`, 'la misma ruta en el otro host')
+    })
     await check('Ctrl+Alt+M: capturas en móvil, tablet y escritorio, sin cambiar la página', async () => {
       const before = JSON.stringify(win.contentView.children[1].getBounds())
       key(wc(), 'M', ['control', 'alt']); await until(async () => /Capturas en móvil, tablet y escritorio/.test(await avisos()), 'aviso')

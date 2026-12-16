@@ -69,6 +69,7 @@ URL bar, absolute or with `~` (`~/project/index.html`). It opens in the temporar
 | `Ctrl+R`         | Reload (also the button next to the arrows, which stops while loading; right-click or Shift+click it to skip the cache). While the page loads, a strip runs under the title bar |
 | `Ctrl+Shift+R`   | Reload without cache (a toast at the bottom right says so; the normal one doesn't) |
 | `Ctrl+Alt+L`     | URL inspector: parts, parameters, decoded JWTs and copy as curl or fetch |
+| `Ctrl+Alt+O`     | Open this path on another host or port (same path, query and hash) |
 | `Ctrl+Alt+Q`     | Requests: the latest fetch and XHR, to copy as curl or fetch or repeat them |
 | `Ctrl+Alt+S`     | Storage: view and edit localStorage, sessionStorage and cookies |
 | `Ctrl+Alt+R`     | Bug report: screenshot, information, errors and requests in Markdown, without secrets |
@@ -308,6 +309,9 @@ format, and the same in every language.
   A JWT shows its payload and when it expires ("expired 5 minutes ago"); JSON and base64 are shown formatted. `Enter`
   opens the result, `Ctrl+Enter` in another window. "Copy as": URL, curl (with the session's cookies and the extra
   headers, to reproduce the request with the login), `fetch()`, the parameters as JSON or a Markdown link.
+- **Open this path on…** (`Ctrl+Alt+O`, the palette or "On another host…" in the inspector): the same path, query and
+  hash on another host. It offers the known ones (localhost history, open windows, bookmarks, port names), the most
+  recent first; you can also type one: `8080` (same host, another port), `localhost:3000` or `staging.example.com`.
 - **Sizes and mobile** (`Ctrl+Shift+M`): on mobile and tablet, besides the size, touch, the viewport's mobile mode
   (`<meta name=viewport>`) and Android's user agent and client hints are simulated; the page sees the user agent on
   reload. The `Mobile ✕`/`Tablet ✕` chip goes back to desktop with a click. When the window is resized, a notice shows

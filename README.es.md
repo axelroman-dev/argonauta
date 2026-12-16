@@ -69,6 +69,7 @@ comandos; en la barra de URL, absoluta o con `~` (`~/proyecto/index.html`). Se a
 | `Ctrl+R`         | Recargar (también el botón junto a las flechas, que mientras carga detiene; su clic derecho o Shift+clic, sin caché). Mientras la página carga, una franja corre bajo la barra de título |
 | `Ctrl+Shift+R`   | Recargar sin caché (avisa con un toast abajo a la derecha; la normal no avisa) |
 | `Ctrl+Alt+L`     | Inspector de la URL: partes, parámetros, JWT decodificados y copiar como curl o fetch |
+| `Ctrl+Alt+O`     | Abrir esta ruta en otro host o puerto (la misma ruta, query y hash) |
 | `Ctrl+Alt+Q`     | Peticiones: las últimas fetch y XHR, para copiarlas como curl o fetch o repetirlas |
 | `Ctrl+Alt+S`     | Almacenamiento: ver y editar localStorage, sessionStorage y cookies |
 | `Ctrl+Alt+R`     | Reporte de error: captura, información, errores y peticiones en Markdown, sin secretos |
@@ -304,6 +305,10 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   JWT muestra su contenido y cuándo vence («venció hace 5 minutos»); el JSON y el base64, con formato. `Enter` abre el
   resultado, `Ctrl+Enter` en otra ventana. «Copiar como»: URL, curl (con las cookies de la sesión y los encabezados
   extra, para repetir la petición con el login), `fetch()`, los parámetros como JSON o un enlace en Markdown.
+- **Abrir esta ruta en…** (`Ctrl+Alt+O`, la paleta o «En otro host…» del inspector): la misma ruta, query y hash en
+  otro host. Ofrece los conocidos (historial de localhost, ventanas abiertas, marcadores, nombres de puertos), lo más
+  reciente primero; también se puede escribir uno: `8080` (el mismo host, otro puerto), `localhost:3000` o
+  `staging.ejemplo.com`.
 - **Tamaños y móvil** (`Ctrl+Shift+M`): en móvil y tablet, además del tamaño, se simulan el toque, el modo
   móvil del viewport (`<meta name=viewport>`) y el user-agent y los client hints de Android; la página ve el
   user-agent al recargar. El chip `Móvil ✕`/`Tablet ✕` vuelve a escritorio con un clic. Al cambiar el tamaño de la

@@ -1020,5 +1020,14 @@
   "Copiada como fetch": "Copied as fetch",
   "Respuesta copiada": "Response copied",
   "Repetir es para las páginas de desarrollo": "Repeat is for development pages",
-  "Repetida: {r} → {s}": "Repeated: {r} → {s}"
+  "Repetida: {r} → {s}": "Repeated: {r} → {s}",
+  "En otro host…": "On another host…",
+  "Abrir esta ruta en otro host o puerto (la misma ruta, query y hash)": "Open this path on another host or port (same path, query and hash)",
+  "Abrir esta ruta en otro host o puerto": "Open this path on another host or port",
+  "Abre primero una página: se abre su ruta en otro host": "Open a page first: its path is opened on another host",
+  "Abrir {r} en… (elige un host o escribe uno: 8080, localhost:3000, staging.ejemplo.com)": "Open {r} on… (pick a host or type one: 8080, localhost:3000, staging.example.com)",
+  "Abrir la ruta en «%»": "Open the path on «%»",
+  "No hay otros hosts conocidos: escribe uno (8080, localhost:3000, staging.ejemplo.com)": "No other known hosts: type one (8080, localhost:3000, staging.example.com)",
+  "Enter abre aquí · la misma ruta, query y hash": "Enter opens it here · same path, query and hash",
+  "No es un host válido": "Not a valid host"
 }

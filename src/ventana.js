@@ -102,7 +102,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     isLocal: () => isLocalSes(ses), blank: () => blank(), chips: () => chips(), note: (s, o) => note(s, o), paintSoon: () => paintSoon(),
     paintTitle: () => paintTitle(), paintAll: () => paintAll(), layout: () => layout(), rest: () => rest(), onEsc: (v, f) => onEsc(v, f),
     msg: (v, f) => msg(v, f), wipe: () => wipe(), cors: () => cors(), users: show => users(show), rules: u => rules(u), twin: u => twin(u),
-    nav: u => nav(u), useSession: n => { sesUrl = failed || wc.getURL(); loadSession(n) }, reload: () => reload(), storage: () => alm.toggle(), inspector: () => ins.toggle(),
+    nav: u => nav(u), useSession: n => { sesUrl = failed || wc.getURL(); loadSession(n) }, reload: () => reload(), storage: () => alm.toggle(), inspector: () => ins.toggle(), otro: () => showOtro(),
     get me() { return me }, snap: () => snap() }
   const dv = problemas(ctx), dt = devtools(ctx), panel = ajustesPanel(ctx), alm = almacen(ctx), sw = cambiar(ctx), ins = inspector(ctx)
   const layout = () => {
@@ -414,6 +414,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     else if (c && i.alt && !i.shift && k === 's') alm.toggle()
     else if (c && i.alt && !i.shift && k === 'l') ins.toggle()
     else if (c && i.alt && !i.shift && k === 'q') dv.showRequests()
+    else if (c && i.alt && !i.shift && k === 'o') showOtro()
     else if (c && i.alt && !i.shift && k === 'm') shots()
     else if (c && i.key === 'Tab') sw.step(i.shift ? -1 : 1)
     else if (c && !i.shift && !i.alt && /^Digit[1-9]$/.test(i.code)) jump(+i.code[5]) // por la tecla, no el carácter
@@ -639,6 +640,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       [t('Recargar'), 'Ctrl+R', reload, 'refrescar'],
       [t('Recargar sin caché'), 'Ctrl+Shift+R', hard, 'refrescar forzar'],
       [t('Buscar en la página'), 'Ctrl+F', showFind, 'texto encontrar'],
+      [t('Abrir esta ruta en otro host o puerto'), 'Ctrl+Alt+O', () => showOtro(), 'ruta path host puerto port staging produccion entorno cambiar'],
       [t('Historial: buscar y abrir'), 'Ctrl+H', () => showHist(), 'visitas historial'],
       [t('Buscar en marcadores'), 'Ctrl+Shift+B', () => showMarks(), 'favoritos bookmarks abrir'],
       [t('Guardar en marcadores, moverlo o quitarlo'), 'Ctrl+D', () => showMark(), 'marcador favorito bookmark carpeta estrella'],
@@ -774,6 +776,40 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const r = closedWins.pop(); if (!r) return note(t('No hay ventanas cerradas para reabrir'))
     open(r.url, false, { ...(r.perfil ? { perfil: r.perfil } : {}), restore: r.entries && r })
   }
+  // «Abrir esta ruta en…» (Ctrl+Alt+O, la paleta o el inspector), en la paleta: los orígenes conocidos (historial de
+  // localhost, ventanas abiertas, marcadores, nombres de puertos), lo más reciente primero; escribir un host, un
+  // host:puerto o solo un puerto también vale. Navega a ese origen con la misma ruta, query y hash
+  let otroUrl = '', otroList = []
+  const origenDe = s => { // lo escrito: «8080», «localhost:8080», «staging.x.com» o una URL entera
+    const cur = new URL(otroUrl); s = s.trim().replace(/\/+$/, ''); if (!s) return ''
+    if (/^\d{1,5}$/.test(s)) return `${cur.protocol}//${cur.hostname}:${s}`
+    if (!/^[a-z][\w+.-]*:\/\//i.test(s)) s = (local('http://' + s) || /^[\d.]+(:\d+)?$/.test(s) ? 'http://' : cur.protocol + '//') + s
+    try { const o = new URL(s).origin; return o === 'null' ? '' : o } catch { return '' }
+  }
+  const showOtro = () => {
+    const u = failed || (blank() ? '' : wc.getURL())
+    if (!/^https?:/.test(u)) return note(t('Abre primero una página: se abre su ruta en otro host'), 'warn')
+    otroUrl = u; palMode = 'otro'
+    const cur = new URL(u).origin, seen = new Set([cur]), add = x => { try { const o = new URL(x).origin; if (/^https?:/.test(o) && !seen.has(o)) seen.add(o), otroList.push(o) } catch {} }
+    otroList = []
+    for (const w of wins) w !== me && add(w.url())
+    for (const x of visits()) add(x.u)
+    for (const h of Object.keys(prefsP.prefs.nombres || {})) add('http://' + h)
+    for (const x of marcadores.flat()) add(x.u)
+    const ruta = u.slice(cur.length) || '/'
+    const items = otroList.map((o, j) => { const nm = local(o) && portName(o); return { i: 'o' + j, n: o.replace(/^https?:\/\//, '') + ruta, k: nm || '', a: o + ' ' + (nm || '') } })
+    bar.setVisible(false); mkv.setVisible(false); panel.hide()
+    pal.setVisible(true); pal.webContents.focus()
+    pal.webContents.executeJavaScript(`open(${JSON.stringify(items)}, ${JSON.stringify({
+      ph: t('Abrir {r} en… (elige un host o escribe uno: 8080, localhost:3000, staging.ejemplo.com)', { r: ruta.length > 40 ? ruta.slice(0, 40) + '…' : ruta }),
+      nuevo: t('Abrir la ruta en «%»'), reemplazar: t('Abrir la ruta en «%»'),
+      vacio: t('No hay otros hosts conocidos: escribe uno (8080, localhost:3000, staging.ejemplo.com)'), pie: t('Enter abre aquí · la misma ruta, query y hash'),
+    })})`).catch(() => {})
+  }
+  const goOtro = o => {
+    if (!o) return note(t('No es un host válido'), 'warn')
+    const cur = new URL(otroUrl).origin; nav(o + otroUrl.slice(cur.length))
+  }
   // Nombre del puerto (clic en la marca verde, o la paleta): «Panel» → la marca dice «Panel · 5173». En ajustes.json
   let nameHost = ''
   const nameIt = () => {
@@ -882,6 +918,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   }
   const runCmd = id => {
     if (palMode === 'marcar') return hidePalette(), mark(id)
+    if (palMode === 'otro') { hidePalette(); return goOtro(id.startsWith('n:') ? origenDe(id.slice(2)) : otroList[+id.slice(1)]) }
     if (palMode === 'nombre') { hidePalette(); return id.startsWith('n:') ? setName(id.slice(2).trim()) : id === 'q' && setName('') }
     if (palMode === 'perfil') {
       hidePalette()

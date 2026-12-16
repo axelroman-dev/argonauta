@@ -3,7 +3,7 @@
   sus partes (esquema, host, puerto, ruta, hash) y los parámetros en una tabla (editar, apagar sin borrar, agregar,
   quitar), con lo que se pueda decodificar (JWT, JSON, base64: la pieza «decodificar»). Lo apagado se recuerda mientras
   la vista vive, para esa ruta. main llama a load({ url }). Avisa arg:url:{ op: go, u, nueva } (Enter; Ctrl+Enter en otra
-  ventana), arg:url:{ op: copiar, como: curl | fetch, u } (main pone las cookies y los encabezados extra),
+  ventana), arg:url:{ op: otro } («En otro host…»: la paleta de Ctrl+Alt+O), arg:url:{ op: copiar, como: curl | fetch, u } (main pone las cookies y los encabezados extra),
   arg:url:{ op: texto, v, que } (la URL, los params como JSON o un enlace en Markdown) y arg:url-close.
 -->
 <!--decodificar-->
@@ -56,7 +56,7 @@
     <button class=b id=mas>{{+ Agregar parámetro}}</button>
   </div>
   <div id=pie>
-    <button class="b pri" id=ir title="Enter">{{Abrir}}</button><button class=b id=otra title="Ctrl+Enter">{{En otra ventana}}</button>
+    <button class="b pri" id=ir title="Enter">{{Abrir}}</button><button class=b id=otra title="Ctrl+Enter">{{En otra ventana}}</button><button class=b id=enotro title="Ctrl+Alt+O">{{En otro host…}}</button>
     <span class=sep>·</span><small>{{Copiar como}}</small>
     <button class=b data-c=url>URL</button><button class=b data-c=curl title="{{Con las cookies de la sesión y los encabezados extra}}">curl</button>
     <button class=b data-c=fetch>fetch</button><button class=b data-c=json title="{{Los parámetros como JSON}}">JSON</button><button class=b data-c=md>Markdown</button>
@@ -120,7 +120,7 @@
   }
   mas.onclick = () => { M.params.push({ k: '', v: '', on: true }); tocado = true; render(); ps.querySelectorAll('input[type=text]')[ps.querySelectorAll('input[type=text]').length - 2]?.focus() }
   const ir = nueva => { if (full.classList.contains('mal')) return msg.textContent = '{{La URL no es válida}}'; say({ op: 'go', u: full.value.trim(), nueva }) }
-  document.getElementById('ir').onclick = () => ir(false); otra.onclick = () => ir(true)
+  document.getElementById('ir').onclick = () => ir(false); otra.onclick = () => ir(true); enotro.onclick = () => say({ op: 'otro' })
   const json = () => { const o = {}; for (const p of M.params.filter(p => p.on && p.k)) o[p.k] = p.k in o ? [].concat(o[p.k], p.v) : p.v; return JSON.stringify(o, null, 2) }
   for (const b of document.querySelectorAll('[data-c]')) b.onclick = () => {
     const c = b.dataset.c, u = full.value.trim()

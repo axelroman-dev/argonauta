@@ -372,7 +372,10 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   el cuerpo si es texto, hasta 200 KB); copiar como curl o fetch (`reporte.fetchJs`, sin los encabezados que pone el
   navegador) y «Repetir» (`fetch` desde la página con `reporte.fetchOpts`: vuelve a la lista sola). La lista se pone
   al día mientras está abierta (la vista avisa su pestaña con `arg:det:tab:`) y sigue a la más nueva hasta que el
-  usuario elige una. Solo en las páginas de desarrollo (sin CDP en las demás).
+  usuario elige una. Solo en las páginas de desarrollo (sin CDP en las demás). **Hecha la 5** (16 de diciembre):
+  `Ctrl+Alt+O`, la paleta en modo `otro` (`showOtro` en `ventana.js`, como `nombre` o `perfil`): los orígenes de las
+  ventanas abiertas, el historial, los nombres de puertos y los marcadores, sin el actual; lo escrito pasa por
+  `origenDe` (un número es otro puerto del mismo host). También «En otro host…» en el inspector (`arg:url:{op:otro}`).
   Ojo en las vistas: `onclick = e => a && b` devuelve `false` y **cancela el clic** (los checkbox no cambiaban): llaves.
   1. **Inspector de la URL** (un atajo, p. ej. `Ctrl+Alt+L`, o clic derecho en la URL de la barra de título): las partes
      separadas (esquema, host, puerto, ruta, hash; cambiar host o puerto abre la misma ruta en otro lado); los query
