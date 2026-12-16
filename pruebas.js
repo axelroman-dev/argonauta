@@ -435,9 +435,9 @@ web.on('listening', () => tls.on('listening', () => {
       await until(() => fs.existsSync(f) && JSON.parse(fs.readFileSync(f, 'utf8'))[0]?.t === 'Editor', 'historial.json guardado')
       // completar en línea: primero solo el host; con «/», la ruta más reciente; el resto queda seleccionado
       await go(`${L}/dos`, 'Dos'); key(wc(), 'L', ['control']); await until(() => bar.getVisible(), 'barra visible')
-      const val = () => js(bar.webContents, 'JSON.stringify([i.value, i.selectionStart, i.className])').then(JSON.parse)
+      const val = () => js(bar.webContents, 'JSON.stringify([i.value, i.selectionStart])').then(JSON.parse)
       await all(); bar.webContents.insertText('localh')
-      await until(async () => JSON.stringify(await val()) === JSON.stringify([`localhost:${P}`, 6, 'plano']), 'completa el host')
+      await until(async () => JSON.stringify(await val()) === JSON.stringify([`localhost:${P}`, 6]), 'completa el host')
       bar.webContents.insertText(`ost:${P}/e`)
       await until(async () => (await val())[0] === `localhost:${P}/editor`, 'completa la ruta')
       key(bar.webContents, 'Backspace'); await until(async () => (await val())[0] === `localhost:${P}/e`, 'Retroceso quita lo completado')
@@ -974,29 +974,35 @@ web.on('listening', () => tls.on('listening', () => {
       await until(async () => (await titles()) === 'Dos,Inicio', 'las dos ventanas restauradas')
       for (const w of others()) w.close(); await until(() => !others().length, 'cerradas')
     })
-    await check('marcadores: Ctrl+D en una carpeta (nueva, anidada), la estrella, el buscador, las tarjetas y Ajustes › Marcadores', async () => {
+    await check('marcadores: Ctrl+D (nombre, URL y carpeta: nueva, anidada; editar y mover), la estrella, el buscador con ✎, las tarjetas y Ajustes › Marcadores', async () => {
       const F = path.join(dir, 'argonauta', 'marcadores.json'), saved = () => { try { return JSON.parse(fs.readFileSync(F, 'utf8')) } catch { return null } }
-      const pal = () => view('paleta'), ev = c => js(pal().webContents, c)
-      const type = async t => { await until(() => pal()?.getVisible(), 'paleta visible'); await wait(200); await ev(`i.value = ${JSON.stringify(t)}; i.oninput(); 1`) }
+      const fm = () => view('marcar'), fj = c => js(fm().webContents, c)
+      const form = async () => { await until(() => fm()?.getVisible(), 'formulario visible'); await until(() => fj('document.activeElement === n && u.value !== ""'), 'formulario listo') }
       const star = () => js(title.webContents, 'JSON.stringify([mk.hidden, mk.className])').then(JSON.parse)
       await go(`${L}/dos`, 'Dos'); await until(async () => JSON.stringify(await star()) === '[false,"nv"]', 'estrella vacía')
-      key(wc(), 'D', ['control']); await type('')
-      if (!(await ev('shown[0].n')).startsWith('Guardar en Marcadores')) throw new Error('sin carpetas, primero «sin carpeta»')
-      key(pal().webContents, 'Return')
+      key(wc(), 'D', ['control']); await form()
+      const f0 = await fj('JSON.stringify([ti.textContent, n.value, u.value, f.value, quitar.hidden])')
+      if (f0 !== JSON.stringify(['Nuevo marcador', 'Dos', `${L}/dos`, '', true])) throw new Error('formulario nuevo: ' + f0)
+      if (await fj('quitar.offsetParent !== null')) throw new Error('«Quitar» visible en uno nuevo')
+      key(fm().webContents, 'Return')
       await until(() => JSON.stringify(saved()) === JSON.stringify([{ nombre: 'Dos', url: `${L}/dos` }]), 'guardada sin carpeta')
-      await until(async () => (await star())[1] === 'nv on', 'estrella llena')
-      // en una carpeta nueva, dentro de otra («A/B»)
-      await go(`${L}/editor`, 'Editor'); key(wc(), 'D', ['control']); await type('Trabajo/API')
-      if (await ev('shown.map(x => x.n).join("|")') !== 'Carpeta nueva «Trabajo/API» y guardarla ahí') throw new Error(await ev('shown.map(x => x.n).join("|")'))
-      key(pal().webContents, 'Return')
+      await until(async () => (await star())[1] === 'nv on', 'estrella llena'); if (fm().getVisible()) throw new Error('el formulario quedó abierto')
+      // en una carpeta nueva, dentro de otra («A/B»), con otro nombre
+      await go(`${L}/editor`, 'Editor'); key(wc(), 'D', ['control']); await form()
+      await fj('n.value = "Editor X"; f.value = NUEVA; f.onchange(); nueva.value = "Trabajo/API"; document.getElementById("guardar").click(), 1')
       await until(() => saved()?.[1]?.carpeta === 'Trabajo' && saved()[1].marcadores[0].carpeta === 'API' && saved()[1].marcadores[0].marcadores[0]?.url === `${L}/editor`, 'en Trabajo › API')
-      // otra vez Ctrl+D: ya está guardada; escribir una carpeta que existe la mueve (sin ofrecer crearla de nuevo)
-      key(wc(), 'D', ['control']); await type('')
-      const l = await ev('shown.map(x => x.n).join("|")')
-      if (l !== 'Quitar de marcadores|Mover a Marcadores, sin carpeta|Mover a «Trabajo»') throw new Error(l)
-      await type('Trabajo'); if (await ev('shown.map(x => x.n).join("|")') !== 'Mover a «Trabajo»') throw new Error(await ev('shown.map(x => x.n).join("|")'))
-      key(pal().webContents, 'Return')
-      await until(() => saved()[1].marcadores[1]?.url === `${L}/editor` && !saved()[1].marcadores[0].marcadores.length, 'movida a Trabajo')
+      if (saved()[1].marcadores[0].marcadores[0].nombre !== 'Editor X') throw new Error('sin el nombre elegido')
+      // otra vez Ctrl+D: ya está guardada; se edita (nombre) y se mueve a otra carpeta
+      key(wc(), 'D', ['control']); await form()
+      const f1 = await fj('JSON.stringify([ti.textContent, n.value, f.value, quitar.hidden, [...f.options].map(o => o.textContent.trim()).join("|")])')
+      if (f1 !== JSON.stringify(['Editar marcador', 'Editor X', '["Trabajo","API"]', false, 'Sin carpeta|Trabajo|API|+ Carpeta nueva…'])) throw new Error('formulario de edición: ' + f1)
+      await fj('n.value = "Editor"; f.value = \'["Trabajo"]\'; document.getElementById("guardar").click(), 1')
+      await until(() => saved()[1].marcadores[1]?.url === `${L}/editor` && saved()[1].marcadores[1].nombre === 'Editor' && !saved()[1].marcadores[0].marcadores.length, 'movida a Trabajo')
+      // la URL también se edita: en su lugar, sin duplicarla
+      key(wc(), 'D', ['control']); await form(); await fj(`u.value = "${L}/editor?v=2"; document.getElementById("guardar").click(), 1`)
+      await until(() => saved()[1].marcadores[1]?.url === `${L}/editor?v=2`, 'URL editada'); if (JSON.stringify(saved()).includes(`${L}/editor"`)) throw new Error('quedó la URL vieja')
+      const m = saved(); m[1].marcadores[1].url = `${L}/editor`; fs.writeFileSync(F, JSON.stringify(m)) // como estaba
+      await go(`${L}/dos`, 'Dos'); await go(`${L}/editor`, 'Editor') // la estrella se pinta de nuevo
       // el buscador (Ctrl+Shift+B): solo marcadores, por carpeta, sin tildes; Ctrl+L ya no los mezcla con el historial
       await go(`http://externo.test:${P}/`, 'Inicio'); await until(async () => (await star())[1] === 'nv', 'estrella vacía fuera')
       key(wc(), 'L', ['control']); const bar = await until(() => view('barra')?.getVisible() && view('barra'), 'barra visible')
@@ -1009,6 +1015,10 @@ web.on('listening', () => tls.on('listening', () => {
       if (await mb('[...l.children].map(e => e.className === "g" ? "#" + e.textContent : e.querySelector("b").textContent).join("|")') !== '#Sin carpeta|Dos|#Trabajo|Editor') throw new Error('agrupados por carpeta')
       await mb('i.value = "trabájo edit"; i.oninput(), 1')
       if (await mb('shown.map(x => x.u).join()') !== `${L}/editor`) throw new Error('la búsqueda no filtra')
+      key(mkv.webContents, 'F2'); await form() // ✎ o F2: el formulario de ese marcador
+      if ((await fj('ti.textContent + " " + u.value')) !== `Editar marcador ${L}/editor`) throw new Error('F2 no abre el marcador')
+      key(fm().webContents, 'Escape'); await until(() => !fm().getVisible(), 'formulario cerrado')
+      shift('B'); await until(() => mkv.getVisible(), 'buscador'); await mb('i.value = "trabájo edit"; i.oninput(), 1')
       key(mkv.webContents, 'Return'); await titled('Editor'); await until(() => !mkv.getVisible(), 'se cierra al abrir')
       shift('B'); await until(() => mkv.getVisible(), 'buscador otra vez'); await mb('org.click(), 1') // «Organizar…»: los ajustes
       const sec = await until(() => view('marcadores')?.getVisible() && view('marcadores'), 'Ajustes › Marcadores')
@@ -1024,7 +1034,7 @@ web.on('listening', () => tls.on('listening', () => {
       await titled('Dos'); await until(() => !sec.getVisible(), 'el panel se cierra al abrir uno')
       await until(async () => (await star())[1] === 'nv on', 'estrella llena en la guardada')
       // quitarla con Ctrl+D
-      key(wc(), 'D', ['control']); await type('quitar'); key(pal().webContents, 'Return')
+      key(wc(), 'D', ['control']); await form(); await fj('quitar.click(), 1')
       await until(() => !JSON.stringify(saved()).includes(`${L}/dos"`), 'quitada'); await until(async () => (await star())[1] === 'nv', 'estrella vacía')
       // la ventana en blanco: tarjetas por carpeta debajo de la barra (las carpetas vacías no), y un clic abre
       key(wc(), 'N', ['control'])

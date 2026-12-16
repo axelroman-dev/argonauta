@@ -59,7 +59,7 @@ URL bar, absolute or with `~` (`~/project/index.html`). It opens in the temporar
 | `Ctrl+1` … `Ctrl+9` | Go to the window with that number. With more than one window, each shows its number in the bar and in the system title (taskbar, Alt+Tab); when one closes, its number is free for the next |
 | Wheel / `Ctrl`+click | Open the link in another window (also `Shift`+click and the context menu) |
 | `Ctrl+H`         | localhost history: search and open (`Shift+Del` deletes one; delete everything in Settings › History) |
-| `Ctrl+D`         | Bookmark the page, choosing the folder (or creating one); if it's already there, move or remove it. Also the star in the title bar |
+| `Ctrl+D`         | Bookmark the page or edit its bookmark: name, URL and folder (or a new one). Also the star in the title bar |
 | `Ctrl+Shift+B`   | Search bookmarks, grouped by folder: Enter opens, `Ctrl+Enter` in another window; "Organize into folders…" goes to the settings |
 | `Ctrl+Shift+P`   | Command palette: find any action by its name (accents optional) and run it, with its shortcut next to it |
 | `Ctrl+L`         | URL bar (Enter confirms; Esc or clicking outside closes it) |
@@ -198,9 +198,9 @@ format, and the same in every language.
   ![URL bar (Ctrl+L) with the localhost history filtered by what was typed](docs/capturas/barra.png)
 
 - **Bookmarks:** so you don't depend on the history, and for any site (external ones and `--temp` too). `Ctrl+D` or
-  the star in the title bar open the palette with the folders: Enter saves there; typing a name creates the folder
-  (`Client A/API`, one inside another). If the page is already saved (★), it moves or removes it. `Ctrl+Shift+B` is
-  its search, separate from the URL bar (which stays history only): grouped by folder, with name and URL below,
+  the star in the title bar open a form with the name, the URL and the folder, all editable: the folder is one of yours
+  or a new one (`Client A/API`, one inside another). If the page is already saved (★), the same form edits it or
+  removes it; in the search, ✎ (or `F2`) edits any bookmark. `Ctrl+Shift+B` is its search, separate from the URL bar (which stays history only): grouped by folder, with name and URL below,
   accents optional. In the blank window they show as cards, one per folder, below the bar (click opens; `Ctrl`+click
   or the wheel, in another window). They are saved in `~/.config/argonauta/marcadores.json`, which you can edit by hand:
   `[{ "nombre": "Dashboard", "url": "http://localhost:5173/" }, { "carpeta": "Client A", "marcadores": [ … ] }]`.

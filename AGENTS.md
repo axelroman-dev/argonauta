@@ -183,14 +183,20 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   que responden a una acción del usuario, no (elección: sin ellos no sabría si funcionó). **Segunda fila** (diciembre de 2026, la barra se saturaba): la vista de la barra de título
   crece 26 px (`G2`) cuando hay estados (chips sin fila `'t'`); errores y estado HTTP se quedan arriba porque llegan
   solos y moverían la página. Marca verde con host y puerto antes del título
-  (`local(u)`), y la URL de localhost solo con la ruta (se prefirió a resaltar el puerto dentro de la URL).
+  (`local(u)`), y la URL de localhost solo con la ruta (se prefirió a resaltar el puerto dentro de la URL). La barra de
+  URL flotante (`Ctrl+L`) muestra el texto normal: el host resaltado en azul (una copia coloreada debajo de un texto
+  transparente) se quitó el 16 de diciembre de 2026 a pedido del usuario, porque tapaba el cursor.
 - **Sin detección de puertos:** se probó listar los puertos en escucha (de `/proc`) en la barra de URL y se quitó:
   salía más ruido (bases de datos, servicios del sistema, Docker sin nombre) que ayuda. En su lugar, historial.
 - **Historial solo de localhost** y solo con el perfil persistente; los sitios externos siguen sin dejar rastro.
 - **Marcadores** (diciembre de 2026, pedido del usuario: no depender del historial, y carpetas para organizarlos):
   `marcadores.json` en `DIR`, de todos los perfiles y sitios (los guarda el usuario: no son rastro). Un árbol
-  (`{ nombre, url }` y `{ carpeta, marcadores }`). `Ctrl+D` (como Chrome) y la estrella de la barra: la paleta en modo
-  `marcar` con las carpetas (`reemplazar: ''` evita ofrecer crear una que ya existe; «A/B» la crea anidada).
+  (`{ nombre, url }` y `{ carpeta, marcadores }`). `Ctrl+D` (como Chrome) y la estrella de la barra: un **formulario**
+  (`marcar.js` + `marcar.html`, 16 de diciembre de 2026: antes era la paleta en modo `marcar`, que solo elegía la
+  carpeta, y el usuario quería ver y cambiar el nombre y la URL) con nombre, URL y carpeta (un `select` con las que hay
+  y «+ Carpeta nueva…», «A/B» la crea anidada); si ya está guardada, lo mismo edita o quita (`marcadores.save`: en la
+  misma carpeta queda en su lugar). En el buscador, ✎ o `F2` lo abre para cualquier marcador. Ojo: `all: unset` en un
+  botón le gana a `hidden`: `[hidden] { display: none !important }`.
   **No van en la lista de `Ctrl+L`**: se probó mezclarlos con el historial (también con otro formato) y al usuario no
   le gustó. Tienen su buscador (`Ctrl+Shift+B`, `marcadores-buscar.html`, vista propia `mkv`: agrupados por carpeta,
   nombre y URL debajo). **Historial aparte** (diciembre de 2026, pedido del usuario): `Ctrl+H` abre esa misma vista en

@@ -4,7 +4,7 @@
   Ajustes › Historial, que queda para administrarlo): lo último primero, sin carpetas, y Shift+Supr borra una.
   main lo abre con open([{ n, u, f: carpeta }], urlDeEstaVentana, modo) y lo cierra con Esc.
   Avisa arg:mk:{"op":"go","u","nueva"} (Enter o clic; nueva: Ctrl/Shift+Enter, Ctrl+clic o la rueda: en otra ventana),
-  arg:mk:{"op":"org"} (organizarlos: Ajustes › Marcadores o › Historial), arg:mk:{"op":"forget","u"} (historial:
+  arg:mk:{"op":"editar","u"} (marcadores: ✎ o F2, el formulario de Ctrl+D), arg:mk:{"op":"org"} (organizarlos: Ajustes › Marcadores o › Historial), arg:mk:{"op":"forget","u"} (historial:
   Shift+Supr) y arg:mk-close (clic fuera).
 -->
 <style>
@@ -18,8 +18,11 @@
   #l { overflow: auto; padding: 6px 8px 8px }
   .g { margin: 10px 8px 4px; display: flex; align-items: center; gap: 6px; color: #a08a52; font-size: 11.5px; font-weight: 600; letter-spacing: .02em }
   .g:first-child { margin-top: 4px }
+  .m { position: relative } .ed { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: none; padding: 3px 7px; border-radius: 6px; color: #aaa; font-size: 13px }
+  .m.s .ed, .m:hover .ed { display: block } .ed:hover { background: #ffffff22; color: #fff }
   .g::after { content: ""; flex: 1; height: 1px; background: #2a2a2e }
   .m { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; padding: 6px 10px; border-radius: 8px; cursor: pointer }
+  body:not(.h) .m { padding-right: 36px } /* lugar para el ✎ */
   .m b { font-weight: 500; color: #eee; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   .m small { grid-column: 1; color: #6b6b75; font: 11.5px ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   .m em { grid-row: 1 / 3; grid-column: 2; align-self: center; font: normal 11px system-ui; color: #81c995 }
@@ -77,6 +80,7 @@
       const b = el('b', ''), u = el('small', '')
       b.append(lit(x.n || x.u.replace(/^https?:\/\//, ''), q)); u.append(lit(x.u.replace(/^https?:\/\//, ''), q))
       d.append(b); if (x.u === here) d.append(el('em', '', '{{esta página}}')); d.append(u)
+      if (!hist) { const ed = el('span', 'ed', '✎'); ed.title = '{{Editar nombre, URL y carpeta (F2)}}'; d.append(ed) }
       out.push(d)
     })
     l.replaceChildren(...(out.length ? out : [el('div', 'e', all.length ? M.nada : M.vacio)]))
@@ -89,13 +93,15 @@
   i.onkeydown = e => {
     const n = shown.length
     if (e.key === 'Enter') go(sel, e.ctrlKey || e.shiftKey)
+    else if (!hist && n && e.key === 'F2') send({ op: 'editar', u: shown[sel].u })
     else if (hist && n && e.key === 'Delete' && e.shiftKey) { const x = shown[sel]; all = all.filter(y => y !== x); send({ op: 'forget', u: x.u }); show() }
     else if (n && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) mark(e.key === 'ArrowDown' ? (sel + 1) % n : (sel + n - 1) % n)
     else return
     e.preventDefault()
   }
   const item = e => e.target.closest?.('.m[data-j]')
-  l.onmousedown = e => { const d = item(e); if (d) { e.preventDefault(); go(+d.dataset.j, e.ctrlKey || e.shiftKey || e.button === 1) } }
+  l.onmousedown = e => { const d = item(e); if (d && e.target.closest('.ed')) { e.preventDefault(); return send({ op: 'editar', u: shown[+d.dataset.j].u }) }
+    if (d) { e.preventDefault(); go(+d.dataset.j, e.ctrlKey || e.shiftKey || e.button === 1) } }
   l.onmouseover = e => { const d = item(e); if (d && +d.dataset.j !== sel) mark(+d.dataset.j) }
   org.onclick = () => send({ op: 'org' })
   onmousedown = e => { if (!c.contains(e.target)) console.log('arg:mk-close') }

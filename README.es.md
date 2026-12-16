@@ -59,7 +59,7 @@ comandos; en la barra de URL, absoluta o con `~` (`~/proyecto/index.html`). Se a
 | `Ctrl+1` … `Ctrl+9` | Ir a la ventana con ese número. Con más de una ventana, cada una lleva su número en la barra y en el título del sistema (barra de tareas, Alt+Tab); al cerrar una, su número queda libre para la próxima |
 | Rueda / `Ctrl`+clic | Abrir el enlace en otra ventana (también `Shift`+clic y el menú contextual) |
 | `Ctrl+H`         | Historial de localhost: buscar y abrir (`Shift+Supr` borra una; borrar todo, en Ajustes › Historial) |
-| `Ctrl+D`         | Guardar la página en marcadores, eligiendo la carpeta (o crear una); si ya está, moverla o quitarla. También la estrella de la barra de título |
+| `Ctrl+D`         | Guardar la página en marcadores o editar su marcador: nombre, URL y carpeta (o una nueva). También la estrella de la barra de título |
 | `Ctrl+Shift+B`   | Buscar en marcadores, agrupados por carpeta: Enter abre, `Ctrl+Enter` en otra ventana; «Organizar en carpetas…» lleva a los ajustes |
 | `Ctrl+Shift+P`   | Paleta de comandos: busca cualquier acción por su nombre (sin tildes) y la ejecuta, con su atajo al lado |
 | `Ctrl+L`         | Barra de URL (Enter confirma; Esc o clic fuera cierra) |
@@ -193,8 +193,9 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   ![Barra de URL (Ctrl+L) con el historial de localhost filtrado por lo escrito](docs/capturas/es/barra.png)
 
 - **Marcadores:** para no depender del historial, y de cualquier sitio (también los externos y con `--temp`).
-  `Ctrl+D` o la estrella de la barra de título abren la paleta con las carpetas: Enter guarda ahí; escribir un nombre
-  crea la carpeta (`Cliente A/API`, una dentro de otra). Si la página ya está guardada (★), la mueve o la quita.
+  `Ctrl+D` o la estrella de la barra de título abren un formulario con el nombre, la URL y la carpeta, todo editable:
+  la carpeta es una de las tuyas o una nueva (`Cliente A/API`, una dentro de otra). Si la página ya está guardada
+  (★), el mismo formulario la edita o la quita; en el buscador, ✎ (o `F2`) edita cualquier marcador.
   `Ctrl+Shift+B` es su buscador, aparte de la barra de URL (que sigue siendo solo del historial): agrupados por carpeta,
   con el nombre y la URL debajo, sin tildes. En la ventana en blanco se ven como tarjetas, una por carpeta, debajo de
   la barra (clic abre; `Ctrl`+clic o la rueda, en otra ventana).

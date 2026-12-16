@@ -19,7 +19,7 @@ const { NETS, SIZES, CPUS, REGIONS, active, emulate: cdp, fullShot, responsive }
 const { contextMenu, reloadMenu } = require('./menu')
 const sesionesM = require('./sesiones'), ventanas = require('./ventanas'), marcadoresM = require('./marcadores')
 const red = require('./red'), qr = require('./qr')
-const problemas = require('./problemas'), devtools = require('./devtools'), ajustesPanel = require('./panel'), almacen = require('./almacen'), cambiar = require('./cambiar'), inspector = require('./inspector')
+const problemas = require('./problemas'), devtools = require('./devtools'), ajustesPanel = require('./panel'), almacen = require('./almacen'), cambiar = require('./cambiar'), inspector = require('./inspector'), marcar = require('./marcar')
 
 const G = 32, G2 = 26 // alto de la barra de título y de su segunda fila (los estados, si hay)
 const APP_ICON = path.join(__dirname, '..', 'build', 'icon.png') // para X11; en Wayland el ícono sale del .desktop (argo --escritorio)
@@ -102,16 +102,16 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     isLocal: () => isLocalSes(ses), blank: () => blank(), chips: () => chips(), note: (s, o) => note(s, o), paintSoon: () => paintSoon(),
     paintTitle: () => paintTitle(), paintAll: () => paintAll(), layout: () => layout(), rest: () => rest(), onEsc: (v, f) => onEsc(v, f),
     msg: (v, f) => msg(v, f), wipe: () => wipe(), cors: () => cors(), users: show => users(show), rules: u => rules(u), twin: u => twin(u),
-    nav: u => nav(u), useSession: n => { sesUrl = failed || wc.getURL(); loadSession(n) }, reload: () => reload(), storage: () => alm.toggle(), inspector: () => ins.toggle(), otro: () => showOtro(), params: () => params,
+    nav: u => nav(u), useSession: n => { sesUrl = failed || wc.getURL(); loadSession(n) }, reload: () => reload(), storage: () => alm.toggle(), inspector: () => ins.toggle(), otro: () => showOtro(), params: () => params, marcadores: () => marcadores, marksChanged: () => marksChanged(),
     get me() { return me }, snap: () => snap() }
-  const dv = problemas(ctx), dt = devtools(ctx), panel = ajustesPanel(ctx), alm = almacen(ctx), sw = cambiar(ctx), ins = inspector(ctx)
+  const dv = problemas(ctx), dt = devtools(ctx), panel = ajustesPanel(ctx), alm = almacen(ctx), sw = cambiar(ctx), ins = inspector(ctx), mk = marcar(ctx)
   const layout = () => {
     if (win.isDestroyed()) return // p. ej. la imagen de un toast que termina de cargar con la ventana ya cerrada
     const { width: w, height: h } = win.getContentBounds(), b = border && !full ? 1 : 0, top = full ? 0 : G + (two ? G2 : 0)
     title.setVisible(!full); title.setBounds({ x: b, y: b, width: w - 2 * b, height: G + (two ? G2 : 0) })
     const r = area = { x: b, y: b + top, width: w - 2 * b, height: h - 2 * b - top }, pr = dt.pageRect(r)
     dt.view?.setBounds(r); page?.setBounds(pr) // page: aún no, al abrir
-    for (const v of [help, auth, bar, pal, mkv, wel, ...dv.views(), ...alm.views(), ...ins.views(), ...panel.views()]) v?.setBounds(r)
+    for (const v of [help, auth, bar, pal, mkv, wel, ...dv.views(), ...alm.views(), ...ins.views(), ...mk.views(), ...panel.views()]) v?.setBounds(r)
     sw.views()[0]?.setBounds({ x: 0, y: 0, width: w, height: h }) // el visor de ventanas, sobre toda la ventana
     find.setBounds({ x: pr.x + Math.max(0, pr.width - 380), y: pr.y, width: Math.min(380, pr.width), height: 58 }) // solo el rincón
     if (tstSize) { const w = Math.min(tstSize.w, pr.width), h = Math.min(tstSize.h, pr.height) // el toast: abajo a la derecha de la página
@@ -264,13 +264,13 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const idle = () => blank() && !failed
   const rest = () => idle() ? showBar() : wc.focus()
   const hideBar = force => {
-    if (!force && idle()) return bar.webContents.executeJavaScript('i.value = ""; hist = false; paint(); show(); i.focus()').catch(() => {}) // Esc: solo borra
+    if (!force && idle()) return bar.webContents.executeJavaScript('i.value = ""; hist = false; show(); i.focus()').catch(() => {}) // Esc: solo borra
     bar.setVisible(false); wc.focus()
   }
   const showBar = () => { // historial de localhost para sugerir (con el perfil persistente o en una ventana en blanco)
     mkv.setVisible(false); bar.setVisible(true); bar.webContents.focus()
     const a = apariencia.de(P), pf = { n: a.n, c: a.color, svg: a.svg, principal: a.principal, iso: !!iso } // en el inicio, arriba de la barra
-    bar.webContents.executeJavaScript(`i.value=${JSON.stringify(failed || (blank() ? '' : wc.getURL()))};paint();i.focus();i.setSelectionRange(i.value.length,i.value.length);i.scrollLeft=i.scrollWidth;` +
+    bar.webContents.executeJavaScript(`i.value=${JSON.stringify(failed || (blank() ? '' : wc.getURL()))};i.focus();i.setSelectionRange(i.value.length,i.value.length);i.scrollLeft=i.scrollWidth;` +
       `recent(${JSON.stringify(isLocalSes(ses) || blank() ? visits() : [])}, ${idle()}, ${idle()}, ${JSON.stringify(lastOffer())}, ${JSON.stringify(marcadores.flat())}, ${JSON.stringify(pf)})`).catch(() => {})
   }
   const go = () => bar.webContents.executeJavaScript('i.value.trim()').then(u => { if (u) nav(u), hideBar(true) })
@@ -645,7 +645,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       [t('Parámetros guardados de este host: prenderlos o apagarlos en la URL'), 'Ctrl+Alt+K', () => showParams(), 'params query debug lang parametros guardados interruptor'],
       [t('Historial: buscar y abrir'), 'Ctrl+H', () => showHist(), 'visitas historial'],
       [t('Buscar en marcadores'), 'Ctrl+Shift+B', () => showMarks(), 'favoritos bookmarks abrir'],
-      [t('Guardar en marcadores, moverlo o quitarlo'), 'Ctrl+D', () => showMark(), 'marcador favorito bookmark carpeta estrella'],
+      [t('Guardar en marcadores o editarlo: nombre, URL y carpeta'), 'Ctrl+D', () => showMark(), 'marcador favorito bookmark carpeta estrella editar renombrar'],
     ],
     [t('Ventanas')]: [
       [t('Ventana nueva en blanco (en este perfil)'), 'Ctrl+N', () => fresh(), ''],
@@ -852,39 +852,9 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const all = { ...prefsP.prefs.nombres }; if (name) all[nameHost] = name.slice(0, 30); else delete all[nameHost]
     prefsP.save({ nombres: all }); paintAll(); note(name ? t('{h} se llama «{n}»', { h: nameHost, n: name.slice(0, 30) }) : t('{h} ya no tiene nombre', { h: nameHost }), 'ok')
   }
-  // Marcadores (Ctrl+D o la estrella), en la paleta: elegir la carpeta guarda la página (o la mueve, si ya estaba);
-  // escribir un nombre crea esa carpeta («Cliente A/API», anidada). Organizarlos: Ajustes › Marcadores (Ctrl+Shift+B)
-  let markUrl = '', markDirs = []
-  const showMark = () => {
-    const u = failed || (blank() ? '' : wc.getURL())
-    if (!u || u.startsWith('data:')) return note(t('No hay una página para guardar en marcadores'))
-    const { err } = marcadores.read(); if (err) return note(t('marcadores.json tiene un error: corrígelo a mano (Ctrl+Shift+B lo muestra)'), 'err')
-    const now = marcadores.find(u), name = now?.n || (failed ? '' : pageTitle) || u.replace(/^https?:\/\//, '')
-    markUrl = u; markDirs = marcadores.folders(); palMode = 'marcar'
-    bar.setVisible(false); mkv.setVisible(false); panel.hide()
-    const items = [
-      ...(now ? [{ i: 'q', n: t('Quitar de marcadores'), k: '', a: 'borrar eliminar' }] : []),
-      ...(now && !now.f ? [] : [{ i: 'r', n: now ? t('Mover a Marcadores, sin carpeta') : t('Guardar en Marcadores, sin carpeta'), nombre: '', k: '', a: 'raiz' }]),
-      ...markDirs.map((p, j) => ({ i: 'd' + j, n: t(now ? 'Mover a «{c}»' : 'Guardar en «{c}»', { c: p.join(' › ') }), nombre: p.join(' › '), k: '', a: p.join(' ') }))
-        .filter(x => x.nombre !== now?.f),
-    ]
-    pal.setVisible(true); pal.webContents.focus()
-    pal.webContents.executeJavaScript(`open(${JSON.stringify(items)}, ${JSON.stringify({
-      ph: now ? t('«{n}» está en «{c}»: muévela, quítala o escribe una carpeta nueva', { n: name, c: now.f || t('Marcadores') }) : t('Guardar «{n}» en… (o escribe el nombre de una carpeta nueva)', { n: name }),
-      nuevo: now ? t('Carpeta nueva «%» y moverla ahí') : t('Carpeta nueva «%» y guardarla ahí'), reemplazar: '', vacio: t('Escribe el nombre de una carpeta'),
-      pie: t('Enter elige · «A/B» crea una carpeta dentro de otra · nombre y orden en Ajustes › Marcadores (Ctrl+Shift+B)'),
-    })})`).catch(() => {})
-  }
-  const mark = id => {
-    const now = marcadores.find(markUrl), name = now?.n || (failed || markUrl !== wc.getURL() ? '' : pageTitle)
-    const dir = id === 'r' ? [] : id.startsWith('n:') ? id.slice(2).split(/\s*[\/›]\s*/).map(x => x.trim()).filter(Boolean)
-      : markDirs[+id.slice(1)]
-    try {
-      if (id === 'q') { marcadores.remove(markUrl); note(t('Quitada de marcadores'), 'ok') }
-      else if (dir) { marcadores.add(markUrl, name, dir); note(t(now ? 'Movida a «{c}» · Ctrl+Shift+B para organizarlos' : 'Guardada en «{c}» · Ctrl+Shift+B para organizarlos', { c: dir.join(' › ') || t('Marcadores') }), 'ok') }
-    } catch (e) { note(t('No se pudo: {e}', { e: e.message }), 'err') }
-    paintAll(); if (panel.shown === 'marcadores') panel.fill('marcadores')
-  }
+  // Marcadores (Ctrl+D, la estrella o ✎ en el buscador): el formulario de marcar.js (nombre, URL y carpeta)
+  const showMark = (u, nombre) => mk.show(u, nombre)
+  const marksChanged = () => { if (panel.shown === 'marcadores') panel.fill('marcadores'); if (mkv.getVisible() && mkMode === 'marcadores') showMarks() }
   // Buscador de marcadores (Ctrl+Shift+B): solo marcadores, por carpeta; Enter abre aquí y Ctrl+Enter en otra ventana
   let mkMode = '' // 'marcadores' o 'historial': la misma vista (marcadores-buscar.html) sirve a los dos
   const showList = (modo, list) => {
@@ -905,6 +875,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (!m.startsWith('arg:mk:')) return
     let o; try { o = JSON.parse(m.slice(7)) } catch { return }
     if (o.op === 'org') return panel.open(mkMode === 'historial' ? 'historial' : 'marcadores')
+    if (o.op === 'editar' && typeof o.u === 'string') { mkv.setVisible(false); return showMark(o.u) }
     if (o.op === 'forget' && mkMode === 'historial' && typeof o.u === 'string') return forget(o.u)
     if (o.op !== 'go' || typeof o.u !== 'string') return
     if (o.nueva) { hideMarks(); twin(fix(o.u)) } else { mkv.setVisible(false); nav(o.u); wc.focus() }
@@ -942,7 +913,6 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     } catch (e) { welDone(o.op === 'ext' ? o.dir : o.op, t('No se pudo: {e}', { e: e.message }), false) }
   }
   const runCmd = id => {
-    if (palMode === 'marcar') return hidePalette(), mark(id)
     if (palMode === 'params') { hidePalette(); if (id.startsWith('n:')) return newParam(id.slice(2)); const p = parList[+id.slice(1)]; return p && toggleParam(p.k, p.v) }
     if (palMode === 'otro') { hidePalette(); return goOtro(id.startsWith('n:') ? origenDe(id.slice(2)) : otroList[+id.slice(1)]) }
     if (palMode === 'nombre') { hidePalette(); return id.startsWith('n:') ? setName(id.slice(2).trim()) : id === 'q' && setName('') }
@@ -996,7 +966,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   win.on('closed', () => { // BaseWindow no cierra sus vistas solo
     wins.delete(me); authCb?.(); authCb = null
     for (const w of wins) w.paint() // su chip «↖» pasa a «cerrada»; con una sola ventana, sin número
-    for (const v of [title, page, ...OVER.map(o => o.made), wel, tst, ...dv.views(), ...alm.views(), ...ins.views(), dt.view, ...panel.views(), ...sw.views()])
+    for (const v of [title, page, ...OVER.map(o => o.made), wel, tst, ...dv.views(), ...alm.views(), ...ins.views(), ...mk.views(), dt.view, ...panel.views(), ...sw.views()])
       if (v?.webContents && !v.webContents.isDestroyed()) v.webContents.close() // la página puede haberse cerrado sola (window.close)
   })
   if (adopt) mount('', adopt) // ya viene navegando

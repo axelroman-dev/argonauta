@@ -1,7 +1,7 @@
 // Marcadores: ~/.config/argonauta/marcadores.json, un árbol que se puede editar a mano:
 //   [{ "nombre": "Panel", "url": "http://localhost:5173/" }, { "carpeta": "Cliente A", "marcadores": [ … ] }]
 // Son de todos los perfiles (también los sitios externos): los guarda el usuario, no son un rastro como el historial.
-// Ctrl+D guarda la página (la paleta elige la carpeta); Ajustes › Marcadores (Ctrl+Shift+B) los organiza.
+// Ctrl+D guarda la página o edita su marcador (marcar.html: nombre, URL y carpeta); Ajustes › Marcadores los organiza.
 const fs = require('fs'), path = require('path')
 const { t } = require('./idioma')
 const { writeJson, porPerfil } = require('./comun')
@@ -49,6 +49,15 @@ const add = (u, nombre, dir = []) => {
   l.push({ nombre, url: u }); write(root)
 }
 const remove = u => write(drop(copy(), u))
+// Guardar desde el formulario (marcar.html): old, la URL que tenía (o '' si es nuevo). En la misma carpeta queda en su
+// lugar (con el nombre y la URL nuevos); en otra, se mueve al final de esa (creándola). Otro marcador con la URL nueva
+// se reemplaza: no quedan dos iguales
+const save = (old, { nombre, url, dir = [] }) => {
+  const now = old && find(old), same = now && now.f === dir.join(' › ')
+  if (!same) { const root = drop(copy(), old || url); write(root); return add(url, nombre, dir) }
+  const fix = l => l.flatMap(x => isDir(x) ? [(x.marcadores = fix(x.marcadores), x)] : x.url === old ? [{ nombre, url }] : x.url === url ? [] : [x])
+  write(fix(copy()))
+}
 
-return { MARCADORES, read, write, flat, folders, find, add, remove }
+return { MARCADORES, read, write, flat, folders, find, add, remove, save }
 })

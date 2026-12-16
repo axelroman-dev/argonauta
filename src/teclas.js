@@ -30,7 +30,7 @@ const KEYS = [
   ['Ctrl+Alt+P', t('Ventana nueva en otro perfil (cada uno con sus cookies, marcadores, mocks…); escribir un nombre lo crea')],
   ['Ctrl+Shift+P', t('Paleta de comandos: busca cualquier acción por su nombre')],
   ['Ctrl+,', t('Ajustes (también el botón de la barra)')],
-  ['Ctrl+D', t('Guardar la página en marcadores, en una carpeta (o moverla o quitarla); también la estrella de la barra')],
+  ['Ctrl+D', t('Guardar la página en marcadores o editar su marcador: nombre, URL y carpeta; también la estrella de la barra')],
   ['Ctrl+H', t('Historial de localhost: buscar y abrir (Shift+Supr borra; administrarlo, en Ajustes › Historial)')],
   ['Ctrl+Shift+B', t('Buscar en marcadores (Enter abre, Ctrl+Enter en otra ventana); «Organizar» lleva a Ajustes › Marcadores')],
   ['Ctrl+Shift+U', t('Ajustes › credenciales de prueba')],
