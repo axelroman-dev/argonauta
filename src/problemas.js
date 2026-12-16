@@ -23,7 +23,8 @@ module.exports = x => {
   // socks, los WebSocket abiertos; hmrDown, se cortó el del servidor de desarrollo; navSeq cuenta las navegaciones;
   // docs, la respuesta de los documentos (por URL: para la información); hdrN y hdrHosts, peticiones con encabezados extra
   let mine = false, selfNav = false, fails = [], failT = null, redirs = [], corsSeen = new Set()
-  let reqs = new Map(), failList = [], failN = 0, socks = new Map(), hmrDown = false, navSeq = 0, docs = new Map()
+  // recent: las últimas fetch/XHR terminadas (bien o mal), para la pestaña «Peticiones» (copiar como curl o fetch, repetir)
+  let reqs = new Map(), failList = [], failN = 0, recent = [], socks = new Map(), hmrDown = false, navSeq = 0, docs = new Map()
   let hdrN = 0, hdrHosts = new Set(), det = null, inf = null, infX = 0 // det, inf: las vistas de Problemas y de la información
   let errors = 0, lastErr = '', errList = [], errN = 0 // los errores de la página: cuántos (la barra), el último y la lista
   const note = (t, o) => x.note(t, o)
@@ -45,20 +46,24 @@ module.exports = x => {
     if (method === 'Network.requestWillBeSent') {
       if (p.type !== 'XHR' && p.type !== 'Fetch') return
       if (reqs.size > 300) reqs.delete(reqs.keys().next().value) // las que nunca terminaron
-      reqs.set(id, { method: p.request.method, url: p.request.url, reqHeaders: p.request.headers, post: p.request.postData || '', page: w.getURL() })
+      reqs.set(id, { method: p.request.method, url: p.request.url, reqHeaders: p.request.headers, post: p.request.postData || '', page: w.getURL(), t0: p.timestamp })
     } else if (method === 'Network.requestWillBeSentExtraInfo') { const r = reqs.get(id); if (r) r.reqHeaders = p.headers } // con las cookies
     else if (method === 'Network.responseReceived') {
       const r = reqs.get(id); if (!r) return
       Object.assign(r, { status: p.response.status, statusText: p.response.statusText, resHeaders: p.response.headers, mime: p.response.mimeType })
     } else if (method === 'Network.loadingFinished') {
-      const r = reqs.get(id); reqs.delete(id); if (!r || !(r.status >= 400)) return
+      const r = reqs.get(id); reqs.delete(id); if (!r) return
+      r.ms = Math.round((p.timestamp - r.t0) * 1000); r.size = p.encodedDataLength; w === x.wc && keep(r)
+      const bad = r.status >= 400; if (!bad && !/json|text|xml|javascript/.test(r.mime || '')) return
       w.debugger.sendCommand('Network.getResponseBody', { requestId: id }).then(b => {
-        r.body = b.base64Encoded ? (/json|text|xml|javascript/.test(r.mime || '') ? Buffer.from(b.body, 'base64').toString('utf8') : `(binario, ${Buffer.from(b.body, 'base64').length} bytes)`) : b.body
-      }).catch(() => { r.body = '' }).finally(() => w === x.wc && failure(r))
+        r.body = b.base64Encoded ? (/json|text|xml|javascript/.test(r.mime || '') ? Buffer.from(b.body, 'base64').toString('utf8') : t('(binario, {n} bytes)', { n: Buffer.from(b.body, 'base64').length })) : b.body
+        if (r.body.length > 200000) r.body = r.body.slice(0, 200000) + '\n… ' + t('(cortada: {n} caracteres en total)', { n: r.body.length })
+      }).catch(() => { r.body = '' }).finally(() => bad && w === x.wc && failure(r))
     } else if (method === 'Network.loadingFailed') {
-      const r = reqs.get(id); reqs.delete(id)
-      if (!r || p.canceled || p.blockedReason || p.corsErrorStatus || red.ignore(p.errorText)) return // CORS tiene su aviso
-      r.error = p.errorText; w === x.wc && failure(r)
+      const r = reqs.get(id); reqs.delete(id); if (!r || p.canceled) return
+      r.error = p.errorText; r.ms = Math.round((p.timestamp - r.t0) * 1000); w === x.wc && keep(r)
+      if (p.blockedReason || p.corsErrorStatus || red.ignore(p.errorText)) return // CORS tiene su aviso
+      w === x.wc && failure(r)
     } else if (method === 'Network.webSocketWillSendHandshakeRequest') socks.set(id, { url: socks.get(id)?.url || '', proto: p.request.headers['Sec-WebSocket-Protocol'] || '' })
     else if (method === 'Network.webSocketCreated') socks.set(id, { url: p.url, proto: socks.get(id)?.proto || '' })
     else if (method === 'Network.webSocketHandshakeResponseReceived') {
@@ -107,9 +112,15 @@ module.exports = x => {
     const c = /^Access to (?:fetch|XMLHttpRequest) at '([^']+)' from origin '([^']+)' has been blocked by CORS policy: ?(.*)/s.exec(text)
     return !!c && (corsHit(c[1], c[2], c[3]), true)
   }
+  const keep = r => { // en la lista de las recientes (las de argonauta, como las de «Repetir», también)
+    if (!devPage()) return
+    r.n ??= ++failN; r.t ??= Date.now(); recent.push(r); if (recent.length > 100) recent.shift()
+    if (det?.getVisible() && tabNow === 'todas') clearTimeout(keepT), keepT = setTimeout(() => det.getVisible() && sendDetails(null), 300) // la lista, al día
+  }
+  let keepT = null, tabNow = ''
   const failure = r => {
     if (!devPage()) return
-    r.n = ++failN; r.t = Date.now(); failList.push(r); if (failList.length > 30) failList.shift()
+    r.n ??= ++failN; r.t ??= Date.now(); failList.push(r); if (failList.length > 30) failList.shift()
     fails.push(r); clearTimeout(failT); failT = setTimeout(flushFails, 400) // las de un mismo momento, en un aviso
   }
   const flushFails = () => {
@@ -156,15 +167,26 @@ module.exports = x => {
     if (!det) { det = overlay(DETAILS, hideDetails, m => {
       if (m === 'arg:det-close') return hideDetails()
       const a = /^arg:det:(\w+):(\d+)$/.exec(m); if (!a) return
-      if (a[1] === 'errcopiar') { const e = errList.find(y => y.n === +a[2]); return e && clipboard.writeText(`${e.msg}\n${e.src}\n${e.stack}`.trim()).then(() => note('Error copiado', 'ok')).catch(() => {}) }
+      if (a[1] === 'errcopiar') { const e = errList.find(y => y.n === +a[2]); return e && clipboard.writeText(`${e.msg}\n${e.src}\n${e.stack}`.trim()).then(() => note(t('Error copiado'), 'ok')).catch(() => {}) }
       if (a[1] === 'consola') { hideDetails(); return x.dt.panel('console') }
-      const r = failList.find(y => y.n === +a[2]); if (!r) return
-      if (a[1] === 'curl') clipboard.writeText(reporte.curl(r)).then(() => note('Copiada como curl', 'ok')).catch(() => {})
-      else if (a[1] === 'copiar') clipboard.writeText(r.body || '').then(() => note('Respuesta copiada', 'ok')).catch(() => {})
+      if (a[1] === 'tab') { tabNow = ['todas', 'peticiones', 'errores'][+a[2]] || ''; return }
+      const r = failList.find(y => y.n === +a[2]) || recent.find(y => y.n === +a[2]); if (!r) return
+      if (a[1] === 'curl') clipboard.writeText(reporte.curl(r)).then(() => note(t('Copiada como curl'), 'ok')).catch(() => {})
+      else if (a[1] === 'fetch') clipboard.writeText(reporte.fetchJs(r)).then(() => note(t('Copiada como fetch'), 'ok')).catch(() => {})
+      else if (a[1] === 'repetir') repeat(r)
+      else if (a[1] === 'copiar') clipboard.writeText(r.body || '').then(() => note(t('Respuesta copiada'), 'ok')).catch(() => {})
       else if (a[1] === 'red') { hideDetails(); x.dt.panel() }
     }); x.layout() }
-    const list = failList.map(r => ({ ...r, why: red.why(r), short: red.short(r.url, r.page) })).reverse()
-    raise(det); whenLoaded(det, () => det.webContents.executeJavaScript(`open(${JSON.stringify({ tab, peticiones: list, errores: [...errList].reverse() })}, ${n | 0})`).catch(() => {}))
+    tabNow = tab; raise(det); whenLoaded(det, () => sendDetails(n | 0))
+  }
+  const sendDetails = n => { // n: la que se muestra (null: la elegida sigue)
+    const out = l => l.map(({ t0, ...r }) => ({ ...r, why: r.status >= 400 || r.error ? red.why(r) : '', short: red.short(r.url, r.page) })).reverse()
+    det.webContents.executeJavaScript(`open(${JSON.stringify({ tab: tabNow, todas: out(recent), peticiones: out(failList), errores: [...errList].reverse(), dev: devPage() })}, ${JSON.stringify(n)})`).catch(() => {})
+  }
+  const repeat = r => { // desde la página, con sus cookies: vuelve a la lista (y si falla, avisa como cualquier otra)
+    if (!devPage()) return note(t('Repetir es para las páginas de desarrollo'), 'warn')
+    x.wc.executeJavaScript(`fetch(${JSON.stringify(r.url)}, ${JSON.stringify(reporte.fetchOpts(r))}).then(r => r.status, e => 'Error: ' + e.message)`)
+      .then(s => note(t('Repetida: {r} → {s}', { r: '`' + r.method + ' ' + red.short(r.url, r.page) + '`', s }), { tono: typeof s === 'number' && s < 400 ? 'ok' : 'err', id: 'repetir' })).catch(() => {})
   }
   const hideDetails = () => { if (det?.getVisible()) { det.setVisible(false); x.rest() } }
 
@@ -217,6 +239,7 @@ module.exports = x => {
 
   return {
     devUrl, netEvent, cdp, consoleMsg, navStart, navigated, loaded, showDetails, showErrors: () => showDetails(errList.at(-1)?.n, 'errores'),
+    showRequests: () => showDetails(recent.at(-1)?.n, 'todas'),
     toggleInfo, report, views: () => [det, inf],
     ours: () => { mine = true }, // la recarga que viene la pidió argonauta (Ctrl+R, argo --reload, una sesión…): no avisa
     rulesChanged: () => { hdrN = 0; hdrHosts = new Set() }, // otra página: las peticiones con encabezados extra se cuentan de nuevo

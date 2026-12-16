@@ -9,6 +9,20 @@ const curl = r => { // la petición como curl, con sus encabezados (sin los de H
   return `curl${r.method !== 'GET' ? ` -X ${r.method}` : ''} ${q(r.url)}${h}${r.post ? ` \\\n  --data-raw ${q(r.post)}` : ''}`
 }
 
+// Para la consola de las DevTools: los encabezados que el navegador no deja poner (o pone solo) quedan fuera; las cookies
+// las manda él (credentials)
+const NO_FETCH = /^(:|host$|cookie$|content-length$|connection$|keep-alive$|accept-encoding$|user-agent$|referer$|origin$|sec-|proxy-|te$|trailer$|transfer-encoding$|upgrade$|via$|date$|expect$|dnt$|access-control-request)/i
+const fetchJs = r => {
+  const h = Object.fromEntries(Object.entries(r.reqHeaders || {}).filter(([k]) => !NO_FETCH.test(k))), o = []
+  if (r.method && r.method !== 'GET') o.push(`method: ${JSON.stringify(r.method)}`)
+  if (Object.keys(h).length) o.push(`headers: ${JSON.stringify(h, null, 2).replace(/\n/g, '\n  ')}`)
+  if (r.post) o.push(`body: ${JSON.stringify(r.post)}`)
+  o.push("credentials: 'include'")
+  return `await fetch(${JSON.stringify(r.url)}, {\n  ${o.join(',\n  ')}\n})`
+}
+const fetchOpts = r => ({ method: r.method || 'GET', headers: Object.fromEntries(Object.entries(r.reqHeaders || {}).filter(([k]) => !NO_FETCH.test(k))),
+  ...(r.post && !/^(GET|HEAD)$/.test(r.method) && { body: r.post }), credentials: 'include' }) // para repetirla desde la página
+
 const SECRET = /^(authorization|proxy-authorization|cookie|set-cookie|x-api-key|x-auth-token|x-csrf-token|x-xsrf-token)$/i
 const SECRET_KEY = /pass|clave|contraseña|token|secret|api.?key/i
 const redact = r => { // los encabezados con credenciales (y los extra de encabezados.json) y las claves del cuerpo
@@ -42,4 +56,4 @@ const markdown = o => {
   return out.join('\n')
 }
 
-module.exports = { curl, redact, markdown }
+module.exports = { curl, fetchJs, fetchOpts, redact, markdown }

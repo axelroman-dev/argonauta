@@ -413,6 +413,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     else if (c && i.alt && k === 'r') dv.report()
     else if (c && i.alt && !i.shift && k === 's') alm.toggle()
     else if (c && i.alt && !i.shift && k === 'l') ins.toggle()
+    else if (c && i.alt && !i.shift && k === 'q') dv.showRequests()
     else if (c && i.alt && !i.shift && k === 'm') shots()
     else if (c && i.key === 'Tab') sw.step(i.shift ? -1 : 1)
     else if (c && !i.shift && !i.alt && /^Digit[1-9]$/.test(i.code)) jump(+i.code[5]) // por la tecla, no el carácter
@@ -663,6 +664,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       [t('DevTools'), 'F12', () => dt.toggle(), 'inspeccionar consola herramientas'],
       [t('DevTools: a la derecha, abajo, a la izquierda o en otra ventana'), 'Alt+F12', () => dt.nextSide(), 'acoplar lado dock'],
       [t('Información de la página: carga, Web Vitals, servidor, framework, almacenamiento'), 'Ctrl+Alt+I', () => dv.toggleInfo(), 'rendimiento tiempo lcp cls cookies storage react vue'],
+      [t('Peticiones: las últimas fetch y XHR, para copiarlas como curl o fetch o repetirlas'), 'Ctrl+Alt+Q', () => dv.showRequests(), 'red api fetch xhr curl repetir network peticiones recientes'],
       [t('Problemas: peticiones que fallaron (respuesta y curl) y errores de la consola (con su stack)'), '', () => dv.showDetails(), 'errores red api fetch xhr 500 respuesta excepciones consola stack'],
       [t('Inspector de la URL: partes, parámetros, JWT y copiar como curl o fetch'), 'Ctrl+Alt+L', () => ins.toggle(), 'url params query parametros curl fetch jwt token decodificar copiar'],
       [t('Almacenamiento: ver y editar localStorage, sessionStorage y cookies'), 'Ctrl+Alt+S', () => alm.toggle(), 'storage cookies localstorage sessionstorage editar valores token'],

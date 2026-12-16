@@ -16,7 +16,7 @@
     return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(s), c => c.charCodeAt(0)))
   }
   const $rel = ms => { // «en 5 minutos», «hace 2 horas»
-    const a = Math.abs(ms), [n, u] = a < 60e3 ? [a / 1e3, 'second'] : a < 3600e3 ? [a / 60e3, 'minute'] : a < 86400e3 ? [a / 3600e3, 'hour'] : [a / 86400e3, 'day']
+    const a = Math.abs(ms), [n, u] = a < 59.5e3 ? [a / 1e3, 'second'] : a < 59.5 * 60e3 ? [a / 60e3, 'minute'] : a < 23.5 * 3600e3 ? [a / 3600e3, 'hour'] : [a / 86400e3, 'day'] // 59 min 40 s: «1 hora»
     return new Intl.RelativeTimeFormat($lang, { numeric: 'auto' }).format(Math.sign(ms) * Math.round(n), u)
   }
   const $fecha = s => new Date(s * 1000).toLocaleString($lang, { dateStyle: 'medium', timeStyle: 'medium' })

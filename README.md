@@ -69,6 +69,7 @@ URL bar, absolute or with `~` (`~/project/index.html`). It opens in the temporar
 | `Ctrl+R`         | Reload (also the button next to the arrows, which stops while loading; right-click or Shift+click it to skip the cache). While the page loads, a strip runs under the title bar |
 | `Ctrl+Shift+R`   | Reload without cache (a toast at the bottom right says so; the normal one doesn't) |
 | `Ctrl+Alt+L`     | URL inspector: parts, parameters, decoded JWTs and copy as curl or fetch |
+| `Ctrl+Alt+Q`     | Requests: the latest fetch and XHR, to copy as curl or fetch or repeat them |
 | `Ctrl+Alt+S`     | Storage: view and edit localStorage, sessionStorage and cookies |
 | `Ctrl+Alt+R`     | Bug report: screenshot, information, errors and requests in Markdown, without secrets |
 | `Ctrl+Alt+I`     | Page information: load, Web Vitals, server, framework, storage (also the ⓘ button) |
@@ -239,6 +240,10 @@ format, and the same in every language.
     (also from the palette): the response (formatted JSON, or the backend's stack), the request body and both sets of
     headers, with "Copy as curl" (with the cookies), "Copy response" and "Open DevTools (Network)". The DevTools don't
     need to be open when they fail. It's the same window as the error list (Problems), in another tab.
+  - **Requests** (`Ctrl+Alt+Q` or the palette): the first tab of that window has the page's latest fetch and XHR
+    calls, the ones that worked too, with their status, time and response. Each one can be copied as curl or as
+    `fetch()` (for the DevTools console, without the headers the browser sets itself) or repeated from the page, with
+    its cookies. A JWT in `Authorization` is shown decoded below.
   - **CORS:** when the browser blocks a request to another origin, it says which one and why
     (`localhost:8080 does not accept requests from localhost:5173 · Access-Control-Allow-Origin is missing`, or that
     the preflight failed), once per origin and page, with "Disable CORS" (like `Ctrl+Shift+X`).

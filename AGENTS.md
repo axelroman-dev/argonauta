@@ -366,7 +366,13 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   La query original se conserva tal cual hasta tocar un parámetro (así no cambia su codificación); los apagados se
   recuerdan por ruta mientras vive la vista. curl y fetch los arma main (cookies de la sesión para esa URL y
   `red.headersFor(u, x.P)`; el curl de `reporte.js`). El JWT, JSON y base64 están en `decodificar.html`, una pieza que
-  `vistas.js` pone donde una vista tiene `<!--decodificar-->` (el inspector y Almacenamiento); en Detalles, todavía no.
+  `vistas.js` pone donde una vista tiene `<!--decodificar-->` (el inspector, Almacenamiento y Detalles: un JWT en un
+  encabezado). **Hecha la 2** (16 de diciembre): pestaña «Peticiones» (`todas`) en Problemas (`detalle.html`),
+  `Ctrl+Alt+Q`: `recent` en `problemas.js` (las últimas 100 fetch/XHR del CDP, también las que funcionan, con `ms` y
+  el cuerpo si es texto, hasta 200 KB); copiar como curl o fetch (`reporte.fetchJs`, sin los encabezados que pone el
+  navegador) y «Repetir» (`fetch` desde la página con `reporte.fetchOpts`: vuelve a la lista sola). La lista se pone
+  al día mientras está abierta (la vista avisa su pestaña con `arg:det:tab:`) y sigue a la más nueva hasta que el
+  usuario elige una. Solo en las páginas de desarrollo (sin CDP en las demás).
   Ojo en las vistas: `onclick = e => a && b` devuelve `false` y **cancela el clic** (los checkbox no cambiaban): llaves.
   1. **Inspector de la URL** (un atajo, p. ej. `Ctrl+Alt+L`, o clic derecho en la URL de la barra de título): las partes
      separadas (esquema, host, puerto, ruta, hash; cambiar host o puerto abre la misma ruta en otro lado); los query

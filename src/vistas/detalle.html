@@ -1,12 +1,16 @@
 <!--
-  Problemas de la página: dos pestañas. Peticiones (el botón «Detalles» de su toast, o la paleta): las últimas que
-  fallaron en esta ventana y, de la elegida, la respuesta (JSON con formato), el cuerpo de la petición y los encabezados
-  de las dos. Errores (el clic en ● de la barra): los de la consola, con su stack, los iguales juntos (× N).
-  main llama a open({ tab, peticiones: [{ n, t, method, url, short, why, status, error, reqHeaders, post, resHeaders,
-  mime, body }], errores: [{ n, t, tipo, msg, src, stack, count }] }, n) (lo más nuevo primero; n, el que se muestra).
-  Avisa arg:det:curl:<n>, arg:det:copiar:<n>, arg:det:red:<n>, arg:det:errcopiar:<n>, arg:det:consola:<n> y
-  arg:det-close (clic fuera o ✕; Esc lo maneja main). ↑/↓ cambian de elemento.
+  Problemas de la página: tres pestañas. Peticiones (Ctrl+Alt+Q o la paleta): las últimas fetch/XHR de la página (solo
+  en las de desarrollo: salen del CDP), con su estado y su tiempo, para copiarlas como curl o fetch o repetirlas.
+  Fallidas (el botón «Detalles» de su toast): las que fallaron en esta ventana. De la elegida, la respuesta (JSON con
+  formato), el cuerpo de la petición y los encabezados de las dos (un JWT, decodificado debajo). Errores (el clic en ●
+  de la barra): los de la consola, con su stack, los iguales juntos (× N).
+  main llama a open({ tab, todas y peticiones: [{ n, t, method, url, short, why, status, error, ms, reqHeaders, post,
+  resHeaders, mime, body }], errores: [{ n, t, tipo, msg, src, stack, count }], dev }, n) (lo más nuevo primero; n, el
+  que se muestra; null: el elegido sigue, si está). Avisa arg:det:curl:<n>, arg:det:fetch:<n>, arg:det:repetir:<n>,
+  arg:det:copiar:<n>, arg:det:red:<n>, arg:det:errcopiar:<n>, arg:det:consola:<n>, arg:det:tab:<0|1|2> (la pestaña, para
+  que main ponga al día la lista de peticiones) y arg:det-close (clic fuera o ✕; Esc lo maneja main). ↑/↓ cambian de elemento.
 -->
+<!--decodificar-->
 <style>
   :root { color-scheme: dark } /* barras de desplazamiento oscuras */
   body { margin: 0; height: 100vh; overflow: hidden; background: #0006; font: 13px system-ui; color: #ccc }
@@ -23,12 +27,13 @@
   .p { padding: 7px 9px; border-radius: 7px; cursor: pointer; display: grid; gap: 2px }
   .p:hover { background: #242428 } .p.s { background: #2b4f80; color: #fff }
   .p b { font: 600 12px ui-monospace, monospace; color: #f28b82 } .p.s b { color: #ffd2cc }
+  .p b.ok { color: #81c995 } .p.s b.ok { color: #cfe9d6 } .p b em { font-style: normal; font-weight: 400; color: #77777d; margin-left: 6px }
   .p span { font: 12px ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   .p small { color: #77777d; font-size: 11px } .p.s small { color: #bcd }
   #d { display: flex; flex-direction: column; min-width: 0; min-height: 0 }
   #h { padding: 14px 18px 12px; border-bottom: 1px solid #2a2a2e }
   #h .u { font: 13px ui-monospace, monospace; color: #eee; word-break: break-all }
-  #h .w { margin-top: 4px; color: #f28b82; word-break: break-all }
+  #h .w { margin-top: 4px; color: #f28b82; word-break: break-all } #h .w.ok { color: #81c995 }
   #h .acc { display: flex; gap: 6px; margin-top: 10px }
   .acc button { all: unset; padding: 4px 10px; border-radius: 6px; background: #2a2a2f; color: #ddd; cursor: pointer; font-size: 12px }
   .acc button:hover { background: #34343a; color: #fff }
@@ -45,7 +50,8 @@
 </style>
 <div id=c><div id=tabs></div><div id=l></div><div id=d><div id=h></div><div id=b></div></div><button id=x title="{{Cerrar (Esc)}}">✕</button></div>
 <script>
-  let data = { peticiones: [], errores: [] }, tab = 'peticiones', cur = null
+  let data = { todas: [], peticiones: [], errores: [] }, tab = 'peticiones', cur = null, elegida = false // elegida: el usuario eligió una (si no, se sigue a la más nueva)
+  const TABS = [['todas', '{{Peticiones}}'], ['peticiones', '{{Fallidas}}'], ['errores', '{{Errores de la consola}}']]
   const el = (t, p = {}) => Object.assign(document.createElement(t), p)
   const ago = t => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? $t('{{hace {n} s}}', { n: s }) : $t('{{hace {n} min}}', { n: Math.round(s / 60) }) }
   const pretty = (b, mime) => { // JSON con formato, si lo es
@@ -55,34 +61,50 @@
   }
   const heads = o => {
     const e = Object.entries(o || {}); if (!e.length) return el('div', { className: 'vacio', textContent: '{{Sin encabezados}}' })
-    const t = el('table'); for (const [k, v] of e) { const r = t.insertRow(); r.insertCell().textContent = k; r.insertCell().textContent = v } return t
+    const t = el('table'); for (const [k, v] of e) {
+      const r = t.insertRow(), c = (r.insertCell().textContent = k, r.insertCell()), d = $decode(v); c.textContent = v
+      if (d?.tipo === 'jwt') c.append($decodeBox(v)) // Authorization: Bearer …
+    } return t
   }
   const block = (title, body, empty) => [el('h3', { textContent: title }), body ? el('pre', { textContent: body }) : el('div', { className: 'vacio', textContent: empty })]
   const btn = (t, k, n) => el('button', { textContent: t, onclick: () => console.log(`arg:det:${k}:${n}`) })
 
-  function open(o, n) { data = o; tab = o.tab; const l = data[tab]; show(l.find(x => x.n === n) || l[0]) }
-  function show(r) {
+  function open(o, n) {
+    if (n !== null) elegida = false
+    const keep = n === null && cur && elegida ? cur.n : n; data = o; if (n !== null) tab = o.tab
+    const l = data[tab], r = l.find(x => x.n === keep) || l[0]
+    if (n === null && cur && r?.n === cur.n) return show(r, true) // llegaron otras: la lista, sin mover el detalle
+    show(r)
+  }
+  function show(r, soloLista) {
     cur = r
-    tabs.replaceChildren(...[['peticiones', '{{Peticiones que fallaron}}'], ['errores', '{{Errores de la consola}}']].map(([k, t]) => {
-      const b = el('button', { className: k === tab ? 'on' : '', onclick: () => { tab = k; show(data[k][0]) } })
-      b.append(t); if (data[k].length) b.append(el('i', { textContent: data[k].length })); b.dataset.tab = k
+    tabs.replaceChildren(...TABS.map(([k, t], i) => {
+      const b = el('button', { className: k === tab ? 'on' : '', onclick: () => { tab = k; console.log('arg:det:tab:' + i); show(data[k][0]) } })
+      b.append(t); if (data[k].length) b.append(el('i', { textContent: data[k].length, style: k === 'todas' ? 'color:#77777d' : '' })); b.dataset.tab = k
       return b
     }))
     const list = data[tab]
     l.replaceChildren(...list.map(x => {
-      const p = el('div', { className: 'p' + (x === r ? ' s' : ''), onclick: () => show(x) })
-      if (tab === 'peticiones') p.append(el('b', { textContent: x.status >= 400 ? x.status : '{{Sin respuesta}}' }), el('span', { textContent: `${x.method} ${x.short}`, title: x.url }))
-      else p.append(el('b', { textContent: x.tipo + (x.count > 1 ? ` × ${x.count}` : '') }), el('span', { textContent: x.msg, title: x.msg }))
+      const p = el('div', { className: 'p' + (x === r ? ' s' : ''), onclick: () => { elegida = true; show(x) } })
+      if (tab !== 'errores') {
+        const s = el('b', { className: x.status >= 400 || x.error ? '' : 'ok', textContent: x.status || '{{Sin respuesta}}' })
+        if (x.ms != null) s.append(el('em', { textContent: x.ms + ' ms' }))
+        p.append(s, el('span', { textContent: `${x.method} ${x.short}`, title: x.url }))
+      } else p.append(el('b', { textContent: x.tipo + (x.count > 1 ? ` × ${x.count}` : '') }), el('span', { textContent: x.msg, title: x.msg }))
       p.append(el('small', { textContent: ago(x.t) }))
       return p
     }))
-    if (!r) return h.replaceChildren(el('div', { className: 'vacio', textContent: tab === 'peticiones' ? '{{No falló ninguna petición en esta ventana.}}' : '{{No hay errores en la consola de esta página.}}' })), b.replaceChildren()
+    if (soloLista) return l.querySelector('.s')?.scrollIntoView({ block: 'nearest' })
+    if (!r) return h.replaceChildren(el('div', { className: 'vacio', textContent: tab === 'peticiones' ? '{{No falló ninguna petición en esta ventana.}}' : tab === 'todas' ? (data.dev ? '{{Todavía no hay peticiones fetch o XHR en esta página.}}' : '{{Las peticiones se ven en localhost y en los perfiles con nombre.}}') : '{{No hay errores en la consola de esta página.}}' })), b.replaceChildren()
     const acc = el('div', { className: 'acc' })
-    if (tab === 'peticiones') {
-      acc.append(btn('{{Copiar como curl}}', 'curl', r.n)); if (r.body) acc.append(btn('{{Copiar respuesta}}', 'copiar', r.n)); acc.append(btn('{{Abrir DevTools (Red)}}', 'red', r.n))
-      h.replaceChildren(el('div', { className: 'u', textContent: `${r.method} ${r.url}` }), el('div', { className: 'w', textContent: r.why }), acc)
+    if (tab !== 'errores') {
+      const bad = r.status >= 400 || !!r.error
+      acc.append(btn('{{Copiar como curl}}', 'curl', r.n), btn('{{Copiar como fetch}}', 'fetch', r.n)); if (data.dev) acc.append(btn('{{Repetir}}', 'repetir', r.n))
+      if (r.body) acc.append(btn('{{Copiar respuesta}}', 'copiar', r.n)); acc.append(btn('{{Abrir DevTools (Red)}}', 'red', r.n))
+      const w = bad ? r.why : `${r.status} ${r.statusText || ''}`.trim() + (r.ms != null ? ` · ${r.ms} ms` : '') + (r.mime ? ` · ${r.mime}` : '')
+      h.replaceChildren(el('div', { className: 'u', textContent: `${r.method} ${r.url}` }), el('div', { className: 'w' + (bad ? '' : ' ok'), textContent: w }), acc)
       b.replaceChildren(
-        ...(r.status >= 400 ? block('{{Respuesta}}', pretty(r.body, r.mime), '{{Sin cuerpo}}') : [el('h3', { textContent: 'Error' }), el('pre', { textContent: r.error || '' })]),
+        ...(r.error && !r.status ? [el('h3', { textContent: 'Error' }), el('pre', { textContent: r.error || '' })] : block('{{Respuesta}}', pretty(r.body, r.mime), r.status < 400 && !/json|text|xml|javascript/.test(r.mime || '') ? '{{Sin cuerpo de texto}}' : '{{Sin cuerpo}}')),
         ...(r.post ? block('{{Cuerpo de la petición}}', pretty(r.post), '') : []),
         ...(r.resHeaders ? [el('h3', { textContent: '{{Encabezados de la respuesta}}' }), heads(r.resHeaders)] : []),
         el('h3', { textContent: '{{Encabezados de la petición}}' }), heads(r.reqHeaders))
@@ -95,9 +117,10 @@
   }
   addEventListener('keydown', e => {
     const list = data[tab], i = list.indexOf(cur)
+    if (/^Arrow(Up|Down)$/.test(e.key)) elegida = true
     if (e.key === 'ArrowDown' && i < list.length - 1) show(list[i + 1]), e.preventDefault()
     else if (e.key === 'ArrowUp' && i > 0) show(list[i - 1]), e.preventDefault()
   })
-  document.body.onclick = e => e.target === document.body && console.log('arg:det-close')
+  document.body.onclick = e => { if (e.target === document.body) console.log('arg:det-close') }
   x.onclick = () => console.log('arg:det-close')
 </script>

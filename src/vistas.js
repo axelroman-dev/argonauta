@@ -11,9 +11,9 @@ const VARS = `<script>const $t = (s, v = {}) => s.replace(/\\{(\\w+)\\}/g, (x, k
 const data = (html, name) => 'data:text/html;charset=utf-8,' + encodeURIComponent(VARS + html) + (name ? '#' + name : '')
 
 const TITLE = data(read('titulo'), 'titulo'), BAR = data(read('barra'), 'barra'), FIND = data(read('buscar'), 'buscar')
-const TOAST = data(read('toast'), 'toast'), DETAILS = data(read('detalle'), 'detalle'), INFO = data(read('info'), 'info')
-const DECODIFICAR = read('decodificar') // JWT, JSON y base64: la pieza que comparten el inspector y Almacenamiento
+const DECODIFICAR = read('decodificar') // JWT, JSON y base64: la pieza que comparten el inspector, Almacenamiento y Problemas
 const conDecodificar = html => html.replace('<!--decodificar-->', () => DECODIFICAR)
+const TOAST = data(read('toast'), 'toast'), DETAILS = data(conDecodificar(read('detalle')), 'detalle'), INFO = data(read('info'), 'info')
 const ALMACEN = data(conDecodificar(read('almacen')), 'almacen'), INSPECTOR = data(conDecodificar(read('inspector')), 'inspector'), SWITCHER = data(read('cambiar'), 'cambiar')
 const ICON = fs.readFileSync(path.join(__dirname, '..', 'build', 'icon.svg'), 'utf8') // la vela, en Acerca de y en la bienvenida
 const WELCOME = data(read('bienvenida').replace('<!--icono-->', () => ICON), 'bienvenida')

@@ -6,12 +6,7 @@
 const { WebContentsView, clipboard } = require('electron')
 const { t } = require('./idioma')
 const { INSPECTOR } = require('./vistas')
-const red = require('./red'), { curl } = require('./reporte')
-
-const fetchDe = (u, h) => { // para la consola de las DevTools: las cookies las pone el navegador (credentials)
-  const hs = Object.keys(h).length ? `,\n  headers: ${JSON.stringify(h, null, 2).replace(/\n/g, '\n  ')}` : ''
-  return `await fetch(${JSON.stringify(u)}, {\n  credentials: 'include'${hs}\n}).then(r => r.json())`
-}
+const red = require('./red'), { curl, fetchJs } = require('./reporte')
 
 module.exports = x => {
   let v = null
@@ -27,7 +22,7 @@ module.exports = x => {
     else if (o.op === 'copiar') {
       const u = String(o.u || ''); if (!/^https?:/i.test(u)) return x.note(t('curl y fetch son para direcciones http o https'), 'warn')
       const h = { ...(red.headersFor(u, x.P) || {}) }
-      if (o.como === 'fetch') { text = fetchDe(u, h); aviso = t('Copiado como {q}', { q: 'fetch' }) }
+      if (o.como === 'fetch') { text = fetchJs({ method: 'GET', url: u, reqHeaders: h }); aviso = t('Copiado como {q}', { q: 'fetch' }) }
       else {
         const ck = await x.ses.cookies.get({ url: u }).catch(() => [])
         text = curl({ method: 'GET', url: u, reqHeaders: { ...h, ...(ck.length ? { Cookie: ck.map(c => `${c.name}=${c.value}`).join('; ') } : {}) } })

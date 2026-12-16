@@ -69,6 +69,7 @@ comandos; en la barra de URL, absoluta o con `~` (`~/proyecto/index.html`). Se a
 | `Ctrl+R`         | Recargar (también el botón junto a las flechas, que mientras carga detiene; su clic derecho o Shift+clic, sin caché). Mientras la página carga, una franja corre bajo la barra de título |
 | `Ctrl+Shift+R`   | Recargar sin caché (avisa con un toast abajo a la derecha; la normal no avisa) |
 | `Ctrl+Alt+L`     | Inspector de la URL: partes, parámetros, JWT decodificados y copiar como curl o fetch |
+| `Ctrl+Alt+Q`     | Peticiones: las últimas fetch y XHR, para copiarlas como curl o fetch o repetirlas |
 | `Ctrl+Alt+S`     | Almacenamiento: ver y editar localStorage, sessionStorage y cookies |
 | `Ctrl+Alt+R`     | Reporte de error: captura, información, errores y peticiones en Markdown, sin secretos |
 | `Ctrl+Alt+I`     | Información de la página: carga, Web Vitals, servidor, framework, almacenamiento (también el botón ⓘ) |
@@ -238,6 +239,10 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
     de la petición y los encabezados de las dos, con «Copiar como curl» (con las cookies), «Copiar respuesta» y
     «Abrir DevTools (Red)». No hace falta tener las DevTools abiertas cuando fallan. Es la misma ventana que la lista
     de errores (Problemas), en otra pestaña.
+  - **Peticiones** (`Ctrl+Alt+Q` o la paleta): la primera pestaña de esa ventana tiene las últimas fetch y XHR de la
+    página, también las que funcionaron, con su estado, su tiempo y su respuesta. Cada una se puede copiar como curl o
+    como `fetch()` (para la consola de las DevTools, sin los encabezados que pone el navegador) o repetir desde la
+    página, con sus cookies. Un JWT en `Authorization` se ve decodificado debajo.
   - **CORS:** cuando el navegador bloquea una petición a otro origen, dice cuál y por qué
     (`localhost:8080 no acepta peticiones desde localhost:5173 · falta Access-Control-Allow-Origin`, o que falló el
     preflight), una vez por origen y por página, con «Desactivar CORS» (como `Ctrl+Shift+X`).
