@@ -327,7 +327,8 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   - **Fases**: 1) base: `idioma.js`, los archivos, el reemplazo en `vistas.js`, el selector con el mensaje y la prueba
     de claves; 2) todas las vistas; 3) main y la terminal; 4) opcional: README y web (`docs/index.html`) en inglés.
     Correr las pruebas de lo que se toca en cada fase (`SOLO=`), y la batería entera al final (lo toca todo).
-- **Sacar una versión** (la última, 0.5.0, el 15 de diciembre de 2026: perfiles como en Firefox con color e ícono,
+- **Sacar una versión** (la última, 0.5.1, el 16 de diciembre de 2026: inicio con el perfil y los comandos, historial
+  en su vista con Ctrl+H, paleta por categorías, Ctrl+N en el mismo perfil y el RPM con `bun run instalar`; la 0.5.0, el 15 de diciembre de 2026: perfiles como en Firefox con color e ícono,
   sync entre máquinas con git con secretos cifrados y conflictos en Ajustes › Sincronización, `.argonauta-perfil`,
   bienvenida con «Tus máquinas» y novedades; la 0.4.11, el 14 de diciembre: visor de ventanas con Ctrl+Tab, números de ventana con
   Ctrl+1…9, vistas superpuestas creadas al usarlas (~40 % menos RAM), archivos locales y el título sin «argonauta» en las
