@@ -176,7 +176,9 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   `version`; con el instalador de Windows (NSIS `/S --updated --force-run`, como electron-updater) o el AppImage
   (`APPIMAGE`: el nuevo se baja junto al actual y se renombra encima), «Actualizar y reiniciar» (`update()`, sin
   dependencias): solo URLs de descarga del repo, tamaño y `digest` sha256 del release; `restart` se reemplaza en las
-  pruebas. **Almacenamiento** (`Ctrl+Alt+S`, `almacen.js`): storage por el mundo aislado 1001 y cookies por la sesión
+  pruebas. **Buscar actualizaciones** (Ajustes › Acerca de, 17 de diciembre de 2026: un parche salido el mismo día no se
+  veía hasta pasadas 24 h): `buscar()` pregunta ya, sin la respuesta guardada ni mirar si el aviso está apagado, y el
+  botón pasa a «Actualizar y reiniciar» o «Descargar» (`instalar()`). **Almacenamiento** (`Ctrl+Alt+S`, `almacen.js`): storage por el mundo aislado 1001 y cookies por la sesión
   (conservan sus atributos; `hostOnly` decide si se pasa `domain`). **Capturas responsive** (`Ctrl+Alt+M`,
   `responsive` en `emulacion.js`): `setDeviceMetricsOverride` por tamaño, sin barras; después, `emulate()` repone lo
   de la ventana. **QR** de la URL de red (`qr.js`, sin dependencias, nivel M; verificado con zxing): una imagen en el toast. **Encabezados extra** (`encabezados.json`, 600,

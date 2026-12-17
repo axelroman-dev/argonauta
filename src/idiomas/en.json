@@ -1064,5 +1064,11 @@
   "Cookies, storage y caché; recarga": "Cookies, storage and cache; reloads",
   "Compartir": "Share",
   "Captura, información, errores y peticiones en Markdown": "Screenshot, information, errors and requests in Markdown",
-  "Una por tamaño, sin barras": "One per size, without bars"
+  "Una por tamaño, sin barras": "One per size, without bars",
+  "GitHub respondió {s}": "GitHub answered {s}",
+  "Buscar actualizaciones": "Check for updates",
+  "Buscando…": "Checking…",
+  "No se pudo buscar: {e}": "Could not check: {e}",
+  "Estás al día: {v} es la última": "You’re up to date: {v} is the latest",
+  "Hay una versión nueva: {v}": "There is a new version: {v}"
 }

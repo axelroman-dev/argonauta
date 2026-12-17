@@ -20,17 +20,31 @@ const target = () => process.platform === 'win32' && app.isPackaged ? { kind: 'n
 const fromRepo = u => typeof u === 'string' && (u.startsWith(`${pkg.homepage}/releases/download/`) || (!!process.env.ARGONAUTA_RELEASES && u.startsWith(new URL(api()).origin + '/')))
 const win = () => [...wins].find(w => w.focused()) || [...wins][0]
 
+// Pide el último release y lo anota en ajustes.json (lanza si no hay red o GitHub no responde bien)
+const consultar = async () => {
+  const r = await net.fetch(api(), { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'argonauta' } })
+  if (!r.ok) throw new Error(t('GitHub respondió {s}', { s: r.status }))
+  const j = await r.json(), tg = target(), f = tg && (j.assets || []).find(x => tg.re.test(x.name || ''))
+  const a = { ...(ajustes.prefs.actualizacion || {}), revisado: Date.now(), ultima: String(j.tag_name || ''), pagina: String(j.html_url || ''),
+    archivo: f && fromRepo(f.browser_download_url) ? { url: f.browser_download_url, nombre: String(f.name), size: +f.size || 0, digest: String(f.digest || '') } : null }
+  ajustes.save({ actualizacion: a })
+  return a
+}
+// «Buscar actualizaciones» (Ajustes › Acerca de): pregunta ya, sin la respuesta guardada del día ni mirar si el aviso
+// está apagado. { ultima, nueva, solo } (solo: se puede actualizar desde argonauta) o { error }
+const buscar = async () => {
+  try {
+    const a = await consultar()
+    return { ultima: a.ultima.replace(/^v/, ''), nueva: !!a.ultima && newer(a.ultima, pkg.version), solo: !!(target() && a.archivo) }
+  } catch (e) { return { error: e.message } }
+}
+// El botón de Acerca de, tras buscar: actualizar y reiniciar o, instalado de otra forma, la página del release
+const instalar = () => { const a = ajustes.prefs.actualizacion || {}; return target() && a.archivo ? update() : page(a) }
+
 const check = async (force = false) => {
   if (!wins.size || !ajustes.aviso('version') || (!app.isPackaged && !process.env.ARGONAUTA_RELEASES)) return
   let a = ajustes.prefs.actualizacion || {}
-  if (force || !(Date.now() - a.revisado < DIA)) try {
-    const r = await net.fetch(api(), { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'argonauta' } })
-    if (!r.ok) return
-    const j = await r.json(), tg = target(), f = tg && (j.assets || []).find(x => tg.re.test(x.name || ''))
-    a = { ...a, revisado: Date.now(), ultima: String(j.tag_name || ''), pagina: String(j.html_url || ''),
-      archivo: f && fromRepo(f.browser_download_url) ? { url: f.browser_download_url, nombre: String(f.name), size: +f.size || 0, digest: String(f.digest || '') } : null }
-    ajustes.save({ actualizacion: a })
-  } catch { return } // sin red: la próxima vez
+  if (force || !(Date.now() - a.revisado < DIA)) try { a = await consultar() } catch { return } // sin red: la próxima vez
   if (!a.ultima || !newer(a.ultima, pkg.version) || (!force && Date.now() - a.avisada < DIA)) return // como mucho, un aviso al día
   const w = win(); if (!w) return
   ajustes.save({ actualizacion: { ...a, avisada: Date.now() } })
@@ -77,4 +91,4 @@ const restart = (tg, file) => {
   app.quit()
 }
 
-module.exports = { check, newer, update, restart }
+module.exports = { check, buscar, instalar, newer, update, restart }

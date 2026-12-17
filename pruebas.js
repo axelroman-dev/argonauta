@@ -1279,6 +1279,15 @@ web.on('listening', () => tls.on('listening', () => {
         await ev('repo.click(), 1'); await until(() => opened[0] === 'https://github.com/axelroman-dev/argonauta', 'abre el repositorio')
         await ev('console.log("arg:acerca:" + JSON.stringify({ op: "link", u: "https://ejemplo.com" })), 1'); await wait(200)
         if (opened.length !== 1) throw new Error('abrió un enlace que no es del repositorio')
+        // Buscar actualizaciones: pregunta ya (sin la respuesta del día); con una nueva, el botón la baja (aquí no es
+        // el instalador ni el AppImage: abre la página del release). Si GitHub falla, lo dice
+        process.env.ARGONAUTA_RELEASES = `${L}/releases`; const n = releases
+        await ev('bus.click(), 1'); await until(async () => await ev('res.textContent') === 'Hay una versión nueva: 99.1.0' && releases === n + 1, 'hay una nueva')
+        if (await ev('bus.textContent') !== 'Descargar') throw new Error(await ev('bus.textContent'))
+        await ev('bus.click(), 1'); await until(() => opened[1] === 'https://github.com/axelroman-dev/argonauta/releases/tag/v99.1.0', 'abre la página del release')
+        process.env.ARGONAUTA_RELEASES = `${L}/no-existe`; await ev('nueva = false, bus.disabled = false, bus.click(), 1')
+        await until(async () => /^No se pudo buscar: /.test(await ev('res.textContent')), 'error al buscar')
+        delete process.env.ARGONAUTA_RELEASES
         key(sec.webContents, 'Escape'); await until(() => !sec.getVisible(), 'cerrado con Esc')
       } finally { shell.openExternal = real }
     })

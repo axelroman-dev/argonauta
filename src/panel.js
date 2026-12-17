@@ -182,6 +182,8 @@ module.exports = x => {
     }
     else if (name === 'acerca' && j[1] === 'acerca') { // solo los enlaces del autor y el repositorio, en el navegador del sistema
       if (o.op === 'link' && (repoLink(o.u) || o.u === `https://github.com/${pkg.author}`)) shell.openExternal(o.u).catch(() => {})
+      else if (o.op === 'buscar') require('./version').buscar().then(r => run('acerca', `buscado(${JSON.stringify(r)})`))
+      else if (o.op === 'instalar') require('./version').instalar()
     }
     else if (name === 'marcadores' && j[1] === 'marcadores') { // abrir uno (aquí, o en otra ventana) o guardar el árbol entero
       if (o.op === 'go' && typeof o.u === 'string' && o.u.trim()) return o.nueva ? x.twin(fix(o.u.trim())) : (close(), x.nav(o.u.trim()))

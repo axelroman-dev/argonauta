@@ -2,13 +2,20 @@
   Ajustes › Acerca de: versión, autor y repositorio (de package.json), y las versiones de Electron y Chromium.
   Va dentro de marco.html. main llama a load({ version, autor, repo, electron, chrome, node, plataforma });
   avisa arg:acerca:{"op":"link","u"} para abrir un enlace en el navegador del sistema (main solo abre los del repo).
+  «Buscar actualizaciones» avisa {"op":"buscar"} y main responde buscado({ ultima, nueva, solo } o { error }); si hay
+  una nueva, el botón pasa a «Actualizar y reiniciar» (o «Descargar», si no se instaló con el instalador o el AppImage):
+  {"op":"instalar"}.
 -->
 <style>
   #rows { display: flex; flex-direction: column; align-items: center; padding-top: 34px }
   #ic svg { width: 84px; height: 84px; display: block }
   #nom { margin: 14px 0 2px; color: #fff; font-size: 22px; font-weight: 600 }
   #ver { color: #8ab4f8; font: 13px ui-monospace, monospace }
-  #des { margin: 10px 0 22px; color: #888 }
+  #des { margin: 10px 0 14px; color: #888 }
+  #upd { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; min-height: 28px }
+  #bus { height: 28px; padding: 0 14px; background: #232327; border: 1px solid #333; color: #ddd }
+  #bus:hover { background: #2e2e33 } #bus.nueva { background: #1a73e8; border-color: #1a73e8; color: #fff }
+  #res { color: #888; font-size: 12.5px } #res.ok { color: #81c995 } #res.err { color: #f28b82 } #res.new { color: #8ab4f8 }
   dl { display: grid; grid-template-columns: auto auto; gap: 8px 18px; margin: 0; padding: 16px 22px; background: #18181b;
     border: 1px solid #2a2a2e; border-radius: 10px; min-width: 380px }
   dt { color: #777; text-align: right }
@@ -21,6 +28,7 @@
   <div id=nom>argonauta</div>
   <div id=ver></div>
   <div id=des>{{Navegador minimalista e inerte: una ventana, una página, nada más.}}</div>
+  <div id=upd><button id=bus>{{Buscar actualizaciones}}</button><span id=res></span></div>
   <dl>
     <dt>{{Autor}}</dt><dd><a id=autor></a></dd>
     <dt>{{Repositorio}}</dt><dd><a id=repo></a></dd>
@@ -33,6 +41,19 @@
 <footer><span id=st>{{Licencia MIT}}</span></footer>
 <script>
   const link = (a, u, t = u.replace(/^https:\/\//, '')) => { a.textContent = t; a.title = u; a.onclick = () => console.log('arg:acerca:' + JSON.stringify({ op: 'link', u })) }
+  let nueva = false
+  const say = (text, cls = '') => { res.textContent = text; res.className = cls }
+  bus.onclick = () => {
+    if (nueva) { bus.disabled = true; return console.log('arg:acerca:' + JSON.stringify({ op: 'instalar' })) }
+    bus.disabled = true; say('{{Buscando…}}'); console.log('arg:acerca:' + JSON.stringify({ op: 'buscar' }))
+  }
+  function buscado(r) {
+    bus.disabled = false
+    if (r.error) return say($t('{{No se pudo buscar: {e}}}', { e: r.error }), 'err')
+    if (!r.nueva) return say($t('{{Estás al día: {v} es la última}}', { v: r.ultima }), 'ok')
+    nueva = true; bus.classList.add('nueva'); bus.textContent = r.solo ? '{{Actualizar y reiniciar}}' : '{{Descargar}}'
+    say($t('{{Hay una versión nueva: {v}}}', { v: r.ultima }), 'new')
+  }
   function load(o) {
     ver.textContent = $t('{{versión {v}}}', { v: o.version })
     link(autor, `https://github.com/${o.autor}`, o.autor); link(repo, o.repo); link(vers, o.repo + '/releases', '{{Todas las versiones y novedades}}')
