@@ -263,12 +263,13 @@ web.on('listening', () => tls.on('listening', () => {
       await js(title.webContents, 'her.click()'); await until(() => view('herramientas').getVisible(), 'abierto otra vez')
       await js(view('herramientas').webContents, '[...document.querySelectorAll("button")].find(b => /Almacenamiento/.test(b.textContent)).click(), 1')
       await until(() => !view('herramientas').getVisible() && view('almacen')?.getVisible(), 'almacenamiento abierto')
-      // el menú y ⓘ, abiertos después, quedan encima del almacenamiento (que se creó después que ellos)
+      // abrir otra cierra la que estaba (no se acumulan), y la nueva queda encima aunque se haya creado antes
       const z = n => win.contentView.children.indexOf(view(n))
-      await js(title.webContents, 'her.click()'); await until(() => view('herramientas').getVisible() && z('herramientas') > z('almacen'), 'menú encima del almacenamiento')
-      key(view('herramientas').webContents, 'Escape'); await until(() => !view('herramientas').getVisible(), 'menú cerrado')
-      await js(title.webContents, 'inf.click()'); await until(() => view('info').getVisible() && z('info') > z('almacen'), 'ⓘ encima del almacenamiento')
-      key(view('info').webContents, 'Escape'); await until(() => !view('info').getVisible(), 'ⓘ cerrado')
+      await js(title.webContents, 'her.click()'); await until(() => view('herramientas').getVisible() && !view('almacen').getVisible() && z('herramientas') > z('almacen'), 'menú encima y el almacenamiento cerrado')
+      await js(title.webContents, 'inf.click()'); await until(() => view('info').getVisible() && !view('herramientas').getVisible(), 'ⓘ abierto y el menú cerrado')
+      key(wc(), 'L', ['control', 'alt']); await until(() => view('inspector')?.getVisible() && !view('info').getVisible(), 'inspector abierto y ⓘ cerrado')
+      key(view('inspector').webContents, 'U', ['control', 'shift']); await until(() => view('credenciales')?.getVisible() && !view('inspector').getVisible(), 'ajustes abiertos y el inspector cerrado')
+      key(view('credenciales').webContents, 'S', ['control', 'alt']); await until(() => view('almacen').getVisible() && !view('credenciales').getVisible(), 'almacenamiento abierto y los ajustes cerrados')
       key(view('almacen').webContents, 'Escape'); await until(() => !view('almacen').getVisible(), 'almacenamiento cerrado')
     })
     await check('zoom con Ctrl+= y Ctrl+0, con el porcentaje en la barra', async () => {

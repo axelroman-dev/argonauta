@@ -66,9 +66,15 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     for (const v of [...OVER.slice(OVER.indexOf(after) + 1).map(o => o.made), wel, tst]) { const i = v ? c.indexOf(v) : -1; if (i >= 0) return i }
     return c.length
   }
-  // Sube una vista ya creada (herramientas, inspector, almacenamiento, ⓘ…) encima de las otras de su nivel: si no, la
-  // que se creó después (p. ej. el inspector) tapaba al menú de la llave o a la información de la página
-  const front = v => { const c = win.contentView; if (!c.children.includes(v)) return; c.removeChildView(v); c.addChildView(v, over(null)) }
+  // Al mostrar una de las vistas de herramientas (el menú de la llave, ⓘ, Problemas, inspector, almacenamiento, marcar, una
+  // sección de los ajustes) se cierran las otras, para que no se acumulen una encima de otra, y la nueva sube encima de
+  // las de su nivel (si no, la que se creó después tapaba a la que se abría). Las secciones de los ajustes se cambian solas
+  const front = v => {
+    const mine = panel.views().includes(v)
+    if (!mine) panel.hide()
+    for (const o of [...dv.views(), ...alm.views(), ...ins.views(), ...mk.views(), ...her.views()]) if (o && o !== v && o.getVisible()) o.setVisible(false)
+    const c = win.contentView; if (!c.children.includes(v)) return; c.removeChildView(v); c.addChildView(v, over(null))
+  }
   const lazy = (u, setup) => {
     let v = null
     const o = {

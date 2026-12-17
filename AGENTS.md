@@ -165,7 +165,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   el `● 3` siguen en la barra: son alertas. **Herramientas de desarrollo** (17 de diciembre de 2026, pedido del usuario:
   «dejar el page info para lo que es»): sus botones de acciones (reporte, DevTools, almacenamiento, inspector, borrar
   datos) pasaron a un menú propio, la **llave** junto a ⓘ (`herramientas.js` + `herramientas.html`, `TOOLS` en
-  `ventana.js`: por grupos, cada una con su atajo y una línea de ayuda); ⓘ solo conserva «Copiar como texto». Incluye una revisión rápida de **accesibilidad** (`a11y` en `PERF`).
+  `ventana.js`: por grupos, cada una con su atajo y una línea de ayuda); ⓘ solo conserva «Copiar como texto». **Una a la vez** (17 de diciembre de 2026, pedido del usuario: se acumulaban): al abrir el menú, ⓘ, Problemas, el inspector, almacenamiento, marcar o una sección de los ajustes, `front()` en `ventana.js` cierra las otras y sube la nueva encima. Incluye una revisión rápida de **accesibilidad** (`a11y` en `PERF`).
   **Problemas** (`detalle.html`): dos pestañas, peticiones que fallaron y errores de la consola; en las páginas de
   desarrollo los errores salen del CDP (`Runtime.exceptionThrown`, `consoleAPICalled`, `Log.entryAdded`: `dev` en
   `emulacion.js` habilita `Runtime` y `Log` una vez por conexión y después de la emulación: antes la retrasaban y la red
