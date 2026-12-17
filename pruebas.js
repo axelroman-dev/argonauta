@@ -263,6 +263,12 @@ web.on('listening', () => tls.on('listening', () => {
       await js(title.webContents, 'her.click()'); await until(() => view('herramientas').getVisible(), 'abierto otra vez')
       await js(view('herramientas').webContents, '[...document.querySelectorAll("button")].find(b => /Almacenamiento/.test(b.textContent)).click(), 1')
       await until(() => !view('herramientas').getVisible() && view('almacen')?.getVisible(), 'almacenamiento abierto')
+      // el menú y ⓘ, abiertos después, quedan encima del almacenamiento (que se creó después que ellos)
+      const z = n => win.contentView.children.indexOf(view(n))
+      await js(title.webContents, 'her.click()'); await until(() => view('herramientas').getVisible() && z('herramientas') > z('almacen'), 'menú encima del almacenamiento')
+      key(view('herramientas').webContents, 'Escape'); await until(() => !view('herramientas').getVisible(), 'menú cerrado')
+      await js(title.webContents, 'inf.click()'); await until(() => view('info').getVisible() && z('info') > z('almacen'), 'ⓘ encima del almacenamiento')
+      key(view('info').webContents, 'Escape'); await until(() => !view('info').getVisible(), 'ⓘ cerrado')
       key(view('almacen').webContents, 'Escape'); await until(() => !view('almacen').getVisible(), 'almacenamiento cerrado')
     })
     await check('zoom con Ctrl+= y Ctrl+0, con el porcentaje en la barra', async () => {

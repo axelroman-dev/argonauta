@@ -2,7 +2,7 @@
 // uno por ventana con su contexto x): la URL en partes y sus parámetros para editarlos (inspector.html), y copiarla como
 // curl o fetch. El curl lleva las cookies de la sesión para esa URL y los encabezados extra del perfil (encabezados.json):
 // así reproduce lo que hace la página, también con el login.
-// x: win, mem, bar, pal, mkv, wc, ses, P, failed, blank, pageTitle, note, layout, rest, onEsc, msg, over, nav, twin, otro, params (params.js del perfil)
+// x: win, front, mem, bar, pal, mkv, wc, ses, P, failed, blank, pageTitle, note, layout, rest, onEsc, msg, over, nav, twin, otro, params (params.js del perfil)
 const { WebContentsView, clipboard } = require('electron')
 const { t } = require('./idioma')
 const { INSPECTOR } = require('./vistas')
@@ -51,7 +51,7 @@ module.exports = x => {
       })
       x.layout()
     }
-    x.bar.setVisible(false); x.pal.setVisible(false); x.mkv.setVisible(false); v.setVisible(true); v.webContents.focus()
+    x.bar.setVisible(false); x.pal.setVisible(false); x.mkv.setVisible(false); x.front(v); v.setVisible(true); v.webContents.focus()
     v.webContents.isLoading() ? v.webContents.once('did-finish-load', send) : send()
   }
   const hide = () => { if (v?.getVisible()) { v.setVisible(false); x.rest() } }

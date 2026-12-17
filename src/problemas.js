@@ -160,7 +160,7 @@ module.exports = x => {
     x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(url)
     x.onEsc(v, hide); x.msg(v, onMsg); return v
   }
-  const raise = v => { x.bar.setVisible(false); x.pal.setVisible(false); x.mkv.setVisible(false); v.setVisible(true); v.webContents.focus() }
+  const raise = v => { x.bar.setVisible(false); x.pal.setVisible(false); x.mkv.setVisible(false); x.front(v); v.setVisible(true); v.webContents.focus() }
   const whenLoaded = (v, f) => v.webContents.isLoading() ? v.webContents.once('did-finish-load', f) : f()
   // Problemas (el toast de las peticiones, ● de la barra o la paleta): peticiones que fallaron y errores de la consola
   const showDetails = (n = failList.at(-1)?.n, tab = 'peticiones') => {

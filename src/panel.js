@@ -1,7 +1,7 @@
 // Panel de ajustes (Ctrl+, o el botón de la barra; ventana.js crea uno por ventana con su contexto x): una vista por
 // sección (ajustes-*.html dentro de marco.html), creada al abrirla por primera vez, sobre la página. Los datos siguen en
 // sus JSON (ajustes, usuarios, mocks, bloqueos, encabezados, sesiones, marcadores, historial).
-// x: win, mem, P (el perfil de sus datos), help, bar, pal, mkv, wc, failed, layout, rest, onEsc, msg, users, rules, paintTitle, paintAll, twin,
+// x: win, front, mem, P (el perfil de sus datos), help, bar, pal, mkv, wc, failed, layout, rest, onEsc, msg, users, rules, paintTitle, paintAll, twin,
 // nav, useSession (usar una sesión guardada en esta ventana)
 const { app, WebContentsView, shell } = require('electron')
 const { t } = require('./idioma')
@@ -79,7 +79,7 @@ module.exports = x => {
     const s = secView(name); await s.ready
     if (shown !== name) return
     x.bar.setVisible(false); x.pal.setVisible(false); x.mkv.setVisible(false) // desde la barra de URL, la paleta o el buscador de marcadores: quedan encima
-    await fill(name); s.v.setVisible(true); s.v.webContents.focus()
+    await fill(name); x.front(s.v); s.v.setVisible(true); s.v.webContents.focus()
     if (prev) prev.v.setVisible(false)
   }
   const hide = () => { if (!shown) return false; secs[shown].v.setVisible(false); shown = ''; return true } // sin volver a la página (algo la tapa)

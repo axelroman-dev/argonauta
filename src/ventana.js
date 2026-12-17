@@ -66,6 +66,9 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     for (const v of [...OVER.slice(OVER.indexOf(after) + 1).map(o => o.made), wel, tst]) { const i = v ? c.indexOf(v) : -1; if (i >= 0) return i }
     return c.length
   }
+  // Sube una vista ya creada (herramientas, inspector, almacenamiento, ⓘ…) encima de las otras de su nivel: si no, la
+  // que se creó después (p. ej. el inspector) tapaba al menú de la llave o a la información de la página
+  const front = v => { const c = win.contentView; if (!c.children.includes(v)) return; c.removeChildView(v); c.addChildView(v, over(null)) }
   const lazy = (u, setup) => {
     let v = null
     const o = {
@@ -95,7 +98,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   let area = null // el área de la página (y de las DevTools, si están dentro)
   // Lo que los módulos de la ventana (problemas.js, devtools.js, panel.js) leen de ella, siempre en el momento: wc y ses
   // cambian con mount. Las funciones van envueltas porque se declaran más abajo
-  const ctx = { win, mem, title, help, bar, pal, mkv, own, iso, perfil, P, over: () => over(null),
+  const ctx = { win, mem, title, help, bar, pal, mkv, own, iso, perfil, P, over: () => over(null), front: v => front(v),
     get wc() { return wc }, get ses() { return ses }, get page() { return page }, get failed() { return failed }, get area() { return area },
     get pageTitle() { return pageTitle }, get status() { return status }, get statusText() { return statusText }, get device() { return device },
     get mocks() { return mocks }, get mockN() { return mockN }, get noCors() { return noCors }, get dt() { return dt },

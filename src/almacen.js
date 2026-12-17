@@ -1,7 +1,7 @@
 // Almacenamiento de la página (Ctrl+Alt+S, la paleta o la llave; ventana.js crea uno por ventana con su contexto x):
 // localStorage y sessionStorage (en el mundo aislado 1001: comparte el storage con la página) y las cookies del sitio
 // (de la sesión, con las HttpOnly), para ver, editar, agregar o borrar valores sueltos sin abrir las DevTools.
-// x: win, mem, help, bar, pal, mkv, wc, ses, failed, blank, note, layout, rest, onEsc, msg, reload
+// x: win, front, mem, help, bar, pal, mkv, wc, ses, failed, blank, note, layout, rest, onEsc, msg, reload
 const { WebContentsView, clipboard } = require('electron')
 const { t } = require('./idioma')
 const { ALMACEN } = require('./vistas')
@@ -68,7 +68,7 @@ module.exports = x => {
       })
       x.layout()
     }
-    x.bar.setVisible(false); x.pal.setVisible(false); x.mkv.setVisible(false); v.setVisible(true); v.webContents.focus()
+    x.bar.setVisible(false); x.pal.setVisible(false); x.mkv.setVisible(false); x.front(v); v.setVisible(true); v.webContents.focus()
     v.webContents.isLoading() ? v.webContents.once('did-finish-load', () => send()) : send()
   }
   const hide = () => { if (v?.getVisible()) { v.setVisible(false); x.rest() } }

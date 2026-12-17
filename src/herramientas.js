@@ -1,7 +1,7 @@
 // Herramientas de desarrollo (el botón de la llave de la barra de título; ventana.js crea uno por ventana con su
 // contexto x): un menú debajo del botón con las herramientas extra y su atajo (herramientas.html). Antes eran botones
 // al pie de la información de la página (ⓘ); el usuario pidió separarlas para que ⓘ quede solo para informar.
-// x: win, mem, title, bar, pal, mkv, blank, failed, layout, rest, onEsc, msg, over, tools (los grupos: [[título, [[id,
+// x: win, front, mem, title, bar, pal, mkv, blank, failed, layout, rest, onEsc, msg, over, tools (los grupos: [[título, [[id,
 // nombre, ayuda, atajo, acción]]]], de ventana.js)
 const { WebContentsView } = require('electron')
 const { HERRAMIENTAS } = require('./vistas')
@@ -18,7 +18,7 @@ module.exports = x => {
     }
     if (pos == null) pos = await x.title.webContents.executeJavaScript('Math.round(her.getBoundingClientRect().left)').catch(() => 8)
     const d = { x: Math.max(0, pos - 8), grupos: x.tools().map(([t, l]) => ({ t, items: l.map(([id, n, a, k]) => [id, n, a, k]) })) }
-    x.bar.setVisible(false); x.pal.setVisible(false); x.mkv.setVisible(false); v.setVisible(true); v.webContents.focus()
+    x.bar.setVisible(false); x.pal.setVisible(false); x.mkv.setVisible(false); x.front(v); v.setVisible(true); v.webContents.focus()
     const send = () => v.webContents.executeJavaScript(`open(${JSON.stringify(d)})`).catch(() => {})
     v.webContents.isLoading() ? v.webContents.once('did-finish-load', send) : send()
   }

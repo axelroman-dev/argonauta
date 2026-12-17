@@ -1,7 +1,7 @@
 // Guardar o editar un marcador (Ctrl+D, la estrella de la barra o ✎ en el buscador; ventana.js crea uno por ventana con
 // su contexto x): un formulario con el nombre, la URL y la carpeta a la vista (marcar.html). Antes era la paleta en modo
 // «marcar», que solo elegía la carpeta: el usuario quería ver y cambiar el nombre y la URL al guardar.
-// x: win, mem, bar, pal, mkv, failed, blank, wc, pageTitle, marcadores (los del perfil), note, layout, rest, onEsc, msg,
+// x: win, front, mem, bar, pal, mkv, failed, blank, wc, pageTitle, marcadores (los del perfil), note, layout, rest, onEsc, msg,
 // over, paintAll, marksChanged
 const { WebContentsView } = require('electron')
 const { t } = require('./idioma')
@@ -40,7 +40,7 @@ module.exports = x => {
       })
       x.layout()
     }
-    x.bar.setVisible(false); x.pal.setVisible(false); x.mkv.setVisible(false); v.setVisible(true); v.webContents.focus()
+    x.bar.setVisible(false); x.pal.setVisible(false); x.mkv.setVisible(false); x.front(v); v.setVisible(true); v.webContents.focus()
     const send = () => v.webContents.executeJavaScript(`open(${JSON.stringify(d)})`).catch(() => {})
     v.webContents.isLoading() ? v.webContents.once('did-finish-load', send) : send()
   }
