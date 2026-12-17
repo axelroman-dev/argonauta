@@ -1,7 +1,8 @@
-// ¿Hay una versión nueva? Una vez al día pide el último release de GitHub (el repo de package.json) y, si es más nuevo,
+// ¿Hay una versión nueva? Cada 6 horas (al arrancar y mientras está abierto: CADA) pide el último release de GitHub (el repo de package.json) y, si es más nuevo,
 // avisa con un toast. Solo en la versión instalada (AppImage o instalador): desde el repo se desarrolla. Si el aviso
 // está apagado (Ajustes › General › Avisos), no se pide nada. ARGONAUTA_RELEASES cambia la URL (las pruebas).
-// En ajustes.json: actualizacion: { revisado, ultima, pagina, avisada, archivo } (fechas en ms).
+// Cada versión se avisa como mucho una vez al día (una que sale después sí avisa enseguida).
+// En ajustes.json: actualizacion: { revisado, ultima, pagina, avisada, avisadaV, archivo } (fechas en ms).
 // «Actualizar y reiniciar» (update): en Windows baja el instalador (NSIS, por usuario) y lo corre en silencio, que vuelve
 // a abrir argonauta; con el AppImage, baja el nuevo junto al actual y lo pone en su lugar. Comprueba el tamaño y el
 // sha256 que da GitHub (digest), y solo baja del repo. Instalado de otra forma, «Descargar» abre la página del release.
@@ -10,7 +11,7 @@ const { t } = require('./idioma')
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), { spawn } = require('child_process')
 const ajustes = require('./ajustes'), { wins } = require('./comun'), pkg = require('../package.json')
 
-const DIA = 864e5
+const DIA = 864e5, CADA = 6 * 36e5
 const api = () => process.env.ARGONAUTA_RELEASES || pkg.homepage.replace('https://github.com/', 'https://api.github.com/repos/') + '/releases/latest'
 const nums = v => String(v).replace(/^v/, '').split(/[.-]/).slice(0, 3).map(n => parseInt(n, 10) || 0)
 const newer = (a, b) => { const x = nums(a), y = nums(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false }
@@ -44,10 +45,10 @@ const instalar = () => { const a = ajustes.prefs.actualizacion || {}; return tar
 const check = async (force = false) => {
   if (!wins.size || !ajustes.aviso('version') || (!app.isPackaged && !process.env.ARGONAUTA_RELEASES)) return
   let a = ajustes.prefs.actualizacion || {}
-  if (force || !(Date.now() - a.revisado < DIA)) try { a = await consultar() } catch { return } // sin red: la próxima vez
-  if (!a.ultima || !newer(a.ultima, pkg.version) || (!force && Date.now() - a.avisada < DIA)) return // como mucho, un aviso al día
+  if (force || !(Date.now() - a.revisado < CADA)) try { a = await consultar() } catch { return } // sin red: la próxima vez
+  if (!a.ultima || !newer(a.ultima, pkg.version) || (!force && a.avisadaV === a.ultima && Date.now() - a.avisada < DIA)) return // la misma, como mucho un aviso al día
   const w = win(); if (!w) return
-  ajustes.save({ actualizacion: { ...a, avisada: Date.now() } })
+  ajustes.save({ actualizacion: { ...a, avisada: Date.now(), avisadaV: a.ultima } })
   const solo = !!(target() && a.archivo)
   w.note(t('Hay una versión nueva de argonauta: {v} (tienes {a})', { v: a.ultima.replace(/^v/, ''), a: pkg.version }) + (solo ? ' · ' + t('al actualizar se reinicia') : ''),
     { tipo: 'version', id: 'version', boton: solo ? t('Actualizar y reiniciar') : t('Descargar'), accion: () => solo ? update() : page(a), ms: 15000 })
@@ -91,4 +92,7 @@ const restart = (tg, file) => {
   app.quit()
 }
 
-module.exports = { check, buscar, instalar, newer, update, restart }
+// Al arrancar y después cada CADA (check no pregunta si la respuesta guardada es más nueva)
+const vigilar = () => { setTimeout(check, 5000); setInterval(check, CADA).unref?.() }
+
+module.exports = { check, vigilar, CADA, buscar, instalar, newer, update, restart }

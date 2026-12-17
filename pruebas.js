@@ -827,7 +827,7 @@ web.on('listening', () => tls.on('listening', () => {
         if (!fs.readFileSync(file).equals(NUEVO) || !(fs.statSync(file).mode & 0o111) || restarts[0] !== 'appimage') throw new Error('no reemplazó el AppImage')
       } finally { version.restart = real; delete process.env.ARGONAUTA_RELEASES; delete process.env.APPIMAGE }
     })
-    await check('versión nueva: aviso con Descargar, como mucho uno al día; apagado, no pregunta', async () => {
+    await check('versión nueva: aviso con Descargar, pregunta cada 6 horas, la misma versión como mucho una vez al día; apagado, no pregunta', async () => {
       const version = require('./src/version'), { shell } = require('electron'), real = shell.openExternal, opened = []
       if (!version.newer('v0.10.0', '0.9.9') || version.newer('0.4.8', '0.4.8') || version.newer('0.4.7', '0.4.8')) throw new Error('newer() compara mal')
       process.env.ARGONAUTA_RELEASES = `${L}/releases`; shell.openExternal = async u => { opened.push(u) }
@@ -837,9 +837,16 @@ web.on('listening', () => tls.on('listening', () => {
         await until(() => opened[0] === 'https://github.com/axelroman-dev/argonauta/releases/tag/v99.1.0', 'abre la página del release')
         const n = releases; await js(view('toast').webContents, 'w.replaceChildren(), 1')
         await version.check(); await wait(500) // ya revisó y avisó hoy: ni pide ni avisa
-        if (releases !== n || /versión nueva/.test(await avisos())) throw new Error('volvió a preguntar o a avisar el mismo día')
+        if (releases !== n || /versión nueva/.test(await avisos())) throw new Error('volvió a preguntar o a avisar antes de 6 horas')
+        // pasadas 6 horas vuelve a preguntar, pero la misma versión no se avisa otra vez en el día; una más nueva, sí
+        const aj = require('./src/ajustes'), act = () => aj.prefs.actualizacion
+        aj.save({ actualizacion: { ...act(), revisado: Date.now() - version.CADA - 1000 } }); await version.check(); await wait(500)
+        if (releases !== n + 1 || /versión nueva/.test(await avisos())) throw new Error('a las 6 horas no preguntó, o avisó otra vez la misma')
+        aj.save({ actualizacion: { ...act(), revisado: Date.now() - version.CADA - 1000, avisadaV: 'v99.0.0' } }); await version.check()
+        await until(async () => releases === n + 2 && /versión nueva de argonauta: 99\.1\.0/.test(await avisos()), 'avisa la versión más nueva el mismo día')
+        await js(view('toast').webContents, 'w.replaceChildren(), 1')
         require('./src/ajustes').setAviso('version', false); await version.check(true); await wait(500)
-        if (releases !== n) throw new Error('preguntó con el aviso apagado')
+        if (releases !== n + 2) throw new Error('preguntó con el aviso apagado')
       } finally { shell.openExternal = real; delete process.env.ARGONAUTA_RELEASES; require('./src/ajustes').setAviso('version', true) }
     })
     await check('Ctrl+Shift+N abre la página en una ventana aislada', async () => {

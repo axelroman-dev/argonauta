@@ -172,7 +172,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   simulada fallaba), con su stack; en las demás, del evento `console-message`. El clic en `● 3`
   abre esa lista (antes, las DevTools). **Reporte de error** (`Ctrl+Alt+R`, `report()`): Markdown al portapapeles y
   `.md` + captura en `~/Imágenes/argonauta`; quita los secretos (`redact`). **Versión nueva** (`version.js`): el último
-  release de GitHub, una vez al día, solo empaquetado (`ARGONAUTA_RELEASES` para las pruebas), tipo de aviso
+  release de GitHub, cada 6 horas (`CADA`, al arrancar y con la app abierta: `vigilar()`; antes, una vez al día y solo al arrancar) y cada versión avisada como mucho una vez al día (`avisadaV`), solo empaquetado (`ARGONAUTA_RELEASES` para las pruebas), tipo de aviso
   `version`; con el instalador de Windows (NSIS `/S --updated --force-run`, como electron-updater) o el AppImage
   (`APPIMAGE`: el nuevo se baja junto al actual y se renombra encima), «Actualizar y reiniciar» (`update()`, sin
   dependencias): solo URLs de descarga del repo, tamaño y `digest` sha256 del release; `restart` se reemplaza en las
