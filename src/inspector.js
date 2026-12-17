@@ -1,4 +1,4 @@
-// Inspector de la URL (Ctrl+Alt+L, clic derecho en la URL de la barra de título, la paleta o el panel ⓘ; ventana.js crea
+// Inspector de la URL (Ctrl+Alt+L, clic derecho en la URL de la barra de título, la paleta o la llave; ventana.js crea
 // uno por ventana con su contexto x): la URL en partes y sus parámetros para editarlos (inspector.html), y copiarla como
 // curl o fetch. El curl lleva las cookies de la sesión para esa URL y los encabezados extra del perfil (encabezados.json):
 // así reproduce lo que hace la página, también con el login.

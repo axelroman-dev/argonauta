@@ -1,4 +1,4 @@
-// Almacenamiento de la página (Ctrl+Alt+S, la paleta o el panel ⓘ; ventana.js crea uno por ventana con su contexto x):
+// Almacenamiento de la página (Ctrl+Alt+S, la paleta o la llave; ventana.js crea uno por ventana con su contexto x):
 // localStorage y sessionStorage (en el mundo aislado 1001: comparte el storage con la página) y las cookies del sitio
 // (de la sesión, con las HttpOnly), para ver, editar, agregar o borrar valores sueltos sin abrir las DevTools.
 // x: win, mem, help, bar, pal, mkv, wc, ses, failed, blank, note, layout, rest, onEsc, msg, reload

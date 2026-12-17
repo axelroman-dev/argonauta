@@ -220,14 +220,16 @@ format, and the same in every language.
     buttons or links without text, how many `h1` and whether headings skip levels, `lang` and `<title>`. The tooltip
     gives examples. For a full audit, Lighthouse in the DevTools.
 
-  With "Bug report", "Copy as text", "Failed requests", "DevTools", "View and edit storage" and "Clear site data". If
-  it's open, it updates when the page finishes loading. Esc or a click outside closes it.
+  With "Copy as text". If it's open, it updates when the page finishes loading. Esc or a click outside closes it.
+- **Developer tools** (the wrench button next to ⓘ, or the palette): a menu with the extra tools and their shortcut,
+  grouped: DevTools, requests, problems, storage, URL inspector, saved parameters, another host, network URL, saved
+  sessions, clear site data, bug report and responsive screenshots. Arrows and Enter, or a click; Esc closes it.
 - **Errors:** the title bar counts the page's console errors (exceptions, `console.error`, resources that didn't
   load): `● 3`. It resets on navigation; the tooltip shows the last one and a click opens the list (Problems ›
   Errors): each with its type, where it comes from (`file:line:column`) and its stack, identical ones grouped (`× 5`),
   with "Copy" and "Open DevTools (Console)". On localhost and named profiles the stack comes from the DevTools
   protocol, so there's no need to have them open.
-- **Bug report** (`Ctrl+Alt+R`, the palette or the ⓘ panel): gathers the screenshot, the page information, the
+- **Bug report** (`Ctrl+Alt+R`, the palette or the wrench): gathers the screenshot, the page information, the
   console errors with their stack and the failed requests (as curl, with the response) in Markdown, to the clipboard
   and to a `.md` next to the screenshot (`~/Pictures/argonauta/reporte-…`), to paste into a ticket or send to someone.
   **No secrets:** `Authorization`, `Cookie`, the extra headers and the body keys (`password`, `token`, `clave`…) come
@@ -299,12 +301,12 @@ format, and the same in every language.
   (1440 × 900), in three files in `~/Pictures/argonauta` (`responsive-…-movil-375x812.png`…), without changing the
   size of the window or the page. Only the viewport's size and mobile mode, without scrollbars: if the page picks its
   layout by user agent, use `Ctrl+Shift+M` and reload.
-- **Storage** (`Ctrl+Alt+S`, the palette or the ⓘ panel): localStorage, sessionStorage and the site's cookies (HttpOnly
+- **Storage** (`Ctrl+Alt+S`, the palette or the wrench): localStorage, sessionStorage and the site's cookies (HttpOnly
   ones too), each in its tab, with a filter. You can edit a value (JSON can be formatted), rename the key, add a new
   one, delete one or empty the tab. Cookies keep their attributes (domain, path, HttpOnly, Secure, SameSite, expiry),
   shown below; a new one is host-only and a session cookie. The page sees the changes when it reads them again:
   "Reload the page" is at hand. `Ctrl+Enter` saves. A JWT, JSON or base64 value is shown decoded below.
-- **URL inspector** (`Ctrl+Alt+L`, right-click on the URL in the title bar, the palette or the ⓘ panel): the URL split
+- **URL inspector** (`Ctrl+Alt+L`, right-click on the URL in the title bar, the palette or the wrench): the URL split
   into scheme, host, port, path and hash, and its query parameters in a table, decoded: edit them, add one, remove one
   or turn it off without deleting it (it is remembered for that path). Repeated keys (`ids=1&ids=2`) are separate rows.
   A JWT shows its payload and when it expires ("expired 5 minutes ago"); JSON and base64 are shown formatted. `Enter`

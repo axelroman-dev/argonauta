@@ -55,7 +55,7 @@ const ms = x => x == null || !(x >= 0) ? '—' : x < 1000 ? `${Math.round(x)} ms
 const kb = b => b == null ? '—' : b < 1024 ? `${b} B` : b < 1048576 ? `${dec((b / 1024).toFixed(1))} KB` : `${dec((b / 1048576).toFixed(1))} MB`
 const vital = (x, ok, mal) => x == null ? '' : x <= ok ? 'ok' : x <= mal ? 'warn' : 'err' // como web.dev: bueno, a mejorar, malo
 
-// d: { u, failed, live, p (PERF), fw (FRAMEWORK), ck (cookies), doc (respuesta del documento, CDP), status, statusText,
+// d: { u, failed, p (PERF), fw (FRAMEWORK), ck (cookies), doc (respuesta del documento, CDP), status, statusText,
 // nFail, errors, lastErr, zoom, device, prof, mocks, mockN, hdrN, hdrHosts, noCors }
 const secciones = d => {
   const { u, p, doc, ck = [] } = d, n = p?.nav, secs = []
@@ -112,8 +112,7 @@ const secciones = d => {
     ...(d.mocks ? [['Mocks', t(d.mocks === 1 ? '1 regla' : '{n} reglas', { n: d.mocks }) + ' · ' + t(d.mockN === 1 ? '1 respuesta' : '{n} respuestas', { n: d.mockN }), 'warn']] : []),
     ...(d.hdrN ? [[t('Encabezados extra'), t(d.hdrN === 1 ? '1 petición' : '{n} peticiones', { n: d.hdrN }) + ' · ' + d.hdrHosts.join(', '), 'warn']] : []),
     ...(d.noCors ? [['CORS', t('desactivado'), 'err']] : [])] })
-  const acc = [['reporte', t('Reporte de error')], ...(d.nFail ? [['det', t('Peticiones fallidas')]] : []), ['copiar', t('Copiar como texto')], ['dt', 'DevTools'], ...(d.live ? [['url', t('Inspeccionar la URL')], ['almacen', t('Ver y editar el almacenamiento')], ['borrar', t('Borrar datos del sitio')]] : [])]
-  return { url: u, secs, acc }
+  return { url: u, secs, acc: [['copiar', t('Copiar como texto')]] } // las herramientas van en la llave (herramientas.js)
 }
 const texto = o => `${o.url}\n` + o.secs.map(s => `\n${s.t}\n` + s.filas.map(([k, v]) => `  ${k}: ${v}`).join('\n')).join('\n') // «Copiar como texto»
 

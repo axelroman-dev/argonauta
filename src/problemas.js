@@ -199,7 +199,7 @@ module.exports = x => {
       x.ses.cookies.get({ url: u }).catch(() => []),
     ]) : [null, [], []]
     const prof = x.iso ? t('Ventana aislada (sesión propia, se borra al cerrar)') : x.own ? t('Perfil «{p}» (persistente)', { p: x.perfil }) : x.isLocal() ? t('Perfil de localhost (persistente)') : t('Temporal (se borra al salir)')
-    return info.secciones({ u, failed: x.failed, live, p, fw, ck, doc: docs.get(u) || docs.get(u.replace(/#.*/, '')), status: x.status, statusText: x.statusText,
+    return info.secciones({ u, failed: x.failed, p, fw, ck, doc: docs.get(u) || docs.get(u.replace(/#.*/, '')), status: x.status, statusText: x.statusText,
       nFail: failList.filter(r => r.page === u).length, errors, lastErr, zoom: Math.round(w.getZoomFactor() * 100), device: x.device, prof,
       mocks: x.mocks.length, mockN: x.mockN, hdrN, hdrHosts: [...hdrHosts], noCors: x.noCors })
   }
@@ -208,8 +208,6 @@ module.exports = x => {
       if (m === 'arg:info-close') return hideInfo()
       const a = /^arg:info:act:(\w+)$/.exec(m)?.[1]; if (!a) return
       if (a === 'copiar') return pageInfo().then(o => clipboard.writeText(info.texto(o)).then(() => note(t('Información copiada'), 'ok'))).catch(() => {})
-      hideInfo()
-      if (a === 'det') showDetails(); else if (a === 'dt') x.dt.open(); else if (a === 'borrar') x.wipe(); else if (a === 'reporte') report(); else if (a === 'almacen') x.storage(); else if (a === 'url') x.inspector()
     }); x.layout() }
     if (pos == null) pos = await x.title.webContents.executeJavaScript('Math.round(inf.getBoundingClientRect().left)').catch(() => 8)
     infX = pos; const o = await pageInfo().catch(e => ({ url: x.wc.getURL(), secs: [{ t: 'Error', filas: [[t('No se pudo leer'), e.message, 'err']] }], acc: [] }))
@@ -219,7 +217,7 @@ module.exports = x => {
   const hideInfo = () => { if (inf?.getVisible()) { inf.setVisible(false); x.rest() } }
   const toggleInfo = pos => inf?.getVisible() ? hideInfo() : (!x.blank() || x.failed) && showInfo(pos)
 
-  // Reporte de error (Ctrl+Alt+R, la paleta o el panel ⓘ): captura, información de la página, errores con su stack y
+  // Reporte de error (Ctrl+Alt+R, la paleta o la llave): captura, información de la página, errores con su stack y
   // peticiones que fallaron (como curl, sin secretos), en Markdown al portapapeles y en un .md junto a la captura
   const report = async () => {
     if (x.blank() && !x.failed) return note(t('No hay una página para reportar'), 'warn')

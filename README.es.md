@@ -218,15 +218,18 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
     enlaces sin texto, cuántos `h1` y si los encabezados saltan de nivel, `lang` y `<title>`. El tooltip da ejemplos.
     Para una revisión completa, Lighthouse en las DevTools.
 
-  Con «Reporte de error», «Copiar como texto», «Peticiones fallidas», «DevTools», «Ver y editar el almacenamiento» y
-  «Borrar datos del sitio». Si está
-  abierta, se pone al día cuando la página termina de cargar. Esc o un clic fuera la cierran.
+  Con «Copiar como texto». Si está abierta, se pone al día cuando la página termina de cargar. Esc o un clic fuera la
+  cierran.
+- **Herramientas de desarrollo** (el botón de la llave junto a ⓘ, o la paleta): un menú con las herramientas extra y
+  su atajo, por grupos: DevTools, peticiones, problemas, almacenamiento, inspector de la URL, parámetros guardados,
+  otro host, URL de red, sesiones guardadas, borrar los datos del sitio, reporte de error y capturas responsive.
+  Flechas y Enter, o un clic; Esc lo cierra.
 - **Errores:** la barra de título cuenta los errores de consola de la página (excepciones, `console.error`,
   recursos que no cargaron): `● 3`. Se reinicia al navegar; el tooltip muestra el último y el clic abre la lista
   (Problemas › Errores): cada uno con su tipo, de dónde viene (`archivo:línea:columna`) y su stack, los iguales juntos
   (`× 5`), con «Copiar» y «Abrir DevTools (Consola)». En localhost y los perfiles con nombre el stack sale del
   protocolo de las DevTools, así que no hace falta tenerlas abiertas.
-- **Reporte de error** (`Ctrl+Alt+R`, la paleta o el panel ⓘ): junta la captura, la información de la página, los
+- **Reporte de error** (`Ctrl+Alt+R`, la paleta o la llave): junta la captura, la información de la página, los
   errores de la consola con su stack y las peticiones que fallaron (como curl, con la respuesta) en Markdown, al
   portapapeles y en un `.md` junto a la captura (`~/Imágenes/argonauta/reporte-…`), para pegarlo en un ticket o
   mandárselo a alguien. **Sin secretos:** `Authorization`, `Cookie`, los encabezados extra y las claves del cuerpo
@@ -295,13 +298,13 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   (1440 × 900), en tres archivos en `~/Imágenes/argonauta` (`responsive-…-movil-375x812.png`…), sin cambiar el tamaño
   de la ventana ni de la página. Solo el tamaño y el modo móvil del viewport, sin barras de desplazamiento: si la página
   elige el diseño por el user-agent, usa `Ctrl+Shift+M` y recarga.
-- **Almacenamiento** (`Ctrl+Alt+S`, la paleta o el panel ⓘ): localStorage, sessionStorage y las cookies del sitio
+- **Almacenamiento** (`Ctrl+Alt+S`, la paleta o la llave): localStorage, sessionStorage y las cookies del sitio
   (también las HttpOnly), cada una en su pestaña, con un filtro. Se puede editar un valor (el JSON se puede formatear),
   renombrar la clave, agregar una nueva, borrar una o vaciar la pestaña. Las cookies conservan sus atributos (dominio,
   ruta, HttpOnly, Secure, SameSite, caducidad), que se ven debajo; una nueva es solo de ese host, de sesión. La página
   ve los cambios cuando vuelve a leerlos: «Recargar la página» está a mano. `Ctrl+Enter` guarda. Un valor JWT, JSON o
   base64 se ve decodificado debajo.
-- **Inspector de la URL** (`Ctrl+Alt+L`, clic derecho en la URL de la barra de título, la paleta o el panel ⓘ): la URL
+- **Inspector de la URL** (`Ctrl+Alt+L`, clic derecho en la URL de la barra de título, la paleta o la llave): la URL
   separada en esquema, host, puerto, ruta y hash, y sus parámetros en una tabla, decodificados: editarlos, agregar uno,
   quitarlo o apagarlo sin borrarlo (se recuerda para esa ruta). Las claves repetidas (`ids=1&ids=2`) van en filas. Un
   JWT muestra su contenido y cuándo vence («venció hace 5 minutos»); el JSON y el base64, con formato. `Enter` abre el

@@ -234,7 +234,7 @@ web.on('listening', () => tls.on('listening', () => {
       fs.rmSync(f); await go(`${L}/dos`, 'Dos'); await hasnt('Encabezados')
       if ((await eco('/eco'))['x-prueba']) throw new Error('siguió sin el archivo')
     })
-    await check('información de la página (ⓘ o Ctrl+Alt+I): carga, Web Vitals, servidor, almacenamiento y acciones', async () => {
+    await check('información de la página (ⓘ o Ctrl+Alt+I): carga, Web Vitals, servidor, almacenamiento', async () => {
       await go(`${L}/dos`, 'Dos'); await js(wc(), 'localStorage.x = "1"; document.cookie = "c=1"; 1')
       if (/\d+ ms/.test(await chips())) throw new Error('el tiempo de carga sigue en la barra')
       await js(title.webContents, 'inf.click()'); await until(() => view('info')?.getVisible(), 'panel visible')
@@ -250,7 +250,20 @@ web.on('listening', () => tls.on('listening', () => {
       await js(view('info').webContents, '[...document.querySelectorAll("button")].find(b => b.textContent === "Copiar como texto").click(), 1')
       await until(async () => /Carga\n  Primera respuesta: \d+ ms/.test(await clipboard.readText()), 'texto copiado')
       await js(view('info').webContents, 'document.body.click(), 1'); await until(() => !view('info').getVisible(), 'cerrado con clic fuera')
+      if (await js(view('info').webContents, 'document.querySelectorAll("button").length') !== 1) throw new Error('ⓘ sigue con las herramientas')
       await js(wc(), 'localStorage.clear(); document.cookie = "c=; max-age=0"; 1')
+    })
+    await check('herramientas de desarrollo (la llave): menú con sus atajos, elegir una la abre', async () => {
+      await go(`${L}/dos`, 'Dos'); await js(title.webContents, 'her.click()'); await until(() => view('herramientas')?.getVisible(), 'menú visible')
+      const txt = () => js(view('herramientas').webContents, 'c.innerText')
+      await until(async () => /Almacenamiento[\s\S]*Ctrl\+Alt\+S/.test(await txt()), 'almacenamiento con su atajo')
+      for (const re of [/DevTools/, /Peticiones[\s\S]*Ctrl\+Alt\+Q/, /Inspector de la URL[\s\S]*Ctrl\+Alt\+L/, /Reporte de error/, /Ctrl\+Shift\+P/])
+        if (!re.test(await txt())) throw new Error(`falta ${re}`)
+      key(view('herramientas').webContents, 'Escape'); await until(() => !view('herramientas').getVisible(), 'cerrado con Esc')
+      await js(title.webContents, 'her.click()'); await until(() => view('herramientas').getVisible(), 'abierto otra vez')
+      await js(view('herramientas').webContents, '[...document.querySelectorAll("button")].find(b => /Almacenamiento/.test(b.textContent)).click(), 1')
+      await until(() => !view('herramientas').getVisible() && view('almacen')?.getVisible(), 'almacenamiento abierto')
+      key(view('almacen').webContents, 'Escape'); await until(() => !view('almacen').getVisible(), 'almacenamiento cerrado')
     })
     await check('zoom con Ctrl+= y Ctrl+0, con el porcentaje en la barra', async () => {
       key(wc(), '=', ['control']); await until(() => wc().getZoomFactor() > 1.09, 'zoom 110 %')

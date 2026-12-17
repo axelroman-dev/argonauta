@@ -162,7 +162,10 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   vuelve). **Información de la página** (diciembre de 2026, botón ⓘ, `Ctrl+Alt+I`, `info.html`, vista `inf`): el tiempo
   de carga empezó como chip de la barra y el usuario pidió sacarlo a un panel, «para no saturar la barra», con más datos
   de desarrollo (`pageInfo()`: `PERF` en el mundo aislado, `FRAMEWORK` en el de la página, `docs` del CDP). El `500` y
-  el `● 3` siguen en la barra: son alertas. Incluye una revisión rápida de **accesibilidad** (`a11y` en `PERF`).
+  el `● 3` siguen en la barra: son alertas. **Herramientas de desarrollo** (17 de diciembre de 2026, pedido del usuario:
+  «dejar el page info para lo que es»): sus botones de acciones (reporte, DevTools, almacenamiento, inspector, borrar
+  datos) pasaron a un menú propio, la **llave** junto a ⓘ (`herramientas.js` + `herramientas.html`, `TOOLS` en
+  `ventana.js`: por grupos, cada una con su atajo y una línea de ayuda); ⓘ solo conserva «Copiar como texto». Incluye una revisión rápida de **accesibilidad** (`a11y` en `PERF`).
   **Problemas** (`detalle.html`): dos pestañas, peticiones que fallaron y errores de la consola; en las páginas de
   desarrollo los errores salen del CDP (`Runtime.exceptionThrown`, `consoleAPICalled`, `Log.entryAdded`: `dev` en
   `emulacion.js` habilita `Runtime` y `Log` una vez por conexión y después de la emulación: antes la retrasaban y la red
@@ -368,7 +371,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
     Correr las pruebas de lo que se toca en cada fase (`SOLO=`), y la batería entera al final (lo toca todo).
 - **Herramientas de URL para desarrollar** (hechas todas, salieron en la 0.7.0; sugeridas el 16 de diciembre de 2026, el
   usuario pidió anotarlas; empezó por la 1 con la 3 adentro y después pidió el resto). **Hechas la 1 y la 3** (16 de diciembre): `inspector.js` + `inspector.html` (vista `#inspector`,
-  mensajes `arg:url:`), `Ctrl+Alt+L`, clic derecho en `#u` de `titulo.html`, la paleta (Desarrollo) y el panel ⓘ.
+  mensajes `arg:url:`), `Ctrl+Alt+L`, clic derecho en `#u` de `titulo.html`, la paleta (Desarrollo) y la llave.
   La query original se conserva tal cual hasta tocar un parámetro (así no cambia su codificación); los apagados se
   recuerdan por ruta mientras vive la vista. curl y fetch los arma main (cookies de la sesión para esa URL y
   `red.headersFor(u, x.P)`; el curl de `reporte.js`). El JWT, JSON y base64 están en `decodificar.html`, una pieza que
