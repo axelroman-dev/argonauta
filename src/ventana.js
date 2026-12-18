@@ -113,7 +113,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     paintTitle: () => paintTitle(), paintAll: () => paintAll(), layout: () => layout(), rest: () => rest(), onEsc: (v, f) => onEsc(v, f),
     msg: (v, f) => msg(v, f), wipe: () => wipe(), cors: () => cors(), users: show => users(show), rules: u => rules(u), twin: u => twin(u),
     nav: u => nav(u), useSession: n => { sesUrl = failed || wc.getURL(); loadSession(n) }, reload: () => reload(), storage: () => alm.toggle(), inspector: () => ins.toggle(), otro: () => showOtro(), params: () => params, marcadores: () => marcadores, marksChanged: () => marksChanged(), tools: () => TOOLS,
-    get htmlFull() { return htmlFull }, keys: (e, i) => keys(e, i), contexto: () => dv.contexto(), verChat: () => ia.estado() === 'abierto' || ia.toggle(),
+    get htmlFull() { return htmlFull }, keys: (e, i) => keys(e, i), contexto: () => dv.contexto(), verChat: () => ia.ver('agente'),
     get me() { return me }, snap: () => snap() }
   const dv = problemas(ctx), dt = devtools(ctx), panel = ajustesPanel(ctx), alm = almacen(ctx), sw = cambiar(ctx), ins = inspector(ctx), mk = marcar(ctx), her = herramientas(ctx), uti = utilidades(ctx), ia = chatIA(ctx)
   const layout = () => {
@@ -686,7 +686,9 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       [t('Información de la página: carga, Web Vitals, servidor, framework, almacenamiento'), 'Ctrl+Alt+I', () => dv.toggleInfo(), 'rendimiento tiempo lcp cls cookies storage react vue'],
       [t('Herramientas de desarrollo: el menú de la llave, con sus atajos'), '', () => her.toggle(), 'llave herramientas tools menu atajos'],
       [t('Utilidades: JSON, Base64, JWT, hash, UUID, fechas, colores, regex, comparar textos…'), 'Ctrl+Alt+J', () => uti.toggle(), 'it-tools extras convertir generar encode decode codificar decodificar url html timestamp unix epoch color hex rgb contraseña password token qr lorem diff camelcase snake md5 sha256 hmac binario typescript interface csv excel cron crontab scrypt firmar datos falsos fake'],
-      [t('Chat con IA: Claude Code en tu proyecto, o Claude, ChatGPT, Copilot y Gemini, al lado de la página'), 'Ctrl+Alt+A', () => ia.toggle(), 'ai asistente inteligencia artificial claude code agente programar chatgpt gpt copilot gemini preguntar'],
+      [t('Chat con IA al lado de la página: abrir o cerrar'), 'Ctrl+Alt+A', () => ia.toggle(), 'ai asistente inteligencia artificial preguntar'],
+      [t('Agente: Claude Code programa en la carpeta de tu proyecto'), '', () => ia.ver('agente'), 'ai ia claude code programar agente'],
+      [t('Chat web: Claude, ChatGPT, Copilot o Gemini al lado de la página'), '', () => ia.ver('web'), 'ai ia chatgpt gpt copilot gemini claude preguntar'],
       [t('Peticiones: las últimas fetch y XHR, para copiarlas como curl o fetch o repetirlas'), 'Ctrl+Alt+Q', () => dv.showRequests(), 'red api fetch xhr curl repetir network peticiones recientes'],
       [t('Problemas: peticiones que fallaron (respuesta y curl) y errores de la consola (con su stack)'), '', () => dv.showDetails(), 'errores red api fetch xhr 500 respuesta excepciones consola stack'],
       [t('Inspector de la URL: partes, parámetros, JWT y copiar como curl o fetch'), 'Ctrl+Alt+L', () => ins.toggle(), 'url params query parametros curl fetch jwt token decodificar copiar'],
@@ -936,7 +938,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     } else welLoad()
     bar.setVisible(false); pal.setVisible(false); mkv.setVisible(false); wel.setVisible(true); wel.webContents.focus()
   }
-  const welLoad = () => wel.webContents.executeJavaScript(`load(${JSON.stringify({ version: require('../package.json').version, novedades: welNov, ias: chatIA.lista(), ia: chatIA.pref().on ? chatIA.pref().servicio : '', desk: desktopInstalled(),
+  const welLoad = () => wel.webContents.executeJavaScript(`load(${JSON.stringify({ version: require('../package.json').version, novedades: welNov, ias: chatIA.lista(), ia: [chatIA.pref().agente, chatIA.pref().web], desk: desktopInstalled(),
     url: ajustes.urlMode, exts: extList().map(x => x.dir), repos: require('./sincronizar').S.repos() })})`).catch(() => {})
   const hideWelcome = () => { if (!wel?.getVisible()) return; wel.setVisible(false); ajustes.save({ bienvenida: ajustes.vista(require('../package.json').version) }); rest() }
   const welDone = (k, m, ok) => wel.webContents.executeJavaScript(`done(${JSON.stringify(k)}, ${JSON.stringify(m)}, ${ok})`).catch(() => {})

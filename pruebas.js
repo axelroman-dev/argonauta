@@ -1311,13 +1311,16 @@ web.on('listening', () => tls.on('listening', () => {
         await go(`${L}/`, 'Inicio'); if (ajustes.prefs.ia?.on || !await boton() || / on\b/.test(await boton())) throw new Error('apagado por defecto, con el botón a la vista')
         const entero = ancho(); alt(); const m = await until(() => view('ia')?.getVisible() && view('ia'), 'panel'), ev = c => js(m.webContents, c)
         const web = t => until(() => win.contentView.children.find(v => v !== pg() && v.webContents.getTitle() === t && v.getVisible()), 'chat ' + t)
-        await until(async () => await ev('lista.children.length') === 5 && !await ev('eleccion.hidden'), 'elección')
+        await until(async () => await ev('[ga, gw].map(g => g.hidden ? 0 : g.querySelectorAll(".s").length).join()') === '1,4' && await ev('tabs.hidden') && !await ev('eleccion.hidden'), 'elección')
         if (ajustes.prefs.ia?.on || ancho() !== entero - 420) throw new Error(`abrir: ${ancho()} de ${entero}`)
         await ev('document.querySelector("[data-k=claude]").click(), 1'); let c = await web('Dos')
-        if (!ajustes.prefs.ia.on || c.webContents.session === wc().session) throw new Error('sin encender o en la sesión de la página')
+        if (ia.pref().web !== 'claude' || ia.pref().agente || c.webContents.session === wc().session) throw new Error('sin encender o en la sesión de la página')
         if (c.getBounds().x < pg().getBounds().x + ancho()) throw new Error('encima de la página')
         await until(async () => / on\b/.test(await boton()), 'botón de la barra')
         await ev('sel.value = "chatgpt"; sel.onchange(), 1'); c = await web('Larga')
+        // La otra pestaña, apagada, ofrece los suyos; al volver, el mismo chat sin recargar
+        await js(c.webContents, 'window.marca = 1'); await ev('tabs.children[0].click(), 1'); await until(async () => !c.getVisible() && await ev('!ga.hidden && gw.hidden && !eleccion.hidden'), 'pestaña Agente')
+        await ev('tabs.children[1].click(), 1'); await until(() => c.getVisible(), 'pestaña Chat web'); if (await js(c.webContents, 'window.marca') !== 1) throw new Error('se recargó al cambiar de pestaña')
         await ev(`ask({ op: 'ancho', w: 500, fin: true }), 1`); await until(() => ancho() === entero - 500, 'ancho')
         if (JSON.parse(fs.readFileSync(path.join(dir, 'argonauta', 'ajustes.json'), 'utf8')).ia.ancho !== 500) throw new Error('ancho sin guardar')
         key(c.webContents, 'A', ['control', 'alt']); await until(() => !c.getVisible() && ancho() === entero, 'cerrado desde el chat')
@@ -1328,10 +1331,10 @@ web.on('listening', () => tls.on('listening', () => {
         key(wc(), ',', ['control']) // abre la última sección que se usó: de ahí, a General
         const sec = await until(() => win.contentView.children.find(v => v.getVisible() && require('./src/vistas').SECTIONS.some(n => v.webContents.getURL().endsWith('#' + n))), 'ajustes'); await until(() => !sec.webContents.isLoading(), 'sección')
         await js(sec.webContents, 'console.log("arg:ajustes:general"), 1'); const g = await until(() => view('general')?.getVisible() && view('general'), 'Ajustes › General')
-        await until(() => js(g.webContents, 'document.querySelector("#ia .on")?.dataset.v === "gemini"'), 'elegido en los ajustes')
+        await until(() => js(g.webContents, 'document.querySelector("#iaweb .on")?.dataset.v === "gemini" && document.querySelector("#iagente .on")?.dataset.v === ""'), 'elegido en los ajustes')
         await js(g.webContents, 'iaborrar.click(), 1'); await until(() => js(g.webContents, '/Sesiones del chat cerradas/.test(st.textContent)'), 'cerrar sesiones')
-        await js(g.webContents, 'document.querySelector("#ia [data-v=\\"\\"]").click(), 1')
-        await until(async () => !ajustes.prefs.ia.on && !/ on\b/.test(await boton()) && !m.getVisible() && c.webContents?.isDestroyed() !== false && ancho() === entero, 'apagado')
+        await js(g.webContents, 'document.querySelector("#iaweb [data-v=\\"\\"]").click(), 1')
+        await until(async () => !ia.pref().on && !/ on\b/.test(await boton()) && !m.getVisible() && c.webContents?.isDestroyed() !== false && ancho() === entero, 'apagado')
         // El botón se oculta con el clic derecho y vuelve desde los ajustes; el atajo sirve igual
         shown = null; await js(title.webContents, 'ia.dispatchEvent(new MouseEvent("contextmenu", { cancelable: true })), 1'); (await until(() => shown, 'menú del botón')).items[0].click()
         await until(async () => !await boton(), 'botón oculto'); key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'ajustes cerrados')
@@ -1339,7 +1342,7 @@ web.on('listening', () => tls.on('listening', () => {
         key(wc(), ',', ['control']); await until(() => g.getVisible() && js(g.webContents, '!iaboton.classList.contains("on")'), 'apagado en los ajustes')
         await js(g.webContents, 'iaboton.click(), 1'); await until(async () => !!await boton(), 'botón de vuelta')
         key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'ajustes cerrados')
-      } finally { Object.assign(ia.SERVICIOS, JSON.parse(antes)); ia.elegir(''); win.setContentSize(aw, ah) }
+      } finally { Object.assign(ia.SERVICIOS, JSON.parse(antes)); ia.apagar(); win.setContentSize(aw, ah) }
     })
     await check('Claude Code en el panel: carpeta sugerida por el puerto, permisos, ediciones, adjuntar, detener, errores y cerrar', async () => {
       const ia = require('./src/ia'), ajustes = require('./src/ajustes'), ag = require('./src/agente'), proy = fs.mkdtempSync(path.join(dir, 'proy-')), falso = path.join(dir, 'claude.js'), reg = path.join(dir, 'claude.log')
@@ -1390,8 +1393,16 @@ web.on('listening', () => tls.on('listening', () => {
         await js(title.webContents, 'ia.click()'); await until(() => v.getVisible(), 'de vuelta'); await clic('Rechazar'); await libre() // la conversación siguió abierta
         await di('cae'); await log(/se cayó feo/); await di('hola'); await libre()
         const ult = recibido().filter(o => o.args).at(-1); if (!ult.args.includes('--continue') || !ult.args.includes('--fork-session')) throw new Error('tras caerse no retoma')
-        ia.elegir(''); await until(() => !vivo(ult.pid) && !view('agente'), 'proceso cerrado al apagar')
-      } finally { delete process.env.ARGONAUTA_CLAUDE; srv.kill(); ia.elegir(''); win.setContentSize(aw, ah) }
+        // El chat web al lado: el agente sigue vivo, y apagar uno no toca al otro
+        const m = view('ia'), web0 = ia.SERVICIOS.gemini[1]; ia.SERVICIOS.gemini[1] = `${L}/dos`
+        try {
+          await js(m.webContents, 'tabs.children[1].click(), 1'); await js(m.webContents, 'document.querySelector("[data-k=gemini]").click(), 1')
+          const c = await until(() => win.contentView.children.find(y => y !== pg() && y.webContents.getTitle() === 'Dos' && y.getVisible()), 'chat web'); if (v.getVisible()) throw new Error('el agente encima del chat web')
+          ia.apagar('web'); await until(() => !win.contentView.children.includes(c), 'chat web apagado'); if (!vivo(ult.pid) || ia.pref().agente !== 'code') throw new Error('apagó el agente')
+          await js(m.webContents, 'tabs.children[0].click(), 1'); await until(() => v.getVisible(), 'de vuelta al agente'); await log(/Hola/)
+        } finally { ia.SERVICIOS.gemini[1] = web0 }
+        ia.apagar('agente'); await until(() => !vivo(ult.pid) && !view('agente'), 'proceso cerrado al apagar')
+      } finally { delete process.env.ARGONAUTA_CLAUDE; srv.kill(); ia.apagar(); win.setContentSize(aw, ah) }
     })
     await check('bienvenida: cinco pasos (Tus máquinas conecta un repo), desde la paleta; Esc la cierra y queda anotada; las novedades', async () => {
       const ajustes = require('./src/ajustes')

@@ -1,8 +1,10 @@
 // Chat con IA (Ctrl+Alt+A, el botón de la barra de título o la paleta; ventana.js crea uno por ventana con su contexto x):
-// Claude Code trabajando en la carpeta del proyecto (agente.js), o la web de Claude, ChatGPT, Copilot o Gemini, en un panel
-// a la derecha de la página, con la cuenta del usuario (sin claves de API). Apagado hasta que se elige uno: aquí mismo la primera vez, en la bienvenida o en Ajustes › General
-// (ajustes.json → ia: { on, servicio, ancho, boton }, de esta máquina: no viaja con el sync). Su sesión es propia y persistente
-// (perfiles.iaSes), la misma en todos los perfiles. Las webs no ven la página: solo lo que el usuario pega.
+// un panel a la derecha de la página con dos pestañas, aparte porque son cosas distintas: «Agente» (Claude Code, que
+// trabaja en la carpeta del proyecto: agente.js) y «Chat web» (la web de Claude, ChatGPT, Copilot o Gemini), con la cuenta
+// del usuario (sin claves de API). Cada una se enciende al elegir su servicio: aquí mismo, en la bienvenida o en Ajustes ›
+// General (ajustes.json → ia: { agente, web, vista, ancho, boton }, de esta máquina: no viaja con el sync). Las dos siguen
+// vivas al cambiar de pestaña. La sesión de las webs es propia y persistente (perfiles.iaSes), la misma en todos los
+// perfiles; no ven la página: solo lo que el usuario pega.
 // Dos vistas: el marco (ia.html: la elección, la cabecera y el borde para cambiar el ancho) y, encima, la web del chat o la vista del agente.
 // x: win, mem, wc, htmlFull, over, note, layout, paintAll, rest, msg, twin, keys
 const { WebContentsView } = require('electron')
@@ -16,33 +18,38 @@ const SERVICIOS = { // sin URL: el agente
   copilot: ['Copilot', 'https://copilot.microsoft.com/'], gemini: ['Gemini', 'https://gemini.google.com/app'],
 }
 const CAB = 34, BORDE = 5, MIN = 300, PAGINA = 280 // alto de la cabecera, borde que se arrastra, ancho mínimo del chat y de la página
-const pref = () => { const p = ajustes.prefs.ia || {}, ok = Object.hasOwn(SERVICIOS, p.servicio || ''); return { on: !!p.on && ok, servicio: ok ? p.servicio : '', ancho: Number.isFinite(p.ancho) ? p.ancho : 420 } }
+const tipo = k => Object.hasOwn(SERVICIOS, k || '') ? SERVICIOS[k][1] ? 'web' : 'agente' : ''
+const pref = () => { // agente y web: el servicio elegido de cada tipo, o '' (apagado)
+  const p = ajustes.prefs.ia || {}, de = q => { const k = p[q] ?? (p.on ? p.servicio : ''); return tipo(k) === q ? k : '' } // on y servicio: como se guardaba antes de separarlos
+  const agente = de('agente'), web = de('web')
+  return { agente, web, on: !!(agente || web), vista: ['agente', 'web'].includes(p.vista) ? p.vista : web && !agente ? 'web' : 'agente', ancho: Number.isFinite(p.ancho) ? p.ancho : 420 }
+}
 const boton = () => ajustes.prefs.ia?.boton !== false // el de la barra: siempre a la vista (también apagado), salvo que se oculte
 const ponerBoton = on => { ajustes.save({ ia: { ...ajustes.prefs.ia, boton: !!on } }); for (const w of wins) w.paint() }
-const lista = () => Object.entries(SERVICIOS).map(([k, [n, u]]) => ({ k, n, d: u ? t('Su web, con tu cuenta') : t('Programa en la carpeta de tu proyecto, con tu permiso') }))
-// Elegir uno lo enciende; '' lo apaga, en todas las ventanas. Falso si no existe
-const elegir = k => {
-  if (k && !Object.hasOwn(SERVICIOS, k)) return false
-  ajustes.save({ ia: { ...ajustes.prefs.ia, on: !!k, ...(k && { servicio: k }) } })
-  for (const w of wins) w.ia?.cambio(); return true
-}
+const lista = () => Object.entries(SERVICIOS).map(([k, [n]]) => ({ k, n, q: tipo(k), d: tipo(k) === 'web' ? t('Su web, con tu cuenta') : t('Programa en la carpeta de tu proyecto, con tu permiso') }))
+const guardar = o => { const { agente, web } = pref(); ajustes.save({ ia: { ...ajustes.prefs.ia, on: undefined, servicio: undefined, agente, web, ...o } }) }
+const cambiar = k => { for (const w of wins) w.ia?.cambio(k) }
+// Elegir uno lo enciende (los de su tipo se reemplazan entre sí); apagar, los de un tipo o todos. En todas las ventanas
+const elegir = k => { const q = tipo(k); if (!q) return false; guardar({ [q]: k, vista: q, ...(q === 'web' && { webUsada: true }) }); cambiar(k); return true }
+const apagar = q => { guardar(q === 'agente' || q === 'web' ? { [q]: '' } : { agente: '', web: '' }); cambiar() }
 const borrar = async () => { // cerrar las sesiones de todos los servicios; falso si la sesión es de otro argonauta
   const s = iaSes(); if (!s) return false
   await s.clearStorageData(); await s.clearCache(); for (const w of wins) w.ia?.recargar(); return true
 }
 
 module.exports = x => {
-  const ag = agente(x), esAgente = () => pref().on && pref().servicio === 'code'
+  const ag = agente(x), esAgente = () => vista === 'agente' && !!pref().agente, esWeb = () => vista === 'web' && !!pref().web
+  let vista = 'agente' // la pestaña de esta ventana
   let marco = null, web = null, abierto = false, actual = '', error = '' // actual: el servicio cargado en web
   const ancho = total => abierto && !x.htmlFull ? Math.max(Math.min(MIN, total), Math.min(pref().ancho, total - PAGINA)) : 0 // lo que le quita a la página
   const bounds = r => { // r: su lugar (a la derecha de la página)
     const ver = r.width > 0; marco?.setVisible(ver); marco?.setBounds(r)
     const c = { x: r.x + BORDE, y: r.y + CAB, width: Math.max(0, r.width - BORDE), height: Math.max(0, r.height - CAB) }
-    web?.setVisible(ver && !error && !esAgente()); web?.setBounds(c); ag.v?.setVisible(ver && esAgente()); ag.v?.setBounds(c)
+    web?.setVisible(ver && !error && esWeb()); web?.setBounds(c); ag.v?.setVisible(ver && esAgente()); ag.v?.setBounds(c)
   }
   const pintar = () => {
     if (!marco || marco.webContents.isDestroyed()) return
-    const f = () => marco.webContents.executeJavaScript(`load(${JSON.stringify({ ...pref(), servicios: lista(), error })})`).catch(() => {})
+    const f = () => marco.webContents.executeJavaScript(`load(${JSON.stringify({ ...pref(), vista, servicios: lista(), error })})`).catch(() => {})
     marco.webContents.isLoading() ? marco.webContents.once('did-finish-load', f) : f()
   }
   const quitar = v => { if (!v) return; if (!x.win.isDestroyed()) x.win.contentView.removeChildView(v); if (!v.webContents.isDestroyed()) v.webContents.close() }
@@ -50,15 +57,16 @@ module.exports = x => {
   const teclas = (e, i) => { // dentro del chat mandan sus atajos; de argonauta, solo los de ventanas, la URL, la paleta y este
     if (i.type !== 'keyDown') return
     const c = i.control || i.meta, k = i.key.toLowerCase()
-    if (c && !i.alt && k === 'r') { if (esAgente()) return x.keys(e, i); e.preventDefault(); return web && !error ? web.webContents.reload() : actual && ir() }
+    if (c && !i.alt && k === 'r') { if (!esWeb()) return x.keys(e, i); e.preventDefault(); return web && !error ? web.webContents.reload() : actual && ir() }
     if (['F1', 'F11'].includes(i.key) || (c && (i.key === 'Tab' || (i.alt ? k === 'a' : i.shift ? k === 'p' : /^[lnw,]$/.test(k) || /^Digit[1-9]$/.test(i.code))))) x.keys(e, i)
   }
   const cargar = () => { // la web del servicio elegido
-    const { servicio } = pref()
-    if (servicio === 'code') {
+    if (esAgente()) {
       if (!ag.v) x.win.contentView.addChildView(ag.vista(teclas, ocultar), x.win.contentView.children.indexOf(marco) + 1)
-      error = ''; return ag.pintar()
+      return ag.pintar()
     }
+    if (!esWeb()) return
+    const servicio = pref().web
     if (!web) {
       const s = iaSes(); if (!s) { error = t('El chat está abierto en otro argonauta: ciérralo para usarlo aquí'); return pintar() }
       const v = web = new WebContentsView({ webPreferences: { session: s } }), w = v.webContents
@@ -78,8 +86,10 @@ module.exports = x => {
     }
     if (actual !== servicio || error) { actual = servicio; ir() }
   }
-  const foco = () => { if (esAgente() && ag.v) { ag.v.webContents.focus(); ag.foco() } else if (web && !error && pref().on) web.webContents.focus(); else marco?.webContents.focus() }
+  const foco = () => { if (esAgente() && ag.v) { ag.v.webContents.focus(); ag.foco() } else if (web && !error && esWeb()) web.webContents.focus(); else marco?.webContents.focus() }
   const mostrar = () => {
+    const p = pref(); if (!marco) vista = p.vista
+    if (p.on && !p[vista]) vista = vista === 'web' ? 'agente' : 'web' // la que está encendida
     if (!marco) {
       marco = new WebContentsView({ webPreferences: x.mem }); marco.setBackgroundColor('#1c1c1f')
       x.win.contentView.addChildView(marco, x.over()); marco.webContents.loadURL(IA)
@@ -88,8 +98,9 @@ module.exports = x => {
         if (!m.startsWith('arg:ia:')) return
         let o; try { o = JSON.parse(m.slice(7)) } catch { return }
         if (o.op === 'cerrar') ocultar()
-        else if (o.op === 'elegir') { if (o.k && elegir(o.k)) foco() }
-        else if (o.op === 'nuevo' && pref().on) { if (esAgente()) ag.nuevo(); else if (web && actual === pref().servicio) ir(); else cargar(); foco() }
+        else if (o.op === 'elegir') { if (tipo(o.k)) { vista = tipo(o.k); elegir(o.k); foco() } }
+        else if (o.op === 'vista' && ['agente', 'web'].includes(o.v)) ver(o.v)
+        else if (o.op === 'nuevo' && (esAgente() || esWeb())) { if (esAgente()) ag.nuevo(); else if (web && actual === pref().web) ir(); else cargar(); foco() }
         else if (o.op === 'ancho' && Number.isFinite(o.w)) { // se arrastra: se guarda al soltar
           const n = Math.round(Math.max(MIN, Math.min(o.w, x.win.getContentBounds().width - PAGINA)))
           if (o.fin) ajustes.save({ ia: { ...ajustes.prefs.ia, ancho: n } }); else ajustes.prefs.ia = { ...ajustes.prefs.ia, ancho: n }
@@ -97,20 +108,25 @@ module.exports = x => {
         }
       })
     }
-    abierto = true; if (pref().on) cargar()
+    abierto = true; cargar()
     pintar(); x.layout(); x.paintAll(); foco()
   }
+  const ver = v => { vista = v; guardar({ vista: v }); if (!abierto) return mostrar(); cargar(); pintar(); x.layout(); foco() } // esa pestaña
   const ocultar = () => { if (!abierto) return; abierto = false; x.layout(); x.paintAll(); x.rest() } // la conversación sigue ahí al volver
   ag.alVer(() => abierto && esAgente())
   return {
     navego: () => { if (abierto && esAgente()) ag.pintar() }, // sin carpeta elegida: la de la página nueva
     toggle: () => abierto ? ocultar() : mostrar(), ancho, bounds, views: () => [marco, web, ag.v],
     estado: () => abierto ? 'abierto' : 'cerrado', // para el botón de la barra
-    cambio: () => { // se eligió otro servicio, o se apagó (en esta ventana o en otra)
-      if (pref().on) { if (abierto) cargar() } else { quitar(web); quitar(ag.cerrar()); web = null; actual = error = ''; if (abierto) ocultar() }
+    ver,
+    cambio: k => { // se eligió uno (k) o se apagó, en esta ventana o en otra
+      const p = pref(); if (k && !abierto) vista = tipo(k)
+      if (!p.web) { quitar(web); web = null; actual = error = '' }
+      if (!p.agente) quitar(ag.cerrar())
+      if (abierto) p.on ? cargar() : ocultar()
       pintar(); x.layout(); x.paintAll()
     },
     recargar: () => { if (web && actual) ir() },
   }
 }
-Object.assign(module.exports, { SERVICIOS, boton, ponerBoton, pref, lista, elegir, borrar })
+Object.assign(module.exports, { SERVICIOS, boton, ponerBoton, pref, lista, elegir, apagar, borrar })
