@@ -1,8 +1,9 @@
 <!--
   Visor de ventanas (Ctrl+Tab): un grid con las ventanas de este proceso, por uso reciente. main llama a
-  show({ list: [{ n, t, h, img, cur, hijo, pf }], sel }) (n: su número; t: título; h: host o nombre del puerto; img: miniatura
+  show({ list: [{ n, t, h, img, cur, hijo, pf }], sel, ver }) (n: su número; t: título; h: host o nombre del puerto; img: miniatura
   en data: URL o null; cur: esta ventana; hijo: la abrió la página de otra; pf: su perfil, { n, c, svg }, o null si es el principal) y a pick(i) para mover la selección. Las teclas
-  las maneja main (Tab, Shift+Tab, flechas, números, Enter, Esc). Avisa arg:cambiar:<i> (clic en una tarjeta),
+  las maneja main (Tab, Shift+Tab, flechas, números, Enter, Esc). ver: mostrar las tarjetas (antes, un toque rápido
+  cambia de ventana sin que se vea). Avisa arg:cambiar:<i> (clic en una tarjeta),
   arg:cambiar-fuera (clic fuera) y arg:cambiar-cols:<n> (las columnas del grid, para ↑ y ↓).
 -->
 <style>
@@ -55,7 +56,7 @@
       return c
     })
     g.replaceChildren(...items); pick(o.sel); columnas()
-    if (!document.body.classList.contains('on')) document.body.classList.add('on')
+    document.body.classList.toggle('on', o.ver)
   }
   function pick(i) { items.forEach((c, j) => c.classList.toggle('sel', j === i)); items[i]?.scrollIntoView({ block: 'nearest' }) }
   function hide() { document.body.classList.remove('on') }

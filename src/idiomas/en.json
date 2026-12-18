@@ -1364,5 +1364,5 @@
   "Apagarlo u olvidar todo": "Turn it off or forget everything",
   "¿Guardar el usuario y la clave de «{u}»?": "Save the username and password for «{u}»?",
   "¿Guardar la clave?": "Save the password?",
-  "Visor de ventanas por uso reciente: las flechas o Tab eligen, Enter va; otra vez o Esc lo cierra": "Window switcher by recent use: arrows or Tab pick, Enter goes; again or Esc closes it"
+  "Un toque vuelve a la ventana anterior; si lo dejas presionado, el visor: las flechas eligen, Enter va, Esc lo cierra": "A quick tap goes back to the previous window; keep it pressed for the switcher: arrows pick, Enter goes, Esc closes it"
 }

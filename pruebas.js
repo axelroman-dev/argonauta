@@ -712,7 +712,7 @@ web.on('listening', () => tls.on('listening', () => {
       await until(async () => await nu(win) === '1' && await nu(w2) === '2', 'números 1 y 2 en las barras')
       if (win.getTitle() !== '1 · Dos' || w2.getTitle() !== '2 · argonauta') throw new Error(`títulos: «${win.getTitle()}», «${w2.getTitle()}»`)
       key(bar.webContents, '5', ['control']); await until(async () => (await avisos(w2)).includes('No hay ventana 5'), 'aviso de Ctrl+5')
-      // Ctrl+Tab: el visor (grid por uso reciente) con la otra ventana elegida; se queda abierto al soltar Ctrl; Enter va a ella
+      // Ctrl+Tab: el visor (grid por uso reciente) con la otra ventana elegida; si se deja presionado aparece y se queda al soltar Ctrl; Enter va a ella
       key(bar.webContents, 'Tab', ['control'])
       const sw = await until(() => view('cambiar', w2)?.getVisible() && view('cambiar', w2), 'visor de ventanas')
       const cards = () => js(sw.webContents, '[...document.querySelectorAll(".c")].map(c => (c.classList.contains("sel") ? "*" : "") + c.querySelector(".n").textContent + ":" + c.querySelector(".t").textContent).join("|")')
@@ -722,19 +722,25 @@ web.on('listening', () => tls.on('listening', () => {
       key(bar.webContents, 'Tab', ['control']); await until(() => sw.getVisible(), 'otra vez')
       await until(async () => (await cards()).includes('*1:Dos'), 'la otra, elegida')
       const suelta = () => sw.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Control' })
+      const V = require('./src/cambiar').T, visto = () => until(() => js(sw.webContents, 'document.body.classList.contains("on")'), 'el grid aparece al dejarlo presionado')
+      await visto(); sw.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Tab', modifiers: ['control', 'isAutoRepeat'] }); await wait(150); if (!(await cards()).includes('*1:')) throw new Error('la tecla mantenida avanzó')
       suelta(); key(sw.webContents, 'Tab'); await until(async () => (await cards()).includes('*2:'), 'tras soltar Ctrl sigue abierto y Tab avanza'); if (!sw.getVisible()) throw new Error('soltar Ctrl lo cerró')
       key(sw.webContents, 'Tab', ['control']); await until(() => !sw.getVisible() && bar.getVisible(), 'otro Ctrl+Tab lo cierra')
       // las flechas, por el grid: tres tarjetas en dos columnas
+      const aqui = async () => { w2.focus(); await until(() => w2.isFocused(), 'foco').catch(() => {}); await wait(100) } // sin el foco, el visor se cierra (algún entorno no lo da)
       const antes = new Set(BaseWindow.getAllWindows()), tam = w2.getContentSize(); key(bar.webContents, 'N', ['control']); const w3 = await until(() => BaseWindow.getAllWindows().find(w => !antes.has(w)), 'tercera')
-      w2.setContentSize(620, 700); key(bar.webContents, 'Tab', ['control']); await until(() => sw.getVisible(), 'con tres')
-      await until(() => js(sw.webContents, 'items.length === 3 && items[0].offsetTop === items[1].offsetTop && items[2].offsetTop > items[1].offsetTop'), 'dos columnas'); suelta()
+      await until(() => view('barra', w3)?.getVisible(), 'la tercera, lista'); w2.setContentSize(620, 700); await aqui(); key(bar.webContents, 'Tab', ['control']); await until(() => sw.getVisible(), 'con tres')
+      await until(() => js(sw.webContents, 'items.length === 3 && items[0].offsetTop === items[1].offsetTop && items[2].offsetTop > items[1].offsetTop'), 'dos columnas'); await visto(); suelta()
       const elegida = () => js(sw.webContents, 'items.findIndex(c => c.classList.contains("sel"))'), flecha = async (k, n) => { key(sw.webContents, k); await until(async () => await elegida() === n, `${k} → ${n} (está en ${await elegida()})`) }
       await until(async () => await elegida() === 1, 'la anterior, elegida')
       await flecha('Left', 0); await flecha('Down', 2); await flecha('Up', 0); await flecha('Right', 1); await flecha('Down', 2); await flecha('Right', 0)
       key(sw.webContents, 'Up'); await wait(150); if (await elegida() !== 0) throw new Error('↑ en la primera fila la movió')
-      key(sw.webContents, 'Escape'); w3.close(); await until(() => w3.isDestroyed(), 'tercera cerrada'); w2.setContentSize(...tam)
+      key(sw.webContents, 'Escape'); w3.close(); await until(() => w3.isDestroyed(), 'tercera cerrada'); w2.setContentSize(...tam); await aqui()
       key(bar.webContents, 'Tab', ['control']); await until(() => sw.getVisible(), 'abierto para ir'); await until(async () => (await cards()).includes('*1:Dos'), 'la otra, elegida otra vez')
-      key(sw.webContents, 'Enter'); await until(() => !sw.getVisible(), 'Enter va y lo cierra')
+      await visto(); key(sw.webContents, 'Enter'); await until(() => !sw.getVisible(), 'Enter va y lo cierra')
+      // un toque rápido: soltar Ctrl antes de que aparezca va a la anterior
+      const { wins } = require('./src/comun'), me2 = [...wins].find(w => w.n === 2); V.ESPERA = 10000; await aqui(); me2.used = Date.now(); await wait(5)
+      try { key(bar.webContents, 'Tab', ['control']); await until(() => sw.getVisible(), 'toque'); if (await js(sw.webContents, 'document.body.classList.contains("on")')) throw new Error('se vio en un toque rápido'); suelta(); await until(() => !sw.getVisible(), 'soltar enseguida va a la anterior') } finally { V.ESPERA = 250 }
       const used = [...require('./src/comun').wins].sort((a, b) => b.used - a.used).map(w => w.n).join()
       if (used !== '1,2') throw new Error(`la elegida no pasó a ser la más reciente: ${used}`)
       const focused = BaseWindow.getFocusedWindow?.() // si el entorno da el foco (sin gestor de ventanas puede no hacerlo)
