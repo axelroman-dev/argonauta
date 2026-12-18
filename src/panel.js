@@ -7,6 +7,7 @@ const { app, WebContentsView, shell } = require('electron')
 const { t } = require('./idioma')
 const fs = require('fs'), os = require('os')
 const comun = require('./comun'), { DIR, home, fix, readJson } = comun, idioma = require('./idioma'), pkg = require('../package.json')
+const ia = require('./ia')
 const ajustes = require('./ajustes'), { MODES } = ajustes
 const { SECTIONS, SECTION } = require('./vistas')
 const perfiles = require('./perfiles'), { holder } = perfiles, apariencia = require('./apariencia')
@@ -46,7 +47,7 @@ module.exports = x => {
     return run(name, `load(${[all, hostOf(), short, notFixed(err, file, short) || ''].map(v => JSON.stringify(v))})`)
   }
   const fill = (name, text = '', bad = false, busy = false) => ({ // le pasa a la sección sus datos (y un mensaje para el pie)
-    general: () => run(name, `load(${JSON.stringify({ idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })), dir: home(DIR), desk: desktopInstalled(), msg: text, bad })})`),
+    general: () => run(name, `load(${JSON.stringify({ idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, ia: { k: ia.pref().on ? ia.pref().servicio : '', lista: ia.lista(), usado: !!ia.pref().servicio }, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })), dir: home(DIR), desk: desktopInstalled(), msg: text, bad })})`),
     credenciales: () => fileLoad(name, readUsers(), USERS),
     extensiones: () => run(name, `render(${JSON.stringify(extList())}, ${JSON.stringify(text)}, ${bad}, ${busy})`),
     mocks: () => fileLoad(name, readJson(MOCKS), MOCKS),
@@ -150,6 +151,8 @@ module.exports = x => {
       else if (o.op === 'reiniciar') return comun.reiniciar()
       else if (o.op === 'link') { if (repoLink(o.u)) shell.openExternal(o.u).catch(() => {}); return }
       else if (o.op === 'url' && MODES.includes(o.v)) ajustes.setUrlMode(o.v)
+      else if (o.op === 'ia' && typeof o.v === 'string') ia.elegir(o.v)
+      else if (o.op === 'iaborrar') { bad = !await ia.borrar(); text = bad ? t('El chat está abierto en otro argonauta: ciérralo para usarlo aquí') : t('Sesiones del chat cerradas') }
       else if (o.op === 'aviso') ajustes.setAviso(o.k, o.on)
       else if (o.op === 'carpeta') { fs.mkdirSync(DIR, { recursive: true }); text = await shell.openPath(DIR); bad = !!text }
       else if (o.op === 'escritorio') text = o.on ? installDesktop(app.isPackaged) : removeDesktop()

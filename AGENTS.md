@@ -228,6 +228,13 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   el de 5, el de Unix (basta uno). El JSON conserva los números como están escritos (`JSON.rawJSON`); la regex corre en un
   worker que se corta al segundo. El mismo día, la llave pasó a **una entrada por ventana**: Peticiones y Problemas
   abrían la misma; las pestañas van debajo como botones (sexto elemento de `TOOLS`).
+- **Chat con IA** (18 de diciembre de 2026, pedido del usuario: «apagado por defecto, pero sugerido»; `ia.js` + `ia.html`,
+  `Ctrl+Alt+A`): la web oficial de cada servicio (`SERVICIOS`) en un panel a la derecha, no una interfaz propia con claves de
+  API: cada quien usa su cuenta. `layout()` le quita su ancho a `area`, así la página, las DevTools y las vistas superpuestas
+  quedan al lado. Apagado: sin botón en la barra; se sugiere en la bienvenida, las novedades, la paleta y Ajustes › General, y
+  elegir un servicio lo enciende (`ajustes.json` → `ia`, de la máquina: no viaja). Sesión propia (`perfiles.iaSes`,
+  `~/.config/argonauta/ia`, un solo proceso), sin extensiones. No ve la página ni se le manda nada solo. Dentro del chat
+  mandan sus atajos (`teclas` deja pasar pocos). No se disfraza el user-agent: Google puede rechazar su login.
 - **Portapapeles:** en Electron 45 es asíncrono (`readText`/`writeText` devuelven promesas; imágenes con `ClipboardItem`).
 - **Errores de carga:** página de error propia; Ctrl+R reintenta la URL original. Sin reintento automático: se probó
   (cada 2 s en localhost) y se quitó, el usuario prefiere recargar a mano.

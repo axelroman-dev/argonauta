@@ -19,6 +19,7 @@ const { NETS, SIZES, CPUS, REGIONS, active, emulate: cdp, fullShot, responsive }
 const { contextMenu, reloadMenu } = require('./menu')
 const sesionesM = require('./sesiones'), ventanas = require('./ventanas'), marcadoresM = require('./marcadores')
 const red = require('./red'), qr = require('./qr')
+const chatIA = require('./ia')
 const problemas = require('./problemas'), devtools = require('./devtools'), ajustesPanel = require('./panel'), almacen = require('./almacen'), cambiar = require('./cambiar'), inspector = require('./inspector'), marcar = require('./marcar'), herramientas = require('./herramientas'), utilidades = require('./utilidades')
 
 const G = 32, G2 = 26 // alto de la barra de título y de su segunda fila (los estados, si hay)
@@ -112,13 +113,16 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     paintTitle: () => paintTitle(), paintAll: () => paintAll(), layout: () => layout(), rest: () => rest(), onEsc: (v, f) => onEsc(v, f),
     msg: (v, f) => msg(v, f), wipe: () => wipe(), cors: () => cors(), users: show => users(show), rules: u => rules(u), twin: u => twin(u),
     nav: u => nav(u), useSession: n => { sesUrl = failed || wc.getURL(); loadSession(n) }, reload: () => reload(), storage: () => alm.toggle(), inspector: () => ins.toggle(), otro: () => showOtro(), params: () => params, marcadores: () => marcadores, marksChanged: () => marksChanged(), tools: () => TOOLS,
+    get htmlFull() { return htmlFull }, keys: (e, i) => keys(e, i),
     get me() { return me }, snap: () => snap() }
-  const dv = problemas(ctx), dt = devtools(ctx), panel = ajustesPanel(ctx), alm = almacen(ctx), sw = cambiar(ctx), ins = inspector(ctx), mk = marcar(ctx), her = herramientas(ctx), uti = utilidades(ctx)
+  const dv = problemas(ctx), dt = devtools(ctx), panel = ajustesPanel(ctx), alm = almacen(ctx), sw = cambiar(ctx), ins = inspector(ctx), mk = marcar(ctx), her = herramientas(ctx), uti = utilidades(ctx), ia = chatIA(ctx)
   const layout = () => {
     if (win.isDestroyed()) return // p. ej. la imagen de un toast que termina de cargar con la ventana ya cerrada
     const { width: w, height: h } = win.getContentBounds(), b = border && !full ? 1 : 0, top = full ? 0 : G + (two ? G2 : 0)
     title.setVisible(!full); title.setBounds({ x: b, y: b, width: w - 2 * b, height: G + (two ? G2 : 0) })
-    const r = area = { x: b, y: b + top, width: w - 2 * b, height: h - 2 * b - top }, pr = dt.pageRect(r)
+    const iw = ia.ancho(w - 2 * b) // el chat con IA, a la derecha de todo lo demás
+    const r = area = { x: b, y: b + top, width: w - 2 * b - iw, height: h - 2 * b - top }, pr = dt.pageRect(r)
+    ia.bounds({ x: r.x + r.width, y: r.y, width: iw, height: r.height })
     dt.view?.setBounds(r); page?.setBounds(pr) // page: aún no, al abrir
     for (const v of [help, auth, bar, pal, mkv, wel, ...dv.views(), ...alm.views(), ...ins.views(), ...mk.views(), ...her.views(), ...uti.views(), ...panel.views()]) v?.setBounds(r)
     sw.views()[0]?.setBounds({ x: 0, y: 0, width: w, height: h }) // el visor de ventanas, sobre toda la ventana
@@ -193,7 +197,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (ot !== osTitle) { osTitle = ot; win.setTitle(ot) }
     const ap = P && apariencia.de(P)
     const o = { pf: ap ? { n: ap.n, c: ap.color, svg: ap.svg } : null, num: n, title: shown, url: u, local: local(u), name: local(u) ? portName(u) : '', mode: ajustes.urlMode, changed: changed && !!u, chips: c, back: h.canGoBack(), fwd: h.canGoForward(),
-      loading: wc.isLoading() && !wc.getURL().startsWith('data:'), page: !!u,
+      loading: wc.isLoading() && !wc.getURL().startsWith('data:'), page: !!u, ia: ia.estado(),
       mark: m ? m.f || t('Marcadores') : u ? '' : null }
     title.webContents.executeJavaScript(`state(${JSON.stringify(o)})`).catch(() => {})
     for (const w of wins) if (w.parent === me) w.soon() // su chip lleva este título
@@ -227,7 +231,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const num = (() => { const used = new Set([...wins].map(w => w.n)); let n = 1; while (used.has(n)) n++; return n })()
   const numShown = () => wins.size > 1 ? num : 0
   let osTitle = ''
-  const me = { n: num, used: Date.now(), thumb: null, perfil: () => P && (a => ({ n: a.n, c: a.color, svg: a.svg }))(apariencia.de(P)), label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (s, o) => note(s, o), ajustes: s => panel.open(s), focused: () => !win.isDestroyed() && win.isFocused(),
+  const me = { ia, n: num, used: Date.now(), thumb: null, perfil: () => P && (a => ({ n: a.n, c: a.color, svg: a.svg }))(apariencia.de(P)), label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (s, o) => note(s, o), ajustes: s => panel.open(s), focused: () => !win.isDestroyed() && win.isFocused(),
     state: () => { // para reabrirla: URL, perfil e historial (no las aisladas: su sesión se borra; ni las en blanco)
       if (iso || !wc || wc.isDestroyed() || (blank() && !failed)) return null
       const h = wc.navigationHistory
@@ -318,7 +322,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (full) { f11 = htmlFull = false; fullscreen() }
     if (win.isMaximized()) win.unmaximize()
     const pr = dt.pageRect(area), dw = area.width - pr.width, dh = area.height - pr.height // lo que ocupan las DevTools
-    win.setContentSize(w + b + dw, h + topH() + b + dh)
+    let tw = w + b + dw; if (ia.ancho(9999)) tw += Math.max(300, chatIA.pref().ancho) // y el chat con IA
+    win.setContentSize(tw, h + topH() + b + dh)
   }
   const shot = async whole => { // Ctrl+Shift+S: lo visible de la página (con Alt, la página entera), al portapapeles y a ~/Imágenes/argonauta
     let png, cut = false, what = t('Captura')
@@ -427,6 +432,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     else if (c && i.alt && !i.shift && k === 'k') showParams()
     else if (c && i.alt && !i.shift && k === 'm') shots()
     else if (c && i.alt && !i.shift && k === 'j') uti.toggle()
+    else if (c && i.alt && !i.shift && k === 'a') ia.toggle()
     else if (c && i.key === 'Tab') sw.step(i.shift ? -1 : 1)
     else if (c && !i.shift && !i.alt && /^Digit[1-9]$/.test(i.code)) jump(+i.code[5]) // por la tecla, no el carácter
     else if (c && i.shift && k === 'p') pal.getVisible() ? hidePalette() : showPalette()
@@ -680,6 +686,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       [t('Información de la página: carga, Web Vitals, servidor, framework, almacenamiento'), 'Ctrl+Alt+I', () => dv.toggleInfo(), 'rendimiento tiempo lcp cls cookies storage react vue'],
       [t('Herramientas de desarrollo: el menú de la llave, con sus atajos'), '', () => her.toggle(), 'llave herramientas tools menu atajos'],
       [t('Utilidades: JSON, Base64, JWT, hash, UUID, fechas, colores, regex, comparar textos…'), 'Ctrl+Alt+J', () => uti.toggle(), 'it-tools extras convertir generar encode decode codificar decodificar url html timestamp unix epoch color hex rgb contraseña password token qr lorem diff camelcase snake md5 sha256 hmac binario typescript interface csv excel cron crontab scrypt firmar datos falsos fake'],
+      [t('Chat con IA: Claude, ChatGPT, Copilot o Gemini al lado de la página'), 'Ctrl+Alt+A', () => ia.toggle(), 'ai asistente inteligencia artificial claude chatgpt gpt copilot gemini preguntar'],
       [t('Peticiones: las últimas fetch y XHR, para copiarlas como curl o fetch o repetirlas'), 'Ctrl+Alt+Q', () => dv.showRequests(), 'red api fetch xhr curl repetir network peticiones recientes'],
       [t('Problemas: peticiones que fallaron (respuesta y curl) y errores de la consola (con su stack)'), '', () => dv.showDetails(), 'errores red api fetch xhr 500 respuesta excepciones consola stack'],
       [t('Inspector de la URL: partes, parámetros, JWT y copiar como curl o fetch'), 'Ctrl+Alt+L', () => ins.toggle(), 'url params query parametros curl fetch jwt token decodificar copiar'],
@@ -929,7 +936,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     } else welLoad()
     bar.setVisible(false); pal.setVisible(false); mkv.setVisible(false); wel.setVisible(true); wel.webContents.focus()
   }
-  const welLoad = () => wel.webContents.executeJavaScript(`load(${JSON.stringify({ version: require('../package.json').version, novedades: welNov, desk: desktopInstalled(),
+  const welLoad = () => wel.webContents.executeJavaScript(`load(${JSON.stringify({ version: require('../package.json').version, novedades: welNov, ias: chatIA.lista(), ia: chatIA.pref().on ? chatIA.pref().servicio : '', desk: desktopInstalled(),
     url: ajustes.urlMode, exts: extList().map(x => x.dir), repos: require('./sincronizar').S.repos() })})`).catch(() => {})
   const hideWelcome = () => { if (!wel?.getVisible()) return; wel.setVisible(false); ajustes.save({ bienvenida: ajustes.vista(require('../package.json').version) }); rest() }
   const welDone = (k, m, ok) => wel.webContents.executeJavaScript(`done(${JSON.stringify(k)}, ${JSON.stringify(m)}, ${ok})`).catch(() => {})
@@ -939,6 +946,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (o.op === 'fin') return hideWelcome()
     if (o.op === 'url' && MODES.includes(o.v)) return ajustes.setUrlMode(o.v)
     if (o.op === 'ir' && o.s === 'utilidades') { hideWelcome(); return uti.toggle() }
+    if (o.op === 'ir' && o.s === 'ia') { hideWelcome(); return ia.estado() === 'abierto' || ia.toggle() }
+    if (o.op === 'ia' && chatIA.elegir(o.k)) return welDone('ia', t('{n} encendido: Ctrl+Alt+A lo abre', { n: chatIA.SERVICIOS[o.k][0] }), true)
     if (o.op === 'ir' && ['perfiles', 'sync', 'general', 'marcadores'].includes(o.s)) { hideWelcome(); return panel.open(o.s) }
     try {
       if (o.op === 'sync' && typeof o.remoto === 'string') { // conecta el principal (o trae los perfiles que ya tenga el repo)
@@ -987,7 +996,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
   const chip = { gcred: () => answer('gcred'), gses: () => answer('gses'), gno: () => answer('gno'), gnunca: () => answer('gnunca'), opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => panel.open('mocks'), device: () => setDevice(''), errs: () => dv.showErrors(),
     zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => panel.open('bloqueos'), headers: () => panel.open('encabezados'), theme: () => theme('system'), top }
-  msg(title, m => { if (m === 'arg:uti') return uti.toggle()
+  msg(title, m => { if (m === 'arg:uti') return uti.toggle(); if (m === 'arg:ia') return ia.toggle()
     const x = /^arg:(info|her):(\d+)$/.exec(m); if (x) return x[1] === 'her' ? her.toggle(+x[2]) : dv.toggleInfo(+x[2])
     const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(ajustes|perfil|bar|errs|mocks|blocks|headers|opener|nombre|marcar|recmenu|inspector)$/.test(r[2]) || wc.focus() })
 
@@ -1006,7 +1015,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   win.on('closed', () => { // BaseWindow no cierra sus vistas solo
     wins.delete(me); authCb?.(); authCb = null
     for (const w of wins) w.paint() // su chip «↖» pasa a «cerrada»; con una sola ventana, sin número
-    for (const v of [title, page, ...OVER.map(o => o.made), wel, tst, ...dv.views(), ...alm.views(), ...ins.views(), ...mk.views(), ...her.views(), ...uti.views(), dt.view, ...panel.views(), ...sw.views()])
+    for (const v of [title, page, ...OVER.map(o => o.made), wel, tst, ...dv.views(), ...alm.views(), ...ins.views(), ...mk.views(), ...her.views(), ...uti.views(), ...ia.views(), dt.view, ...panel.views(), ...sw.views()])
       if (v?.webContents && !v.webContents.isDestroyed()) v.webContents.close() // la página puede haberse cerrado sola (window.close)
   })
   if (adopt) mount('', adopt) // ya viene navegando

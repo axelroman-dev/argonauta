@@ -46,6 +46,7 @@
     -webkit-app-region: no-drag; width: 28px; height: 24px; display: grid; place-items: center; border-radius: 5px; color: #aaa;
   }
   .nv:hover { background: #2c2c30; color: #fff }
+  #ia.on { background: #2b4f80; color: #fff }
   .nv.off { color: #444; pointer-events: none }
   #nav { display: flex; gap: 2px; padding-left: 6px }
   #rec .st, #rec.carga .re { display: none } #rec.carga .st { display: block }
@@ -100,6 +101,7 @@
   <span class="nv off" id=inf title="{{Información de la página (Ctrl+Alt+I)}}" onclick="console.log('arg:info:' + Math.round(this.getBoundingClientRect().left))"><svg width=13 height=13 viewBox="0 0 12 12" fill=none stroke=currentColor stroke-width=1.3 stroke-linecap=round><circle cx=6 cy=6 r=4.9 /><path d="M6 5.4v3M6 3.6v.1"/></svg></span>
   <span class="nv off" id=her title="{{Herramientas de desarrollo: peticiones, almacenamiento, inspector de la URL…}}" onclick="console.log('arg:her:' + Math.round(this.getBoundingClientRect().left))"><svg width=13 height=13 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.3 stroke-linejoin=round><path d="M10.6 1.6a3.6 3.6 0 0 0-3.4 4.8L1.9 11.7a1.4 1.4 0 0 0 2 2l5.3-5.3a3.6 3.6 0 0 0 4.8-3.4l-2.1 2.1-2.2-.6-.6-2.2z"/></svg></span>
   <span class=nv id=uti title="{{Utilidades: JSON, Base64, hash, UUID… (Ctrl+Alt+J)}}" onclick="console.log('arg:uti')"><svg width=14 height=13 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round stroke-linejoin=round><path d="M5.5 2C3.8 2 3.5 3 3.5 4v2c0 1.2-.6 2-2 2 1.4 0 2 .8 2 2v2c0 1 .3 2 2 2M10.5 2c1.7 0 2 1 2 2v2c0 1.2.6 2 2 2-1.4 0-2 .8-2 2v2c0 1-.3 2-2 2"/></svg></span>
+  <span class=nv id=ia hidden title="{{Chat con IA (Ctrl+Alt+A)}}" onclick="console.log('arg:ia')"><svg width=14 height=13 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.3 stroke-linejoin=round><path d="M2 3.5h12v8H7.5L4.5 14v-2.5H2z"/></svg></span>
 </span>
 <div id=t><span id=pf hidden onclick="console.log('arg:perfil')"></span><span id=nu hidden></span><span id=lo hidden onclick="console.log('arg:nombre')"></span><span id=ti>argonauta</span><span id=s hidden>|</span><span id=u hidden title="{{Clic para editar (Ctrl+L) · clic derecho, inspeccionar (Ctrl+Alt+L)}}"></span></div>
 <span id=k></span>
@@ -123,6 +125,7 @@
     rec.classList.toggle('off', !o.page && !o.loading); rec.classList.toggle('carga', !!o.loading)
     rec.title = o.loading ? '{{Detener la carga}}' : '{{Recargar (Ctrl+R). Sin caché: Shift+clic, clic derecho o Ctrl+Shift+R}}'
     pb.classList.toggle('on', !!o.loading); inf.classList.toggle('off', !o.page); her.classList.toggle('off', !o.page)
+    ia.hidden = !o.ia; ia.classList.toggle('on', o.ia === 'abierto') // apagado, no se ve
     const [, p = '', h, r] = /^([a-z][\w+.-]*:\/\/)?([^\/?#]*)([\s\S]*)$/i.exec(o.url)
     // localhost: el host y el puerto van en la marca verde (https también); en la URL, solo la ruta
     const port = /:(\d+)$/.exec(h)?.[1] // con nombre («Panel»): «Panel · 5173»

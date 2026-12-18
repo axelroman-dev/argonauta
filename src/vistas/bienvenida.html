@@ -3,9 +3,10 @@
   avisa y revisa mientras se desarrolla, tus máquinas (perfiles y sync con git) y la configuración inicial (menú de
   aplicaciones, DevTools de frameworks, URL junto al título). Con novedades: true, en su lugar una sola tarjeta con lo
   nuevo (para quien ya la vio en una versión anterior). → / Enter avanzan, ← vuelve, Esc la cierra (lo maneja main).
-  main llama a load({ version, novedades, desk (null en Windows), url, exts: [dir instaladas], repos: [nombre] }) y
+  main llama a load({ version, novedades, desk (null en Windows), url, exts: [dir instaladas], repos: [nombre],
+  ias: [{ k, n }], ia: el chat encendido o '' }) y
   responde done(clave, mensaje, ok) a cada acción. Avisa arg:bienvenida:{"op":"fin"} | {"op":"escritorio"} |
-  {"op":"ext","dir"} | {"op":"url","v"} | {"op":"sync","remoto","frase"} | {"op":"ir","s":"perfiles"|"sync"}.
+  {"op":"ext","dir"} | {"op":"url","v"} | {"op":"ia","k"} | {"op":"sync","remoto","frase"} | {"op":"ir","s":"perfiles"|"sync"}.
 -->
 <style>
   :root { color-scheme: dark }
@@ -132,6 +133,10 @@
       <div class=r id=exts><button class=b data-d=react>React</button><button class=b data-d=vue>Vue</button><button class=b data-d=redux>Redux</button></div>
     </div>
     <div class=op>
+      <b>{{Chat con IA}}</b><small>{{Opcional: su web al lado de tu página, con tu cuenta (Ctrl+Alt+A)}}</small>
+      <div class=r id=ias></div>
+    </div>
+    <div class=op>
       <b>{{URL junto al título}}</b><small>{{«Al cambiar» la muestra unos segundos cada vez que cambia}}</small>
       <div class=r><div class=seg id=url><button data-v=siempre>{{Siempre}}</button><button data-v=cambio>{{Al cambiar}}</button><button data-v=nunca>{{Nunca}}</button></div></div>
     </div>
@@ -140,6 +145,7 @@
     <h1>{{Novedades}}</h1>
     <div id=ver2></div>
     <ul>
+      <li>{{<b>Chat con IA</b> (<b>Ctrl+Alt+A</b>): Claude, ChatGPT, Copilot o Gemini al lado de tu página, con tu cuenta. Viene apagado: se enciende al elegir uno.}}<a data-s=ia>{{Elegir un chat}}</a></li>
       <li>{{<b>Utilidades</b> (el botón de las llaves o <b>Ctrl+Alt+J</b>): JSON, Base64, fechas, colores, UUID, regex, comparar textos y más, sin conexión y también en una ventana en blanco.}}<a data-s=utilidades>{{Abrir las utilidades}}</a></li>
       <li>{{<b>Para tu backend</b>: crear y comprobar JWT, hash de contraseñas, cron con sus próximas ejecuciones, JSON a TypeScript, JSON y CSV, y datos falsos.}}</li>
       <li>{{<b>La llave, más ordenada</b>: una entrada por ventana, con sus pestañas debajo para ir directo a Cookies, Fallidas o Errores de la consola.}}</li>
@@ -169,8 +175,10 @@
     om.hidden = o.desk === null; setDesk(o.desk)
     for (const b of exts.children) if (o.exts.includes(b.dataset.d)) b.className = 'b ok', b.textContent = '✓ ' + b.textContent
     for (const b of url.children) b.classList.toggle('on', b.dataset.v === o.url)
+    ias.replaceChildren(...o.ias.map(s => { const b = document.createElement('button'); b.className = 'b'; b.textContent = b.dataset.n = s.n; b.dataset.k = s.k; b.onclick = () => { ask({ op: 'ia', k: s.k }); setIa(s.k) }; return b })); setIa(o.ia)
     go(0)
   }
+  const setIa = k => { for (const b of ias.children) { const on = b.dataset.k === k; b.className = 'b' + (on ? ' ok' : ''); b.textContent = (on ? '✓ ' : '') + b.dataset.n } }
   const setDesk = on => { desk.textContent = on ? '✓ {{Agregado}}' : '{{Agregar}}'; desk.className = 'b' + (on ? ' ok' : ''); desk.disabled = !!on }
   // La respuesta de main a cada acción
   function done(k, msg, ok) {

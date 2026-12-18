@@ -2,18 +2,19 @@
   Ajustes › General. Va dentro de marco.html. main llama a load({ idioma, url, avisos, dir, desk, msg, bad }); avisa
   arg:general:{ op, … }: { op: 'idioma', v } (auto, es o en; idioma: { eleccion, destino, actual, repo }: destino es el
   que tendría al reiniciar), { op: 'reiniciar' }, { op: 'link', u } (los del repo, en el navegador del sistema),
+  { op: 'ia', v } (un servicio o '', apagado; ia: { k, lista: [{ k, n }], usado }), { op: 'iaborrar' },
   { op: 'url', v } (siempre, cambio o nunca), { op: 'aviso', k, on } (avisos: [{ k, n, d, on }]), { op: 'carpeta' } y
   { op: 'escritorio', on }.
 -->
 <style>
-  .f { display: grid; grid-template-columns: 220px 1fr; gap: 6px 20px; align-items: center; padding: 14px 0; border-bottom: 1px solid #242428 }
+  .f { display: grid; grid-template-columns: minmax(120px, 220px) minmax(0, 1fr); gap: 6px 20px; align-items: center; padding: 14px 0; border-bottom: 1px solid #242428 }
   .f:last-child { border-bottom: 0 }
   .f b { color: #eee; font-weight: 500 }
   .f p { grid-column: 2; margin: 0; color: #777; font-size: 12px }
   .seg { display: flex; gap: 2px; background: #141416; border: 1px solid #2f2f35; border-radius: 7px; padding: 2px; justify-self: start }
   .seg button { height: 26px; padding: 0 12px; color: #aaa }
   .seg button.on { background: #2b4f80; color: #fff }
-  .v { display: flex; align-items: center; gap: 10px }
+  .v { display: flex; flex-wrap: wrap; align-items: center; gap: 10px } /* con el chat al lado, la ventana queda angosta */
   code { font: 12px ui-monospace, monospace; color: #bbb }
   .v button { padding: 0 10px; height: 28px }
   [hidden] { display: none !important }
@@ -40,6 +41,11 @@
     <b>{{URL junto al título}}</b>
     <div class=seg id=url><button data-v=siempre>{{Siempre}}</button><button data-v=cambio>{{Al cambiar}}</button><button data-v=nunca>{{Nunca}}</button></div>
     <p>{{«Al cambiar» la muestra unos segundos cada vez que cambia. También con Ctrl+Shift+L.}}</p>
+  </div>
+  <div class=f>
+    <b>{{Chat con IA}}</b>
+    <div class=v><div class=seg id=ia></div><button class=pri id=iaborrar hidden>{{Cerrar sesiones}}</button></div>
+    <p>{{La web del que elijas al lado de la página, con tu cuenta (Ctrl+Alt+A). No ve tu página: solo lo que le pegues. «Cerrar sesiones» borra sus cookies y datos de esta máquina.}}</p>
   </div>
   <div class='f av'>
     <b>{{Avisos}}</b>
@@ -69,6 +75,8 @@
     pend.hidden = reini.hidden = i.destino === i.actual // otro idioma al reiniciar
     repo = i.repo
     for (const b of url.children) b.className = b.dataset.v === o.url ? 'on' : ''
+    ia.replaceChildren(...[{ k: '', n: '{{Apagado}}' }, ...o.ia.lista].map(s => { const b = el('button', { textContent: s.n, className: s.k === o.ia.k ? 'on' : '', onclick: () => ask({ op: 'ia', v: s.k }) }); b.dataset.v = s.k; return b }))
+    iaborrar.hidden = !o.ia.usado
     avisos.replaceChildren(...o.avisos.map(a => { // un interruptor por tipo
       const b = el('button', { className: 'sw' + (a.on ? ' on' : ''), title: a.on ? '{{Apagar}}' : '{{Encender}}', onclick: () => ask({ op: 'aviso', k: a.k, on: !a.on }) })
       b.dataset.k = a.k
@@ -84,6 +92,7 @@
   reini.onclick = () => ask({ op: 'reiniciar' })
   for (const a of trad.querySelectorAll('[data-u]')) a.onclick = () => repo && ask({ op: 'link', u: repo + (RUTA[a.dataset.u] || '') })
   for (const b of url.children) b.onclick = () => ask({ op: 'url', v: b.dataset.v })
+  iaborrar.onclick = () => ask({ op: 'iaborrar' })
   abrir.onclick = () => ask({ op: 'carpeta' })
   deskb.onclick = () => ask({ op: 'escritorio', on: !desk })
 </script>

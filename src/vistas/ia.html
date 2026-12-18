@@ -1,0 +1,59 @@
+<!--
+  Chat con IA: el marco del panel (ia.js pone la web del chat encima, debajo de la cabecera). Apagado, la elección del
+  servicio; encendido, la cabecera (cambiar de servicio, conversación nueva, cerrar) y, si no cargó, el error. El borde
+  izquierdo se arrastra para cambiar el ancho. main llama a load({ on, servicio, ancho, servicios: [{ k, n }], error }).
+  Avisa arg:ia:{ op: 'elegir', k } | { op: 'nuevo' } (también reintentar) | { op: 'cerrar' } | { op: 'ancho', w, fin }.
+-->
+<style>
+  :root { color-scheme: dark }
+  body { margin: 0; height: 100vh; overflow: hidden; background: #1c1c1f; color: #ccc; font: 13px system-ui; user-select: none }
+  #borde { position: absolute; left: 0; top: 0; bottom: 0; width: 5px; cursor: col-resize; background: #262629; touch-action: none }
+  #borde:hover, #borde.on { background: #2b4f80 }
+  header { margin-left: 5px; height: 34px; box-sizing: border-box; display: flex; align-items: center; gap: 4px; padding: 0 6px 0 10px; border-bottom: 1px solid #2a2a2e }
+  header b { color: #eee; font-weight: 500 }
+  header i { flex: 1 }
+  select { height: 24px; background: #26262a; color: #eee; border: 1px solid #333; border-radius: 6px; font: inherit; padding: 0 6px }
+  header button { all: unset; width: 26px; height: 24px; display: grid; place-items: center; border-radius: 5px; color: #aaa; cursor: pointer }
+  header button:hover, header button:focus-visible { background: #2c2c30; color: #fff }
+  main { margin-left: 5px; height: calc(100vh - 34px); box-sizing: border-box; overflow: auto; padding: 24px 22px }
+  h1 { margin: 0 0 6px; font-size: 17px; font-weight: 600; color: #fff }
+  p { margin: 0 0 14px; color: #999; line-height: 1.5 }
+  .s, #otra { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 10px 14px; margin-bottom: 8px; border: 1px solid #333; border-radius: 8px; background: #26262a; color: #eee; cursor: pointer }
+  .s:hover, .s:focus-visible, #otra:hover, #otra:focus-visible { background: #2b4f80; border-color: #36598a }
+  small { display: block; margin-top: 14px; color: #77777d; font-size: 12px; line-height: 1.5 }
+  #otra { width: auto; display: inline-block }
+  [hidden] { display: none !important }
+</style>
+<div id=borde title="{{Arrastra para cambiar el ancho}}"></div>
+<header>
+  <b id=tit>{{Chat con IA}}</b><select id=sel hidden title="{{Cambiar de chat}}"></select><i></i>
+  <button id=nuevo title="{{Conversación nueva}}"><svg width=12 height=12 fill=none stroke=currentColor stroke-width=1.4><path d="M6 1.5v9M1.5 6h9"/></svg></button>
+  <button id=cerrar title="{{Cerrar (Ctrl+Alt+A)}}"><svg width=10 height=10 fill=none stroke=currentColor stroke-width=1.3><path d="M1 1l8 8M9 1l-8 8"/></svg></button>
+</header>
+<main>
+  <div id=eleccion>
+    <h1>{{¿Con quién quieres hablar?}}</h1>
+    <p>{{Su web, al lado de tu página y con tu cuenta. Elige uno para encenderlo; después puedes cambiarlo.}}</p>
+    <div id=lista></div>
+    <small>{{El chat no ve tu página ni tu código: solo lo que pegues o adjuntes, que va a ese servicio. Se apaga en Ajustes › General.}}</small>
+  </div>
+  <div id=fallo hidden><h1>{{No se pudo abrir el chat}}</h1><p id=por></p><button id=otra>{{Reintentar}}</button></div>
+</main>
+<script>
+  const ask = o => console.log('arg:ia:' + JSON.stringify(o))
+  function load(o) {
+    tit.hidden = o.on; sel.hidden = nuevo.hidden = !o.on
+    sel.replaceChildren(...o.servicios.map(s => new Option(s.n, s.k, false, s.k === o.servicio)))
+    lista.replaceChildren(...o.servicios.map(s => { const b = document.createElement('button'); b.className = 's'; b.dataset.k = s.k; b.textContent = s.n; b.onclick = () => { ask({ op: 'elegir', k: s.k }) }; return b }))
+    eleccion.hidden = o.on; fallo.hidden = !o.on || !o.error; por.textContent = o.error
+  }
+  sel.onchange = () => { ask({ op: 'elegir', k: sel.value }) }
+  nuevo.onclick = otra.onclick = () => { ask({ op: 'nuevo' }) }
+  cerrar.onclick = () => { ask({ op: 'cerrar' }) }
+  let de = null // al empezar a arrastrar: dónde estaba el puntero y el ancho (en coordenadas de la pantalla: la vista se mueve)
+  const w = e => de.w + de.x - e.screenX
+  borde.onpointerdown = e => { de = { x: e.screenX, w: innerWidth }; borde.setPointerCapture(e.pointerId); borde.className = 'on' }
+  borde.onpointermove = e => { if (de) ask({ op: 'ancho', w: w(e) }) }
+  borde.onpointerup = e => { if (de) ask({ op: 'ancho', w: w(e), fin: true }); de = null; borde.className = '' }
+  borde.onpointercancel = () => { if (de) ask({ op: 'ancho', w: innerWidth, fin: true }); de = null; borde.className = '' }
+</script>

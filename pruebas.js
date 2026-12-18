@@ -1302,9 +1302,42 @@ web.on('listening', () => tls.on('listening', () => {
         for (const [f, v] of [['usuarios.json', before.u], ['sesiones.json', before.s]]) v ? fs.writeFileSync(path.join(A, f), v) : fs.rmSync(path.join(A, f), { force: true })
       }
     })
+    await check('chat con IA (Ctrl+Alt+A): apagado hasta elegir uno, al lado de la página, con su sesión; ancho, error y apagarlo', async () => {
+      const ia = require('./src/ia'), ajustes = require('./src/ajustes'), antes = JSON.stringify(ia.SERVICIOS), alt = () => key(wc(), 'A', ['control', 'alt'])
+      const boton = () => js(title.webContents, 'ia.hidden ? "" : ia.className'), ancho = () => pg().getBounds().width
+      const [aw, ah] = win.getContentSize(); win.setContentSize(1280, 800); await until(() => ancho() > 1200, 'ventana ancha')
+      ia.SERVICIOS.claude[1] = `${L}/dos`; ia.SERVICIOS.chatgpt[1] = `${L}/larga`; ia.SERVICIOS.gemini[1] = 'http://localhost:59999/'
+      try {
+        await go(`${L}/`, 'Inicio'); if (ajustes.prefs.ia?.on || await boton()) throw new Error('no está apagado por defecto')
+        const entero = ancho(); alt(); const m = await until(() => view('ia')?.getVisible() && view('ia'), 'panel'), ev = c => js(m.webContents, c)
+        const web = t => until(() => win.contentView.children.find(v => v !== pg() && v.webContents.getTitle() === t && v.getVisible()), 'chat ' + t)
+        await until(async () => await ev('lista.children.length') === 4 && !await ev('eleccion.hidden'), 'elección')
+        if (ajustes.prefs.ia?.on || ancho() !== entero - 420) throw new Error(`abrir: ${ancho()} de ${entero}`)
+        await ev('document.querySelector("[data-k=claude]").click(), 1'); let c = await web('Dos')
+        if (!ajustes.prefs.ia.on || c.webContents.session === wc().session) throw new Error('sin encender o en la sesión de la página')
+        if (c.getBounds().x < pg().getBounds().x + ancho()) throw new Error('encima de la página')
+        await until(async () => /on/.test(await boton()), 'botón de la barra')
+        await ev('sel.value = "chatgpt"; sel.onchange(), 1'); c = await web('Larga')
+        await ev(`ask({ op: 'ancho', w: 500, fin: true }), 1`); await until(() => ancho() === entero - 500, 'ancho')
+        if (JSON.parse(fs.readFileSync(path.join(dir, 'argonauta', 'ajustes.json'), 'utf8')).ia.ancho !== 500) throw new Error('ancho sin guardar')
+        key(c.webContents, 'A', ['control', 'alt']); await until(() => !c.getVisible() && ancho() === entero, 'cerrado desde el chat')
+        await js(title.webContents, 'ia.click()'); await until(() => c.getVisible(), 'de vuelta con el botón') // la misma página: la conversación sigue
+        const n = BaseWindow.getAllWindows().length; await js(c.webContents, `window.open(${JSON.stringify(L + '/dos')}), 1`)
+        const w2 = await until(() => BaseWindow.getAllWindows().length > n && BaseWindow.getAllWindows().find(w => w !== win && w.getTitle().includes('Dos')), 'enlace en otra ventana'); w2.destroy()
+        await ev('sel.value = "gemini"; sel.onchange(), 1'); await until(async () => !await ev('fallo.hidden') && /Nadie responde/.test(await ev('por.textContent')) && !c.getVisible(), 'error de carga')
+        key(wc(), ',', ['control']) // abre la última sección que se usó: de ahí, a General
+        const sec = await until(() => win.contentView.children.find(v => v.getVisible() && require('./src/vistas').SECTIONS.some(n => v.webContents.getURL().endsWith('#' + n))), 'ajustes'); await until(() => !sec.webContents.isLoading(), 'sección')
+        await js(sec.webContents, 'console.log("arg:ajustes:general"), 1'); const g = await until(() => view('general')?.getVisible() && view('general'), 'Ajustes › General')
+        await until(() => js(g.webContents, 'document.querySelector("#ia .on")?.dataset.v === "gemini"'), 'elegido en los ajustes')
+        await js(g.webContents, 'iaborrar.click(), 1'); await until(() => js(g.webContents, '/Sesiones del chat cerradas/.test(st.textContent)'), 'cerrar sesiones')
+        await js(g.webContents, 'document.querySelector("#ia [data-v=\\"\\"]").click(), 1')
+        await until(async () => !ajustes.prefs.ia.on && !await boton() && !m.getVisible() && c.webContents?.isDestroyed() !== false && ancho() === entero, 'apagado')
+        key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'ajustes cerrados')
+      } finally { Object.assign(ia.SERVICIOS, JSON.parse(antes)); ia.elegir(''); win.setContentSize(aw, ah) }
+    })
     await check('bienvenida: cinco pasos (Tus máquinas conecta un repo), desde la paleta; Esc la cierra y queda anotada; las novedades', async () => {
       const ajustes = require('./src/ajustes')
-      if (!ajustes.novedades('0.7.2') || ajustes.novedades('0.8.0') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.8.0' || ajustes.vista('0.8.1') !== '0.8.1') throw new Error('novedades()')
+      if (!ajustes.novedades('0.7.2') || !ajustes.novedades('0.8.1') || ajustes.novedades('0.9.0') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.9.0' || ajustes.vista('0.9.1') !== '0.9.1') throw new Error('novedades()')
       if (require('./src/ajustes').firstRun) throw new Error('con ajustes.json no es la primera vez')
       shift('P'); const pal = await until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta')
       await js(pal.webContents, 'i.value = "bienvenida"; i.oninput(), 1'); key(pal.webContents, 'Return')

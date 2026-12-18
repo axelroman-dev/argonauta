@@ -1,5 +1,5 @@
 // Ajustes: ~/.config/argonauta/ajustes.json, sin interfaz. La URL junto al título (Ctrl+Shift+L o --url=), la última
-// ventana (al cerrar), las extensiones desactivadas (desde el gestor), los avisos apagados y el idioma (Ajustes › General;
+// ventana (al cerrar), las extensiones desactivadas (desde el gestor), los avisos apagados, el chat con IA (ia.js) y el idioma (Ajustes › General;
 // lo lee idioma.js, sin Electron, y no viaja con el sync).
 const fs = require('fs'), path = require('path')
 const { t } = require('./idioma')
@@ -9,7 +9,7 @@ const COMPARTIDOS = ['url', 'avisos', 'nombres', 'noGuardar', 'extensiones', 'ap
 const PREFS = path.join(DIR, 'ajustes.json'), MODES = ['siempre', 'cambio', 'nunca']
 // Los avisos (toasts) que se pueden apagar: los que llegan solos. Los que responden a algo que hizo el usuario
 // («Captura guardada», «No se pudo…») no: sin ellos no sabría si funcionó. [clave, nombre, detalle]
-const NOVEDADES = '0.8.0' // la versión de la tarjeta de novedades de la bienvenida (subirla al cambiarla)
+const NOVEDADES = '0.9.0' // la versión de la tarjeta de novedades de la bienvenida (subirla al cambiarla)
 const ver = s => /^\d+\.\d+\.\d+$/.test(s) ? s.split('.').map(Number) : null
 const cmp = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]
 const AVISOS = [

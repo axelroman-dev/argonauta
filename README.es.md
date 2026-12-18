@@ -73,6 +73,7 @@ comandos; en la barra de URL, absoluta o con `~` (`~/proyecto/index.html`). Se a
 | `Ctrl+Alt+O`     | Abrir esta ruta en otro host o puerto (la misma ruta, query y hash) |
 | `Ctrl+Alt+Q`     | Peticiones: las últimas fetch y XHR, para copiarlas como curl o fetch o repetirlas |
 | `Ctrl+Alt+J`     | Utilidades: JSON, Base64, JWT, hash, UUID, fechas, colores, regex, comparar textos… |
+| `Ctrl+Alt+A`     | Chat con IA al lado de la página: Claude, ChatGPT, Copilot o Gemini (apagado hasta que eliges uno) |
 | `Ctrl+Alt+S`     | Almacenamiento: ver y editar localStorage, sessionStorage y cookies |
 | `Ctrl+Alt+R`     | Reporte de error: captura, información, errores y peticiones en Markdown, sin secretos |
 | `Ctrl+Alt+I`     | Información de la página: carga, Web Vitals, servidor, framework, almacenamiento (también el botón ⓘ) |
@@ -234,6 +235,12 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   hash de contraseñas con scrypt (y comprobarlo), hash y HMAC, QR, datos falsos y lorem ipsum. Texto: expresiones regulares, comparar dos
   textos, consultas SQL o JSON (marca las palabras quitadas y agregadas, no la línea entera; puede ignorar mayúsculas), y camelCase, snake_case… con conteo. Todo se calcula en la ventana: nada sale a la red ni se
   guarda, y lo escrito dura hasta cerrarla.
+- **Chat con IA** (`Ctrl+Alt+A` o la paleta; **apagado por defecto**): la web de Claude, ChatGPT, Copilot o Gemini en un
+  panel a la derecha de la página, con tu propia cuenta y sin claves de API. Elegir uno lo enciende (ahí mismo, en la bienvenida o en
+  Ajustes › General) y suma su botón a la barra de título; el ancho se cambia arrastrando su borde. Tiene su propia
+  sesión persistente, la misma en todos los perfiles; «Cerrar sesiones» en Ajustes › General la borra. El chat no ve tu
+  página: solo lo que le pegues (por ejemplo, el reporte de `Ctrl+Alt+R`). Google puede rechazar el inicio de sesión
+  desde un navegador como este: usa la opción del correo.
 - **Errores:** la barra de título cuenta los errores de consola de la página (excepciones, `console.error`,
   recursos que no cargaron): `● 3`. Se reinicia al navegar; el tooltip muestra el último y el clic abre la lista
   (Problemas › Errores): cada uno con su tipo, de dónde viene (`archivo:línea:columna`) y su stack, los iguales juntos

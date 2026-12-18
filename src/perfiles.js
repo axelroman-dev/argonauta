@@ -10,7 +10,7 @@ const { t } = require('./idioma')
 const fs = require('fs'), path = require('path'), net = require('net')
 const { DIR, TMP, PRINCIPAL, rm, fix, local, persist, wins, abrir } = require('./comun'), { WIN, sockPath } = require('./rutas'), { loadExts } = require('./extensiones')
 
-const LOCAL = path.join(DIR, 'localhost'), PERFILES = path.join(DIR, 'perfiles')
+const LOCAL = path.join(DIR, 'localhost'), CHAT = path.join(DIR, 'ia'), PERFILES = path.join(DIR, 'perfiles')
 
 const ours = pid => { // ¿ese pid es un argonauta? (un pid reutilizado por otro programa no cuenta)
   try {
@@ -101,6 +101,16 @@ app.on('before-quit', e => { // se retiene la salida hasta guardarlas (como much
   e.preventDefault(); kept = true
   Promise.race([keepSessionCookies(localSes), new Promise(r => setTimeout(r, 2000))]).catch(() => {}).finally(() => app.quit())
 })
+// La del chat con IA (ia.js): persistente, propia y la misma para todos los perfiles; sin extensiones y solo con los
+// permisos inofensivos. null si la tiene otro proceso (se vuelve a mirar cada vez: puede haberse cerrado)
+let chatSes = null
+const iaSes = () => {
+  if (chatSes) return chatSes
+  if (!claim(CHAT, () => {})) { owned.delete(CHAT); return null }
+  const s = chatSes = session.fromPath(CHAT)
+  s.setPermissionCheckHandler((w, p) => SAFE.has(p)); s.setPermissionRequestHandler((w, p, cb) => cb(SAFE.has(p)))
+  return s
+}
 const isLocalSes = s => !!s && s === localSes
 const ownsLocal = () => owned.get(LOCAL) === true // este proceso es el dueño del perfil de localhost
 const profileSes = name => { // --perfil=nombre: null si otro proceso es el dueño
@@ -140,4 +150,4 @@ const abrirEn = n => {
   const c = net.connect(sockPath(d), () => c.write('about:blank\n')); c.on('error', () => {})
 }
 
-module.exports = { LOCAL, PERFILES, NOMBRE, lista, enUso, crear, renombrar, borrar, abrirEn, holder, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, keepSessionCookies }
+module.exports = { iaSes, LOCAL, PERFILES, NOMBRE, lista, enUso, crear, renombrar, borrar, abrirEn, holder, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, keepSessionCookies }

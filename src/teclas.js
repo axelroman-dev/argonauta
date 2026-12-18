@@ -20,6 +20,7 @@ const KEYS = [
   ['Ctrl+Alt+Q', t('Peticiones: las últimas fetch y XHR de la página, con su respuesta, para copiarlas como curl o fetch o repetirlas')],
   ['Ctrl+Alt+S', t('Almacenamiento: ver y editar localStorage, sessionStorage y cookies (también HttpOnly)')],
   ['Ctrl+Alt+J', t('Utilidades: JSON, Base64, URL, JWT, fechas, colores, UUID, contraseñas, hash, QR, regex, comparar textos…')],
+  ['Ctrl+Alt+A', t('Chat con IA (Claude, ChatGPT, Copilot o Gemini) al lado de la página, con tu cuenta; apagado hasta que eliges uno')],
   ['Ctrl+Alt+I', t('Información de la página: carga, Web Vitals, servidor, framework, almacenamiento (también el botón ⓘ)')],
   ['Ctrl+F', t('Buscar en la página (Enter siguiente, Shift+Enter anterior)')],
   ['Ctrl+= / Ctrl+- / Ctrl+0', t('Zoom (también Ctrl+rueda)')],

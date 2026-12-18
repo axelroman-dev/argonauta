@@ -73,6 +73,7 @@ URL bar, absolute or with `~` (`~/project/index.html`). It opens in the temporar
 | `Ctrl+Alt+O`     | Open this path on another host or port (same path, query and hash) |
 | `Ctrl+Alt+Q`     | Requests: the latest fetch and XHR, to copy as curl or fetch or repeat them |
 | `Ctrl+Alt+J`     | Utilities: JSON, Base64, JWT, hash, UUID, dates, colors, regex, compare texts… |
+| `Ctrl+Alt+A`     | AI chat next to the page: Claude, ChatGPT, Copilot or Gemini (off until you choose one) |
 | `Ctrl+Alt+S`     | Storage: view and edit localStorage, sessionStorage and cookies |
 | `Ctrl+Alt+R`     | Bug report: screenshot, information, errors and requests in Markdown, without secrets |
 | `Ctrl+Alt+I`     | Page information: load, Web Vitals, server, framework, storage (also the ⓘ button) |
@@ -235,6 +236,12 @@ format, and the same in every language.
   with scrypt (and checking them), hash and HMAC, QR, fake data and lorem ipsum. Text: regular expressions, comparing two texts,
   SQL queries or JSONs (it marks the words removed and added, not the whole line; it can ignore case), and camelCase, snake_case… with counts. Everything runs in the window: nothing goes to the network or is saved,
   and what you type lasts until you close it.
+- **AI chat** (`Ctrl+Alt+A` or the palette; **off by default**): the website of Claude, ChatGPT, Copilot or Gemini in a
+  panel to the right of the page, with your own account and no API keys. Choosing one turns it on (there, in the welcome or in
+  Settings › General) and adds its button to the title bar; drag its edge to change the width. It has its own
+  persistent session, shared by all the profiles; «Sign out» in Settings › General deletes it. The chat can't see your
+  page: only what you paste (for example, the `Ctrl+Alt+R` report). Google may refuse to sign in from a
+  browser like this one: use the email option.
 - **Errors:** the title bar counts the page's console errors (exceptions, `console.error`, resources that didn't
   load): `● 3`. It resets on navigation; the tooltip shows the last one and a click opens the list (Problems ›
   Errors): each with its type, where it comes from (`file:line:column`) and its stack, identical ones grouped (`× 5`),
