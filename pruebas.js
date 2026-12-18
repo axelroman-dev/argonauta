@@ -627,6 +627,66 @@ web.on('listening', () => tls.on('listening', () => {
       await ev('document.querySelector("nav [data-s=general]").click()'); await until(() => view('general')?.getVisible(), 'general') // Ctrl+, abre la última
       key(view('general').webContents, 'Escape'); await until(() => !view('general').getVisible(), 'cerrado con Esc')
     })
+    // antes de la de CORS, que deja la ventana en la sesión temporal: ahí la lista no se guarda
+    await check('descargas: pregunta dónde (o no), lista con Ctrl+J, reportes en otra ventana, carpeta por sitio, PDF y errores', async () => {
+      const { dialog, shell } = require('electron'), D = require('./src/descargas'), aj = require('./src/ajustes'), real = { s: dialog.showSaveDialog, o: dialog.showOpenDialog, m: dialog.showMessageBox, a: shell.openPath, f: shell.showItemInFolder }
+      const pidio = [], abierto = [], mostrado = [], A = path.join(dir, 'elegida'), B = path.join(dir, 'sitio'), S = path.join(dir, 'Descargas'); for (const d of [A, B]) fs.mkdirSync(d, { recursive: true })
+      let responde = o => ({ canceled: false, filePath: path.join(A, 'mio.xlsx') })
+      dialog.showSaveDialog = async (w, o) => { pidio.push(o.defaultPath); return responde(o) }; dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [B] })
+      shell.openPath = async f => { abierto.push(f); return '' }; shell.showItemInFolder = f => { mostrado.push(f) }
+      const hay = f => until(() => fs.existsSync(f), 'archivo ' + path.basename(f)), parciales = d => fs.existsSync(d) ? fs.readdirSync(d).filter(f => f.endsWith('.parcial')) : []
+      const clic = id => js(wc(), `${id}.click(), 1`), una = () => until(() => BaseWindow.getAllWindows().length === 1, 'una sola ventana')
+      const l = () => view('lista-descargas'), ev = c => js(l().webContents, c), filas = () => ev('[...document.querySelectorAll(".f")].map(f => f.classList[1] + ":" + f.querySelector(".n").textContent).join("|")')
+      const boton = (i, op) => ev(`document.querySelectorAll(".f")[${i}].querySelector("[data-op=${op}]").click(), 1`)
+      const toast = async n => { await until(async () => (await avisos()).includes(n), 'aviso de ' + n); return view('toast').webContents }
+      try {
+        await go(`${L}/baja`, 'Baja'); if (!await js(title.webContents, 'des.hidden')) throw new Error('el botón se ve sin descargas')
+        // pregunta, con el nombre del servidor; el aviso abre el archivo
+        await clic('x'); await hay(path.join(A, 'mio.xlsx')); if (pidio[0] !== path.join(S, 'ventas.xlsx')) throw new Error('propuso ' + pidio[0])
+        if (fs.statSync(path.join(A, 'mio.xlsx')).size !== 5000) throw new Error('incompleto')
+        const tw = await toast('Descargado: mio.xlsx'); await js(tw, '[...document.querySelectorAll("button")].find(b => b.textContent === "Mostrar en la carpeta").click(), 1'); await until(() => mostrado[0] === path.join(A, 'mio.xlsx'), 'mostrar desde el aviso')
+        await until(() => js(title.webContents, '!des.hidden && des.classList.contains("nueva")'), 'el botón, con su punto')
+        // cancelar el diálogo: no queda nada
+        responde = () => ({ canceled: true }); await clic('x'); await until(() => pidio.length === 2 && D.activas().length === 0, 'segundo diálogo'); await until(() => !parciales(S).length && !parciales(A).length, 'sin parcial')
+        if (pidio[1] !== path.join(A, 'ventas.xlsx')) throw new Error('no propone la última carpeta: ' + pidio[1])
+        key(wc(), 'J', ['control']); await until(() => l()?.getVisible(), 'lista con Ctrl+J'); await until(async () => await filas() === 'ok:mio.xlsx', 'una en la lista')
+        await boton(0, 'abrir'); await until(() => abierto[0] === path.join(A, 'mio.xlsx'), 'abrir desde la lista')
+        // «no preguntar» desde la lista: directo a Descargas, sin pisar
+        await ev('preg.click(), 1'); await until(() => aj.prefs.descargas.preguntar === false, 'guardado: no preguntar'); key(l().webContents, 'Escape'); await until(() => !l().getVisible(), 'Esc la cierra')
+        await clic('x'); await hay(path.join(S, 'ventas.xlsx')); await clic('b'); await hay(path.join(S, 'ventas (1).xlsx')); await una() // target=_blank: su ventana se cierra
+        if (pidio.length !== 2) throw new Error('preguntó igual')
+        await js(wc(), 'f.submit(), 1'); await hay(path.join(S, 'jasper.pdf')); await una() // el reporte por POST
+        // lenta, en otra ventana que se cierra: sigue bajando; pausar, seguir y terminar
+        await clic('l'); await until(() => lentas.length === 1 && D.activas().length === 1, 'bajando'); await una(); await wait(300)
+        key(wc(), 'J', ['control']); await until(async () => (await filas()).startsWith('baja:lenta.zip|ok:jasper.pdf|ok:ventas (1).xlsx'), 'la lista mientras baja')
+        if (await ev('!!document.querySelectorAll(".f")[1].querySelector("[data-op=repetir]")') || !await ev('!!document.querySelectorAll(".f")[2].querySelector("[data-op=repetir]")')) throw new Error('repetir: solo lo que no vino de un POST')
+        await until(() => js(title.webContents, 'des.classList.contains("va") && des.title.includes("33 %")'), 'avance en la barra')
+        await boton(0, 'pausar'); await until(async () => (await filas()).startsWith('pausa:'), 'en pausa'); await boton(0, 'seguir'); await until(async () => (await filas()).startsWith('baja:'), 'sigue')
+        // cerrar la última ventana con algo bajando: pregunta; «seguir» no la cierra
+        let preg = 0; dialog.showMessageBox = async () => { preg++; return { response: 0 } }; win.close(); await until(() => preg === 1, 'pregunta al cerrar'); if (win.isDestroyed()) throw new Error('se cerró')
+        lentas[0].end('y'.repeat(200000)); await hay(path.join(S, 'lenta.zip')); if (fs.statSync(path.join(S, 'lenta.zip')).size !== 300000) throw new Error('lenta incompleta')
+        await until(async () => (await filas()).startsWith('ok:lenta.zip'), 'terminada en la lista')
+        // volver a descargar, y el alfiler: lo de este sitio va a esa carpeta, también si pregunta
+        await boton(2, 'repetir'); await hay(path.join(S, 'ventas (2).xlsx')); await until(async () => (await filas()).startsWith('ok:ventas (2).xlsx'), 'repetida')
+        await boton(0, 'fijar'); await until(() => aj.prefs.descargas.sitios[`localhost:${P}`] === S, 'carpeta del sitio'); await ev('preg.click(), 1'); await until(() => aj.prefs.descargas.preguntar === true, 'vuelve a preguntar')
+        key(l().webContents, 'Escape'); await clic('s'); await hay(path.join(S, 'programa.sh')); if (pidio.length !== 2) throw new Error('preguntó en un sitio con carpeta')
+        if (await js(await toast('Descargado: programa.sh'), '[...document.querySelectorAll(".c")].find(c => c.textContent.includes("programa.sh")).querySelectorAll("button").length') !== 1) throw new Error('ofrece abrir un programa')
+        // se corta: queda como fallida (o para seguir), sin parcial a medias con su nombre
+        await clic('r'); key(wc(), 'J', ['control']); await until(async () => /^(falla|corte):rota\.zip/.test(await filas()), 'la cortada')
+        if (await ev('!!document.querySelector(".f [data-op=cancelar]")')) await boton(0, 'cancelar'); await until(() => !D.activas().length && !parciales(S).length, 'sin parciales'); if (fs.existsSync(path.join(S, 'rota.zip'))) throw new Error('quedó la rota')
+        // se borró por fuera
+        fs.rmSync(path.join(S, 'programa.sh')); key(l().webContents, 'Escape'); key(wc(), 'J', ['control']); await until(() => ev('/Ya no está/.test(document.querySelectorAll(".f")[1].textContent)'), '«ya no está»')
+        await until(() => { const g = JSON.parse(fs.readFileSync(D.archivo(''), 'utf8')); return g.length >= 6 && !g.some(d => 'parcial' in d) }, 'guardadas en el perfil de localhost')
+        // los ajustes: carpeta, sitios y PDF directo
+        await ev('aj.click(), 1'); const sec = await until(() => view('descargas')?.getVisible() && view('descargas'), 'Ajustes › Descargas'), es = c => js(sec.webContents, c)
+        await until(async () => (await es('sitios.textContent')).includes(`localhost:${P}`), 'el sitio en los ajustes'); await es('document.querySelector("#sitios .s button:last-child").click(), 1'); await until(() => !Object.keys(aj.prefs.descargas.sitios).length, 'quitado')
+        await es('cambiar.click(), 1'); await until(() => aj.prefs.descargas.carpeta === B, 'otra carpeta'); await es('document.querySelector("#preg [data-v=\\"\\"]").click(), 1'); await es('document.querySelector("#pdf [data-v=\\"1\\"]").click(), 1')
+        await until(() => aj.prefs.descargas.pdf === 'descargar' && aj.prefs.descargas.preguntar === false, 'directo, también los PDF'); key(sec.webContents, 'Escape')
+        await clic('g'); await hay(path.join(B, 'reporte.pdf')); if (wc().getTitle() !== 'Baja') throw new Error('se fue de la página')
+        key(wc(), 'J', ['control']); await until(() => l().getVisible(), 'lista'); await ev('vaciar.click(), 1'); await until(() => js(title.webContents, 'des.hidden'), 'vacía: sin botón'); if (!fs.existsSync(path.join(B, 'reporte.pdf'))) throw new Error('borró el archivo')
+        key(l().webContents, 'Escape')
+      } finally { dialog.showSaveDialog = real.s; dialog.showOpenDialog = real.o; dialog.showMessageBox = real.m; shell.openPath = real.a; shell.showItemInFolder = real.f; for (const r of lentas) r.destroy(); aj.save({ descargas: undefined }) }
+    })
     await check('ventana en blanco: la barra no se cierra (Esc la vacía) y vuelve tras los ajustes; Ctrl+Tab cambia de ventana', async () => {
       await go(`${L}/dos`, 'Dos'); key(wc(), 'N', ['control'])
       const w2 = await until(() => BaseWindow.getAllWindows().find(w => w !== win && !(w instanceof BrowserWindow)), 'ventana en blanco')
@@ -1469,65 +1529,6 @@ web.on('listening', () => tls.on('listening', () => {
       const sec = await until(() => view('utilidades')?.getVisible() && view('utilidades'), 'utilidades')
       if (w.getVisible()) throw new Error('las novedades siguen abiertas')
       key(sec.webContents, 'Escape'); await until(() => !sec.getVisible(), 'utilidades cerradas')
-    })
-    await check('descargas: pregunta dónde (o no), lista con Ctrl+J, reportes en otra ventana, carpeta por sitio, PDF y errores', async () => {
-      const { dialog, shell } = require('electron'), D = require('./src/descargas'), aj = require('./src/ajustes'), real = { s: dialog.showSaveDialog, o: dialog.showOpenDialog, m: dialog.showMessageBox, a: shell.openPath, f: shell.showItemInFolder }
-      const pidio = [], abierto = [], mostrado = [], A = path.join(dir, 'elegida'), B = path.join(dir, 'sitio'), S = path.join(dir, 'Descargas'); for (const d of [A, B]) fs.mkdirSync(d, { recursive: true })
-      let responde = o => ({ canceled: false, filePath: path.join(A, 'mio.xlsx') })
-      dialog.showSaveDialog = async (w, o) => { pidio.push(o.defaultPath); return responde(o) }; dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [B] })
-      shell.openPath = async f => { abierto.push(f); return '' }; shell.showItemInFolder = f => { mostrado.push(f) }
-      const hay = f => until(() => fs.existsSync(f), 'archivo ' + path.basename(f)), parciales = d => fs.existsSync(d) ? fs.readdirSync(d).filter(f => f.endsWith('.parcial')) : []
-      const clic = id => js(wc(), `${id}.click(), 1`), una = () => until(() => BaseWindow.getAllWindows().length === 1, 'una sola ventana')
-      const l = () => view('lista-descargas'), ev = c => js(l().webContents, c), filas = () => ev('[...document.querySelectorAll(".f")].map(f => f.classList[1] + ":" + f.querySelector(".n").textContent).join("|")')
-      const boton = (i, op) => ev(`document.querySelectorAll(".f")[${i}].querySelector("[data-op=${op}]").click(), 1`)
-      const toast = async n => { await until(async () => (await avisos()).includes(n), 'aviso de ' + n); return view('toast').webContents }
-      try {
-        await go(`${L}/baja`, 'Baja'); if (!await js(title.webContents, 'des.hidden')) throw new Error('el botón se ve sin descargas')
-        // pregunta, con el nombre del servidor; el aviso abre el archivo
-        await clic('x'); await hay(path.join(A, 'mio.xlsx')); if (pidio[0] !== path.join(S, 'ventas.xlsx')) throw new Error('propuso ' + pidio[0])
-        if (fs.statSync(path.join(A, 'mio.xlsx')).size !== 5000) throw new Error('incompleto')
-        const tw = await toast('Descargado: mio.xlsx'); await js(tw, '[...document.querySelectorAll("button")].find(b => b.textContent === "Mostrar en la carpeta").click(), 1'); await until(() => mostrado[0] === path.join(A, 'mio.xlsx'), 'mostrar desde el aviso')
-        await until(() => js(title.webContents, '!des.hidden && des.classList.contains("nueva")'), 'el botón, con su punto')
-        // cancelar el diálogo: no queda nada
-        responde = () => ({ canceled: true }); await clic('x'); await until(() => pidio.length === 2 && D.activas().length === 0, 'segundo diálogo'); await until(() => !parciales(S).length && !parciales(A).length, 'sin parcial')
-        if (pidio[1] !== path.join(A, 'ventas.xlsx')) throw new Error('no propone la última carpeta: ' + pidio[1])
-        key(wc(), 'J', ['control']); await until(() => l()?.getVisible(), 'lista con Ctrl+J'); await until(async () => await filas() === 'ok:mio.xlsx', 'una en la lista')
-        await boton(0, 'abrir'); await until(() => abierto[0] === path.join(A, 'mio.xlsx'), 'abrir desde la lista')
-        // «no preguntar» desde la lista: directo a Descargas, sin pisar
-        await ev('preg.click(), 1'); await until(() => aj.prefs.descargas.preguntar === false, 'guardado: no preguntar'); key(l().webContents, 'Escape'); await until(() => !l().getVisible(), 'Esc la cierra')
-        await clic('x'); await hay(path.join(S, 'ventas.xlsx')); await clic('b'); await hay(path.join(S, 'ventas (1).xlsx')); await una() // target=_blank: su ventana se cierra
-        if (pidio.length !== 2) throw new Error('preguntó igual')
-        await js(wc(), 'f.submit(), 1'); await hay(path.join(S, 'jasper.pdf')); await una() // el reporte por POST
-        // lenta, en otra ventana que se cierra: sigue bajando; pausar, seguir y terminar
-        await clic('l'); await until(() => lentas.length === 1 && D.activas().length === 1, 'bajando'); await una(); await wait(300)
-        key(wc(), 'J', ['control']); await until(async () => (await filas()).startsWith('baja:lenta.zip|ok:jasper.pdf|ok:ventas (1).xlsx'), 'la lista mientras baja')
-        if (await ev('!!document.querySelectorAll(".f")[1].querySelector("[data-op=repetir]")') || !await ev('!!document.querySelectorAll(".f")[2].querySelector("[data-op=repetir]")')) throw new Error('repetir: solo lo que no vino de un POST')
-        await until(() => js(title.webContents, 'des.classList.contains("va") && des.title.includes("33 %")'), 'avance en la barra')
-        await boton(0, 'pausar'); await until(async () => (await filas()).startsWith('pausa:'), 'en pausa'); await boton(0, 'seguir'); await until(async () => (await filas()).startsWith('baja:'), 'sigue')
-        // cerrar la última ventana con algo bajando: pregunta; «seguir» no la cierra
-        let preg = 0; dialog.showMessageBox = async () => { preg++; return { response: 0 } }; win.close(); await until(() => preg === 1, 'pregunta al cerrar'); if (win.isDestroyed()) throw new Error('se cerró')
-        lentas[0].end('y'.repeat(200000)); await hay(path.join(S, 'lenta.zip')); if (fs.statSync(path.join(S, 'lenta.zip')).size !== 300000) throw new Error('lenta incompleta')
-        await until(async () => (await filas()).startsWith('ok:lenta.zip'), 'terminada en la lista')
-        // volver a descargar, y el alfiler: lo de este sitio va a esa carpeta, también si pregunta
-        await boton(2, 'repetir'); await hay(path.join(S, 'ventas (2).xlsx')); await until(async () => (await filas()).startsWith('ok:ventas (2).xlsx'), 'repetida')
-        await boton(0, 'fijar'); await until(() => aj.prefs.descargas.sitios[`localhost:${P}`] === S, 'carpeta del sitio'); await ev('preg.click(), 1'); await until(() => aj.prefs.descargas.preguntar === true, 'vuelve a preguntar')
-        key(l().webContents, 'Escape'); await clic('s'); await hay(path.join(S, 'programa.sh')); if (pidio.length !== 2) throw new Error('preguntó en un sitio con carpeta')
-        if (await js(await toast('Descargado: programa.sh'), '[...document.querySelectorAll(".c")].find(c => c.textContent.includes("programa.sh")).querySelectorAll("button").length') !== 1) throw new Error('ofrece abrir un programa')
-        // se corta: queda como fallida (o para seguir), sin parcial a medias con su nombre
-        await clic('r'); key(wc(), 'J', ['control']); await until(async () => /^(falla|corte):rota\.zip/.test(await filas()), 'la cortada')
-        if (await ev('!!document.querySelector(".f [data-op=cancelar]")')) await boton(0, 'cancelar'); await until(() => !D.activas().length && !parciales(S).length, 'sin parciales'); if (fs.existsSync(path.join(S, 'rota.zip'))) throw new Error('quedó la rota')
-        // se borró por fuera
-        fs.rmSync(path.join(S, 'programa.sh')); key(l().webContents, 'Escape'); key(wc(), 'J', ['control']); await until(() => ev('/Ya no está/.test(document.querySelectorAll(".f")[1].textContent)'), '«ya no está»')
-        await until(() => { const g = JSON.parse(fs.readFileSync(D.archivo(''), 'utf8')); return g.length >= 6 && !g.some(d => 'parcial' in d) }, 'guardadas en el perfil de localhost')
-        // los ajustes: carpeta, sitios y PDF directo
-        await ev('aj.click(), 1'); const sec = await until(() => view('descargas')?.getVisible() && view('descargas'), 'Ajustes › Descargas'), es = c => js(sec.webContents, c)
-        await until(async () => (await es('sitios.textContent')).includes(`localhost:${P}`), 'el sitio en los ajustes'); await es('document.querySelector("#sitios .s button:last-child").click(), 1'); await until(() => !Object.keys(aj.prefs.descargas.sitios).length, 'quitado')
-        await es('cambiar.click(), 1'); await until(() => aj.prefs.descargas.carpeta === B, 'otra carpeta'); await es('document.querySelector("#preg [data-v=\\"\\"]").click(), 1'); await es('document.querySelector("#pdf [data-v=\\"1\\"]").click(), 1')
-        await until(() => aj.prefs.descargas.pdf === 'descargar' && aj.prefs.descargas.preguntar === false, 'directo, también los PDF'); key(sec.webContents, 'Escape')
-        await clic('g'); await hay(path.join(B, 'reporte.pdf')); if (wc().getTitle() !== 'Baja') throw new Error('se fue de la página')
-        key(wc(), 'J', ['control']); await until(() => l().getVisible(), 'lista'); await ev('vaciar.click(), 1'); await until(() => js(title.webContents, 'des.hidden'), 'vacía: sin botón'); if (!fs.existsSync(path.join(B, 'reporte.pdf'))) throw new Error('borró el archivo')
-        key(l().webContents, 'Escape')
-      } finally { dialog.showSaveDialog = real.s; dialog.showOpenDialog = real.o; dialog.showMessageBox = real.m; shell.openPath = real.a; shell.showItemInFolder = real.f; for (const r of lentas) r.destroy(); aj.save({ descargas: undefined }) }
     })
     await check('Ajustes › Acerca de: versión, autor y repositorio (el enlace se abre fuera)', async () => {
       const { shell } = require('electron'), opened = [], real = shell.openExternal; shell.openExternal = async u => { opened.push(u) }
