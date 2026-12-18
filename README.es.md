@@ -125,12 +125,14 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
   siempre. Solo en localhost y en los perfiles con nombre, por sitio, en `campos.json` (texto plano, solo legible por ti; no viaja con
   el sync). Nunca contraseñas, códigos, tarjetas ni los campos con `autocomplete="off"`; tampoco los que están dentro de un iframe.
   Se apaga, o se olvida todo, en Ajustes › General.
-- **¿Guardar el inicio de sesión?** Al entrar en un login de localhost o de un perfil con nombre (`--perfil=`), si el
-  formulario desaparece (el login funcionó), la segunda fila de la barra pregunta si guardar **el usuario y la clave**
-  (en Credenciales: el desplegable del login los ofrece con `Ctrl+U`) o **la sesión** (cookies y storage, para volver
-  sin iniciar sesión con `Ctrl+Alt+U`), o ninguna; «Nunca en este sitio» no vuelve a preguntar ahí (`noGuardar` en
-  `ajustes.json`). Si ya estaba todo guardado, no pregunta. En los sitios externos nunca: van en un perfil temporal y
-  `usuarios.json` es texto plano, para usuarios de prueba.
+- **¿Guardar el usuario y la clave?** Al entrar en un login de localhost o de un perfil con nombre (`--perfil=`), si el
+  formulario desaparece (el login funcionó), la segunda fila de la barra pregunta si guardarlos en Credenciales: el
+  desplegable del login los ofrece (también con `Ctrl+U`). Si ya estaban guardados, no pregunta; «Nunca en este sitio» no
+  vuelve a preguntar ahí (`noGuardar` en `ajustes.json`). La sesión (cookies y storage) se guarda solo si tú lo haces, con
+  `Ctrl+Alt+U`. En los sitios externos no pregunta nunca: van en un perfil temporal y `usuarios.json` es texto plano, para
+  usuarios de prueba.
+- **En un login con usuarios guardados**, el primer foco muestra las credenciales; si escribes, o haces clic otra vez en el campo,
+  pasa a lo que ya escribiste ahí (el autocompletado), para entrar con otro usuario.
 
 - **Clic derecho:** menú mínimo según dónde se hace: cortar, copiar, pegar y seleccionar todo en un campo; copiar
   el texto elegido, un enlace o una imagen; si no hay nada de eso, atrás, adelante y recargar. Siempre está «Inspeccionar».

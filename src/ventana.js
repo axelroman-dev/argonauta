@@ -155,10 +155,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const { errors, hdrN } = dv; if (errors) c.push([`● ${errors}`, 'err', 'errs', t(errors > 1 ? '{n} errores en la consola; clic muestra la lista, con su stack' : '1 error en la consola; clic muestra la lista, con su stack', { n: errors }) + '\n' + dv.lastErr, 't'])
     if (asking) { // ¿guardar el inicio de sesión? (guardar.js): la pregunta y sus botones
       const a = asking
-      c.push([a.u ? t('¿Guardar el inicio de sesión de «{u}»?', { u: a.u }) : t('¿Guardar el inicio de sesión?'), 'ask', '', t('En {h}', { h: a.host })])
-      if (a.cred) c.push([t('Usuario y clave'), 'btn', 'gcred', t('En Credenciales (usuarios.json): el desplegable del login lo ofrecerá (Ctrl+U)')])
-      if (a.ses) c.push([t('Sesión'), 'btn', 'gses', t('Cookies y storage como «{n}», para volver sin iniciar sesión (Ctrl+Alt+U)', { n: a.name })])
-      c.push([t('No'), 'btn', 'gno', t('Esta vez no')], [t('Nunca en este sitio'), 'btn', 'gnunca', t('No volver a preguntar en {h} (ajustes.json → noGuardar)', { h: a.host })])
+      c.push([a.u ? t('¿Guardar el usuario y la clave de «{u}»?', { u: a.u }) : t('¿Guardar la clave?'), 'ask', '', t('En {h}', { h: a.host })])
+      c.push([t('Guardar'), 'btn', 'gcred', t('En Credenciales (usuarios.json): el desplegable del login lo ofrecerá (Ctrl+U)')], [t('No'), 'btn', 'gno', t('Esta vez no')], [t('Nunca en este sitio'), 'btn', 'gnunca', t('No volver a preguntar en {h} (ajustes.json → noGuardar)', { h: a.host })])
     }
     if (parent) { // la abrió la página de otra ventana (target=_blank, window.open): clic vuelve a ella
       const p = parent.title() || t('ventana en blanco'), s = p.length > 40 ? p.slice(0, 39) + '…' : p
@@ -528,24 +526,16 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const offer = () => {
     const { host, u, p } = pend; pend = null
     const here = failed || wc.getURL(); if (!/^https?:/.test(here) || new URL(here).host !== host) return
-    const name = u || t('sesión'), cred = !guardar.hasCred(host, u, p, P), keep = !sesiones.listFor(here).includes(name)
-    if (!cred && !keep) return // ya estaba todo guardado
-    asking = { host, u, p, name, cred, ses: keep }; clearTimeout(askT); askT = setTimeout(() => { asking = null; paintTitle() }, 120000); paintTitle()
+    if (guardar.hasCred(host, u, p, P)) return // ya estaba guardado
+    asking = { host, u, p }; clearTimeout(askT); askT = setTimeout(() => { asking = null; paintTitle() }, 120000); paintTitle()
   }
   const answer = k => { // los botones de la pregunta
     const a = asking; if (!a) return
     if (k === 'gcred') {
       try { note(guardar.saveCred(a.host, a.u, a.p, P) ? t('Clave de «{u}» actualizada en Credenciales', { u: a.u }) : t('«{u}» guardado en Credenciales · Ctrl+U lo ofrece en el login', { u: a.u || t('usuario') }), 'ok'); users(false) }
       catch (e) { note(t('No se pudo guardar: {e}', { e: e.message }), 'err') }
-      a.cred = false
-    } else if (k === 'gses') {
-      const u = failed || wc.getURL()
-      if (new URL(u).host !== a.host) note(t('La página ya es de otro sitio: guarda la sesión con Ctrl+Alt+U'), 'warn')
-      else sesiones.save(wc, ses, u, a.name).then(n => note(t(n === 1 ? 'Sesión «{s}» guardada (1 cookie) · Ctrl+Alt+U para volver a ella' : 'Sesión «{s}» guardada ({n} cookies) · Ctrl+Alt+U para volver a ella', { s: a.name, n }), 'ok'))
-        .catch(e => note(t('No se pudo guardar la sesión: {e}', { e: e.message }), 'err'))
-      a.ses = false
     } else if (k === 'gnunca') { guardar.neverAgain(a.host, P); note(t('No se preguntará más en {h}', { h: a.host })) }
-    if (k === 'gno' || k === 'gnunca' || (!a.cred && !a.ses)) { asking = null; clearTimeout(askT) }
+    asking = null; clearTimeout(askT)
     paintTitle()
   }
 
@@ -1030,7 +1020,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   }) })
   const ctl = { perfil: () => panel.open('perfiles'), marcar: () => showMark(), nombre: () => nameIt(), back: () => hist(-1), fwd: () => hist(1), reload: () => reload(), hard, recmenu: () => (!blank() || failed) && reloadMenu(win, { reload, hard }), stop: () => wc.stop(), bar: () => showBar(), inspector: () => ins.toggle(), ajustes: () => panel.toggle(), min: () => win.minimize(),
     max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
-  const chip = { gcred: () => answer('gcred'), gses: () => answer('gses'), gno: () => answer('gno'), gnunca: () => answer('gnunca'), opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => panel.open('mocks'), device: () => setDevice(''), errs: () => dv.showErrors(),
+  const chip = { gcred: () => answer('gcred'), gno: () => answer('gno'), gnunca: () => answer('gnunca'), opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => panel.open('mocks'), device: () => setDevice(''), errs: () => dv.showErrors(),
     zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => panel.open('bloqueos'), headers: () => panel.open('encabezados'), theme: () => theme('system'), top }
   msg(title, m => { if (m === 'arg:uti') return uti.toggle(); if (m === 'arg:des') return des.toggle(); if (m === 'arg:ia') return ia.toggle()
     if (m === 'arg:iamenu') return chatMenu(win, { ajustes: () => panel.open('chatia'), ocultar: () => { chatIA.ponerBoton(false)

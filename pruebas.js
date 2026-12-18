@@ -1301,6 +1301,19 @@ web.on('listening', () => tls.on('listening', () => {
       await until(async () => await js(wc(), 'u.value + ":" + p.value') === 'beto:b2', 'campos rellenados con Beto')
       if (wc().getTitle() !== 'Login') throw new Error('se envió sin Shift')
       await go(`${L}/login`, 'Login'); await pick(0, ['shift']); await titled('ana:a1')
+      // entrar con otro usuario, ya escrito antes: el primer clic muestra las credenciales; otro clic o escribir, lo escrito
+      const C = require('./src/campos'), iso = c => wc().executeJavaScriptInIsolatedWorld(1001, [{ code: c }]), cual = () => iso('(__arg.visible() ? "cred" : "") + (__argC.visible() ? "campo" : "")')
+      const clic = async id => { const r = JSON.parse(await js(wc(), `JSON.stringify(${id}.getBoundingClientRect())`)); for (const type of ['mouseDown', 'mouseUp']) wc().sendInputEvent({ type, x: Math.round(r.x + 5), y: Math.round(r.y + 5), button: 'left', clickCount: 1 }) }
+      const es = (q, m) => until(async () => await cual() === q, m), carga = async () => { await go(`${L}/login`, 'Login'); await until(() => iso('!!(window.__arg?.visible && window.__argC?.visible)'), 'los dos desplegables') }
+      try {
+        C.aplicar(`localhost:${P}`, [{ k: 'u', v: 'carla' }])
+        await carga(); await clic('u'); await es('cred', 'primer clic: credenciales'); await clic('u'); await es('campo', 'segundo clic: lo escrito')
+        key(wc(), 'Down'); key(wc(), 'Enter'); await until(() => js(wc(), 'u.value === "carla"'), 'elegida del campo')
+        await carga(); await js(wc(), 'u.focus(), 1'); await es('cred', 'con el foco'); await wc().insertText('ca'); await es('campo', 'al escribir'); await wc().insertText('zz'); await es('', 'sin coincidencias')
+        for (const [type, keyCode] of [['keyDown', 'Enter'], ['char', '\r'], ['keyUp', 'Enter']]) wc().sendInputEvent({ type, keyCode })
+        await titled('cazz:') // Enter envía lo escrito, no pone una credencial
+        await carga(); await clic('p'); await es('cred', 'en la clave'); await clic('p'); await wait(150); await es('cred', 'la clave no tiene otro') // sin nada escrito antes, siguen las credenciales
+      } finally { C.olvidar() }
       fs.rmSync(path.join(dir, 'argonauta', 'usuarios.json'))
     })
     await check('campos: lo enviado se ofrece la próxima vez (clic, escribir, flechas), la ✕ lo quita; ni claves ni sitios externos', async () => {
@@ -1393,19 +1406,18 @@ web.on('listening', () => tls.on('listening', () => {
       await quit()
       if (reports[2] !== 'guardado') throw new Error(`tras reiniciar: ${reports[2]}`)
     })
-    await check('al iniciar sesión pregunta si guardar el usuario y la clave o la sesión (solo localhost y perfiles)', async () => {
+    await check('al iniciar sesión pregunta si guardar el usuario y la clave, no la sesión (solo localhost y perfiles)', async () => {
       const A = path.join(dir, 'argonauta'), file = f => { try { return JSON.parse(fs.readFileSync(path.join(A, f), 'utf8')) } catch { return {} } }
       const before = { u: fs.existsSync(path.join(A, 'usuarios.json')) && fs.readFileSync(path.join(A, 'usuarios.json')), s: fs.existsSync(path.join(A, 'sesiones.json')) && fs.readFileSync(path.join(A, 'sesiones.json')) }
-      const h = new URL(L).host, asked = () => chips().then(c => c.includes('¿Guardar el inicio de sesión'))
+      const h = new URL(L).host, asked = () => chips().then(c => c.includes('¿Guardar el usuario y la clave'))
       const login = async (path_, u, p, t) => { await go(`${L}${path_}`, 'Acceso'); await js(wc(), `u.value = ${JSON.stringify(u)}; p.value = ${JSON.stringify(p)}; document.querySelector('button').click(), 1`); await titled(t) }
       const btn = a => js(title.webContents, `document.querySelector('[data-a=${a}]').click(), 1`)
       try {
         await login('/acceso', 'ana@x.com', 's3cr3t', 'Dentro')
-        await has('¿Guardar el inicio de sesión de «ana@x.com»?'); await has('Usuario y clave'); await has('Nunca en este sitio')
+        await has('¿Guardar el usuario y la clave de «ana@x.com»?'); await has('Nunca en este sitio'); if (await js(title.webContents, '!!document.querySelector("[data-a=gses]")')) throw new Error('ofrece la sesión')
         await btn('gcred'); await until(() => file('usuarios.json')[h]?.some(x => x.usuario === 'ana@x.com' && x.clave === 's3cr3t'), 'en usuarios.json')
-        await hasnt('Usuario y clave'); await has('Sesión') // sigue la otra opción
-        await btn('gses'); await until(() => file('sesiones.json')[h]?.['ana@x.com'], 'en sesiones.json')
         await until(async () => !(await asked()), 'la pregunta se va cuando no queda nada')
+        if (file('sesiones.json')[h]?.['ana@x.com']) throw new Error('guardó la sesión sola')
         // lo mismo otra vez: ya está guardado, no pregunta; un login que falla (el formulario sigue), tampoco
         await login('/acceso', 'ana@x.com', 's3cr3t', 'Dentro'); await wait(2500); if (await asked()) throw new Error('preguntó con todo ya guardado')
         await login('/acceso-falla', 'beto', 'mal', 'Falló'); await wait(2500); if (await asked()) throw new Error('preguntó con un login que falló')

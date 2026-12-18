@@ -125,12 +125,13 @@ in an earlier version gets, once, a card with what's new (also in the palette: "
   localhost and in named profiles, per site, in `campos.json` (plain text, readable only by you; it doesn't travel with the sync).
   Never passwords, codes, cards or fields with `autocomplete="off"`; nor the ones inside an iframe. Turn it off, or forget
   everything, in Settings › General.
-- **Save the login?** When you log in on localhost or in a named profile (`--perfil=`), if the form goes away (the
-  login worked), the second row of the bar asks whether to save **the username and password** (in Credentials: the
-  login dropdown offers them with `Ctrl+U`) or **the session** (cookies and storage, to come back without logging in
-  with `Ctrl+Alt+U`), or neither; "Never on this site" doesn't ask there again (`noGuardar` in `ajustes.json`). If
-  everything was already saved, it doesn't ask. Never on external sites: they use a temporary profile, and
-  `usuarios.json` is plain text, for test users.
+- **Save the username and password?** When you log in on localhost or in a named profile (`--perfil=`), if the form goes
+  away (the login worked), the second row of the bar asks whether to save them in Credentials: the login dropdown offers
+  them (also with `Ctrl+U`). If they were already saved, it doesn't ask; "Never on this site" doesn't ask there again
+  (`noGuardar` in `ajustes.json`). The session (cookies and storage) is saved only when you do it, with `Ctrl+Alt+U`.
+  Never on external sites: they use a temporary profile, and `usuarios.json` is plain text, for test users.
+- **In a login with saved users**, the first focus shows the credentials; if you type, or click the field again, it switches to
+  what you already typed there (the autofill), to log in as another user.
 
 - **Right-click:** a minimal menu depending on where you click: cut, copy, paste and select all in a field; copy the
   selected text, a link or an image; if none of those, back, forward and reload. "Inspect" is always there.

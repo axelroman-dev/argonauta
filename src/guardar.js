@@ -1,6 +1,6 @@
 // Ofrecer guardar un inicio de sesión: al enviar un login, la página lo avisa (arg:enviado, sin la clave) y main lee
 // lo capturado del mundo aislado. Si el formulario desaparece (el login funcionó), la barra pregunta si guardar el
-// usuario y la clave (Credenciales, usuarios.json) o la sesión (Ctrl+Alt+U). Solo en localhost y en los perfiles con
+// usuario y la clave (Credenciales, usuarios.json); la sesión la guarda solo el usuario (Ctrl+Alt+U). Solo en localhost y en los perfiles con
 // nombre: los sitios externos van en un perfil temporal y usuarios.json es texto plano, para usuarios de prueba.
 const ajustes = require('./ajustes')
 const usuarios = require('./usuarios')

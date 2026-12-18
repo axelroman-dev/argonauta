@@ -20,7 +20,10 @@ function picker(list, show, warn, T) {
     const login = e => e instanceof HTMLInputElement && !e.disabled && !e.readOnly && (e.type === 'password' || (text(e) && !!pwOf(e)))
     let sel = 0, field = null, timer
     const div = (c, t) => Object.assign(document.createElement('div'), { className: c, textContent: t ?? '' })
-    const close = () => { host.style.display = 'none'; field = null }
+    const close = A.close = () => { host.style.display = 'none'; field = null }
+    // Para campos.js (lo ya escrito en ese campo), que comparte el mundo: el primer foco es de las credenciales (ofrecido);
+    // al escribir o con otro clic, le toca a él
+    A.visible = () => host.style.display !== 'none'; A.login = e => A.list.length > 0 && login(e)
     const place = () => {
       if (!field) return Object.assign(host.style, { top: '16px', left: '50%', transform: 'translateX(-50%)' })
       const r = field.getBoundingClientRect(); Object.assign(host.style, { top: r.bottom + 4 + 'px', left: r.left + 'px', transform: '' })
@@ -42,7 +45,7 @@ function picker(list, show, warn, T) {
     b.onmousedown = e => { e.preventDefault(); const d = item(e); if (d) choose(+d.dataset.i, e.shiftKey) }
     b.onmouseover = e => { const d = item(e); if (d && +d.dataset.i !== sel) { sel = +d.dataset.i; for (const x of b.children) x.classList.toggle('s', x === d) } }
     const open = (e, msg) => {
-      clearTimeout(timer); field = e; sel = 0; A.target = e || A.target
+      clearTimeout(timer); window.__argC?.cerrar?.(); A.ofrecido = e; field = e; sel = 0; A.target = e || A.target
       if (!host.isConnected) document.documentElement.append(host)
       render(msg); host.style.display = 'block'; place()
       if (msg) timer = setTimeout(close, 2500)
@@ -67,7 +70,9 @@ function picker(list, show, warn, T) {
       open(e)
     }
     addEventListener('focusin', e => { if (!A.filling && A.list.length && login(e.target)) open(e.target) }, true)
-    addEventListener('click', e => { if (A.list.length && host.style.display === 'none' && login(e.target)) open(e.target) }, true)
+    addEventListener('click', e => { if (A.list.length && host.style.display === 'none' && !window.__argC?.visible?.() && login(e.target)) open(e.target) }, true)
+    addEventListener('input', e => { if (e.isTrusted && !A.filling && field) close() }, true) // está escribiendo otro usuario: Enter no debe elegir uno de la lista
+    addEventListener('focusout', () => { A.ofrecido = null }, true)
     addEventListener('focusout', () => setTimeout(() => { if (field && document.activeElement !== field) close() }), true)
     addEventListener('scroll', place, true); addEventListener('resize', place)
     addEventListener('keydown', e => {

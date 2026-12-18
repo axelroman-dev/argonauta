@@ -65,6 +65,7 @@ function autocompletar(data, on, T) {
 
   // El desplegable
   const cerrar = C.cerrar = () => { host.style.display = 'none'; campo = null; sel = -1 }
+  C.visible = () => !!campo
   const ubicar = () => {
     if (!campo) return; if (!campo.isConnected) return cerrar()
     const r = campo.getBoundingClientRect(), s = host.style, w = Math.min(Math.max(r.width, 180), 440)
@@ -76,7 +77,6 @@ function autocompletar(data, on, T) {
   const marcar = n => { sel = n; [...b.children].forEach((x, i) => { x.classList.toggle('s', i === n); if (i === n) x.scrollIntoView({ block: 'nearest' }) }) }
   const abrir = (e, todo) => {
     if (!sirve(e)) return cerrar()
-    if (window.__arg?.list?.length && [...(e.form || document).querySelectorAll('input[type=password]')].some(p => p.offsetParent)) return cerrar() // el de Credenciales
     const q = todo ? '' : e.value.trim().toLowerCase(), l = de(e).filter(v => v.toLowerCase().includes(q) && v !== e.value)
     items = [...l.filter(v => v.toLowerCase().startsWith(q)), ...l.filter(v => !v.toLowerCase().startsWith(q))]
     if (!items.length) return cerrar()
@@ -88,7 +88,7 @@ function autocompletar(data, on, T) {
     }))
     const en = e.closest('dialog[open]') || document.documentElement // con un <dialog> modal, lo de afuera no recibe clics
     if (host.parentNode !== en) en.append(host)
-    host.style.display = 'block'; sel = -1; b.scrollTop = 0; ubicar()
+    window.__arg?.close?.(); host.style.display = 'block'; sel = -1; b.scrollTop = 0; ubicar()
   }
   const elegir = i => {
     const e = campo, v = items[i]; cerrar(); if (!e || v === undefined) return
@@ -118,11 +118,17 @@ function autocompletar(data, on, T) {
     if (x.type === 'password') return C.clave.add(x)
     if (sirve(x)) { C.edit.add(x); abrir(x) }
   }, true)
-  addEventListener('click', e => { const x = real(e); if (e.isTrusted && x instanceof HTMLInputElement && !campo) abrir(x) }, true)
+  // En un login con usuarios guardados (selector.js), el primer clic muestra esos; el siguiente, lo ya escrito en el campo
+  let ofrecido = false
+  addEventListener('mousedown', e => { ofrecido = window.__arg?.ofrecido === real(e) }, true)
+  addEventListener('click', e => {
+    const x = real(e); if (!e.isTrusted || !(x instanceof HTMLInputElement) || campo || (window.__arg?.login?.(x) && !ofrecido)) return
+    abrir(x)
+  }, true)
   addEventListener('focusout', () => setTimeout(() => { if (campo && !campo.matches(':focus')) cerrar() }), true)
   addEventListener('scroll', e => { if (e.target !== host) ubicar() }, true); addEventListener('resize', ubicar)
   addEventListener('keydown', e => {
-    const x = real(e); if (!e.isTrusted || e.isComposing || !(x instanceof HTMLInputElement)) return
+    const x = real(e); if (!e.isTrusted || e.isComposing || !(x instanceof HTMLInputElement) || window.__arg?.visible?.()) return // con el de Credenciales abierto, las teclas son suyas
     if (!campo) {
       if (e.key === 'ArrowDown' && x.type !== 'number' && !e.ctrlKey && !e.altKey && !e.metaKey) { abrir(x, true); if (campo) { marcar(0); e.preventDefault(); e.stopImmediatePropagation() } }
       // Enter sin un botón que envíe: no habrá submit

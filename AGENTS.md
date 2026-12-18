@@ -104,8 +104,9 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 - **¿Guardar el inicio de sesión?** (diciembre de 2026, `guardar.js`): un vigilante en el mundo aislado 1001 captura
   usuario y clave al enviar (submit, clic en un botón o Enter; no con dos claves: registro) y avisa `arg:enviado` **sin
   la clave** (main la lee del mundo aislado: así no aparece en la consola). Pregunta si el formulario desaparece en
-  ~6 s (el login funcionó), como chips de la segunda fila (`asking`): «Usuario y clave» (usuarios.json), «Sesión»
-  (sesiones.json, con el usuario como nombre), «No», «Nunca en este sitio» (`noGuardar`). Solo localhost y perfiles
+  ~6 s (el login funcionó), como chips de la segunda fila (`asking`): «Guardar» (usuarios.json),
+  «No», «Nunca en este sitio» (`noGuardar`). **La sesión ya no se ofrece ahí** (18 de diciembre de 2026, pedido del usuario: con la
+  clave ya guardada seguía preguntando siempre); solo con `Ctrl+Alt+U`. Solo localhost y perfiles
   con nombre (elección del usuario: los externos no, por la clave en texto plano).
 - **Bienvenida** (diciembre de 2026, `bienvenida.html`, vista `wel`): la primera vez (`ajustes.firstRun`: no había
   `ajustes.json`, o solo lo creó el sync), en la primera ventana; cinco pasos (qué es, atajos, lo que avisa y revisa al desarrollar, «Tus máquinas»: perfiles y
@@ -117,7 +118,8 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   Chromium. `autocompletar()` corre en el mundo aislado 1001, como `selector.js`; los valores no pasan por la consola (`arg:campos` y main
   vacía la cola). Solo con una sesión persistente (localhost o perfil con nombre), en `campos.json` (600, junto al historial o en los
   datos del perfil), sin sync. Guarda solo lo que escribió el usuario (`isTrusted`) y al enviar: submit, un botón común o Enter.
-  Nada viene elegido (Enter envía el formulario); en un login con Credenciales manda el otro desplegable. Dentro de un `<dialog>` se
+  Nada viene elegido (Enter envía el formulario); en un login con Credenciales, el primer foco es del otro desplegable (`__arg.ofrecido`) y al escribir o
+  con otro clic pasa a este (pedido del usuario: entrar con otro usuario que ya escribió). Dentro de un `<dialog>` se
   agrega ahí (lo de afuera no recibe clics). Encendido por defecto; `ajustes.json` → `campos: false`, de la máquina.
 - **Credenciales de prueba:** `usuarios.json` por host; desplegable en los login (mundo aislado 1001) y editor en
   Ajustes › Credenciales (`Ctrl+Shift+U`).
