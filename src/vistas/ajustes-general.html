@@ -2,7 +2,7 @@
   Ajustes › General. Va dentro de marco.html. main llama a load({ idioma, url, avisos, dir, desk, msg, bad }); avisa
   arg:general:{ op, … }: { op: 'idioma', v } (auto, es o en; idioma: { eleccion, destino, actual, repo }: destino es el
   que tendría al reiniciar), { op: 'reiniciar' }, { op: 'link', u } (los del repo, en el navegador del sistema),
-  { op: 'url', v } (siempre, cambio o nunca), { op: 'aviso', k, on } (avisos: [{ k, n, d, on }]), { op: 'carpeta' } y
+  { op: 'campos', on } (recordar lo escrito; campos: { on, n }), { op: 'olvidar' }, { op: 'url', v } (siempre, cambio o nunca), { op: 'aviso', k, on } (avisos: [{ k, n, d, on }]), { op: 'carpeta' } y
   { op: 'escritorio', on }.
 -->
 <style>
@@ -15,7 +15,7 @@
   .seg button.on { background: #2b4f80; color: #fff }
   .v { display: flex; flex-wrap: wrap; align-items: center; gap: 10px } /* con el chat al lado, la ventana queda angosta */
   code { font: 12px ui-monospace, monospace; color: #bbb }
-  .v button { padding: 0 10px; height: 28px }
+  .v button:not(.sw) { padding: 0 10px; height: 28px }
   [hidden] { display: none !important }
   .f.av { align-items: start; grid-template-rows: auto 1fr } .f.av > p { grid-column: 1; grid-row: 2 } /* el título y su explicación, arriba a la izquierda */
   #avisos { display: grid; gap: 10px; padding: 2px 0; grid-row: span 2 }
@@ -40,6 +40,11 @@
     <b>{{URL junto al título}}</b>
     <div class=seg id=url><button data-v=siempre>{{Siempre}}</button><button data-v=cambio>{{Al cambiar}}</button><button data-v=nunca>{{Nunca}}</button></div>
     <p>{{«Al cambiar» la muestra unos segundos cada vez que cambia. También con Ctrl+Shift+L.}}</p>
+  </div>
+  <div class=f>
+    <b>{{Autocompletar los campos}}</b>
+    <div class=v id=campos><button class=sw id=csw></button><button id=colv>{{Olvidar todo}}</button><span id=cconf hidden><button class=rm id=csi></button> <button id=cno>{{Cancelar}}</button></span></div>
+    <p>{{Ofrece lo que ya escribiste en ese campo, con una ✕ para quitarlo. Solo en localhost y en los perfiles con nombre, en esta máquina; nunca contraseñas ni tarjetas.}}</p>
   </div>
   <div class='f av'>
     <b>{{Avisos}}</b>
@@ -69,6 +74,8 @@
     pend.hidden = reini.hidden = i.destino === i.actual // otro idioma al reiniciar
     repo = i.repo
     for (const b of url.children) b.className = b.dataset.v === o.url ? 'on' : ''
+    const c = o.campos; csw.className = 'sw' + (c.on ? ' on' : ''); csw.title = c.on ? '{{Apagar}}' : '{{Encender}}'
+    csi.textContent = $t(c.n === 1 ? '{{Olvidar 1 valor}}' : '{{Olvidar {n} valores}}', { n: c.n }); colv.hidden = !c.n; cconf.hidden = true
     avisos.replaceChildren(...o.avisos.map(a => { // un interruptor por tipo
       const b = el('button', { className: 'sw' + (a.on ? ' on' : ''), title: a.on ? '{{Apagar}}' : '{{Encender}}', onclick: () => ask({ op: 'aviso', k: a.k, on: !a.on }) })
       b.dataset.k = a.k
@@ -84,6 +91,10 @@
   reini.onclick = () => ask({ op: 'reiniciar' })
   for (const a of trad.querySelectorAll('[data-u]')) a.onclick = () => repo && ask({ op: 'link', u: repo + (RUTA[a.dataset.u] || '') })
   for (const b of url.children) b.onclick = () => ask({ op: 'url', v: b.dataset.v })
+  csw.onclick = () => ask({ op: 'campos', on: !csw.classList.contains('on') })
+  colv.onclick = () => { colv.hidden = true; cconf.hidden = false; cno.focus() }
+  cno.onclick = () => { colv.hidden = false; cconf.hidden = true }
+  csi.onclick = () => ask({ op: 'olvidar' })
   abrir.onclick = () => ask({ op: 'carpeta' })
   deskb.onclick = () => ask({ op: 'escritorio', on: !desk })
 </script>

@@ -7,7 +7,7 @@ const { app, WebContentsView, shell } = require('electron')
 const { t } = require('./idioma')
 const fs = require('fs'), os = require('os')
 const comun = require('./comun'), { DIR, home, fix, readJson } = comun, idioma = require('./idioma'), pkg = require('../package.json')
-const ia = require('./ia'), descargas = require('./descargas')
+const camposM = require('./campos'), ia = require('./ia'), descargas = require('./descargas')
 const ajustes = require('./ajustes'), { MODES } = ajustes
 const { SECTIONS, SECTION } = require('./vistas')
 const perfiles = require('./perfiles'), { holder } = perfiles, apariencia = require('./apariencia')
@@ -47,7 +47,7 @@ module.exports = x => {
     return run(name, `load(${[all, hostOf(), short, notFixed(err, file, short) || ''].map(v => JSON.stringify(v))})`)
   }
   const fill = (name, text = '', bad = false, busy = false) => ({ // le pasa a la sección sus datos (y un mensaje para el pie)
-    general: () => run(name, `load(${JSON.stringify({ idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })), dir: home(DIR), desk: desktopInstalled(), msg: text, bad })})`),
+    general: () => run(name, `load(${JSON.stringify({ idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, campos: { on: camposM.activo(), n: camposM.de(x.P).cuantos() }, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })), dir: home(DIR), desk: desktopInstalled(), msg: text, bad })})`),
     credenciales: () => fileLoad(name, readUsers(), USERS),
     extensiones: () => run(name, `render(${JSON.stringify(extList())}, ${JSON.stringify(text)}, ${bad}, ${busy})`),
     mocks: () => fileLoad(name, readJson(MOCKS), MOCKS),
@@ -156,6 +156,8 @@ module.exports = x => {
       else if (o.op === 'link') { if (repoLink(o.u)) shell.openExternal(o.u).catch(() => {}); return }
       else if (o.op === 'url' && MODES.includes(o.v)) ajustes.setUrlMode(o.v)
       else if (o.op === 'aviso') ajustes.setAviso(o.k, o.on)
+      else if (o.op === 'campos') { ajustes.save({ campos: !!o.on }); for (const w of comun.wins) w.campos?.() }
+      else if (o.op === 'olvidar') { camposM.de(x.P).olvidar(); for (const w of comun.wins) w.campos?.(); text = t('Se olvidó lo escrito en los campos') }
       else if (o.op === 'carpeta') { fs.mkdirSync(DIR, { recursive: true }); text = await shell.openPath(DIR); bad = !!text }
       else if (o.op === 'escritorio') text = o.on ? installDesktop(app.isPackaged) : removeDesktop()
     } catch (e) { text = e.message; bad = true }

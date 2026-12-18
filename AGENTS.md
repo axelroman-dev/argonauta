@@ -113,6 +113,12 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   de las novedades si es mayor, así no vuelven a salir antes de sacar la versión). **Novedades** (`load({ novedades })`,
   una sola tarjeta, `#nov`): una vez, si la anotada es menor que `NOVEDADES` en `ajustes.js` (subirla al cambiar la
   tarjeta); también en la paleta. `pruebas.js` y `capturas.js` crean `ajustes.json` antes para que no aparezca.
+- **Autocompletar los campos** (18 de diciembre de 2026, lo pidió un usuario: «como el de Edge»; `campos.js`): Electron no trae el de
+  Chromium. `autocompletar()` corre en el mundo aislado 1001, como `selector.js`; los valores no pasan por la consola (`arg:campos` y main
+  vacía la cola). Solo con una sesión persistente (localhost o perfil con nombre), en `campos.json` (600, junto al historial o en los
+  datos del perfil), sin sync. Guarda solo lo que escribió el usuario (`isTrusted`) y al enviar: submit, un botón común o Enter.
+  Nada viene elegido (Enter envía el formulario); en un login con Credenciales manda el otro desplegable. Dentro de un `<dialog>` se
+  agrega ahí (lo de afuera no recibe clics). Encendido por defecto; `ajustes.json` → `campos: false`, de la máquina.
 - **Credenciales de prueba:** `usuarios.json` por host; desplegable en los login (mundo aislado 1001) y editor en
   Ajustes › Credenciales (`Ctrl+Shift+U`).
 - **Ajustes:** al principio, sin interfaz (se probó un botón y se quitó). En diciembre de 2026 el usuario cambió de

@@ -120,6 +120,11 @@ in an earlier version gets, once, a card with what's new (also in the palette: "
 
 ## Pages and permissions
 
+- **Field autofill:** what you type and submit in a field is offered next time, right below it, when you click it, type or press ↓.
+  Click, Enter or Tab fill it in; the ✕ (or `Shift+Delete`) removes it; Enter with nothing chosen submits the form as usual. Only on
+  localhost and in named profiles, per site, in `campos.json` (plain text, readable only by you; it doesn't travel with the sync).
+  Never passwords, codes, cards or fields with `autocomplete="off"`; nor the ones inside an iframe. Turn it off, or forget
+  everything, in Settings › General.
 - **Save the login?** When you log in on localhost or in a named profile (`--perfil=`), if the form goes away (the
   login worked), the second row of the bar asks whether to save **the username and password** (in Credentials: the
   login dropdown offers them with `Ctrl+U`) or **the session** (cookies and storage, to come back without logging in

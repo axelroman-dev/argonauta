@@ -1363,5 +1363,12 @@
   "{h} ya no tiene su propia carpeta": "{h} no longer has its own folder",
   "Descargas: abrir, mostrar en la carpeta o volver a descargar": "Downloads: open, show in folder or download again",
   "Elegir dónde se guardan": "Choose where they are saved",
-  "<b>Descargas</b> (la flecha de la barra o <b>Ctrl+J</b>): la lista con su avance, abrir, mostrar en la carpeta y volver a descargar. Pregunta dónde guardar, o guarda directo si lo prefieres, con una carpeta para cada sitio.": "<b>Downloads</b> (the arrow in the bar or <b>Ctrl+J</b>): the list with its progress, open, show in folder and download again. It asks where to save, or saves directly if you prefer, with a folder for each site."
+  "<b>Descargas</b> (la flecha de la barra o <b>Ctrl+J</b>): la lista con su avance, abrir, mostrar en la carpeta y volver a descargar. Pregunta dónde guardar, o guarda directo si lo prefieres, con una carpeta para cada sitio.": "<b>Downloads</b> (the arrow in the bar or <b>Ctrl+J</b>): the list with its progress, open, show in folder and download again. It asks where to save, or saves directly if you prefer, with a folder for each site.",
+  "Quitar de las sugerencias (Shift+Supr)": "Remove from the suggestions (Shift+Delete)",
+  "Se olvidó lo escrito en los campos": "What you typed in fields was forgotten",
+  "Autocompletar los campos": "Autofill fields",
+  "Olvidar todo": "Forget everything",
+  "Olvidar 1 valor": "Forget 1 value",
+  "Olvidar {n} valores": "Forget {n} values",
+  "Ofrece lo que ya escribiste en ese campo, con una ✕ para quitarlo. Solo en localhost y en los perfiles con nombre, en esta máquina; nunca contraseñas ni tarjetas.": "Offers what you already typed in that field, with a ✕ to remove it. Only on localhost and in named profiles, on this machine; never passwords or cards."
 }

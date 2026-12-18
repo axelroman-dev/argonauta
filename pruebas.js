@@ -31,6 +31,8 @@ const routes = {
   '/500': html('Falla'),
   '/larga': html('Larga', '<body style="margin:0"><div style="height:3000px;background:linear-gradient(#f00,#00f)"></div>'),
   '/perfil': html('Perfil', '<script>fetch("/reporte?" + (localStorage.v || "nada")); localStorage.v = "guardado"</script>'),
+  '/campos': html('Campos', '<form id=f onsubmit="event.preventDefault(); document.title = \'Enviado \' + n.value"><input id=n name=cliente style="margin:20px"><input id=c name=clave type=password><input id=o name=codigo autocomplete=off><button id=ok>Enviar</button></form>' +
+    '<input id=s placeholder="Buscar producto"><button id=ir type=button>Ir</button><dialog id=d><input id=m name=cliente></dialog>'),
   '/login': html('Login', '<form onsubmit="event.preventDefault(); document.title = u.value + \':\' + p.value">' +
     '<input id=u style="margin:40px"><input id=p type=password><button>Entrar</button></form>'),
   // logins para «¿guardar el inicio de sesión?»: uno que funciona (el formulario se va, como en una SPA) y uno que falla
@@ -1300,6 +1302,48 @@ web.on('listening', () => tls.on('listening', () => {
       if (wc().getTitle() !== 'Login') throw new Error('se envió sin Shift')
       await go(`${L}/login`, 'Login'); await pick(0, ['shift']); await titled('ana:a1')
       fs.rmSync(path.join(dir, 'argonauta', 'usuarios.json'))
+    })
+    await check('campos: lo enviado se ofrece la próxima vez (clic, escribir, flechas), la ✕ lo quita; ni claves ni sitios externos', async () => {
+      const C = require('./src/campos'), aj = require('./src/ajustes'), h = `localhost:${P}`, file = () => C.camposDe(h)
+      const iso = c => wc().executeJavaScriptInIsolatedWorld(1001, [{ code: c }]), caja = () => iso('__argC.host.style.display === "block" && JSON.stringify((r => ({ x: r.x, y: r.y, w: r.width, h: r.height }))(__argC.host.getBoundingClientRect()))').then(r => r && JSON.parse(r))
+      const clic = (x, y) => { for (const type of ['mouseMove', 'mouseDown', 'mouseUp']) wc().sendInputEvent({ type, x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1 }) }
+      const en = async id => { const r = JSON.parse(await js(wc(), `JSON.stringify(${id}.getBoundingClientRect())`)); clic(r.x + 8, r.y + 8); await until(() => js(wc(), `document.activeElement === ${id}`), 'foco en ' + id) }
+      const escribe = async (id, v) => { await en(id); await js(wc(), `${id}.select(), 1`); await wc().insertText(v); await until(() => js(wc(), `${id}.value === ${JSON.stringify(v)}`), v) }
+      const carga = async () => { await go(`${L}/campos`, 'Campos'); await until(() => iso('!!window.__argC?.host'), 'autocompletado en la página') }
+      const filas = n => until(async () => { const r = await caja(); return r && Math.round((r.h - 10) / 30) === n && r }, n + ' filas'), cerrado = () => until(async () => !await caja(), 'cerrado')
+      const enter = () => { for (const [type, keyCode] of [['keyDown', 'Enter'], ['char', '\r'], ['keyUp', 'Enter']]) wc().sendInputEvent({ type, keyCode }) } // con su char: sin él no envía
+      C.olvidar()
+      try {
+        await carga(); await escribe('n', 'Acme SA'); await escribe('o', 'x-99'); await escribe('c', 's3creta'); await js(wc(), 'n.focus(), 1'); enter(); await titled('Enviado Acme SA')
+        await until(() => file().cliente?.[0] === 'Acme SA', 'guardado al enviar'); await escribe('n', 'Beta SRL'); await js(wc(), 'ok.click(), 1'); await until(() => file().cliente?.length === 2, 'el segundo')
+        await escribe('s', 'tornillo'); await en('ir'); await until(() => file()['buscar producto']?.[0] === 'tornillo', 'sin formulario, por su etiqueta')
+        const raw = fs.readFileSync(C.CAMPOS_F, 'utf8'); if (/s3creta|x-99/.test(raw)) throw new Error('guardó una clave o un campo con autocomplete=off: ' + raw)
+        if (process.platform !== 'win32' && fs.statSync(C.CAMPOS_F).mode & 0o077) throw new Error('legible por otros')
+        // un formulario que navega de verdad: no se pierde al irse la página (varias veces: es una carrera)
+        for (let i = 0; i < 5; i++) { await carga(); await js(wc(), 'f.onsubmit = null; f.method = "post"; f.action = "/dos", 1'); await escribe('n', 'navega ' + i); enter(); await titled('Dos'); await until(() => file().cliente[0] === 'navega ' + i, 'guardado al navegar') }
+        C.aplicar(h, [0, 1, 2, 3, 4].map(i => ({ k: 'cliente', v: 'navega ' + i, quitar: true })))
+        // lo que pone la página no se guarda
+        await carga(); await js(wc(), 'n.value = "puesto"; n.dispatchEvent(new Event("input", { bubbles: true })); ok.click(), 1'); await titled('Enviado puesto')
+        // clic: los dos; clic en el segundo lo pone (y la página lo nota)
+        await carga(); await js(wc(), 'n.oninput = () => window.noto = n.value, 1'); await en('n'); let r = await filas(2); if (file().cliente.includes('puesto')) throw new Error('guardó lo de la página')
+        clic(r.x + 30, r.y + 50); await until(() => js(wc(), 'n.value === "Acme SA" && window.noto === "Acme SA"'), 'elegido con el ratón'); await cerrado()
+        // escribir filtra; Enter sin elegir envía; con las flechas, elige sin enviar
+        await escribe('n', 'bet'); await filas(1); enter(); await titled('Enviado bet'); await until(() => file().cliente.length === 3, 'bet')
+        await carga(); await en('n'); await filas(3); key(wc(), 'Down'); key(wc(), 'Down'); enter(); await until(() => js(wc(), 'n.value === "Beta SRL"'), 'elegido con el teclado'); if (wc().getTitle() !== 'Campos') throw new Error('lo envió')
+        // la ✕ y Shift+Supr quitan; Esc cierra
+        await carga(); await en('n'); r = await filas(3); clic(r.x + r.w - 18, r.y + 20); await until(() => !file().cliente.includes('bet'), 'quitado con la ✕'); await filas(2); if (await js(wc(), 'n.value')) throw new Error('la ✕ también lo eligió')
+        key(wc(), 'Down'); key(wc(), 'Delete', ['shift']); await until(() => file().cliente.length === 1, 'quitado con el teclado'); await filas(1); key(wc(), 'Escape'); await cerrado()
+        // en un <dialog> modal también recibe los clics
+        await js(wc(), 'd.showModal(), 1'); await js(wc(), 'm.blur(), 1'); await en('m'); r = await filas(1); clic(r.x + 30, r.y + 20); await until(() => js(wc(), `m.value === ${JSON.stringify(file().cliente[0])} && d.open`), 'elegido en un dialog')
+        // fuera de localhost, nada; apagado y olvidar, desde los ajustes
+        await go(`http://externo.test:${P}/campos`, 'Campos'); await wait(300); if (await iso('!!window.__argC')) throw new Error('activo en un sitio externo')
+        await carga(); key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => v.getVisible() && /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|descargas|chatia|acerca)$/.test(v.webContents.getURL())), 'ajustes')
+        await js(any.webContents, 'document.querySelector("nav [data-s=general]")?.click(), 1'); const g = await until(() => view('general')?.getVisible() && view('general'), 'General'), ev = c => js(g.webContents, c)
+        await until(() => ev('csw.classList.contains("on") && csi.textContent === "Olvidar 2 valores"'), 'fila en General')
+        await ev('csw.click(), 1'); await until(() => aj.prefs.campos === false, 'apagado'); await until(() => iso('!__argC.on'), 'apagado en la página')
+        await ev('csw.click(), 1'); await until(() => iso('__argC.on'), 'encendido'); await ev('colv.click(), csi.click(), 1'); await until(() => !fs.existsSync(C.CAMPOS_F), 'olvidado'); await until(() => ev('colv.hidden && cconf.hidden'), 'sin nada que olvidar')
+        key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'cerrados')
+      } finally { aj.save({ campos: undefined }); C.olvidar() }
     })
     await check('Ctrl+Shift+X desactiva CORS en localhost y se reactiva al salir', async () => {
       const cross = () => js(wc(), `fetch('http://127.0.0.1:${P}/dos').then(r => r.ok, () => false)`)

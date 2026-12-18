@@ -10,7 +10,7 @@ const { TITLE, HELP, BAR, FIND, TOAST, AUTH, PALETTE, MARKS, WELCOME, errorPage,
 const { PERFILES, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, lista: perfilesLista, crear: crearPerfil, abrirEn } = require('./perfiles')
 const { visits, remember, forget, fresh: histFresh } = require('./historial')
 const { ready, extList, extOp } = require('./extensiones')
-const guardar = require('./guardar')
+const guardar = require('./guardar'), camposM = require('./campos')
 const mocksM = require('./mocks'), { mockHit, fulfill } = mocksM, usuariosM = require('./usuarios')
 const { picker, pickerT } = require('./selector')
 const bloqueosM = require('./bloqueos'), paramsM = require('./params')
@@ -241,7 +241,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (win.isDestroyed() || cargo || w !== wc || !vacia || !(adopt && wins.size > 1)) { cerrando = false; if (!win.isDestroyed() && !cargo && vacia && idle() && !bar.getVisible()) showBar(); return }
     win.close()
   }
-  const me = { ia, P, win, descargas: des, tiene: w => !!w && w === wc, descargo, cerrandose: () => cerrando, n: num, used: Date.now(), thumb: null, perfil: () => P && (a => ({ n: a.n, c: a.color, svg: a.svg }))(apariencia.de(P)), label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (s, o) => note(s, o), ajustes: s => panel.open(s), focused: () => !win.isDestroyed() && win.isFocused(),
+  const me = { ia, P, win, campos: () => campos(), descargas: des, tiene: w => !!w && w === wc, descargo, cerrandose: () => cerrando, n: num, used: Date.now(), thumb: null, perfil: () => P && (a => ({ n: a.n, c: a.color, svg: a.svg }))(apariencia.de(P)), label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (s, o) => note(s, o), ajustes: s => panel.open(s), focused: () => !win.isDestroyed() && win.isFocused(),
     state: () => { // para reabrirla: URL, perfil e historial (no las aisladas: su sesión se borra; ni las en blanco)
       if (iso || !wc || wc.isDestroyed() || (blank() && !failed)) return null
       const h = wc.navigationHistory
@@ -503,6 +503,15 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   }
 
   // Guardar el inicio de sesión (guardar.js): solo en localhost y en los perfiles con nombre
+  // Autocompletado de los campos (campos.js): en localhost con su perfil persistente y en los perfiles con nombre
+  const recuerda = u => /^https?:/.test(u) && (!!own && ses === own || (isLocalSes(ses) && local(u)))
+  const campos = () => { const u = wc.getURL(); if (recuerda(u)) world(`(${camposM.autocompletar})(${JSON.stringify(camposM.de(P).camposDe(new URL(u).host))}, ${camposM.activo()}, ${JSON.stringify(camposM.camposT())})`) }
+  const camposCola = async () => { // lo que anotó la página: se envió un campo o se quitó una sugerencia
+    let r; try { r = JSON.parse(await world(camposM.COLA)) } catch { return }
+    if (!r?.q?.length || !camposM.activo() || !recuerda(`http://${r.host}/`)) return
+    try { camposM.de(P).aplicar(r.host, r.q) } catch (e) { return console.error(`argonauta: ${e.message}`) }
+    for (const w of wins) if (w !== me) w.campos?.() // las demás ventanas, al día
+  }
   const canAsk = u => /^https?:/.test(u) && (local(u) || !!own) && !guardar.never(new URL(u).host, P)
   const watch = () => canAsk(wc.getURL()) && world(`(${guardar.watcher})()`)
   const sent = async () => { // la página envió un login: se lee lo capturado y se espera a ver si el formulario se va
@@ -592,11 +601,12 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     wc.on('did-finish-load', () => { if (finding && findText) search(findText); if (!w.getURL().startsWith('data:')) dv.loaded(w), alm.loaded(), ins.loaded() })
     wc.on('enter-html-full-screen', () => { htmlFull = true; fullscreen() })
     wc.on('leave-html-full-screen', () => { htmlFull = false; fullscreen() })
-    wc.on('dom-ready', () => { users(false); watch() })
+    wc.on('dom-ready', () => { users(false); watch(); campos() })
     wc.on('console-message', (e, ...a) => { // arg:login:<i>[:s] = el usuario eligió (y :s, enviar el formulario)
       const text = String(e.message ?? a[1]), src = (e.sourceId ?? a[3]) ? `${e.sourceId ?? a[3]}:${e.lineNumber ?? a[2]}` : ''
       if (dv.consoleMsg(text, (e.level ?? a[0]) === 'error' || a[0] === 3, src, dev)) return // los errores se cuentan; los de CORS avisan
       if (text === 'arg:enviado') return sent() // un login enviado (guardar.js)
+      if (text === 'arg:campos') return camposCola() // campos.js
       const m = /^arg:login:(\d+)(:s)?$/.exec(text), x = m && usersFor(wc.getURL())[m[1]]
       if (x) world(`__arg.fill(${JSON.stringify(String(x.usuario ?? ''))}, ${JSON.stringify(String(x.clave ?? ''))}, ${!!m[2]})`)
     })
