@@ -68,7 +68,7 @@ module.exports = x => {
     if (!esWeb()) return
     const servicio = pref().web
     if (!web) {
-      const s = iaSes(); if (!s) { error = t('El chat está abierto en otro argonauta: ciérralo para usarlo aquí'); return pintar() }
+      const s = iaSes(); if (s) require('./descargas').vigilar(s, ''); if (!s) { error = t('El chat está abierto en otro argonauta: ciérralo para usarlo aquí'); return pintar() }
       const v = web = new WebContentsView({ webPreferences: { session: s } }), w = v.webContents
       x.win.contentView.addChildView(v, x.win.contentView.children.indexOf(marco) + 1)
       w.on('before-input-event', teclas)

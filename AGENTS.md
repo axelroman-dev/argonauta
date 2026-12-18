@@ -250,6 +250,14 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   confianza); `carpetaDe(puerto)` solo la sugiere: no es la lista de puertos que se descartó. `--continue` va con
   `--fork-session` para no tocar la de la terminal. `AskUserQuestion` desactivada (pregunta en texto). `ARGONAUTA_CLAUDE`: el
   ejecutable de las pruebas.
+- **Descargas** (18 de diciembre de 2026, pedido del usuario, por los reportes; `descargas.js` + `descargas.html`, vista
+  `#lista-descargas`, `Ctrl+J`; `#descargas` es la sección de los ajustes): **pregunta siempre** salvo que el usuario diga que no
+  (elección suya; se había propuesto guardar directo), y el botón va a la derecha, antes de los ajustes, solo si hay algo en la lista.
+  El diálogo es de argonauta (`showSaveDialog`, de a uno), no el que abre Electron solo: así el archivo baja a un parcial oculto mientras
+  se elige, y la ventana que se abrió para descargar (`me.descargo()`: ninguna página cargó, `cargo`) se puede cerrar; la descarga no
+  depende de ella. La carpeta de un sitio se usa **sin preguntar**. «Volver a descargar» no sale en lo que vino de un POST (`posts`, por
+  `onHeadersReceived`, que también convierte los PDF en adjuntos si se pidió). `ajustes.json` → `descargas`, de la máquina. Los toasts
+  admiten un segundo botón (`boton2`, `accion2`).
 - **Portapapeles:** en Electron 45 es asíncrono (`readText`/`writeText` devuelven promesas; imágenes con `ClipboardItem`).
 - **Errores de carga:** página de error propia; Ctrl+R reintenta la URL original. Sin reintento automático: se probó
   (cada 2 s en localhost) y se quitó, el usuario prefiere recargar a mano.
@@ -346,6 +354,8 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 - `pruebas.js` (`bun run prueba`, `SOLO=<regex>` para filtrar) aplica ese método con un servidor http/https local;
   `externo.test` apunta a 127.0.0.1 (`host-resolver-rules`) para probar lo que se trata distinto fuera de localhost.
   En el sandbox: `node_modules/electron/dist/electron pruebas.js` con los flags de arriba.
+
+- `--perfil=nombre` falla en local con un `TMPDIR` largo (el del scratchpad): la ruta del socket pasa de 108 bytes (`listen EINVAL`).
 
 ## Pendiente
 - **Idiomas: español e inglés** (hecho, salió en la 0.6.0; plan aprobado por el usuario el 15 de diciembre de 2026; **fase 1 hecha** el 16 de

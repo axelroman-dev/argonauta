@@ -60,6 +60,7 @@ URL bar, absolute or with `~` (`~/project/index.html`). It opens in the temporar
 | Wheel / `Ctrl`+click | Open the link in another window (also `Shift`+click and the context menu) |
 | `Ctrl+H`         | localhost history: search and open (`Shift+Del` deletes one; delete everything in Settings › History) |
 | `Ctrl+D`         | Bookmark the page or edit its bookmark: name, URL and folder (or a new one). Also the star in the title bar |
+| `Ctrl+J`         | Downloads: open, show in folder, pause or download again |
 | `Ctrl+Shift+B`   | Search bookmarks, grouped by folder: Enter opens, `Ctrl+Enter` in another window; "Organize into folders…" goes to the settings |
 | `Ctrl+Shift+P`   | Command palette: find any action by its name (accents optional) and run it, with its shortcut next to it |
 | `Ctrl+L`         | URL bar (Enter confirms; Esc or clicking outside closes it) |
@@ -135,6 +136,13 @@ in an earlier version gets, once, a card with what's new (also in the palette: "
   viewer (with download and print). Those windows get the chip "↖ Opened from «title»" (click: go to that window;
   "now closed" if it's gone); in the palette's "Go to" they come right after it, indented, and in the `Ctrl+Tab`
   switcher with "↖" before the title. The ones you open yourself (wheel, `Ctrl`/`Shift`+click) don't get it.
+- **Downloads** (the arrow in the title bar, which shows up with the first one, `Ctrl+J` or the palette): the list with progress and speed;
+  pause, resume or cancel; and, once done, open, show in folder, copy the path or download again. It **asks where to save each
+  file** unless you turn that off (the switch in the list, or Settings › Downloads). The pin in the list saves everything from that
+  site in that folder without asking (for example, your backend's reports). Saved directly, an existing name gets `(1)`: nothing is
+  overwritten. A window opened only for a download (a report with `target=_blank`) closes by itself. What came from a POST can't be
+  downloaded again from the list: run the report again. Programs are shown in their folder, not run. The list is kept for localhost
+  and named profiles; for other sites it's forgotten on exit (the files stay). Closing argonauta with downloads in progress asks first.
 - **Another window:** middle click, `Ctrl`+click or `Shift`+click on a link, `target=_blank`, and "Open link in another
   window" from the context menu open it in another argonauta window with the same profile (the localhost session, the
   named profile or that window's isolated session); `Ctrl+Alt+N` does the same with the current page.
@@ -159,6 +167,8 @@ in an earlier version gets, once, a card with what's new (also in the palette: "
 
 - **General:** the language, the URL next to the title, the configuration folder, the applications menu (like
   `argo --escritorio`) and the notifications that arrive by themselves.
+- **Downloads**: always ask or save directly, the folder, a folder per site (without asking) and whether PDFs open in the viewer or are
+  downloaded. They are this machine's (`descargas` in `ajustes.json`): they don't travel with the sync.
 - **Bookmarks** (from the search, `Ctrl+Shift+B` › "Organize into folders…", or the palette): a tree, with folders
   inside folders. Name and URL are edited in place, they are dragged by the handle (onto a folder they go inside; onto
   a bookmark, before it), and the open button opens them in the window (`Ctrl`+click or the wheel, in another one).

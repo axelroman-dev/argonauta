@@ -1,0 +1,119 @@
+<!--
+  Descargas (el botón de la barra de título o Ctrl+J): una tarjeta debajo del botón, con lo último primero. La vista ocupa
+  el área de la página; un clic fuera la cierra. main llama a load({ preguntar, l: [{ id, n, h, e, b, g, v, t, err, espera,
+  dir, falta, ejec, repetir, fijo }] }) al abrir y con cada cambio, y a abrir() al mostrarla. e: baja, pausa, corte (se puede
+  seguir), ok, falla o cancelada; b y g: bytes en total (0: no se sabe) y bajados; espera: falta elegir dónde.
+  Avisa arg:des-close y arg:des:{ op, id }: abrir, mostrar, copiar, fijar (su carpeta, para ese sitio), repetir, quitar,
+  pausar, seguir, cancelar; y sin id: vaciar, carpeta, ajustes, preguntar (on).
+-->
+<style>
+  :root { color-scheme: dark }
+  body { margin: 0; height: 100vh; overflow: hidden; background: #0000; font: 13px system-ui; color: #ccc; user-select: none }
+  [hidden] { display: none !important }
+  #c {
+    position: absolute; top: 4px; right: 8px; box-sizing: border-box; width: 440px; max-width: calc(100vw - 16px); max-height: min(560px, calc(100vh - 16px));
+    display: flex; flex-direction: column; background: #1c1c1f; border: 1px solid #3a3a40; border-radius: 10px; box-shadow: 0 14px 36px #000b; overflow: hidden
+  }
+  @media (min-width: 900px) { #c { right: 120px } } /* debajo del botón */
+  button { all: unset; box-sizing: border-box; cursor: pointer; border-radius: 6px }
+  header { display: flex; align-items: center; padding: 12px 10px 10px 16px; border-bottom: 1px solid #2a2a2e }
+  h1 { flex: 1; margin: 0; font-size: 14px; font-weight: 600; color: #fff }
+  .tx { padding: 4px 9px; color: #8ab4f8; font-size: 12px } .tx:hover, .tx:focus-visible { background: #2a2a2e; color: #fff }
+  #l { overflow: auto; padding: 6px }
+  .f { display: flex; align-items: center; gap: 11px; padding: 9px 8px 9px 10px; border-radius: 8px }
+  .f:hover, .f:focus-within { background: #242428 }
+  .x { flex: none; width: 38px; height: 30px; display: grid; place-items: center; border-radius: 6px; background: #2a2d33; color: #9fb6d6; font: 600 10px ui-monospace, monospace; text-transform: uppercase }
+  .d { flex: 1; min-width: 0 }
+  .n { display: block; max-width: 100%; color: #eee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  button.n:hover, button.n:focus-visible { color: #8ab4f8; text-decoration: underline }
+  .s { margin-top: 3px; color: #7a7a82; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  .no .n { color: #888; text-decoration: line-through } .no .x { opacity: .5 } .mal .s { color: #f28b82 }
+  .p { height: 3px; margin-top: 6px; border-radius: 2px; background: #34343a; overflow: hidden }
+  .p i { display: block; height: 100%; background: #8ab4f8; border-radius: 2px; transition: width .3s }
+  .p.ns i { width: 30%; animation: ir 1.2s ease-in-out infinite alternate } @keyframes ir { to { margin-left: 70% } }
+  .pausa .p i { background: #77777d; animation: none }
+  .a { flex: none; display: flex }
+  .a button { width: 27px; height: 27px; display: grid; place-items: center; color: #85858d }
+  .a button:hover, .a button:focus-visible { background: #35353b; color: #fff } .a button.on { color: #81c995 }
+  #nada { padding: 34px 20px; text-align: center; color: #77777d; line-height: 1.6 }
+  footer { display: flex; align-items: center; gap: 8px; padding: 9px 10px 9px 16px; border-top: 1px solid #2a2a2e; font-size: 12px; color: #aaa }
+  label { flex: 1; display: flex; align-items: center; gap: 9px; cursor: pointer }
+  .sw { position: relative; flex: none; width: 30px; height: 18px; border-radius: 9px; background: #3a3a40 }
+  .sw::after { content: ''; position: absolute; left: 3px; top: 3px; width: 12px; height: 12px; border-radius: 50%; background: #bbb; transition: left .12s }
+  .sw.on { background: #2b4f80 } .sw.on::after { left: 15px; background: #fff } .sw:focus-visible { outline: 1px solid #8ab4f8 }
+</style>
+<div id=c>
+  <header><h1>{{Descargas}}</h1><button class=tx id=vaciar title="{{Los archivos se quedan donde están}}">{{Vaciar la lista}}</button><button class=tx id=carpeta>{{Abrir la carpeta}}</button></header>
+  <div id=l></div><div id=nada hidden>{{Lo que descargues aparece aquí.}}</div>
+  <footer><label><button class=sw id=preg></button>{{Preguntar dónde guardar cada archivo}}</label><button class=tx id=aj>{{Ajustes}}</button></footer>
+</div>
+<script>
+  const el = (k, p = {}) => Object.assign(document.createElement(k), p), ask = (op, o) => console.log('arg:des:' + JSON.stringify({ op, ...o }))
+  const I = {
+    mostrar: 'M1.5 4v8.5h13V5H8L6.5 3.5h-5z', copiar: 'M5.5 5.5h8v8h-8zM3 10.5h-.5v-8h8V3', repetir: 'M13 8a5 5 0 1 1-1.5-3.5M13 2v3h-3',
+    fijar: 'M10 1.8l4.2 4.2-3 .8-2.4 2.4-.4 3L3.8 7.6l3-.4 2.4-2.4zM6 10l-4 4', quitar: 'M4 4l8 8M12 4l-8 8', pausar: 'M5.5 3.5v9M10.5 3.5v9', seguir: 'M5 3l8 5-8 5z',
+  }
+  const svg = d => `<svg width=14 height=14 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round stroke-linejoin=round><path d="${d}"/></svg>`
+  const tam = b => { const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (b >= 1000 && i < 4) b /= 1000, i++; return b.toLocaleString($lang, { maximumFractionDigits: i && b < 100 ? 1 : 0 }) + ' ' + u[i] }
+  const cuando = t => { const f = new Date(t), hoy = f.toDateString() === new Date().toDateString(); return hoy ? f.toLocaleTimeString($lang, { hour: '2-digit', minute: '2-digit' }) : f.toLocaleDateString($lang, { day: 'numeric', month: 'short' }) }
+  const viva = d => ['baja', 'pausa', 'corte'].includes(d.e)
+  const sub = d => {
+    if (viva(d)) {
+      const va = d.b ? $t('{{{a} de {b}}}', { a: tam(d.g), b: tam(d.b) }) : tam(d.g), r = d.b && d.v ? Math.ceil((d.b - d.g) / d.v) : 0
+      if (d.espera) return '{{Elige dónde guardarla}} · ' + va
+      if (d.e === 'corte') return '{{Se cortó la conexión}} · ' + va
+      if (d.e === 'pausa') return '{{En pausa}} · ' + va
+      return va + (d.v ? ` · ${tam(d.v)}/s` : '') + (r ? ' · ' + (r < 60 ? $t('{{quedan {n} s}}', { n: r }) : $t('{{quedan {n} min}}', { n: Math.ceil(r / 60) })) : '')
+    }
+    const de = [d.h, cuando(d.t)].filter(Boolean).join(' · ')
+    if (d.e === 'cancelada') return '{{Cancelada}} · ' + de
+    if (d.e === 'falla') return (d.err || '{{Se cortó la descarga}}') + ' · ' + de
+    return (d.falta ? '{{Ya no está en la carpeta}}' : tam(d.b)) + ' · ' + de
+  }
+  const avance = (f, d) => { // lo que cambia mientras baja, sin rehacer la fila (si no, se perdería un clic a medias)
+    f.querySelector('.s').textContent = sub(d); const p = f.querySelector('.p'); if (!p) return
+    p.classList.toggle('ns', !d.b); p.firstChild.style.width = d.b ? d.g / d.b * 100 + '%' : ''
+  }
+  const fila = d => {
+    const f = el('div', { className: `f ${d.e}` + (d.e === 'cancelada' || d.falta ? ' no' : '') + (['falla', 'corte'].includes(d.e) ? ' mal' : '') }), q = el('div', { className: 'd' }), a = el('div', { className: 'a' })
+    f.dataset.id = d.id
+    const b = (op, title, on) => { const e = el('button', { innerHTML: svg(I[op === 'cancelar' ? 'quitar' : op]), title, className: on ? 'on' : '', onclick: () => ask(op, { id: d.id }) }); e.ariaLabel = title; e.dataset.op = op; a.append(e) }
+    const ok = d.e === 'ok' && !d.falta, ex = /\.([a-z0-9]{1,4})$/i.exec(d.n)?.[1] || '···'
+    const n = el(ok ? 'button' : 'div', { className: 'n', textContent: d.n, title: d.n + (d.dir ? '\n' + d.dir : '') })
+    if (ok) { n.dataset.op = 'abrir'; n.onclick = () => ask('abrir', { id: d.id }); if (d.ejec) n.title += '\n{{Es un programa: se muestra en su carpeta, no se ejecuta}}' }
+    q.append(n, el('div', { className: 's', title: d.err || d.dir })); f.append(el('div', { className: 'x', textContent: ex }), q, a)
+    if (viva(d)) {
+      const p = el('div', { className: 'p' }); p.append(el('i')); q.append(p)
+      if (d.e === 'baja') b('pausar', '{{Pausar}}'); else b('seguir', '{{Seguir}}')
+      b('cancelar', '{{Cancelar}}')
+    } else {
+      if (ok) { b('mostrar', '{{Mostrar en la carpeta}}'); b('copiar', '{{Copiar la ruta}}')
+        if (d.h) b('fijar', $t(d.fijo ? '{{Lo de {h} se guarda siempre aquí: clic para quitarlo}}' : '{{Guardar siempre aquí lo de {h}, sin preguntar}}', { h: d.h }), d.fijo) }
+      if (d.repetir) b('repetir', '{{Volver a descargar}}')
+      b('quitar', '{{Quitar de la lista (el archivo se queda)}}')
+    }
+    avance(f, d); return f
+  }
+  let firma = ''
+  function load(o) {
+    preg.classList.toggle('on', o.preguntar); nada.hidden = !!o.l.length; l.hidden = !o.l.length; vaciar.hidden = !o.l.some(d => !viva(d))
+    const s = JSON.stringify(o.l.map(d => [d.id, d.n, d.e, d.falta, d.fijo, d.repetir]))
+    if (s === firma) return o.l.forEach((d, i) => viva(d) && avance(l.children[i], d))
+    firma = s
+    const a = document.activeElement, id = a?.closest?.('.f')?.dataset.id, k = a?.dataset?.op, y = l.scrollTop
+    l.replaceChildren(...o.l.map(fila)); l.scrollTop = y
+    if (id) (l.querySelector(`[data-id="${id}"] [data-op=${k}]`) || l.querySelector(`[data-id="${id}"] button`) || l.querySelector('button'))?.focus()
+  }
+  function abrir() { l.scrollTop = 0; (l.querySelector('button') || preg).focus({ focusVisible: false }) }
+  vaciar.onclick = () => ask('vaciar'); carpeta.onclick = () => ask('carpeta'); aj.onclick = () => ask('ajustes')
+  preg.onclick = () => ask('preguntar', { on: !preg.classList.contains('on') })
+  onkeydown = e => { // ↑ ↓ entre los archivos, ← → entre sus botones; Supr lo quita de la lista
+    const f = document.activeElement.closest?.('.f'), fs = [...l.children], j = fs.indexOf(f)
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (!fs.length) return; fs[(j + (e.key === 'ArrowDown' ? 1 : j < 0 ? 0 : -1) + fs.length) % fs.length].querySelector('button').focus() }
+    else if (f && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { const b = [...f.querySelectorAll('button')]; b[b.indexOf(document.activeElement) + (e.key === 'ArrowRight' ? 1 : -1)]?.focus() }
+    else if (f && e.key === 'Delete') f.querySelector('[data-op=quitar]')?.click()
+    else return
+    e.preventDefault()
+  }
+  document.body.onclick = e => { if (e.target === document.body) console.log('arg:des-close') }
+</script>

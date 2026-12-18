@@ -7,7 +7,7 @@ const fs = require('fs'), os = require('os'), path = require('path'), http = req
 for (const d of fs.readdirSync(os.tmpdir())) if (d.startsWith('argonauta-prueba-')) // restos: Chromium escribe después de borrarlo
   fs.rmSync(path.join(os.tmpdir(), d), { recursive: true, force: true })
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'argonauta-prueba-'))
-app.setPath('appData', dir); app.setPath('pictures', dir)
+app.setPath('appData', dir); app.setPath('pictures', dir); app.setPath('downloads', path.join(dir, 'Descargas'))
 process.env.ARGONAUTA_IDIOMA = 'es' // las pruebas miran los textos en español, sea cual sea el idioma del sistema
 process.env.ARGONAUTA_SYNC_MS = '300' // el sync tras guardar, enseguida // las capturas también van al directorio temporal
 fs.mkdirSync(path.join(dir, 'argonauta')); fs.writeFileSync(path.join(dir, 'argonauta', 'ajustes.json'), '{ "bienvenida": "prueba" }') // sin la bienvenida
@@ -38,6 +38,8 @@ const routes = {
     '<script>f.onsubmit = e => { e.preventDefault(); setTimeout(() => { f.remove(); document.title = "Dentro" }, 100) }</script>'),
   '/acceso-falla': html('Acceso', '<form id=f onsubmit="event.preventDefault(); document.title = \'Falló\'"><input id=u><input id=p type=password><button>Entrar</button></form>'),
   '/reportes': html('Reportes', '<form id=f method=post action=/post target=_blank><input name=x value=42></form>'),
+  '/baja': html('Baja', '<a id=x href=/baja/ventas.xlsx>x</a><a id=b target=_blank href=/baja/ventas.xlsx>b</a><a id=s href=/baja/programa>s</a><a id=l target=_blank href=/baja/lenta>l</a><a id=r href=/baja/rota>r</a><a id=g href=/reporte.pdf>g</a>' +
+    '<form id=f method=post action=/baja/post target=_blank><input name=x value=1></form>'),
   '/editor': html('Editor', '<div id=e contenteditable>texto</div><input id=n>' +
     '<script>window.k = []; addEventListener("keydown", e => e.ctrlKey && k.push(e.key))</script>'),
 }
@@ -59,6 +61,13 @@ const handler = (q, r) => {
       { name: 'argonauta-99.1.0.AppImage', browser_download_url: at + 'argonauta.AppImage', size: NUEVO.length, digest: 'sha256:' + (q.url.includes('mal') ? '0'.repeat(64) : sha) }] }))
   }
   if (q.url === '/descarga/argonauta.AppImage') return r.writeHead(200, { 'Content-Length': NUEVO.length }).end(NUEVO)
+  // descargas: un adjunto, uno que llega por POST, un programa, uno lento (por partes) y uno que se corta
+  const adj = (n, tipo = 'application/octet-stream', mas = {}) => r.writeHead(200, { 'Content-Type': tipo, 'Content-Disposition': `attachment; filename="${n}"`, ...mas })
+  if (q.url === '/baja/ventas.xlsx') return adj('ventas.xlsx').end('x'.repeat(5000))
+  if (q.url === '/baja/post') return q.resume().on('end', () => adj('jasper.pdf', 'application/pdf').end(PDF))
+  if (q.url === '/baja/programa') return adj('programa.sh').end('#!/bin/sh')
+  if (q.url === '/baja/lenta') { adj('lenta.zip', undefined, { 'Content-Length': 300000 }).write('y'.repeat(100000)); return lentas.push(r) }
+  if (q.url === '/baja/rota') { adj('rota.zip', undefined, { 'Content-Length': 300000 }).write('y'.repeat(1000)); return setTimeout(() => r.destroy(), 200) }
   if (q.url === '/eco') return r.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }).end(JSON.stringify(q.headers))
   if (q.url === '/viejo') return r.writeHead(302, { Location: '/dos' }).end()
   if (q.url === '/lenta') return setTimeout(() => r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html('Lenta')), 1500)
@@ -71,7 +80,7 @@ require('child_process').execFileSync('openssl', ['req', '-x509', '-newkey', 'rs
   '-keyout', path.join(dir, 'k.pem'), '-out', path.join(dir, 'c.pem')], { stdio: 'ignore' })
 const web = http.createServer(handler).listen(0)
 // Un WebSocket mínimo (solo el handshake), para simular el del servidor de desarrollo (HMR): cerrarlo es cortarlo
-const socks = []
+const socks = [], lentas = [] // lentas: respuestas de /baja/lenta a medias
 web.on('upgrade', (q, s) => {
   const k = require('crypto').createHash('sha1').update(q.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64')
   s.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${k}\r\n\r\n`); socks.push(s)
@@ -628,9 +637,9 @@ web.on('listening', () => tls.on('listening', () => {
       key(bar.webContents, 'Escape'); await until(async () => await bj('i.value') === '', 'Esc la vacía')
       await bj('console.log("arg:bar")'); await wait(300) // clic fuera
       if (!bar.getVisible()) throw new Error('Esc o el clic fuera cerraron la barra')
-      key(bar.webContents, ',', ['control']); await until(() => view('general', w2)?.getVisible() || [...w2.contentView.children].some(v => v.getVisible() && /#(general|historial|marcadores|credenciales|extensiones|mocks|bloqueos|encabezados|chatia|acerca)$/.test(v.webContents.getURL())), 'ajustes')
+      key(bar.webContents, ',', ['control']); await until(() => view('general', w2)?.getVisible() || [...w2.contentView.children].some(v => v.getVisible() && /#(general|historial|marcadores|credenciales|extensiones|mocks|bloqueos|encabezados|descargas|chatia|acerca)$/.test(v.webContents.getURL())), 'ajustes')
       if (bar.getVisible()) throw new Error('la barra quedó encima de los ajustes')
-      const sec = [...w2.contentView.children].find(v => v.getVisible() && /#(general|historial|marcadores|credenciales|extensiones|mocks|bloqueos|encabezados|chatia|acerca)$/.test(v.webContents.getURL()))
+      const sec = [...w2.contentView.children].find(v => v.getVisible() && /#(general|historial|marcadores|credenciales|extensiones|mocks|bloqueos|encabezados|descargas|chatia|acerca)$/.test(v.webContents.getURL()))
       key(sec.webContents, 'Escape'); await until(() => bar.getVisible(), 'la barra vuelve al cerrar los ajustes')
       // la paleta ofrece ir a la otra ventana, y al cerrarla vuelve la barra
       key(bar.webContents, 'P', ['control', 'shift']); const pal = await until(() => view('paleta', w2)?.getVisible() && view('paleta', w2), 'paleta')
@@ -1026,7 +1035,7 @@ web.on('listening', () => tls.on('listening', () => {
       await go(`${L}/entrar?u=zoe`, 'Entró'); await go(`${L}/quien`, 'Usuario zoe'); const h = new URL(L).host
       const ck = v => ({ name: 'u', value: v, domain: new URL(L).hostname, hostOnly: true, path: '/', secure: false, httpOnly: true, session: true })
       fs.writeFileSync(F, JSON.stringify({ [h]: { a: { cookies: [ck('ana')], local: [], session: [], fecha: new Date().toISOString() }, b: { cookies: [ck('beto')], local: [], session: [] } }, 'otro:1': { c: { cookies: [] } } }), { mode: 0o600 })
-      key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|chatia|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
+      key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|descargas|chatia|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
       await js(any.webContents, 'document.querySelector("nav [data-s=sesiones]")?.click(), 1')
       const sec = await until(() => win.contentView.children.find(v => v.webContents.getURL().endsWith('#sesiones') && v.getVisible()), 'sección Sesiones')
       await until(async () => (await js(sec.webContents, 'rows.textContent')).includes('esta ventana'), 'con el sitio de esta ventana')
@@ -1427,7 +1436,7 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('bienvenida: cinco pasos (Tus máquinas conecta un repo), desde la paleta; Esc la cierra y queda anotada; las novedades', async () => {
       const ajustes = require('./src/ajustes')
-      if (!ajustes.novedades('0.7.2') || !ajustes.novedades('0.8.1') || ajustes.novedades('0.9.0') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.9.0' || ajustes.vista('0.9.1') !== '0.9.1') throw new Error('novedades()')
+      if (!ajustes.novedades('0.7.2') || !ajustes.novedades('0.9.1') || ajustes.novedades('0.10.0') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.10.0' || ajustes.vista('0.10.1') !== '0.10.1') throw new Error('novedades()')
       if (require('./src/ajustes').firstRun) throw new Error('con ajustes.json no es la primera vez')
       shift('P'); const pal = await until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta')
       await js(pal.webContents, 'i.value = "bienvenida"; i.oninput(), 1'); key(pal.webContents, 'Return')
@@ -1461,10 +1470,69 @@ web.on('listening', () => tls.on('listening', () => {
       if (w.getVisible()) throw new Error('las novedades siguen abiertas')
       key(sec.webContents, 'Escape'); await until(() => !sec.getVisible(), 'utilidades cerradas')
     })
+    await check('descargas: pregunta dónde (o no), lista con Ctrl+J, reportes en otra ventana, carpeta por sitio, PDF y errores', async () => {
+      const { dialog, shell } = require('electron'), D = require('./src/descargas'), aj = require('./src/ajustes'), real = { s: dialog.showSaveDialog, o: dialog.showOpenDialog, m: dialog.showMessageBox, a: shell.openPath, f: shell.showItemInFolder }
+      const pidio = [], abierto = [], mostrado = [], A = path.join(dir, 'elegida'), B = path.join(dir, 'sitio'), S = path.join(dir, 'Descargas'); for (const d of [A, B]) fs.mkdirSync(d, { recursive: true })
+      let responde = o => ({ canceled: false, filePath: path.join(A, 'mio.xlsx') })
+      dialog.showSaveDialog = async (w, o) => { pidio.push(o.defaultPath); return responde(o) }; dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [B] })
+      shell.openPath = async f => { abierto.push(f); return '' }; shell.showItemInFolder = f => { mostrado.push(f) }
+      const hay = f => until(() => fs.existsSync(f), 'archivo ' + path.basename(f)), parciales = d => fs.existsSync(d) ? fs.readdirSync(d).filter(f => f.endsWith('.parcial')) : []
+      const clic = id => js(wc(), `${id}.click(), 1`), una = () => until(() => BaseWindow.getAllWindows().length === 1, 'una sola ventana')
+      const l = () => view('lista-descargas'), ev = c => js(l().webContents, c), filas = () => ev('[...document.querySelectorAll(".f")].map(f => f.classList[1] + ":" + f.querySelector(".n").textContent).join("|")')
+      const boton = (i, op) => ev(`document.querySelectorAll(".f")[${i}].querySelector("[data-op=${op}]").click(), 1`)
+      const toast = async n => { await until(async () => (await avisos()).includes(n), 'aviso de ' + n); return view('toast').webContents }
+      try {
+        await go(`${L}/baja`, 'Baja'); if (!await js(title.webContents, 'des.hidden')) throw new Error('el botón se ve sin descargas')
+        // pregunta, con el nombre del servidor; el aviso abre el archivo
+        await clic('x'); await hay(path.join(A, 'mio.xlsx')); if (pidio[0] !== path.join(S, 'ventas.xlsx')) throw new Error('propuso ' + pidio[0])
+        if (fs.statSync(path.join(A, 'mio.xlsx')).size !== 5000) throw new Error('incompleto')
+        const tw = await toast('Descargado: mio.xlsx'); await js(tw, '[...document.querySelectorAll("button")].find(b => b.textContent === "Mostrar en la carpeta").click(), 1'); await until(() => mostrado[0] === path.join(A, 'mio.xlsx'), 'mostrar desde el aviso')
+        await until(() => js(title.webContents, '!des.hidden && des.classList.contains("nueva")'), 'el botón, con su punto')
+        // cancelar el diálogo: no queda nada
+        responde = () => ({ canceled: true }); await clic('x'); await until(() => pidio.length === 2 && D.activas().length === 0, 'segundo diálogo'); await until(() => !parciales(S).length && !parciales(A).length, 'sin parcial')
+        if (pidio[1] !== path.join(A, 'ventas.xlsx')) throw new Error('no propone la última carpeta: ' + pidio[1])
+        key(wc(), 'J', ['control']); await until(() => l()?.getVisible(), 'lista con Ctrl+J'); await until(async () => await filas() === 'ok:mio.xlsx', 'una en la lista')
+        await boton(0, 'abrir'); await until(() => abierto[0] === path.join(A, 'mio.xlsx'), 'abrir desde la lista')
+        // «no preguntar» desde la lista: directo a Descargas, sin pisar
+        await ev('preg.click(), 1'); await until(() => aj.prefs.descargas.preguntar === false, 'guardado: no preguntar'); key(l().webContents, 'Escape'); await until(() => !l().getVisible(), 'Esc la cierra')
+        await clic('x'); await hay(path.join(S, 'ventas.xlsx')); await clic('b'); await hay(path.join(S, 'ventas (1).xlsx')); await una() // target=_blank: su ventana se cierra
+        if (pidio.length !== 2) throw new Error('preguntó igual')
+        await js(wc(), 'f.submit(), 1'); await hay(path.join(S, 'jasper.pdf')); await una() // el reporte por POST
+        // lenta, en otra ventana que se cierra: sigue bajando; pausar, seguir y terminar
+        await clic('l'); await until(() => lentas.length === 1 && D.activas().length === 1, 'bajando'); await una(); await wait(300)
+        key(wc(), 'J', ['control']); await until(async () => (await filas()).startsWith('baja:lenta.zip|ok:jasper.pdf|ok:ventas (1).xlsx'), 'la lista mientras baja')
+        if (await ev('!!document.querySelectorAll(".f")[1].querySelector("[data-op=repetir]")') || !await ev('!!document.querySelectorAll(".f")[2].querySelector("[data-op=repetir]")')) throw new Error('repetir: solo lo que no vino de un POST')
+        await until(() => js(title.webContents, 'des.classList.contains("va") && des.title.includes("33 %")'), 'avance en la barra')
+        await boton(0, 'pausar'); await until(async () => (await filas()).startsWith('pausa:'), 'en pausa'); await boton(0, 'seguir'); await until(async () => (await filas()).startsWith('baja:'), 'sigue')
+        // cerrar la última ventana con algo bajando: pregunta; «seguir» no la cierra
+        let preg = 0; dialog.showMessageBox = async () => { preg++; return { response: 0 } }; win.close(); await until(() => preg === 1, 'pregunta al cerrar'); if (win.isDestroyed()) throw new Error('se cerró')
+        lentas[0].end('y'.repeat(200000)); await hay(path.join(S, 'lenta.zip')); if (fs.statSync(path.join(S, 'lenta.zip')).size !== 300000) throw new Error('lenta incompleta')
+        await until(async () => (await filas()).startsWith('ok:lenta.zip'), 'terminada en la lista')
+        // volver a descargar, y el alfiler: lo de este sitio va a esa carpeta, también si pregunta
+        await boton(2, 'repetir'); await hay(path.join(S, 'ventas (2).xlsx')); await until(async () => (await filas()).startsWith('ok:ventas (2).xlsx'), 'repetida')
+        await boton(0, 'fijar'); await until(() => aj.prefs.descargas.sitios[`localhost:${P}`] === S, 'carpeta del sitio'); await ev('preg.click(), 1'); await until(() => aj.prefs.descargas.preguntar === true, 'vuelve a preguntar')
+        key(l().webContents, 'Escape'); await clic('s'); await hay(path.join(S, 'programa.sh')); if (pidio.length !== 2) throw new Error('preguntó en un sitio con carpeta')
+        if (await js(await toast('Descargado: programa.sh'), '[...document.querySelectorAll(".c")].find(c => c.textContent.includes("programa.sh")).querySelectorAll("button").length') !== 1) throw new Error('ofrece abrir un programa')
+        // se corta: queda como fallida (o para seguir), sin parcial a medias con su nombre
+        await clic('r'); key(wc(), 'J', ['control']); await until(async () => /^(falla|corte):rota\.zip/.test(await filas()), 'la cortada')
+        if (await ev('!!document.querySelector(".f [data-op=cancelar]")')) await boton(0, 'cancelar'); await until(() => !D.activas().length && !parciales(S).length, 'sin parciales'); if (fs.existsSync(path.join(S, 'rota.zip'))) throw new Error('quedó la rota')
+        // se borró por fuera
+        fs.rmSync(path.join(S, 'programa.sh')); key(l().webContents, 'Escape'); key(wc(), 'J', ['control']); await until(() => ev('/Ya no está/.test(document.querySelectorAll(".f")[1].textContent)'), '«ya no está»')
+        await until(() => { const g = JSON.parse(fs.readFileSync(D.archivo(''), 'utf8')); return g.length >= 6 && !g.some(d => 'parcial' in d) }, 'guardadas en el perfil de localhost')
+        // los ajustes: carpeta, sitios y PDF directo
+        await ev('aj.click(), 1'); const sec = await until(() => view('descargas')?.getVisible() && view('descargas'), 'Ajustes › Descargas'), es = c => js(sec.webContents, c)
+        await until(async () => (await es('sitios.textContent')).includes(`localhost:${P}`), 'el sitio en los ajustes'); await es('document.querySelector("#sitios .s button:last-child").click(), 1'); await until(() => !Object.keys(aj.prefs.descargas.sitios).length, 'quitado')
+        await es('cambiar.click(), 1'); await until(() => aj.prefs.descargas.carpeta === B, 'otra carpeta'); await es('document.querySelector("#preg [data-v=\\"\\"]").click(), 1'); await es('document.querySelector("#pdf [data-v=\\"1\\"]").click(), 1')
+        await until(() => aj.prefs.descargas.pdf === 'descargar' && aj.prefs.descargas.preguntar === false, 'directo, también los PDF'); key(sec.webContents, 'Escape')
+        await clic('g'); await hay(path.join(B, 'reporte.pdf')); if (wc().getTitle() !== 'Baja') throw new Error('se fue de la página')
+        key(wc(), 'J', ['control']); await until(() => l().getVisible(), 'lista'); await ev('vaciar.click(), 1'); await until(() => js(title.webContents, 'des.hidden'), 'vacía: sin botón'); if (!fs.existsSync(path.join(B, 'reporte.pdf'))) throw new Error('borró el archivo')
+        key(l().webContents, 'Escape')
+      } finally { dialog.showSaveDialog = real.s; dialog.showOpenDialog = real.o; dialog.showMessageBox = real.m; shell.openPath = real.a; shell.showItemInFolder = real.f; for (const r of lentas) r.destroy(); aj.save({ descargas: undefined }) }
+    })
     await check('Ajustes › Acerca de: versión, autor y repositorio (el enlace se abre fuera)', async () => {
       const { shell } = require('electron'), opened = [], real = shell.openExternal; shell.openExternal = async u => { opened.push(u) }
       try {
-        key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|chatia|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
+        key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|descargas|chatia|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
         await js(any.webContents, 'document.querySelector("nav [data-s=acerca]")?.click(), 1')
         const sec = await until(() => view('acerca')?.getVisible() && view('acerca'), 'sección Acerca de'), ev = c => js(sec.webContents, c)
         const v = require('./package.json').version
@@ -1494,7 +1562,7 @@ web.on('listening', () => tls.on('listening', () => {
       const A = path.join(dir, 'argonauta', 'ajustes.json'), read = () => JSON.parse(fs.readFileSync(A, 'utf8'))
       try {
         await go(`${L}/dos`, 'Dos'); key(wc(), ',', ['control'])
-        const any = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|chatia|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
+        const any = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|descargas|chatia|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
         await js(any.webContents, 'document.querySelector("nav [data-s=general]")?.click(), 1')
         const sec = await until(() => view('general')?.getVisible() && view('general'), 'General'), ev = c => js(sec.webContents, c)
         const estado = () => ev('[...idioma.children].find(b => b.className === "on")?.dataset.v + (reini.hidden ? "" : " reiniciar")')
@@ -1520,7 +1588,7 @@ web.on('listening', () => tls.on('listening', () => {
       const shown = n => until(() => view(n)?.getVisible(), `sección ${n} visible`), hidden = n => until(() => !view(n)?.getVisible(), `sección ${n} oculta`)
       const type = (n, sel, v) => ev(n, `{ const e = [...document.querySelectorAll(${JSON.stringify(sel)})].at(-1); e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('input')) }`)
       await go(`${L}/dos`, 'Dos'); key(wc(), ',', ['control']) // abre la última sección usada: de ahí, a General
-      const last = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|chatia|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
+      const last = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|descargas|chatia|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
       await last.webContents.executeJavaScript('document.querySelector("nav [data-s=general]")?.click(), 1'); await shown('general')
       await ev('general', 'document.querySelector("[data-v=nunca]").click()'); await until(() => read('ajustes.json').url === 'nunca', 'nunca en ajustes.json')
       await ev('general', 'document.querySelector("[data-v=siempre]").click()'); await until(() => read('ajustes.json').url === 'siempre', 'siempre')
@@ -1626,7 +1694,7 @@ web.on('listening', () => tls.on('listening', () => {
       w3.close(); await until(() => !w3.isDestroyed() ? null : true, 'ventana de Ctrl+N cerrada')
       // Ajustes › Perfiles: lo lista abierto (no se puede borrar); otro que no está abierto se renombra y se borra
       fs.mkdirSync(path.join(PF, 'viejo', 'config'), { recursive: true })
-      key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|chatia|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
+      key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|descargas|chatia|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
       await js(any.webContents, 'document.querySelector("nav [data-s=perfiles]")?.click(), 1')
       const sec = await until(() => view('perfiles')?.getVisible() && view('perfiles'), 'sección Perfiles'), ev = c => js(sec.webContents, c)
       const rows = () => ev('[...g.children].map(k => k.textContent.replace(/\\s+/g, " ").trim()).join(" | ")')

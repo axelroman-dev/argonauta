@@ -75,6 +75,11 @@
   #u:hover { background: #262629 }
   #u b { all: unset; color: #ddd }
   #u.ruta { color: #a0a0a8 } /* localhost: solo la ruta (host y puerto van en la marca) */
+  /* descargas: la flecha, con su avance debajo; un punto si terminó algo que no se vio */
+  #des { position: relative; margin-right: 4px } #des.nueva { color: #81c995 } #des.va { color: #8ab4f8 }
+  #des i { position: absolute; left: 5px; right: 5px; bottom: 1px; height: 2px; border-radius: 1px; background: #34343a; overflow: hidden }
+  #des i::after { content: ''; display: block; height: 100%; width: var(--p, 0%); background: #8ab4f8; transition: width .3s }
+  #des.ns i::after { width: 40%; animation: ir 1s ease-in-out infinite alternate } @keyframes ir { to { margin-left: 60% } }
   #k { display: flex; gap: 2px; margin-right: 4px }
   #mk { margin-right: 4px; color: #77777d } #mk.on { color: #e3c47d }
   #mk.on svg { fill: currentColor }
@@ -106,6 +111,7 @@
 <div id=t><span id=pf hidden onclick="console.log('arg:perfil')"></span><span id=nu hidden></span><span id=lo hidden onclick="console.log('arg:nombre')"></span><span id=ti>argonauta</span><span id=s hidden>|</span><span id=u hidden title="{{Clic para editar (Ctrl+L) · clic derecho, inspeccionar (Ctrl+Alt+L)}}"></span></div>
 <span id=k></span>
 <span class=nv id=mk hidden onclick="console.log('arg:marcar')"><svg width=13 height=13 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.3 stroke-linejoin=round><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg></span>
+<span class=nv id=des hidden onclick="console.log('arg:des')"><svg width=13 height=13 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round stroke-linejoin=round><path d="M8 1.5v8M4.5 6.5L8 10l3.5-3.5M2.5 13h11"/></svg><i hidden></i></span>
 <b title="{{Ajustes (Ctrl+,)}}" onclick="console.log('arg:ajustes')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 3h8M1 7h8M3 1.5v3M7 5.5v3"/></svg></b>
 <b title="{{Minimizar}}" onclick="console.log('arg:min')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 5h8"/></svg></b>
 <b title="{{Maximizar}}" onclick="console.log('arg:max')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1.5 1.5h7v7h-7z"/></svg></b>
@@ -148,6 +154,10 @@
     nu.hidden = !o.num; nu.textContent = o.num || ''; nu.title = $t('{{Ventana {n}: Ctrl+{n} vuelve a ella}}', { n: o.num })
     mk.hidden = o.mark == null; mk.classList.toggle('on', !!o.mark)
     mk.title = o.mark ? $t('{{En marcadores ({c}): clic para moverla o quitarla (Ctrl+D)}}', { c: o.mark }) : '{{Guardar en marcadores (Ctrl+D)}}'
+    des.hidden = !o.des // sin descargas en la lista, sin botón
+    if (o.des) { const d = o.des; des.classList.toggle('va', !!d.n); des.classList.toggle('nueva', !d.n && d.nueva); des.classList.toggle('ns', d.pct < 0)
+      des.lastElementChild.hidden = !d.n; des.style.setProperty('--p', d.pct + '%')
+      des.title = (d.n ? $t(d.n === 1 ? '{{Descargando 1 archivo}}' : '{{Descargando {n} archivos}}', { n: d.n }) + (d.pct >= 0 ? ` · ${d.pct} %` : '') : '{{Descargas}}') + ' (Ctrl+J)' }
     const chip = ([t, c, a, tip]) => { // [texto, clase, acción, ayuda]
       const e = document.createElement('i'); e.textContent = t; e.className = c; e.title = tip
       if (a) e.dataset.a = a, e.onclick = () => console.log('arg:chip:' + a)

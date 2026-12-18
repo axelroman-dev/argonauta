@@ -5,7 +5,7 @@
   peticiones fallidas, que se agrupan); ms: cuánto dura; mw: el ancho máximo (el de la página); img: una imagen arriba
   (data: URL; el QR de la URL de red).
   Avisa arg:toast:<ancho>x<alto> (main la ubica y la muestra), arg:toast-fin (no queda ninguno: main la oculta),
-  arg:toast-act:<n> (el botón) y arg:toast-off:<n> (se fue). Con el ratón encima no se van.
+  arg:toast-act:<n> (el botón), arg:toast-act2:<n> (el segundo: boton2) y arg:toast-off:<n> (se fue). Con el ratón encima no se van.
 -->
 <style>
   body { margin: 0; height: 100vh; overflow: hidden; background: #0000; font: 13px system-ui; user-select: none }
@@ -55,10 +55,10 @@
     c.dataset.n = o.n; c.ms = o.ms || 3000
     c.className = 'c ' + (o.tono || 'info') + (o.img ? ' img' : '') + (c.classList.contains('on') ? ' on' : '')
     c.style.setProperty('--mw', Math.max(160, Math.min(460, (o.mw || 9999) - 26)) + 'px')
-    c.innerHTML = (o.img ? `<div class=im><img src="${esc(o.img)}" alt=""></div>` : '') + (ICONS[o.icono] || ICONS[o.tono] || ICONS.info) + `<span class=t>${fmt(o.t)}</span>` + (o.boton ? `<button>${esc(o.boton)}</button>` : '')
+    c.innerHTML = (o.img ? `<div class=im><img src="${esc(o.img)}" alt=""></div>` : '') + (ICONS[o.icono] || ICONS[o.tono] || ICONS.info) + `<span class=t>${fmt(o.t)}</span>` + (o.boton ? `<button data-k=act>${esc(o.boton)}</button>` : '') + (o.boton2 ? `<button data-k=act2>${esc(o.boton2)}</button>` : '')
     const im = c.querySelector('img'); if (im) im.onload = size // la imagen llega después: vuelve a medir
-    const b = c.querySelector('button'); if (b) b.onclick = () => { console.log('arg:toast-act:' + c.dataset.n); bye(c) }
-    c.onclick = e => e.target === b || bye(c) // un clic en la tarjeta la cierra
+    const bs = [...c.querySelectorAll('button')]; for (const b of bs) b.onclick = () => { console.log(`arg:toast-${b.dataset.k}:${c.dataset.n}`); bye(c) }
+    c.onclick = e => bs.includes(e.target) || bye(c) // un clic en la tarjeta la cierra
     while (w.children.length > 3) { const x = w.firstElementChild; clearTimeout(x.tm); x.remove(); console.log('arg:toast-off:' + x.dataset.n) }
     arm(c); size()
     requestAnimationFrame(() => requestAnimationFrame(() => c.classList.add('on')))

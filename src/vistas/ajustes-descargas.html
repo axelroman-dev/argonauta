@@ -1,0 +1,62 @@
+<!--
+  Ajustes › Descargas (descargas.js): si pregunta dónde guardar, la carpeta, la de cada sitio y qué hacer con los PDF. Va
+  dentro de marco.html. main llama a load({ preguntar, carpeta, propia (no es la del sistema), pdf, sitios: [[host, carpeta]],
+  host (el de la página), msg, bad }); avisa arg:descargas:{ op: 'preguntar' o 'pdf', on } | { op: 'carpeta' } (elegirla) |
+  { op: 'sistema' } (volver a la del sistema) | { op: 'sitio', h } (elegir la suya) | { op: 'quitar', h }.
+-->
+<style>
+  .f { display: grid; grid-template-columns: minmax(120px, 220px) minmax(0, 1fr); gap: 6px 20px; align-items: center; padding: 14px 0; border-bottom: 1px solid #242428 }
+  .f:last-child { border-bottom: 0 }
+  .f > b { color: #eee; font-weight: 500; align-self: start; line-height: 30px }
+  .f p { grid-column: 2; margin: 0; color: #777; font-size: 12px }
+  .seg { display: flex; gap: 2px; background: #141416; border: 1px solid #2f2f35; border-radius: 7px; padding: 2px; justify-self: start }
+  .seg button { height: 26px; padding: 0 12px; color: #aaa }
+  .seg button.on { background: #2b4f80; color: #fff }
+  .v { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0 }
+  .v code, .s code { font: 12px ui-monospace, monospace; color: #ddd; overflow-wrap: anywhere }
+  .s { display: grid; grid-template-columns: minmax(90px, 160px) minmax(0, 1fr) auto auto; gap: 8px; align-items: center; width: 100%; min-height: 32px }
+  .s span { color: #81c995; font: 12px ui-monospace, monospace; overflow-wrap: anywhere }
+  #host { width: 200px }
+  [hidden] { display: none !important }
+</style>
+<header><h1>{{Descargas}}</h1></header>
+<div id=rows>
+  <div class=f>
+    <b>{{Al descargar}}</b>
+    <div class=v><div class=seg id=preg><button data-v=1>{{Preguntar siempre}}</button><button data-v="">{{Guardar directo}}</button></div></div>
+    <p>{{«Guardar directo» los deja en la carpeta de abajo. Si el nombre ya existe, agrega (1): no pisa el anterior.}}</p>
+  </div>
+  <div class=f>
+    <b>{{Carpeta}}</b>
+    <div class=v><code id=dir></code><button class=pri id=cambiar>{{Cambiar…}}</button><button class=pri id=sis hidden>{{Usar la del sistema}}</button></div>
+  </div>
+  <div class=f>
+    <b>{{Carpeta por sitio}}</b>
+    <div class=v id=sitios></div>
+    <p>{{Lo de ese sitio va a su carpeta sin preguntar: por ejemplo, los reportes de tu backend. También con el alfiler de la lista (Ctrl+J).}}</p>
+  </div>
+  <div class=f>
+    <b>{{Los PDF}}</b>
+    <div class=v><div class=seg id=pdf><button data-v="">{{Verlos}}</button><button data-v=1>{{Descargarlos}}</button></div></div>
+    <p>{{Verlos abre el visor, que también los descarga.}}</p>
+  </div>
+</div>
+<footer><span id=st></span></footer>
+<script>
+  const ask = o => console.log('arg:descargas:' + JSON.stringify(o))
+  for (const [s, op] of [[preg, 'preguntar'], [pdf, 'pdf']]) for (const b of s.children) b.onclick = () => ask({ op, on: !!b.dataset.v })
+  cambiar.onclick = () => ask({ op: 'carpeta' }); sis.onclick = () => ask({ op: 'sistema' })
+  function load(o) {
+    for (const [s, v] of [[preg, o.preguntar], [pdf, o.pdf]]) for (const b of s.children) b.classList.toggle('on', !!b.dataset.v === v)
+    dir.textContent = o.carpeta; sis.hidden = !o.propia
+    const nuevo = el('input', { id: 'host', placeholder: '{{host:puerto (p. ej. localhost:8080)}}', value: o.sitios.some(s => s[0] === o.host) ? '' : o.host, spellcheck: false })
+    const add = () => nuevo.value.trim() ? ask({ op: 'sitio', h: nuevo.value.trim() }) : nuevo.focus()
+    nuevo.onkeydown = e => { if (e.key === 'Enter') add() }
+    sitios.replaceChildren(...o.sitios.map(([h, d]) => {
+      const r = el('div', { className: 's' })
+      r.append(el('span', { textContent: h }), el('code', { textContent: d }), el('button', { className: 'pri', textContent: '{{Cambiar…}}', onclick: () => ask({ op: 'sitio', h }) }),
+        el('button', { innerHTML: svg(ICON.del), title: '{{Quitar}}', onclick: () => ask({ op: 'quitar', h }) })); return r
+    }), nuevo, el('button', { className: 'pri', id: 'mas', textContent: '{{Elegir su carpeta…}}', onclick: add }))
+    status(o.msg || '', o.bad)
+  }
+</script>

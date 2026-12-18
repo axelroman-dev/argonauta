@@ -7,7 +7,7 @@ const { app, WebContentsView, shell } = require('electron')
 const { t } = require('./idioma')
 const fs = require('fs'), os = require('os')
 const comun = require('./comun'), { DIR, home, fix, readJson } = comun, idioma = require('./idioma'), pkg = require('../package.json')
-const ia = require('./ia')
+const ia = require('./ia'), descargas = require('./descargas')
 const ajustes = require('./ajustes'), { MODES } = ajustes
 const { SECTIONS, SECTION } = require('./vistas')
 const perfiles = require('./perfiles'), { holder } = perfiles, apariencia = require('./apariencia')
@@ -54,6 +54,8 @@ module.exports = x => {
     bloqueos: () => fileLoad(name, readJson(BLOCKS), BLOCKS),
     chatia: () => { const { agente, web } = ia.pref()
       return run(name, `load(${JSON.stringify({ agente, web, lista: ia.lista(), usado: !!ajustes.prefs.ia?.webUsada || !!web, boton: ia.boton(), msg: text, bad })})`) },
+    descargas: () => { const c = descargas.cfg()
+      return run(name, `load(${JSON.stringify({ preguntar: descargas.preguntar(), carpeta: home(descargas.carpeta()), propia: !!c.carpeta, pdf: c.pdf === 'descargar', sitios: Object.entries(c.sitios || {}).map(([h, d]) => [h, home(d)]), host: hostOf(), msg: text, bad })})`) },
     encabezados: () => fileLoad(name, readJson(HEADERS), HEADERS),
     historial: () => run(name, `load(${JSON.stringify({ list: fresh(), file: home(HIST), other: holder() })})`),
     acerca: () => { const p = require('../package.json')
@@ -168,6 +170,19 @@ module.exports = x => {
     } catch (e) { text = e.message; bad = true }
     fill('chatia', text, bad)
   }
+  const descargasOp = async o => { // Ajustes › Descargas
+    let text = '', bad = false
+    try {
+      const h = String(o.h || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/?#].*$/, '')
+      if (o.op === 'preguntar') descargas.guardar({ preguntar: !!o.on })
+      else if (o.op === 'pdf') descargas.guardar({ pdf: o.on ? 'descargar' : 'ver' })
+      else if (o.op === 'sistema') descargas.guardar({ carpeta: '' })
+      else if (o.op === 'carpeta') { const d = await descargas.elegirCarpeta(x.win); if (d) descargas.guardar({ carpeta: d }) }
+      else if (o.op === 'sitio' && h) { const d = await descargas.elegirCarpeta(x.win, descargas.cfg().sitios?.[h]); if (d) { descargas.ponerSitio(h, d); text = t('Lo de {h} se guarda en {d}, sin preguntar', { h, d: home(d) }) } }
+      else if (o.op === 'quitar') descargas.ponerSitio(String(o.h), '')
+    } catch (e) { text = e.message; bad = true }
+    fill('descargas', text, bad)
+  }
   const onSection = (name, m) => {
     if (m === 'arg:ajustes-close') return close()
     const s = /^arg:ajustes:(\w+)$/.exec(m)
@@ -182,6 +197,7 @@ module.exports = x => {
     else if (name === 'encabezados' && j[1] === 'encabezados') saveIf(o, all => red.saveHeaders(all, x.P), HEADERS) && x.paintTitle() // valen desde la próxima petición
     else if (name === 'general' && j[1] === 'general') general(o)
     else if (name === 'chatia' && j[1] === 'chatia') chatia(o)
+    else if (name === 'descargas' && j[1] === 'descargas') descargasOp(o)
     else if (name === 'perfiles' && j[1] === 'perfiles') perfilOp(o)
     else if (name === 'sync' && j[1] === 'sync') syncOp(o)
     else if (name === 'sesiones' && j[1] === 'sesiones') { // renombrar, borrar o usarla en esta ventana

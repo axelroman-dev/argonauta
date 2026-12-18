@@ -34,6 +34,7 @@ const KEYS = [
   ['Ctrl+,', t('Ajustes (también el botón de la barra)')],
   ['Ctrl+D', t('Guardar la página en marcadores o editar su marcador: nombre, URL y carpeta; también la estrella de la barra')],
   ['Ctrl+H', t('Historial de localhost: buscar y abrir (Shift+Supr borra; administrarlo, en Ajustes › Historial)')],
+  ['Ctrl+J', t('Descargas: abrir, mostrar en la carpeta, pausar, volver a descargar; dónde se guardan, en Ajustes › Descargas')],
   ['Ctrl+Shift+B', t('Buscar en marcadores (Enter abre, Ctrl+Enter en otra ventana); «Organizar» lleva a Ajustes › Marcadores')],
   ['Ctrl+Shift+U', t('Ajustes › credenciales de prueba')],
   [t('Ctrl+Shift+Supr'), t('Borrar los datos de este sitio (cookies, storage, service workers, caché)')],

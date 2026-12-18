@@ -60,6 +60,7 @@ comandos; en la barra de URL, absoluta o con `~` (`~/proyecto/index.html`). Se a
 | Rueda / `Ctrl`+clic | Abrir el enlace en otra ventana (también `Shift`+clic y el menú contextual) |
 | `Ctrl+H`         | Historial de localhost: buscar y abrir (`Shift+Supr` borra una; borrar todo, en Ajustes › Historial) |
 | `Ctrl+D`         | Guardar la página en marcadores o editar su marcador: nombre, URL y carpeta (o una nueva). También la estrella de la barra de título |
+| `Ctrl+J`         | Descargas: abrir, mostrar en la carpeta, pausar o volver a descargar |
 | `Ctrl+Shift+B`   | Buscar en marcadores, agrupados por carpeta: Enter abre, `Ctrl+Enter` en otra ventana; «Organizar en carpetas…» lleva a los ajustes |
 | `Ctrl+Shift+P`   | Paleta de comandos: busca cualquier acción por su nombre (sin tildes) y la ejecuta, con su atajo al lado |
 | `Ctrl+L`         | Barra de URL (Enter confirma; Esc o clic fuera cierra) |
@@ -135,6 +136,14 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
   de Jasper). Los PDF se ven con el visor de Chromium (con descarga e impresión). Esas ventanas llevan el chip
   «↖ Abierta desde «título»» (clic: se va a esa ventana; «ya cerrada» si no está); en «Ir a» de la paleta van justo
   después de ella, con sangría, y en el visor de `Ctrl+Tab`, con «↖» antes del título. Las que abres tú (rueda, `Ctrl`/`Shift`+clic) no lo llevan.
+- **Descargas** (la flecha de la barra de título, que aparece con la primera, `Ctrl+J` o la paleta): la lista con su avance y velocidad;
+  pausar, seguir o cancelar; y, al terminar, abrir, mostrar en la carpeta, copiar la ruta o volver a descargar. **Pregunta dónde guardar
+  cada archivo** salvo que lo apagues (el interruptor de la lista, o Ajustes › Descargas). El alfiler de la lista guarda todo lo de ese
+  sitio en esa carpeta, sin preguntar (por ejemplo, los reportes de tu backend). Al guardar directo, si el nombre ya existe agrega `(1)`:
+  no pisa nada. Una ventana que se abrió solo para descargar (un reporte con `target=_blank`) se cierra sola. Lo que vino de un POST no se
+  puede volver a descargar desde la lista: hay que generar el reporte otra vez. Los programas se muestran en su carpeta, no se ejecutan. La
+  lista se conserva en localhost y los perfiles con nombre; la de otros sitios se olvida al salir (los archivos se quedan). Al cerrar
+  argonauta con algo bajando, pregunta antes.
 - **Otra ventana:** el clic con la rueda, `Ctrl`+clic o `Shift`+clic en un enlace, `target=_blank`, y «Abrir enlace
   en otra ventana» del menú contextual, lo abren en otra ventana de argonauta con el mismo perfil (la sesión de localhost, el perfil
   con nombre o la sesión aislada de esa ventana); `Ctrl+Alt+N` hace lo mismo con la página actual.
@@ -158,6 +167,8 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
 ![Panel de ajustes, sección Mocks de API: reglas por host con método, ruta, estado y retraso, y el cuerpo JSON de una de ellas](docs/capturas/es/ajustes.png)
 
 - **General:** la URL junto al título, la carpeta de configuración y el menú de aplicaciones (como `argo --escritorio`).
+- **Descargas**: preguntar siempre o guardar directo, la carpeta, una carpeta por sitio (sin preguntar) y si los PDF se ven en el visor o se
+  descargan. Son de esta máquina (`descargas` en `ajustes.json`): no viajan con el sync.
 - **Marcadores** (desde el buscador, `Ctrl+Shift+B` › «Organizar en carpetas…», o la paleta): en árbol, con carpetas dentro de otras. Se edita el nombre y la URL en el lugar,
   se arrastran por el asa (sobre una carpeta van dentro; sobre un marcador, antes de él), y el botón de abrir los
   abre en la ventana (`Ctrl`+clic o la rueda, en otra). El buscador filtra por nombre, URL o carpeta.
