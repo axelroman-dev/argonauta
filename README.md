@@ -247,6 +247,8 @@ format, and the same in every language.
   - **Web chat: Claude, ChatGPT, Copilot or Gemini**: their website, with your account, in its own persistent session, shared by all the
     profiles («Sign out» in Settings › AI deletes it). They can't see your page: only what you paste. Google may
     refuse to sign in from a browser like this one: use the email option.
+
+  ![The AI panel (Ctrl+Alt+A) next to the page: Claude Code shows a change to a file and asks for permission to make it](docs/capturas/ia.png)
 - **Errors:** the title bar counts the page's console errors (exceptions, `console.error`, resources that didn't
   load): `● 3`. It resets on navigation; the tooltip shows the last one and a click opens the list (Problems ›
   Errors): each with its type, where it comes from (`file:line:column`) and its stack, identical ones grouped (`× 5`),

@@ -247,6 +247,8 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   - **Chat web: Claude, ChatGPT, Copilot o Gemini**: su web, con tu cuenta, en una sesión propia y persistente, la misma en todos los perfiles
     («Cerrar sesiones» en Ajustes › IA la borra). No ven tu página: solo lo que les pegues. Google puede rechazar el
     inicio de sesión desde un navegador como este: usa la opción del correo.
+
+  ![El panel de IA (Ctrl+Alt+A) al lado de la página: Claude Code muestra un cambio en un archivo y pide permiso para hacerlo](docs/capturas/es/ia.png)
 - **Errores:** la barra de título cuenta los errores de consola de la página (excepciones, `console.error`,
   recursos que no cargaron): `● 3`. Se reinicia al navegar; el tooltip muestra el último y el clic abre la lista
   (Problemas › Errores): cada uno con su tipo, de dónde viene (`archivo:línea:columna`) y su stack, los iguales juntos

@@ -31,6 +31,18 @@ json(path.join(A, 'localhost', 'historial.json'), [
   { u: `${L}/${PED}/1041`, t: x('Pedido 1041 · Panel', 'Order 1041 · Dashboard') }, { u: 'http://localhost:3000/docs', t: x('API de pedidos', 'Orders API') },
   { u: 'http://localhost:8080/admin', t: x('Administración', 'Admin') }, { u: `${L}/login`, t: x('Entrar · Panel', 'Sign in · Dashboard') }])
 
+// Claude Code en el panel (la captura «ia»): uno de mentira que lee un archivo y pide permiso para un cambio
+const PROY = path.join(home, 'dev', x('panel', 'dashboard')), FALSO = path.join(home, 'claude.js'); fs.mkdirSync(PROY, { recursive: true })
+const USOS = [['Read', { file_path: path.join(PROY, 'src', 'Orders.jsx') }], ['Edit', { file_path: path.join(PROY, 'src', 'Orders.jsx'),
+  old_string: 'const rows = orders', new_string: 'const rows = [\n  ...orders.filter(isPending),\n  ...orders.filter(o => !isPending(o))]' }]]
+fs.writeFileSync(FALSO, `#!/usr/bin/env node
+const w = o => process.stdout.write(JSON.stringify(o) + '\\n'), [r, e] = ${JSON.stringify(USOS)}, di = c => w({ type: 'assistant', message: { content: [c] } })
+process.stdin.once('data', () => {
+  di({ type: 'tool_use', id: 'r', name: r[0], input: r[1] }); w({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'r', content: '' }] } })
+  di({ type: 'text', text: ${JSON.stringify(x('La tabla usa el orden de la API. Pongo los pendientes primero en `Orders.jsx`, sin cambiar el orden de los demás.', 'The table uses the API order. I’ll put the pending ones first in `Orders.jsx`, keeping the order of the rest.'))} })
+  di({ type: 'tool_use', id: 'e', name: e[0], input: e[1] }); w({ type: 'control_request', request_id: 'p', request: { subtype: 'can_use_tool', tool_name: e[0], input: e[1], tool_use_id: 'e' } })
+}).on('end', () => process.exit())`, { mode: 0o755 }); process.env.ARGONAUTA_CLAUDE = FALSO
+
 // La app de ejemplo: un panel de pedidos que pide sus datos a /api/pedidos (respondido por los mocks)
 const page = `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>${x('Pedidos · Panel', 'Orders · Dashboard')}</title><style>
   *{box-sizing:border-box}body{margin:0;font:14px system-ui;color:#1f2328;background:#f6f7f9;display:flex;min-height:100vh}
@@ -64,13 +76,13 @@ srv.listen(P, () => {
     const pg = () => win.contentView.children[1], wc = () => pg().webContents
     const key = (w, k, m = []) => { for (const type of ['keyDown', 'keyUp']) w.sendInputEvent({ type, keyCode: k, modifiers: m }) }
     const png = async (v, f) => { for (let i = 0; i < 5; i++) { try { const p = path.join(home, f); fs.writeFileSync(p, (await v.webContents.capturePage()).toPNG()); return p } catch { await wait(300) } } }
-    const shot = async (name, over) => { // barra de título + página (+ la vista de encima), con un borde de 1 px
+    const shot = async (name, ...over) => { // barra de título + página (+ la vista de encima), con un borde de 1 px
       await wait(600)
-      const [w, h] = win.getContentSize(), t = await png(view('titulo'), 't.png'), p = await png(pg(), 'p.png'), o = over && await png(over, 'o.png')
+      const [w, h] = win.getContentSize(), t = await png(view('titulo'), 't.png'), p = await png(pg(), 'p.png'), o = []; for (const v of over) o.push([await png(v, `o${o.length}.png`), v])
       // cada imagen a su tamaño lógico: con la pantalla escalada (p. ej. 1,25 en Wayland) capturePage da más píxeles
-      const fit = (f, v) => { const r = v.getBounds(); return ['(', f, '-resize', `${r.width}x${r.height}!`, ')', '-geometry', `+0+${r.y}`, '-composite'] }
+      const fit = (f, v) => { const r = v.getBounds(); return ['(', f, '-resize', `${r.width}x${r.height}!`, ')', '-geometry', `+${r.x}+${r.y}`, '-composite'] }
       execFileSync('magick', ['-size', `${w}x${h}`, 'xc:#666', ...fit(t, view('titulo')), ...fit(p, pg()),
-        ...(o ? fit(o, over) : []), '-bordercolor', '#3a3a40', '-border', '1', '-strip', path.join(OUT, name + '.png')])
+        ...o.flatMap(([f, v]) => fit(f, v)), '-bordercolor', '#3a3a40', '-border', '1', '-strip', path.join(OUT, name + '.png')])
       console.log(path.relative(__dirname, path.join(OUT, name + '.png')))
     }
     await until(() => wc().getTitle() === x('Pedidos · Panel', 'Orders · Dashboard') && view('titulo'), 'página')
@@ -90,10 +102,18 @@ srv.listen(P, () => {
     await shot('ajustes', mocks)
     key(mocks.webContents, 'Escape'); await wait(300)
 
+    // El panel de IA: Claude Code pide permiso para un cambio, al lado de la página
+    require('./src/ajustes').save({ ia: { agente: 'code', carpetas: { [H]: PROY } } }); key(wc(), 'A', ['control', 'alt'])
+    const ag = await until(() => view('agente')?.getVisible() && view('agente'), 'agente'), aj = c => ag.webContents.executeJavaScript(c)
+    await until(() => aj('!pie.hidden'), 'carpeta'); await aj(`t.value = ${JSON.stringify(x('Muestra primero los pedidos pendientes', 'Show the pending orders first'))}; manda(), 1`)
+    await until(() => aj('!!log.querySelector(".permiso")'), 'permiso'); await shot('ia', view('ia'), ag)
+    require('./src/ia').apagar(); await until(() => !view('agente'), 'panel cerrado')
+
     // El visor de ventanas (Ctrl+Tab): otras dos secciones en sus ventanas, y esta como la más reciente
     const { wins, abrir } = require('./src/comun')
-    abrir.open(`${L}/${CLI}`); abrir.open(`${L}/${PRO}`)
-    await until(() => BaseWindow.getAllWindows().length === 3, 'tres ventanas'); await wait(2500) // sus miniaturas
+    for (const [i, r] of [CLI, PRO].entries()) { // de a una: de una ventana tapada no se puede tomar la miniatura
+      abrir.open(`${L}/${r}`); await until(() => [...wins].find(w => w.n === i + 2)?.thumb, 'miniatura de ' + r)
+    }
     for (const w of wins) if (w.n === 1) w.used = Date.now()
     key(wc(), 'Tab', ['control']); const sw = await until(() => view('cambiar')?.getVisible() && view('cambiar'), 'visor')
     await shot('ventanas', sw)
