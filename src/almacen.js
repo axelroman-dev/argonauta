@@ -55,7 +55,7 @@ module.exports = x => {
     }
     send(msg ? msg + ' · ' + t('la página lo ve al leerlo de nuevo (o al recargar)') : '')
   }
-  const show = async () => {
+  const show = async tab => { // tab: 'local', 'session' o 'cookie' (sin decir cuál, la última)
     if (!page()) return x.note(t('El almacenamiento es de un sitio: abre primero la página'), 'warn')
     if (!v) {
       v = new WebContentsView({ webPreferences: x.mem }); v.setBackgroundColor('#0000'); v.setVisible(false)
@@ -69,10 +69,12 @@ module.exports = x => {
       x.layout()
     }
     x.bar.setVisible(false); x.pal.setVisible(false); x.mkv.setVisible(false); x.front(v); v.setVisible(true); v.webContents.focus()
-    v.webContents.isLoading() ? v.webContents.once('did-finish-load', () => send()) : send()
+    const go = () => { if (tab) v.webContents.executeJavaScript(`ir(${JSON.stringify(tab)})`).catch(() => {}); send() }
+    v.webContents.isLoading() ? v.webContents.once('did-finish-load', go) : go()
   }
   const hide = () => { if (v?.getVisible()) { v.setVisible(false); x.rest() } }
   return {
+    show,
     toggle: () => v?.getVisible() ? hide() : show(),
     loaded: () => v?.getVisible() && send(), // la página recargó o navegó: los datos nuevos (o se cierra, si ya no es un sitio)
     views: () => [v],

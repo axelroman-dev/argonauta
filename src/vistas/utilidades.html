@@ -1,0 +1,304 @@
+<!--
+  Utilidades (el botón de las llaves de la barra de título, Ctrl+Alt+J o la paleta): a la izquierda la lista por grupos,
+  con un filtro; a la derecha la elegida, que calcula al escribir. Cada una se arma la primera vez que se abre y se
+  conserva, así lo escrito sigue ahí al cambiar de una a otra o al cerrar el panel. Nada sale a la red ni se guarda.
+  main llama a abrir() al mostrarla y a respuesta(n, valor) por cada pedido. Avisa arg:uti:{ op: copiar|hash|qr, v, clave, n }
+  y arg:uti-close (clic fuera o ✕; Esc lo maneja main).
+  Para agregar una: una entrada en UTILES ([id, nombre, ayuda, otras palabras, función que llena el panel]).
+-->
+<!--decodificar-->
+<style>
+  :root { color-scheme: dark }
+  body { margin: 0; height: 100vh; overflow: hidden; background: #0006; font: 13px system-ui; color: #ccc }
+  #c {
+    position: relative; box-sizing: border-box; display: grid; grid-template-columns: 220px 1fr;
+    width: min(1000px, calc(100% - 48px)); height: min(640px, calc(100% - 48px)); margin: 24px auto; background: #1c1c1f;
+    border: 1px solid #3a3a40; border-radius: 12px; box-shadow: 0 16px 40px #000a; overflow: hidden
+  }
+  #side { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #2a2a2e; background: #19191b }
+  #filtro { margin: 10px 10px 4px }
+  #lista { overflow: auto; padding: 2px 6px 8px; flex: 1 }
+  #lista h3 { margin: 10px 9px 3px; font: 600 11px system-ui; color: #77777d; text-transform: uppercase; letter-spacing: .05em }
+  #lista button { all: unset; box-sizing: border-box; width: 100%; padding: 6px 9px; border-radius: 7px; cursor: pointer; color: #ddd }
+  #lista button:hover { background: #242428 } #lista button.on { background: #2b4f80; color: #fff }
+  #pie { padding: 8px 14px; border-top: 1px solid #2a2a2e; font-size: 11.5px; color: #66666e }
+  #panel { min-width: 0; min-height: 0; overflow: auto; padding: 14px 18px 18px; display: flex }
+  .util { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px }
+  .util h2 { margin: 0 30px 0 0; font: 600 15px system-ui; color: #eee } .util h2 small { display: block; margin-top: 2px; font: 12px system-ui; color: #8a8a92 }
+  input, textarea, select {
+    box-sizing: border-box; border-radius: 7px; border: 1px solid #333338; background: #141416; color: #e4e4e4; outline: none;
+    font: 12px/1.45 ui-monospace, "JetBrains Mono", monospace; padding: 7px 10px
+  }
+  input:focus, textarea:focus, select:focus { border-color: #8ab4f8 }
+  input[type=checkbox] { margin: 0 5px 0 0; vertical-align: -2px }
+  textarea { width: 100%; flex: 1; min-height: 90px; resize: none } textarea[readonly] { background: #17171a }
+  .fila { display: flex; gap: 6px; align-items: center; flex-wrap: wrap } .fila input:not([type]) { flex: 1; min-width: 120px }
+  .fila label { margin-right: 8px; color: #bbb } input[type=number] { width: 76px }
+  .b { all: unset; padding: 5px 11px; border-radius: 6px; background: #2a2a2f; color: #ddd; cursor: pointer; font-size: 12px; white-space: nowrap }
+  .b:hover { background: #34343a; color: #fff } .b.on, .b.pri { background: #2b4f80; color: #fff } .b:focus-visible { outline: 1px solid #8ab4f8 }
+  .msg { font-size: 12px; color: #8a8a92; min-height: 16px; word-break: break-word } .msg.bad { color: #f28b82 }
+  .v { display: grid; grid-template-columns: 130px 1fr auto; gap: 10px; align-items: center; padding: 6px 10px; background: #17171a; border: 1px solid #26262a; border-radius: 7px }
+  .v span { color: #8a8a92; font-size: 12px } .v code { font: 12px/1.45 ui-monospace, monospace; color: #e4e4e4; word-break: break-all }
+  .filas { display: grid; gap: 6px } .dec { max-height: none }
+  .caja { flex: 1; min-height: 80px; overflow: auto; margin: 0; padding: 8px 10px; background: #141416; border: 1px solid #26262a; border-radius: 7px;
+    font: 12px/1.5 ui-monospace, monospace; color: #ccc; white-space: pre-wrap; word-break: break-word }
+  .caja mark { background: #2b4f80; color: #fff; border-radius: 2px } .caja mark:nth-of-type(even) { background: #5a3f80 }
+  .caja div { min-height: 18px } .caja .mas { background: #1e3325; color: #a8dab5 } .caja .menos { background: #3a2022; color: #f5b5ae }
+  .muestra { height: 54px; border-radius: 7px; border: 1px solid #333338 }
+  .qr { width: 260px; height: 260px; border-radius: 8px; image-rendering: pixelated; align-self: center }
+  #cerrar { all: unset; position: absolute; right: 14px; top: 9px; color: #888; font-size: 16px; padding: 2px 6px; cursor: pointer }
+  .vacio { color: #66666e; font-style: italic; padding: 8px 9px } [hidden] { display: none !important }
+</style>
+<div id=c>
+  <div id=side><input id=filtro placeholder="{{Buscar una utilidad}}" spellcheck=false><div id=lista></div><div id=pie>{{Todo se calcula aquí: nada sale a la red}}</div></div>
+  <div id=panel></div>
+  <button id=cerrar title="{{Cerrar (Esc)}}">✕</button>
+</div>
+<script>
+  const el = (t, p = {}, ...h) => { const e = Object.assign(document.createElement(t), p); e.append(...h); return e }
+  const say = o => console.log('arg:uti:' + JSON.stringify(o))
+  const copiar = v => say({ op: 'copiar', v })
+  let pedidos = 0; const espera = new Map() // pedidos a main: número -> qué hacer con la respuesta
+  const pedir = (o, f) => { const n = ++pedidos; espera.set(n, f); say({ ...o, n }) }
+  function respuesta(n, v) { const f = espera.get(n); espera.delete(n); f?.(v) }
+
+  // Piezas
+  const area = (ph, p = {}) => el('textarea', { placeholder: ph, spellcheck: false, ...p })
+  const boton = (t, f, c = '') => el('button', { className: 'b ' + c, textContent: t, onclick: () => { f() } })
+  const fila = (...h) => el('div', { className: 'fila' }, ...h)
+  const tilde = (t, on, f) => { const i = el('input', { type: 'checkbox', checked: on, onchange: () => { f() } }); return [el('label', {}, i, t), i] }
+  const aviso = () => { const m = el('div', { className: 'msg' }); m.di = (t = '', bad = false) => { m.textContent = t; m.classList.toggle('bad', bad) }; return m }
+  const filas = () => { // [[nombre, valor]], cada una con su botón de copiar
+    const d = el('div', { className: 'filas' })
+    d.pon = l => d.replaceChildren(...l.map(([n, v]) => el('div', { className: 'v' }, el('span', { textContent: n }), el('code', { textContent: v }), boton('{{Copiar}}', () => copiar(v)))))
+    return d
+  }
+  // Entrada, operaciones y resultado: ops = [[nombre, texto => texto]] (lo que lanza es el error que se muestra)
+  const conversor = (ph, ops) => p => {
+    let i = 0
+    const a = area(ph), r = area('{{Resultado}}', { readOnly: true }), m = aviso(), bs = ops.map(([n], j) => boton(n, () => { i = j; calc() }))
+    const calc = () => {
+      bs.forEach((b, j) => b.classList.toggle('on', j === i)); r.value = ''; m.di()
+      if (a.value) try { r.value = ops[i][1](a.value) } catch (e) { m.di(e.message, true) }
+    }
+    a.oninput = calc; calc()
+    p.append(fila(...bs), a, m, r, fila(boton('{{Copiar}}', () => copiar(r.value), 'pri'), boton('{{Usar el resultado como entrada}}', () => { if (r.value) { a.value = r.value; calc(); a.focus() } })))
+  }
+
+  // JSON: los números quedan como están escritos (un id de 19 cifras no pierde precisión, 1.0 no pasa a 1)
+  const leer = s => { try { return JSON.parse(s, (k, v, c) => typeof v === 'number' && c?.source ? JSON.rawJSON(c.source) : v) } catch (e) { throw new Error($t('{{JSON no válido: {e}}}', { e: e.message })) } }
+  const ordenar = v => Array.isArray(v) ? v.map(ordenar) : v && typeof v === 'object' && !JSON.isRawJSON(v)
+    ? Object.fromEntries(Object.keys(v).sort().map(k => [k, ordenar(v[k])])) : v
+  const desdeTexto = s => { // "{\"a\":1}" (o sin las comillas de los lados) al texto original
+    const q = s.trim(); let v; try { v = JSON.parse(/^"[\s\S]*"$/.test(q) ? q : '"' + q.replace(/\r?\n/g, '\\n') + '"') } catch (e) { throw new Error($t('{{No es un texto JSON: {e}}}', { e: e.message })) }
+    return v
+  }
+  const aB64 = s => { let b = ''; for (const c of new TextEncoder().encode(s)) b += String.fromCharCode(c); return btoa(b) }
+  const deB64 = s => { try { return $b64(s.replace(/\s+/g, '').replace(/^data:[^,]*,/, '').replace(/=+$/, '')) } catch { throw new Error('{{No es base64, o lo que tiene no es texto}}') } }
+  const deUrl = s => { try { return decodeURIComponent(s.replace(/\+/g, ' ')) } catch { throw new Error('{{Tiene un % mal codificado}}') } }
+  const query = s => { // los parámetros de una URL o de una query; los repetidos, en una lista
+    const o = new Map(), i = s.indexOf('?'); for (const [k, v] of new URLSearchParams((i < 0 ? s : s.slice(i + 1)).replace(/#.*$/s, '').trim())) o.set(k, o.has(k) ? [o.get(k), v].flat() : v)
+    return JSON.stringify(Object.fromEntries(o), null, 2)
+  }
+  const ENT = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
+  const deHtml = s => new DOMParser().parseFromString('<pre>.' + s.replace(/</g, '&lt;'), 'text/html').body.textContent.slice(1)
+
+  const azar = n => { const max = Math.floor(2 ** 32 / n) * n, a = new Uint32Array(1); do crypto.getRandomValues(a); while (a[0] >= max); return a[0] % n } // sin sesgo
+  const uuid = v7 => {
+    const b = crypto.getRandomValues(new Uint8Array(16))
+    if (v7) { let t = Date.now(); for (let i = 5; i >= 0; i--) { b[i] = t % 256; t = Math.floor(t / 256) } }
+    b[6] = b[6] & 15 | (v7 ? 0x70 : 0x40); b[8] = b[8] & 63 | 128
+    return [...b].map(x => x.toString(16).padStart(2, '0')).join('').replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-')
+  }
+  const numero = (v, min, max, f) => el('input', { type: 'number', value: v, min, max, oninput: () => { f() } })
+  const val = i => Math.min(+i.max, Math.max(+i.min, Math.round(+i.value) || +i.min))
+
+  const palabras = s => s.replace(/([\p{Ll}\d])(\p{Lu})/gu, '$1 $2').replace(/(\p{Lu})(\p{Lu}\p{Ll})/gu, '$1 $2').split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(w => w.toLowerCase())
+  const cap = w => w[0].toUpperCase() + w.slice(1)
+
+  const fecha = s => { // segundos, ms, µs o ns (por su tamaño), o cualquier fecha que entienda Date
+    s = s.trim(); if (!s) return new Date()
+    if (!/^-?\d+(\.\d+)?$/.test(s)) return new Date(s)
+    const n = +s, a = Math.abs(n); return new Date(a < 1e11 ? n * 1e3 : a < 1e14 ? n : a < 1e17 ? n / 1e3 : n / 1e6)
+  }
+  const color = s => { // cualquier color de CSS a [r, g, b (0 a 255), a]
+    if (!CSS.supports('color', s) || /var\(|currentcolor|^(inherit|initial|unset|revert)/i.test(s)) return null
+    const e = el('i'); e.style.color = `color-mix(in srgb, ${s}, ${s})`; document.body.append(e); const c = getComputedStyle(e).color; e.remove()
+    const m = /^color\(srgb ([^)]+)\)/.exec(c); if (!m) return null
+    const [r, g, b, a = 1] = m[1].split(/[\s/]+/).map(x => +x || 0); return [...[r, g, b].map(x => Math.round(Math.min(1, Math.max(0, x)) * 255)), a]
+  }
+  const hsl = ([r, g, b]) => {
+    r /= 255; g /= 255; b /= 255; const M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m, l = (M + m) / 2
+    const h = !d ? 0 : M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4
+    return [Math.round(h * 60) % 360, Math.round(d ? d / (1 - Math.abs(2 * l - 1)) * 100 : 0), Math.round(l * 100)]
+  }
+  const luz = c => { const [r, g, b] = c.map(x => (x /= 255) <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b }
+  const contraste = (a, b) => { const [x, y] = [luz(a), luz(b)].sort((p, q) => q - p); return (x + .05) / (y + .05) }
+
+  // La expresión corre en un worker: una que se dispara ((a+)+$) se corta al segundo en vez de colgar la vista
+  const BUSCAR = `onmessage = ({ data: [p, f, s] }) => { try { const r = new RegExp(p, f), l = []; if (r.global) { for (const m of s.matchAll(r)) { l.push([m.index, m[0], m.slice(1), m.groups && { ...m.groups }]); if (l.length >= 1000) break } } else { const m = r.exec(s); if (m) l.push([m.index, m[0], m.slice(1), m.groups && { ...m.groups }]) } postMessage({ l }) } catch (e) { postMessage({ e: e.message }) } }`
+
+  const diferencias = (a, b) => { // por líneas (LCS), sin lo igual del principio y del final: [[' ' | '-' | '+', línea]]
+    let i = 0, x = a.length, y = b.length
+    while (i < x && i < y && a[i] === b[i]) i++
+    while (x > i && y > i && a[x - 1] === b[y - 1]) x--, y--
+    const A = a.slice(i, x), B = b.slice(i, y), w = B.length + 1, out = a.slice(0, i).map(l => [' ', l])
+    if (A.length * B.length > 9e6) return null
+    const T = new Uint32Array((A.length + 1) * w)
+    for (let p = A.length - 1; p >= 0; p--) for (let q = B.length - 1; q >= 0; q--) T[p * w + q] = A[p] === B[q] ? T[(p + 1) * w + q + 1] + 1 : Math.max(T[(p + 1) * w + q], T[p * w + q + 1])
+    let p = 0, q = 0
+    while (p < A.length || q < B.length) {
+      if (p < A.length && q < B.length && A[p] === B[q]) out.push([' ', A[p++]]), q++
+      else if (q >= B.length || (p < A.length && T[(p + 1) * w + q] >= T[p * w + q + 1])) out.push(['-', A[p++]])
+      else out.push(['+', B[q++]])
+    }
+    return [...out, ...a.slice(x).map(l => [' ', l])]
+  }
+  const LOREM = 'lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua enim ad minim veniam quis nostrud exercitation ullamco laboris nisi aliquip ex ea commodo consequat duis aute irure in reprehenderit voluptate velit esse cillum fugiat nulla pariatur'.split(' ')
+
+  const UTILES = [
+    ['{{Convertir}}', [
+      ['json', 'JSON', '{{Formatear, minificar, ordenar claves; pasarlo a texto escapado y al revés}}', 'format pretty minify encode decode stringify parse escape', conversor('{"a": 1}', [
+        ['{{Formatear}}', s => JSON.stringify(leer(s), null, 2)], ['{{Minificar}}', s => JSON.stringify(leer(s))], ['{{Ordenar claves}}', s => JSON.stringify(ordenar(leer(s)), null, 2)],
+        ['{{A texto escapado}}', s => JSON.stringify(s)], ['{{Desde texto escapado}}', desdeTexto]])],
+      ['base64', 'Base64', '{{Texto UTF-8 a Base64 y al revés}}', 'encode decode codificar decodificar base64url', conversor('{{Texto o Base64}}', [
+        ['{{Codificar}}', aB64], ['{{Codificar para URL}}', s => aB64(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')], ['{{Decodificar}}', deB64]])],
+      ['url', 'URL', '{{Codificar y decodificar (%20), o ver los parámetros como JSON}}', 'encode decode percent uri query params', conversor('{{Texto, URL o query}}', [
+        ['{{Codificar}}', s => encodeURIComponent(s.toWellFormed())], ['{{Decodificar}}', deUrl], ['{{Parámetros a JSON}}', query]])],
+      ['html', '{{Entidades HTML}}', '{{Escapar texto para HTML y al revés}}', 'html entities escape unescape encode decode', conversor('<b>&</b>', [
+        ['{{Escapar}}', s => s.replace(/[&<>"']/g, c => ENT[c])], ['{{Quitar el escape}}', deHtml]])],
+      ['jwt', 'JWT', '{{El contenido de un token y si ya venció (no comprueba la firma)}}', 'token bearer decode decodificar exp', p => {
+        const a = area('eyJhbGciOi…', { style: 'flex: 0 0 110px' }), r = el('div'), calc = () => {
+          const s = a.value.trim(), ok = $decode(s)?.tipo === 'jwt'; r.replaceChildren(...(!s ? [] : ok ? [$decodeBox(s)] : [el('div', { className: 'msg bad', textContent: '{{No es un JWT}}' })]))
+        }
+        a.oninput = calc; p.append(a, r)
+      }],
+      ['fecha', '{{Fecha y timestamp}}', '{{Unix (s, ms, µs o ns) o una fecha, en los demás formatos}}', 'unix epoch iso date time hora utc', p => {
+        const i = el('input', { placeholder: '{{1766000000, 2026-01-31T10:00Z… (vacío: ahora)}}', spellcheck: false }), m = aviso(), r = filas(), calc = () => {
+          const d = fecha(i.value), ms = d.getTime(); if (isNaN(ms)) { r.pon([]); return m.di('{{No se entiende esa fecha}}', true) }
+          m.di(i.value.trim() ? $rel(ms - Date.now()) : '{{ahora}}')
+          r.pon([['Unix (s)', String(Math.floor(ms / 1e3))], ['Unix (ms)', String(Math.trunc(ms))], ['ISO 8601 (UTC)', d.toISOString()], ['{{Hora local}}', d.toLocaleString($lang, { dateStyle: 'full', timeStyle: 'long' })], ['HTTP', d.toUTCString()]])
+        }
+        i.oninput = calc; calc(); p.append(fila(i, boton('{{Ahora}}', () => { i.value = ''; calc() })), m, r)
+      }],
+      ['base', '{{Bases numéricas}}', '{{Decimal, hexadecimal, binario y octal}}', 'hex binary octal decimal number base', p => {
+        const i = el('input', { placeholder: '255, 0xff, 0b1010, 0o17', spellcheck: false }), m = aviso(), r = filas()
+        i.oninput = () => {
+          const s = i.value.trim().toLowerCase().replace(/[\s_]/g, ''), neg = s.startsWith('-'); m.di(); r.pon([]); if (!s) return
+          let n; try { if (!s.replace(/^-/, '')) return; n = BigInt(s.replace(/^-/, '')) } catch { return m.di('{{No es un número entero (hexadecimal con 0x, binario con 0b, octal con 0o)}}', true) }
+          const g = neg ? '-' : ''; r.pon([['Decimal', g + n], ['Hexadecimal', g + '0x' + n.toString(16)], ['{{Binario}}', g + '0b' + n.toString(2)], ['Octal', g + '0o' + n.toString(8)]])
+        }
+        p.append(fila(i), m, r)
+      }],
+      ['color', 'Color', '{{Cualquier color de CSS en HEX, RGB y HSL, con su contraste}}', 'hex rgb hsl oklch css wcag contrast accesibilidad', p => {
+        const i = el('input', { placeholder: '#8ab4f8, rgb(…), hsl(…), oklch(…), tomato', spellcheck: false }), m = aviso(), r = filas(), s = el('div', { className: 'muestra', hidden: true })
+        i.oninput = () => {
+          const t = i.value.trim(), c = t && color(t); s.hidden = !c; m.di(t && !c ? '{{No es un color de CSS}}' : '', true); if (!c) return r.pon([])
+          const [R, G, B, a] = c, h = hsl(c), al = +a.toFixed(3), hex = [R, G, B, ...(al < 1 ? [Math.round(a * 255)] : [])].map(x => x.toString(16).padStart(2, '0')).join(''), q = al < 1 ? ` / ${al}` : ''
+          s.style.background = `rgb(${R} ${G} ${B}${q})`; const ratio = b => (Math.floor(contraste([R, G, B], b) * 100) / 100) + ':1'
+          r.pon([['HEX', '#' + hex], ['RGB', `rgb(${R} ${G} ${B}${q})`], ['HSL', `hsl(${h[0]} ${h[1]}% ${h[2]}%${q})`], ['{{Contraste con blanco}}', ratio([255, 255, 255])], ['{{Contraste con negro}}', ratio([0, 0, 0])]])
+        }
+        p.append(fila(i), m, s, r)
+      }],
+    ]],
+    ['{{Generar}}', [
+      ['uuid', 'UUID', '{{v4 (al azar) o v7 (ordenados por fecha)}}', 'guid id identificador random', p => {
+        let v7 = false; const n = numero(5, 1, 500, () => gen()), r = area('', { readOnly: true }), b4 = boton('v4', () => { v7 = false; gen() }), b7 = boton('v7', () => { v7 = true; gen() })
+        const gen = () => { b4.classList.toggle('on', !v7); b7.classList.toggle('on', v7); r.value = Array.from({ length: val(n) }, () => uuid(v7)).join('\n') }
+        gen(); p.append(fila(b4, b7, n), r, fila(boton('{{Copiar}}', () => copiar(r.value), 'pri'), boton('{{Generar otros}}', gen)))
+      }],
+      ['clave', '{{Contraseña o token}}', '{{Al azar, con el largo y los caracteres que elijas}}', 'password secret random clave api key', p => {
+        const n = numero(32, 4, 512, () => gen()), r = area('', { readOnly: true, style: 'flex: 0 0 110px' }), m = aviso()
+        const J = [['a-z', 'abcdefghijklmnopqrstuvwxyz'], ['A-Z', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'], ['0-9', '0123456789'], ['!@#…', '!@#$%^&*()-_=+[]{}.,:;?']].map(([t, s], i) => [...tilde(t, i < 3, () => gen()), s])
+        const gen = () => {
+          const abc = J.filter(([, i]) => i.checked).map(([, , s]) => s).join(''); if (!abc) { r.value = ''; return m.di('{{Elige al menos un tipo de caracteres}}', true) }
+          r.value = Array.from({ length: val(n) }, () => abc[azar(abc.length)]).join(''); m.di($t('{{{n} bits de entropía}}', { n: Math.floor(val(n) * Math.log2(abc.length)) }))
+        }
+        gen(); p.append(fila(n, ...J.map(([l]) => l)), r, m, fila(boton('{{Copiar}}', () => copiar(r.value), 'pri'), boton('{{Generar otra}}', gen)))
+      }],
+      ['hash', '{{Hash y HMAC}}', '{{MD5, SHA-1, SHA-256 y SHA-512 de un texto}}', 'md5 sha1 sha256 sha512 checksum firma', p => {
+        let ultimo = 0; const a = area('{{Texto}}'), k = el('input', { placeholder: '{{Clave (opcional): con ella, HMAC}}', spellcheck: false }), r = filas()
+        a.oninput = k.oninput = () => { const u = ++ultimo; pedir({ op: 'hash', v: a.value, clave: k.value }, h => { if (u === ultimo) r.pon(['MD5', 'SHA-1', 'SHA-256', 'SHA-512'].map((n, i) => [(k.value ? 'HMAC ' : '') + n, h[i]])) }) }
+        a.oninput(); p.append(a, fila(k), r)
+      }],
+      ['qr', '{{Código QR}}', '{{De un texto o una URL, para escanearlo con el celular}}', 'qr code celular', p => {
+        let ultimo = 0; const a = area('https://…', { style: 'flex: 0 0 90px' }), m = aviso(), i = el('img', { className: 'qr', hidden: true })
+        a.oninput = () => { const u = ++ultimo, s = a.value; m.di(); if (!s) return i.hidden = true, undefined
+          pedir({ op: 'qr', v: s }, r => { if (u !== ultimo) return; i.hidden = !r; if (r) i.src = r; else m.di('{{Es demasiado largo para un código QR}}', true) }) }
+        p.append(a, m, i)
+      }],
+      ['lorem', 'Lorem ipsum', '{{Texto de relleno}}', 'placeholder relleno parrafos', p => {
+        const n = numero(3, 1, 50, () => gen()), r = area('', { readOnly: true })
+        const gen = () => { const frase = () => cap(Array.from({ length: 6 + azar(9) }, () => LOREM[azar(LOREM.length)]).join(' ')) + '.'
+          r.value = Array.from({ length: val(n) }, (x, i) => (i ? '' : 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. ') + Array.from({ length: 3 + azar(3) }, frase).join(' ')).join('\n\n') }
+        gen(); p.append(fila(el('label', { textContent: '{{Párrafos}}' }), n), r, fila(boton('{{Copiar}}', () => copiar(r.value), 'pri'), boton('{{Generar otro}}', gen)))
+      }],
+    ]],
+    ['{{Texto}}', [
+      ['regex', '{{Expresiones regulares}}', '{{Probar una de JavaScript: coincidencias y grupos}}', 'regex regexp match probar', p => {
+        const e = el('input', { placeholder: '(\\w+)@(\\w+)', spellcheck: false }), f = el('input', { value: 'g', spellcheck: false, type: 'text', style: 'width: 70px', title: '{{Banderas: g, i, m, s, u, v, y}}' })
+        const a = area('{{Texto}}'), m = aviso(), r = el('pre', { className: 'caja' }), g = filas(); let w = null, tm
+        const calc = () => {
+          w?.terminate(); w = null; clearTimeout(tm); m.di(); r.textContent = ''; g.pon([]); const s = a.value; if (!e.value || !s) return
+          w = new Worker('data:text/javascript,' + encodeURIComponent(BUSCAR)); tm = setTimeout(() => { w?.terminate(); w = null; m.di('{{Tardó más de un segundo: la expresión puede repetirse sin fin}}', true) }, 1000)
+          w.onmessage = ({ data: o }) => {
+            clearTimeout(tm); w?.terminate(); w = null; if (o.e) return m.di(o.e, true)
+            let at = 0; const out = []; for (const [i, t] of o.l) { out.push(s.slice(at, i)); if (t) out.push(el('mark', { textContent: t })); at = i + t.length } out.push(s.slice(at)); r.replaceChildren(...out)
+            m.di(o.l.length === 1 ? '{{1 coincidencia}}' : $t('{{{n} coincidencias}}', { n: o.l.length >= 1000 ? '1000+' : o.l.length }))
+            g.pon(o.l.slice(0, 50).flatMap(([, , c, n], i) => [...c.map((v, j) => ['$' + (j + 1), v]), ...Object.entries(n || {})].map(([k, v]) => [`${i + 1} · ${k}`, v ?? '—'])))
+          }
+          w.postMessage([e.value, f.value, s])
+        }
+        e.oninput = f.oninput = a.oninput = calc; p.append(fila(e, f), a, m, r, g)
+      }],
+      ['comparar', '{{Comparar textos}}', '{{Qué líneas cambian entre dos textos o dos JSON}}', 'diff diferencias json compare', p => {
+        const a = area('{{Antes}}'), b = area('{{Después}}'), m = aviso(), r = el('pre', { className: 'caja', style: 'flex: 2' })
+        const [l, js] = tilde('{{Si son JSON, compararlos con formato y las claves ordenadas}}', true, () => calc())
+        const calc = () => {
+          let x = a.value, y = b.value; r.replaceChildren(); m.di(); if (!x && !y) return
+          if (js.checked) try { const n = s => JSON.stringify(ordenar(leer(s)), null, 2); [x, y] = [n(x), n(y)] } catch {}
+          const d = diferencias(x.split(/\r?\n/), y.split(/\r?\n/)); if (!d) return m.di('{{Son demasiado largos para compararlos aquí}}', true)
+          const mas = d.filter(i => i[0] === '+').length, menos = d.filter(i => i[0] === '-').length; m.di(mas + menos ? `+${mas} −${menos}` : '{{Son iguales}}')
+          r.append(...d.map(([k, t]) => el('div', { className: k === '+' ? 'mas' : k === '-' ? 'menos' : '', textContent: k + ' ' + t })))
+        }
+        a.oninput = b.oninput = calc; p.append(el('div', { style: 'display: flex; gap: 10px; flex: 1; min-height: 110px' }, a, b), fila(l), m, r)
+      }],
+      ['texto', '{{Nombres y conteo}}', '{{camelCase, snake_case, kebab-case…; caracteres, palabras y líneas}}', 'case camel snake kebab pascal slug mayusculas minusculas contar contador', p => {
+        const a = area('{{Texto}}', { style: 'flex: 0 0 110px' }), m = aviso(), r = filas()
+        a.oninput = () => {
+          const s = a.value, w = palabras(s), n = [...new Intl.Segmenter($lang).segment(s)].length
+          m.di(s ? $t('{{Caracteres: {c} · palabras: {p} · líneas: {l} · bytes (UTF-8): {b}}}', { c: n, p: (s.match(/\S+/g) || []).length, l: s.split('\n').length, b: new TextEncoder().encode(s).length }) : '')
+          r.pon(!w.length ? [] : [['camelCase', w[0] + w.slice(1).map(cap).join('')], ['PascalCase', w.map(cap).join('')], ['snake_case', w.join('_')], ['CONSTANT_CASE', w.join('_').toUpperCase()],
+            ['kebab-case', w.join('-')], ['slug', palabras(s.normalize('NFD').replace(/\p{M}/gu, '')).join('-')], ['{{MAYÚSCULAS}}', s.toUpperCase()], ['{{minúsculas}}', s.toLowerCase()]])
+        }
+        p.append(a, m, r)
+      }],
+    ]],
+  ]
+
+  const hechas = new Map(), sinTildes = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(); let actual = 'json', visibles = []
+  function ir(id, foco) {
+    actual = id
+    if (!hechas.has(id)) { const [, n, d, , f] = UTILES.flatMap(([, l]) => l).find(u => u[0] === id), p = el('div', { className: 'util' }, el('h2', { textContent: n }, el('small', { textContent: d }))); f(p); hechas.set(id, p) }
+    panel.replaceChildren(hechas.get(id)); for (const b of lista.querySelectorAll('button')) b.classList.toggle('on', b.dataset.id === id)
+    lista.querySelector('.on')?.scrollIntoView({ block: 'nearest' })
+    if (foco) panel.querySelector('input:not([type=checkbox]), textarea')?.focus()
+  }
+  function pintar() {
+    const f = sinTildes(filtro.value.trim()); visibles = []
+    const h = UTILES.flatMap(([g, l]) => {
+      const v = l.filter(([, n, d, k]) => f.split(/\s+/).every(w => sinTildes(`${n} ${d} ${k}`).includes(w))); visibles.push(...v.map(u => u[0]))
+      return v.length ? [el('h3', { textContent: g }), ...v.map(([id, n]) => { const b = el('button', { textContent: n, onclick: () => { ir(id, true) } }); b.dataset.id = id; b.classList.toggle('on', id === actual); return b })] : []
+    })
+    lista.replaceChildren(...(h.length ? h : [el('div', { className: 'vacio', textContent: '{{Nada coincide}}' })]))
+  }
+  function abrir() { filtro.value = ''; pintar(); ir(actual); filtro.focus() }
+  filtro.oninput = () => { pintar(); if (visibles.length && !visibles.includes(actual)) ir(visibles[0]) }
+  filtro.onkeydown = e => { // ↑ ↓ eligen; Enter pasa a la utilidad
+    if (e.key === 'Enter' && visibles.length) { e.preventDefault(); return ir(actual, true) }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' || !visibles.length) return
+    e.preventDefault(); const i = visibles.indexOf(actual); ir(visibles[(i + (e.key === 'ArrowDown' ? 1 : -1) + visibles.length) % visibles.length])
+  }
+  document.body.onclick = e => { if (e.target === document.body) console.log('arg:uti-close') }
+  cerrar.onclick = () => console.log('arg:uti-close')
+</script>

@@ -219,6 +219,13 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   de camino fallan con «target closed» y se reintentan.
 - **Red simulada y móvil/tablet por CDP** (`webContents.debugger`, por ventana): `session.enableNetworkEmulation` no tiene efecto en
   Electron 45 (probado: ni `offline` ni la latencia). El debugger convive con las DevTools abiertas.
+- **Utilidades** (18 de diciembre de 2026, pedido del usuario: «como las que tiene it-tools»; `utilidades.js` +
+  `utilidades.html`, botón `{ }`, `Ctrl+Alt+J`): **aparte de la llave** (elección del usuario: la llave es de la página y
+  del navegador, estas son extras), y por eso funcionan en una ventana en blanco. Sin dependencias ni red, y sin guardar
+  lo escrito (puede traer secretos). Para sumar una, una entrada en `UTILES`. Los hash van por main: en una página
+  `data:` no hay `crypto.subtle`. El JSON conserva los números como están escritos (`JSON.rawJSON`); la regex corre en un
+  worker que se corta al segundo. El mismo día, la llave pasó a **una entrada por ventana**: Peticiones y Problemas
+  abrían la misma; las pestañas van debajo como botones (sexto elemento de `TOOLS`).
 - **Portapapeles:** en Electron 45 es asíncrono (`readText`/`writeText` devuelven promesas; imágenes con `ClipboardItem`).
 - **Errores de carga:** página de error propia; Ctrl+R reintenta la URL original. Sin reintento automático: se probó
   (cada 2 s en localhost) y se quitó, el usuario prefiere recargar a mano.

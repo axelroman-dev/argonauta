@@ -19,7 +19,7 @@ const { NETS, SIZES, CPUS, REGIONS, active, emulate: cdp, fullShot, responsive }
 const { contextMenu, reloadMenu } = require('./menu')
 const sesionesM = require('./sesiones'), ventanas = require('./ventanas'), marcadoresM = require('./marcadores')
 const red = require('./red'), qr = require('./qr')
-const problemas = require('./problemas'), devtools = require('./devtools'), ajustesPanel = require('./panel'), almacen = require('./almacen'), cambiar = require('./cambiar'), inspector = require('./inspector'), marcar = require('./marcar'), herramientas = require('./herramientas')
+const problemas = require('./problemas'), devtools = require('./devtools'), ajustesPanel = require('./panel'), almacen = require('./almacen'), cambiar = require('./cambiar'), inspector = require('./inspector'), marcar = require('./marcar'), herramientas = require('./herramientas'), utilidades = require('./utilidades')
 
 const G = 32, G2 = 26 // alto de la barra de título y de su segunda fila (los estados, si hay)
 const APP_ICON = path.join(__dirname, '..', 'build', 'icon.png') // para X11; en Wayland el ícono sale del .desktop (argo --escritorio)
@@ -72,7 +72,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const front = v => {
     const mine = panel.views().includes(v)
     if (!mine) panel.hide()
-    for (const o of [...dv.views(), ...alm.views(), ...ins.views(), ...mk.views(), ...her.views()]) if (o && o !== v && o.getVisible()) o.setVisible(false)
+    for (const o of [...dv.views(), ...alm.views(), ...ins.views(), ...mk.views(), ...her.views(), ...uti.views()]) if (o && o !== v && o.getVisible()) o.setVisible(false)
     const c = win.contentView; if (!c.children.includes(v)) return; c.removeChildView(v); c.addChildView(v, over(null))
   }
   const lazy = (u, setup) => {
@@ -113,14 +113,14 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     msg: (v, f) => msg(v, f), wipe: () => wipe(), cors: () => cors(), users: show => users(show), rules: u => rules(u), twin: u => twin(u),
     nav: u => nav(u), useSession: n => { sesUrl = failed || wc.getURL(); loadSession(n) }, reload: () => reload(), storage: () => alm.toggle(), inspector: () => ins.toggle(), otro: () => showOtro(), params: () => params, marcadores: () => marcadores, marksChanged: () => marksChanged(), tools: () => TOOLS,
     get me() { return me }, snap: () => snap() }
-  const dv = problemas(ctx), dt = devtools(ctx), panel = ajustesPanel(ctx), alm = almacen(ctx), sw = cambiar(ctx), ins = inspector(ctx), mk = marcar(ctx), her = herramientas(ctx)
+  const dv = problemas(ctx), dt = devtools(ctx), panel = ajustesPanel(ctx), alm = almacen(ctx), sw = cambiar(ctx), ins = inspector(ctx), mk = marcar(ctx), her = herramientas(ctx), uti = utilidades(ctx)
   const layout = () => {
     if (win.isDestroyed()) return // p. ej. la imagen de un toast que termina de cargar con la ventana ya cerrada
     const { width: w, height: h } = win.getContentBounds(), b = border && !full ? 1 : 0, top = full ? 0 : G + (two ? G2 : 0)
     title.setVisible(!full); title.setBounds({ x: b, y: b, width: w - 2 * b, height: G + (two ? G2 : 0) })
     const r = area = { x: b, y: b + top, width: w - 2 * b, height: h - 2 * b - top }, pr = dt.pageRect(r)
     dt.view?.setBounds(r); page?.setBounds(pr) // page: aún no, al abrir
-    for (const v of [help, auth, bar, pal, mkv, wel, ...dv.views(), ...alm.views(), ...ins.views(), ...mk.views(), ...her.views(), ...panel.views()]) v?.setBounds(r)
+    for (const v of [help, auth, bar, pal, mkv, wel, ...dv.views(), ...alm.views(), ...ins.views(), ...mk.views(), ...her.views(), ...uti.views(), ...panel.views()]) v?.setBounds(r)
     sw.views()[0]?.setBounds({ x: 0, y: 0, width: w, height: h }) // el visor de ventanas, sobre toda la ventana
     find.setBounds({ x: pr.x + Math.max(0, pr.width - 380), y: pr.y, width: Math.min(380, pr.width), height: 58 }) // solo el rincón
     if (tstSize) { const w = Math.min(tstSize.w, pr.width), h = Math.min(tstSize.h, pr.height) // el toast: abajo a la derecha de la página
@@ -426,6 +426,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     else if (c && i.alt && !i.shift && k === 'o') showOtro()
     else if (c && i.alt && !i.shift && k === 'k') showParams()
     else if (c && i.alt && !i.shift && k === 'm') shots()
+    else if (c && i.alt && !i.shift && k === 'j') uti.toggle()
     else if (c && i.key === 'Tab') sw.step(i.shift ? -1 : 1)
     else if (c && !i.shift && !i.alt && /^Digit[1-9]$/.test(i.code)) jump(+i.code[5]) // por la tecla, no el carácter
     else if (c && i.shift && k === 'p') pal.getVisible() ? hidePalette() : showPalette()
@@ -678,6 +679,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       [t('DevTools: a la derecha, abajo, a la izquierda o en otra ventana'), 'Alt+F12', () => dt.nextSide(), 'acoplar lado dock'],
       [t('Información de la página: carga, Web Vitals, servidor, framework, almacenamiento'), 'Ctrl+Alt+I', () => dv.toggleInfo(), 'rendimiento tiempo lcp cls cookies storage react vue'],
       [t('Herramientas de desarrollo: el menú de la llave, con sus atajos'), '', () => her.toggle(), 'llave herramientas tools menu atajos'],
+      [t('Utilidades: JSON, Base64, JWT, hash, UUID, fechas, colores, regex, comparar textos…'), 'Ctrl+Alt+J', () => uti.toggle(), 'it-tools extras convertir generar encode decode codificar decodificar url html timestamp unix epoch color hex rgb contraseña password token qr lorem diff camelcase snake md5 sha256 hmac binario'],
       [t('Peticiones: las últimas fetch y XHR, para copiarlas como curl o fetch o repetirlas'), 'Ctrl+Alt+Q', () => dv.showRequests(), 'red api fetch xhr curl repetir network peticiones recientes'],
       [t('Problemas: peticiones que fallaron (respuesta y curl) y errores de la consola (con su stack)'), '', () => dv.showDetails(), 'errores red api fetch xhr 500 respuesta excepciones consola stack'],
       [t('Inspector de la URL: partes, parámetros, JWT y copiar como curl o fetch'), 'Ctrl+Alt+L', () => ins.toggle(), 'url params query parametros curl fetch jwt token decodificar copiar'],
@@ -728,13 +730,15 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     ],
   }).flatMap(([c, l]) => l.map(x => [...x, c]))
 
-  // Herramientas de desarrollo (la llave de la barra de título, herramientas.js): [título, [[id, nombre, ayuda, atajo, acción]]]
+  // Herramientas de desarrollo (la llave de la barra de título, herramientas.js): [título, [[id, nombre, ayuda, atajo, acción,
+  // pestañas]]]. Una entrada por ventana: si tiene pestañas, [[nombre, acción]], van debajo de ella como botones
   const TOOLS = [
     [t('Inspeccionar'), [
       ['dt', t('DevTools'), t('Consola, elementos, red; dentro de la ventana'), 'F12', () => dt.toggle()],
-      ['peticiones', t('Peticiones'), t('Las últimas fetch y XHR: copiar como curl o fetch, repetir'), 'Ctrl+Alt+Q', () => dv.showRequests()],
-      ['problemas', t('Problemas'), t('Peticiones que fallaron y errores de la consola, con su stack'), '', () => dv.showDetails()],
-      ['almacen', t('Almacenamiento'), t('Ver y editar localStorage, sessionStorage y cookies'), 'Ctrl+Alt+S', () => alm.toggle()],
+      ['peticiones', t('Peticiones y errores'), t('Las últimas fetch y XHR (copiar como curl o fetch, repetir), las que fallaron y los errores de la consola, con su stack'), 'Ctrl+Alt+Q', () => dv.showRequests(), [
+        [t('Peticiones'), () => dv.showRequests()], [t('Fallidas'), () => dv.showDetails()], [t('Errores de la consola'), () => dv.showErrors()]]],
+      ['almacen', t('Almacenamiento'), t('Ver y editar localStorage, sessionStorage y cookies'), 'Ctrl+Alt+S', () => alm.toggle(), [
+        ['localStorage', () => alm.show('local')], ['sessionStorage', () => alm.show('session')], [t('Cookies'), () => alm.show('cookie')]]],
     ]],
     [t('URL'), [
       ['url', t('Inspector de la URL'), t('Partes, parámetros, JWT; copiar como curl o fetch'), 'Ctrl+Alt+L', () => ins.toggle()],
@@ -982,7 +986,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
   const chip = { gcred: () => answer('gcred'), gses: () => answer('gses'), gno: () => answer('gno'), gnunca: () => answer('gnunca'), opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => panel.open('mocks'), device: () => setDevice(''), errs: () => dv.showErrors(),
     zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => panel.open('bloqueos'), headers: () => panel.open('encabezados'), theme: () => theme('system'), top }
-  msg(title, m => { const x = /^arg:(info|her):(\d+)$/.exec(m); if (x) return x[1] === 'her' ? her.toggle(+x[2]) : dv.toggleInfo(+x[2])
+  msg(title, m => { if (m === 'arg:uti') return uti.toggle()
+    const x = /^arg:(info|her):(\d+)$/.exec(m); if (x) return x[1] === 'her' ? her.toggle(+x[2]) : dv.toggleInfo(+x[2])
     const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(ajustes|perfil|bar|errs|mocks|blocks|headers|opener|nombre|marcar|recmenu|inspector)$/.test(r[2]) || wc.focus() })
 
   // La ventana
@@ -1000,7 +1005,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   win.on('closed', () => { // BaseWindow no cierra sus vistas solo
     wins.delete(me); authCb?.(); authCb = null
     for (const w of wins) w.paint() // su chip «↖» pasa a «cerrada»; con una sola ventana, sin número
-    for (const v of [title, page, ...OVER.map(o => o.made), wel, tst, ...dv.views(), ...alm.views(), ...ins.views(), ...mk.views(), ...her.views(), dt.view, ...panel.views(), ...sw.views()])
+    for (const v of [title, page, ...OVER.map(o => o.made), wel, tst, ...dv.views(), ...alm.views(), ...ins.views(), ...mk.views(), ...her.views(), ...uti.views(), dt.view, ...panel.views(), ...sw.views()])
       if (v?.webContents && !v.webContents.isDestroyed()) v.webContents.close() // la página puede haberse cerrado sola (window.close)
   })
   if (adopt) mount('', adopt) // ya viene navegando

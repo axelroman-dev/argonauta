@@ -72,6 +72,7 @@ comandos; en la barra de URL, absoluta o con `~` (`~/proyecto/index.html`). Se a
 | `Ctrl+Alt+K`     | Parámetros guardados de este host (`?debug=true`, `?lang=en`): prenderlos o apagarlos en la URL |
 | `Ctrl+Alt+O`     | Abrir esta ruta en otro host o puerto (la misma ruta, query y hash) |
 | `Ctrl+Alt+Q`     | Peticiones: las últimas fetch y XHR, para copiarlas como curl o fetch o repetirlas |
+| `Ctrl+Alt+J`     | Utilidades: JSON, Base64, JWT, hash, UUID, fechas, colores, regex, comparar textos… |
 | `Ctrl+Alt+S`     | Almacenamiento: ver y editar localStorage, sessionStorage y cookies |
 | `Ctrl+Alt+R`     | Reporte de error: captura, información, errores y peticiones en Markdown, sin secretos |
 | `Ctrl+Alt+I`     | Información de la página: carga, Web Vitals, servidor, framework, almacenamiento (también el botón ⓘ) |
@@ -221,9 +222,16 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   Con «Copiar como texto». Si está abierta, se pone al día cuando la página termina de cargar. Esc o un clic fuera la
   cierran.
 - **Herramientas de desarrollo** (el botón de la llave junto a ⓘ, o la paleta): un menú con las herramientas extra y
-  su atajo, por grupos: DevTools, peticiones, problemas, almacenamiento, inspector de la URL, parámetros guardados,
+  su atajo, por grupos: DevTools, peticiones y errores, almacenamiento, inspector de la URL, parámetros guardados,
   otro host, URL de red, sesiones guardadas, borrar los datos del sitio, reporte de error y capturas responsive.
-  Flechas y Enter, o un clic; Esc lo cierra.
+  Las que tienen pestañas (peticiones y errores, almacenamiento) son una sola entrada, con sus pestañas como botones
+  debajo que abren directo en esa. Flechas y Enter, o un clic; Esc lo cierra.
+- **Utilidades** (el botón `{ }` junto a la llave, `Ctrl+Alt+J` o la paleta): conversores y generadores sueltos, aparte
+  de las herramientas de la página, que sirven también en una ventana en blanco. Convertir: JSON (formatear, minificar,
+  ordenar claves, escapar y al revés), Base64, URL, entidades HTML, JWT, fechas y timestamps, bases numéricas y colores.
+  Generar: UUID v4 y v7, contraseñas y tokens, hash y HMAC, QR y lorem ipsum. Texto: expresiones regulares, comparar dos
+  textos o dos JSON, y camelCase, snake_case… con conteo. Todo se calcula en la ventana: nada sale a la red ni se
+  guarda, y lo escrito dura hasta cerrarla.
 - **Errores:** la barra de título cuenta los errores de consola de la página (excepciones, `console.error`,
   recursos que no cargaron): `● 3`. Se reinicia al navegar; el tooltip muestra el último y el clic abre la lista
   (Problemas › Errores): cada uno con su tipo, de dónde viene (`archivo:línea:columna`) y su stack, los iguales juntos

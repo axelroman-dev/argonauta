@@ -2,8 +2,10 @@
   Herramientas de desarrollo (el botón de la llave de la barra de título, junto a ⓘ): un menú anclado debajo del botón
   con las herramientas extra y su atajo, para encontrarlas sin recordarlos. La información de la página (ⓘ) queda solo
   para informar. La vista ocupa el área de la página; un clic fuera del menú lo cierra.
-  main llama a open({ x, grupos: [{ t, items: [[id, nombre, ayuda, atajo]] }] }). Avisa arg:her-close (clic fuera; Esc
-  lo maneja main) y arg:her:<id> (una herramienta). ↑ ↓ mueven la selección, Enter la usa.
+  main llama a open({ x, grupos: [{ t, items: [[id, nombre, ayuda, atajo, pestañas?]] }] }): las de una
+  misma ventana van juntas, con sus pestañas ([nombre]) como botones debajo, que abren directo en esa. Avisa arg:her-close (clic fuera; Esc
+  lo maneja main) arg:her:<id> (una herramienta) y arg:her:<id>:<n> (su pestaña n). ↑ ↓ mueven la selección, ← → van por
+  las pestañas, Enter la usa.
 -->
 <style>
   :root { color-scheme: dark }
@@ -26,6 +28,9 @@
   kbd { flex: none; font: 11px ui-monospace, monospace; color: #888; background: #26262a; border: 1px solid #333; border-radius: 4px; padding: 1px 6px }
   button:hover, button:focus { background: #2b4f80 } button:hover small, button:focus small { color: #9fb6d6 }
   button:hover kbd, button:focus kbd { color: #cde; background: #23405f; border-color: #36598a }
+  .tabs { display: flex; flex-wrap: wrap; gap: 5px; padding: 1px 10px 7px }
+  .tabs button { width: auto; padding: 2px 9px; border-radius: 10px; background: #26262a; border: 1px solid #333; font-size: 11.5px; color: #aaa }
+  .tabs button:hover, .tabs button:focus { color: #fff; border-color: #36598a }
   #pie { padding: 7px 14px; border-top: 1px solid #2a2a2e; font-size: 11.5px; color: #66666e }
 </style>
 <div id=c><div id=l></div><div id=pie>{{Todos los comandos: Ctrl+Shift+P}}</div></div>
@@ -33,17 +38,24 @@
   const el = (t, p = {}) => Object.assign(document.createElement(t), p)
   function open(o) {
     c.style.left = Math.max(8, Math.min(o.x, innerWidth - c.offsetWidth - 8)) + 'px'
-    l.replaceChildren(...o.grupos.flatMap(g => [el('h3', { textContent: g.t }), ...g.items.map(([id, n, d, k]) => {
+    l.replaceChildren(...o.grupos.flatMap(g => [el('h3', { textContent: g.t }), ...g.items.flatMap(([id, n, d, k, tabs]) => {
       const b = el('button', { onclick: () => console.log('arg:her:' + id) }), s = el('span')
-      s.append(el('b', { textContent: n }), el('small', { textContent: d })); b.append(s); b.title = d
+      s.append(el('b', { textContent: n }), ...(tabs ? [] : [el('small', { textContent: d })])); b.append(s); b.title = d
       if (k) b.append(el('kbd', { textContent: k }))
-      return b
+      if (!tabs) return [b]
+      const p = el('div', { className: 'tabs' }) // lo que tiene adentro: reemplaza a la ayuda
+      p.append(...tabs.map((t, j) => el('button', { textContent: t, onclick: () => console.log(`arg:her:${id}:${j}`) }))); return [b, p]
     })]))
     l.scrollTop = 0; l.querySelector('button')?.focus()
   }
-  onkeydown = e => { // ↑ ↓ entre las herramientas (Enter ya hace clic en un botón)
+  onkeydown = e => { // ↑ ↓ entre las herramientas, ← → por sus pestañas (Enter ya hace clic en un botón)
+    const a = document.activeElement, en = a.closest?.('.tabs') // en una pestaña: la herramienta es el botón de antes
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      const d = e.key === 'ArrowRight' ? 'nextElementSibling' : 'previousElementSibling', s = en ? a[d] || (d[0] === 'p' ? en.previousElementSibling : null) : d[0] === 'n' && a.nextElementSibling?.matches('.tabs') && a.nextElementSibling.firstChild
+      if (s) s.focus(); return e.preventDefault()
+    }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
-    const bs = [...l.querySelectorAll('button')], j = bs.indexOf(document.activeElement)
+    const bs = [...l.querySelectorAll('#l > button')], j = bs.indexOf(en ? en.previousElementSibling : a)
     bs[(j + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length]?.focus(); e.preventDefault()
   }
   document.body.onclick = e => e.target === document.body && console.log('arg:her-close')

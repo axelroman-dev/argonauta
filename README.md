@@ -72,6 +72,7 @@ URL bar, absolute or with `~` (`~/project/index.html`). It opens in the temporar
 | `Ctrl+Alt+K`     | Saved parameters of this host (`?debug=true`, `?lang=en`): turn them on or off in the URL |
 | `Ctrl+Alt+O`     | Open this path on another host or port (same path, query and hash) |
 | `Ctrl+Alt+Q`     | Requests: the latest fetch and XHR, to copy as curl or fetch or repeat them |
+| `Ctrl+Alt+J`     | Utilities: JSON, Base64, JWT, hash, UUID, dates, colors, regex, compare texts… |
 | `Ctrl+Alt+S`     | Storage: view and edit localStorage, sessionStorage and cookies |
 | `Ctrl+Alt+R`     | Bug report: screenshot, information, errors and requests in Markdown, without secrets |
 | `Ctrl+Alt+I`     | Page information: load, Web Vitals, server, framework, storage (also the ⓘ button) |
@@ -222,8 +223,16 @@ format, and the same in every language.
 
   With "Copy as text". If it's open, it updates when the page finishes loading. Esc or a click outside closes it.
 - **Developer tools** (the wrench button next to ⓘ, or the palette): a menu with the extra tools and their shortcut,
-  grouped: DevTools, requests, problems, storage, URL inspector, saved parameters, another host, network URL, saved
-  sessions, clear site data, bug report and responsive screenshots. Arrows and Enter, or a click; Esc closes it.
+  grouped: DevTools, requests and errors, storage, URL inspector, saved parameters, another host, network URL, saved
+  sessions, clear site data, bug report and responsive screenshots. Those with tabs
+  (requests and errors, storage) are a single entry, with their tabs as buttons below that open right there. Arrows and
+  Enter, or a click; Esc closes it.
+- **Utilities** (the `{ }` button next to the wrench, `Ctrl+Alt+J` or the palette): standalone converters and
+  generators, apart from the page's tools, that also work in a blank window. Convert: JSON (format, minify, sort keys,
+  escape and back), Base64, URL, HTML entities, JWT, dates and timestamps, number bases and colors. Generate: UUID v4
+  and v7, passwords and tokens, hash and HMAC, QR and lorem ipsum. Text: regular expressions, comparing two texts or two
+  JSONs, and camelCase, snake_case… with counts. Everything runs in the window: nothing goes to the network or is saved,
+  and what you type lasts until you close it.
 - **Errors:** the title bar counts the page's console errors (exceptions, `console.error`, resources that didn't
   load): `● 3`. It resets on navigation; the tooltip shows the last one and a click opens the list (Problems ›
   Errors): each with its type, where it comes from (`file:line:column`) and its stack, identical ones grouped (`× 5`),

@@ -75,6 +75,7 @@
     if (sel && sel !== '' && !items().some(i => keyOf(i) === sel)) sel = null // ya no está (borrada o renombrada)
     render()
   }
+  function ir(t) { tab = t; sel = null; q.value = '' } // main, antes de load: la pestaña pedida desde la llave
   function render() {
     tabs.replaceChildren(...TABS.map(([k, t]) => {
       const n = k === 'cookie' ? D.cookies.length : D[k].length, b = el('button', { className: k === tab ? 'on' : '', onclick: () => { tab = k; sel = null; q.value = ''; render() } })
