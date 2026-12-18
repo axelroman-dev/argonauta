@@ -236,16 +236,16 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   textos, consultas SQL o JSON (marca las palabras quitadas y agregadas, no la línea entera; puede ignorar mayúsculas), y camelCase, snake_case… con conteo. Todo se calcula en la ventana: nada sale a la red ni se
   guarda, y lo escrito dura hasta cerrarla.
 - **Chat con IA** (su botón en la barra de título, `Ctrl+Alt+A` o la paleta; **apagado por defecto**), en un panel a la derecha de la página; el ancho se cambia
-  arrastrando su borde. Tiene dos pestañas: cada una se enciende al elegir su servicio (ahí mismo, en la bienvenida o en Ajustes › General), y cambiar
+  arrastrando su borde. Tiene dos pestañas: cada una se enciende al elegir su servicio (ahí mismo, en la bienvenida o en Ajustes › IA), y cambiar
   de una a otra conserva las dos conversaciones.
-  El clic derecho en el botón, o Ajustes › General, lo oculta:
+  El clic derecho en el botón, o Ajustes › IA, lo oculta:
   - **Agente: Claude Code** trabaja en la carpeta de tu proyecto mientras ves la página. Usa el comando `claude` que ya tienes, con su
     cuenta y su configuración. Sugiere la carpeta del servidor de ese puerto (en Linux) y recuerda la que elijas para cada
     sitio. **Pregunta antes de editar o ejecutar** lo que tu configuración de Claude Code no permita ya, con el cambio o el
     comando exacto a la vista; se pueden aceptar todas las ediciones de una conversación. Puedes adjuntar los errores de la página o
     una captura, detenerlo (Esc) y continuar la última conversación de la carpeta, también la de la terminal (en una copia).
   - **Chat web: Claude, ChatGPT, Copilot o Gemini**: su web, con tu cuenta, en una sesión propia y persistente, la misma en todos los perfiles
-    («Cerrar sesiones» en Ajustes › General la borra). No ven tu página: solo lo que les pegues. Google puede rechazar el
+    («Cerrar sesiones» en Ajustes › IA la borra). No ven tu página: solo lo que les pegues. Google puede rechazar el
     inicio de sesión desde un navegador como este: usa la opción del correo.
 - **Errores:** la barra de título cuenta los errores de consola de la página (excepciones, `console.error`,
   recursos que no cargaron): `● 3`. Se reinicia al navegar; el tooltip muestra el último y el clic abre la lista

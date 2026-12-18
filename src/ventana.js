@@ -729,6 +729,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       [t('Ajustes › Extensiones'), 'Ctrl+Shift+K', () => panel.open('extensiones'), 'react vue redux devtools'],
       [t('Ajustes › Mocks de API'), '', () => panel.open('mocks'), 'respuestas falsas fetch'],
       [t('Ajustes › URLs bloqueadas'), '', () => panel.open('bloqueos'), 'bloquear peticiones'],
+      [t('Ajustes › IA: agente, chat web y su botón'), '', () => panel.open('chatia'), 'ai ia inteligencia artificial claude code chatgpt copilot gemini apagar ocultar boton'],
       [t('Ajustes › Encabezados extra por host'), '', () => panel.open('encabezados'), 'headers authorization token tenant cabeceras'],
       [t('Ajustes › Acerca de: versión y repositorio'), '', () => panel.open('acerca'), 'informacion version autor github licencia'],
     ],
@@ -999,8 +1000,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const chip = { gcred: () => answer('gcred'), gses: () => answer('gses'), gno: () => answer('gno'), gnunca: () => answer('gnunca'), opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => panel.open('mocks'), device: () => setDevice(''), errs: () => dv.showErrors(),
     zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => panel.open('bloqueos'), headers: () => panel.open('encabezados'), theme: () => theme('system'), top }
   msg(title, m => { if (m === 'arg:uti') return uti.toggle(); if (m === 'arg:ia') return ia.toggle()
-    if (m === 'arg:iamenu') return chatMenu(win, { ajustes: () => panel.open('general'), ocultar: () => { chatIA.ponerBoton(false)
-      note(t('Botón oculto: Ctrl+Alt+A sigue abriendo el chat; vuelve a mostrarlo en Ajustes › General'), { id: 'ia', ms: 6000 }) } })
+    if (m === 'arg:iamenu') return chatMenu(win, { ajustes: () => panel.open('chatia'), ocultar: () => { chatIA.ponerBoton(false)
+      note(t('Botón oculto: Ctrl+Alt+A sigue abriendo el chat; vuelve a mostrarlo en Ajustes › IA'), { id: 'ia', ms: 6000 }) } })
     const x = /^arg:(info|her):(\d+)$/.exec(m); if (x) return x[1] === 'her' ? her.toggle(+x[2]) : dv.toggleInfo(+x[2])
     const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(ajustes|perfil|bar|errs|mocks|blocks|headers|opener|nombre|marcar|recmenu|inspector)$/.test(r[2]) || wc.focus() })
 

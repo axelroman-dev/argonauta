@@ -1,0 +1,47 @@
+<!--
+  Ajustes › IA: el panel del chat con IA (ia.js): el agente, el chat web y su botón en la barra. Va dentro de marco.html.
+  main llama a load({ agente, web, lista: [{ k, n, q (tipo) }], usado (hay sesiones que cerrar), boton, msg, bad }); avisa
+  arg:chatia:{ op: 'elegir', q: 'agente' o 'web', v (un servicio, o '' apagado) } | { op: 'borrar' } | { op: 'boton', on }.
+-->
+<style>
+  .f { display: grid; grid-template-columns: minmax(120px, 220px) minmax(0, 1fr); gap: 6px 20px; align-items: center; padding: 14px 0; border-bottom: 1px solid #242428 }
+  .f:last-child { border-bottom: 0 }
+  .f b { color: #eee; font-weight: 500 }
+  .f p { grid-column: 2; margin: 0; color: #777; font-size: 12px }
+  .seg { display: flex; gap: 2px; background: #141416; border: 1px solid #2f2f35; border-radius: 7px; padding: 2px; justify-self: start }
+  .seg button { height: 26px; padding: 0 12px; color: #aaa }
+  .seg button.on { background: #2b4f80; color: #fff }
+  .v { display: flex; flex-wrap: wrap; align-items: center; gap: 10px } /* con el chat al lado, la ventana queda angosta */
+  .v button:not(.sw) { padding: 0 10px; height: 28px }
+  [hidden] { display: none !important }
+  #iabot { display: flex; align-items: center; gap: 8px; flex-basis: 100%; cursor: pointer }
+</style>
+<header><h1>{{IA}}</h1></header>
+<div id=rows>
+  <div class=f>
+    <b>{{Agente}}</b>
+    <div class=v><div class=seg id=iagente></div></div>
+    <p>{{Programa en la carpeta de tu proyecto, al lado de la página, y pregunta antes de cambiar o ejecutar algo. Usa tu cuenta.}}</p>
+  </div>
+  <div class=f>
+    <b>{{Chat web}}</b>
+    <div class=v><div class=seg id=iaweb></div><button class=pri id=iaborrar hidden>{{Cerrar sesiones}}</button></div>
+    <p>{{La web del que elijas, con tu cuenta: no ve tu página. «Cerrar sesiones» borra sus cookies y datos de esta máquina.}}</p>
+  </div>
+  <div class=f>
+    <b>{{Botón del chat}}</b>
+    <div class=v><label id=iabot><button class=sw id=iaboton></button>{{En la barra de título}}</label></div>
+    <p>{{Oculto, el agente y el chat web se abren con Ctrl+Alt+A.}}</p>
+  </div>
+</div>
+<footer><span id=st></span></footer>
+<script>
+  const ask = o => console.log('arg:chatia:' + JSON.stringify(o))
+  function load(o) {
+    for (const [e, q] of [[iagente, 'agente'], [iaweb, 'web']]) e.replaceChildren(...[{ k: '', n: '{{Apagado}}' }, ...o.lista.filter(s => s.q === q)].map(s => { const b = el('button', { textContent: s.n, className: s.k === o[q] ? 'on' : '', onclick: () => ask({ op: 'elegir', v: s.k, q }) }); b.dataset.v = s.k; return b }))
+    iaborrar.hidden = !o.usado; iaboton.classList.toggle('on', o.boton)
+    status(o.msg || '', o.bad)
+  }
+  iaboton.onclick = () => ask({ op: 'boton', on: !iaboton.classList.contains('on') })
+  iaborrar.onclick = () => ask({ op: 'borrar' })
+</script>

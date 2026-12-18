@@ -2,7 +2,6 @@
   Ajustes › General. Va dentro de marco.html. main llama a load({ idioma, url, avisos, dir, desk, msg, bad }); avisa
   arg:general:{ op, … }: { op: 'idioma', v } (auto, es o en; idioma: { eleccion, destino, actual, repo }: destino es el
   que tendría al reiniciar), { op: 'reiniciar' }, { op: 'link', u } (los del repo, en el navegador del sistema),
-  { op: 'ia', q: 'agente' o 'web', v } (un servicio o '', apagado; ia: { agente, web, lista: [{ k, n, q }], usado, boton }), { op: 'iaborrar' }, { op: 'iaboton', on },
   { op: 'url', v } (siempre, cambio o nunca), { op: 'aviso', k, on } (avisos: [{ k, n, d, on }]), { op: 'carpeta' } y
   { op: 'escritorio', on }.
 -->
@@ -16,7 +15,7 @@
   .seg button.on { background: #2b4f80; color: #fff }
   .v { display: flex; flex-wrap: wrap; align-items: center; gap: 10px } /* con el chat al lado, la ventana queda angosta */
   code { font: 12px ui-monospace, monospace; color: #bbb }
-  .v button:not(.sw) { padding: 0 10px; height: 28px }
+  .v button { padding: 0 10px; height: 28px }
   [hidden] { display: none !important }
   .f.av { align-items: start; grid-template-rows: auto 1fr } .f.av > p { grid-column: 1; grid-row: 2 } /* el título y su explicación, arriba a la izquierda */
   #avisos { display: grid; gap: 10px; padding: 2px 0; grid-row: span 2 }
@@ -24,7 +23,6 @@
   #avisos .sw { grid-row: span 2 }
   #avisos span { color: #ddd } #avisos small { color: #777; font-size: 12px }
   .f p a { color: #8ab4f8; cursor: pointer } .f p a:hover { text-decoration: underline }
-  #iabot { display: flex; align-items: center; gap: 8px; flex-basis: 100%; cursor: pointer }
   #pend { color: #e5c07b; font-size: 12px }
 </style>
 <header><h1>General</h1></header>
@@ -42,21 +40,6 @@
     <b>{{URL junto al título}}</b>
     <div class=seg id=url><button data-v=siempre>{{Siempre}}</button><button data-v=cambio>{{Al cambiar}}</button><button data-v=nunca>{{Nunca}}</button></div>
     <p>{{«Al cambiar» la muestra unos segundos cada vez que cambia. También con Ctrl+Shift+L.}}</p>
-  </div>
-  <div class=f>
-    <b>{{Agente}}</b>
-    <div class=v><div class=seg id=iagente></div></div>
-    <p>{{Programa en la carpeta de tu proyecto, al lado de la página, y pregunta antes de cambiar o ejecutar algo. Usa tu cuenta.}}</p>
-  </div>
-  <div class=f>
-    <b>{{Chat web}}</b>
-    <div class=v><div class=seg id=iaweb></div><button class=pri id=iaborrar hidden>{{Cerrar sesiones}}</button></div>
-    <p>{{La web del que elijas, con tu cuenta: no ve tu página. «Cerrar sesiones» borra sus cookies y datos de esta máquina.}}</p>
-  </div>
-  <div class=f>
-    <b>{{Botón del chat}}</b>
-    <div class=v><label id=iabot><button class=sw id=iaboton></button>{{En la barra de título}}</label></div>
-    <p>{{Oculto, el agente y el chat web se abren con Ctrl+Alt+A.}}</p>
   </div>
   <div class='f av'>
     <b>{{Avisos}}</b>
@@ -86,8 +69,6 @@
     pend.hidden = reini.hidden = i.destino === i.actual // otro idioma al reiniciar
     repo = i.repo
     for (const b of url.children) b.className = b.dataset.v === o.url ? 'on' : ''
-    for (const [e, q] of [[iagente, 'agente'], [iaweb, 'web']]) e.replaceChildren(...[{ k: '', n: '{{Apagado}}' }, ...o.ia.lista.filter(s => s.q === q)].map(s => { const b = el('button', { textContent: s.n, className: s.k === o.ia[q] ? 'on' : '', onclick: () => ask({ op: 'ia', v: s.k, q }) }); b.dataset.v = s.k; return b }))
-    iaborrar.hidden = !o.ia.usado; iaboton.classList.toggle('on', o.ia.boton)
     avisos.replaceChildren(...o.avisos.map(a => { // un interruptor por tipo
       const b = el('button', { className: 'sw' + (a.on ? ' on' : ''), title: a.on ? '{{Apagar}}' : '{{Encender}}', onclick: () => ask({ op: 'aviso', k: a.k, on: !a.on }) })
       b.dataset.k = a.k
@@ -103,8 +84,6 @@
   reini.onclick = () => ask({ op: 'reiniciar' })
   for (const a of trad.querySelectorAll('[data-u]')) a.onclick = () => repo && ask({ op: 'link', u: repo + (RUTA[a.dataset.u] || '') })
   for (const b of url.children) b.onclick = () => ask({ op: 'url', v: b.dataset.v })
-  iaboton.onclick = () => ask({ op: 'iaboton', on: !iaboton.classList.contains('on') })
-  iaborrar.onclick = () => ask({ op: 'iaborrar' })
   abrir.onclick = () => ask({ op: 'carpeta' })
   deskb.onclick = () => ask({ op: 'escritorio', on: !desk })
 </script>

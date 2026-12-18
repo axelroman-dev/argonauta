@@ -80,6 +80,7 @@
   // Ratón en el contenedor, sin volver a dibujar la lista al pasar por encima (si no, el clic cae en un nodo que ya no está)
   const item = e => e.target.closest?.('.p[data-j]')
   l.onmousedown = e => { e.preventDefault(); const d = item(e); if (d) run(+d.dataset.j) }
-  l.onmouseover = e => { const d = item(e); if (d && +d.dataset.j !== sel) mark(+d.dataset.j) }
+  // Solo si el ratón se mueve: quieto sobre la lista, al cambiar los resultados Chromium avisa igual, y pisaba la selección con ↑ ↓
+  l.onmousemove = e => { if (!e.movementX && !e.movementY) return; const d = item(e); if (d && +d.dataset.j !== sel) mark(+d.dataset.j) }
   onmousedown = e => { if (!c.contains(e.target) && !l.contains(e.target)) console.log('arg:paleta') }
 </script>

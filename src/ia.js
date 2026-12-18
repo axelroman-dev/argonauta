@@ -2,7 +2,7 @@
 // un panel a la derecha de la página con dos pestañas, aparte porque son cosas distintas: «Agente» (Claude Code, que
 // trabaja en la carpeta del proyecto: agente.js) y «Chat web» (la web de Claude, ChatGPT, Copilot o Gemini), con la cuenta
 // del usuario (sin claves de API). Cada una se enciende al elegir su servicio: aquí mismo, en la bienvenida o en Ajustes ›
-// General (ajustes.json → ia: { agente, web, vista, ancho, boton }, de esta máquina: no viaja con el sync). Las dos siguen
+// IA (ajustes.json → ia: { agente, web, vista, ancho, boton }, de esta máquina: no viaja con el sync). Las dos siguen
 // vivas al cambiar de pestaña. La sesión de las webs es propia y persistente (perfiles.iaSes), la misma en todos los
 // perfiles; no ven la página: solo lo que el usuario pega.
 // Dos vistas: el marco (ia.html: la elección, la cabecera y el borde para cambiar el ancho) y, encima, la web del chat o la vista del agente.

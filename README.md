@@ -238,14 +238,14 @@ format, and the same in every language.
   and what you type lasts until you close it.
 - **AI chat** (its button in the title bar, `Ctrl+Alt+A` or the palette; **off by default**), in a panel to the right of the page; drag its edge to
   change the width. It has two tabs, each turned on by choosing its service (there, in the welcome or in
-  Settings › General), and switching between them keeps both conversations. Right-click on the button, or Settings › General, hides it:
+  Settings › AI), and switching between them keeps both conversations. Right-click on the button, or Settings › AI, hides it:
   - **Agent: Claude Code** works in your project folder while you watch the page. It uses the `claude` command you already have, with
     its account and settings. It suggests the folder of the server on that port (Linux) and remembers the one you
     choose for each site. It **asks before editing or running** anything your Claude Code settings don't already allow, showing
     the exact change or command; you can accept all the edits of a conversation. You can attach the page's errors or a
     screenshot, stop it (Esc) and continue the folder's last conversation, also the terminal's (in a copy).
   - **Web chat: Claude, ChatGPT, Copilot or Gemini**: their website, with your account, in its own persistent session, shared by all the
-    profiles («Sign out» in Settings › General deletes it). They can't see your page: only what you paste. Google may
+    profiles («Sign out» in Settings › AI deletes it). They can't see your page: only what you paste. Google may
     refuse to sign in from a browser like this one: use the email option.
 - **Errors:** the title bar counts the page's console errors (exceptions, `console.error`, resources that didn't
   load): `● 3`. It resets on navigation; the tooltip shows the last one and a click opens the list (Problems ›

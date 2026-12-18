@@ -1243,7 +1243,7 @@
   "Su web, con tu cuenta": "Its website, with your account",
   "Programa en la carpeta de tu proyecto, con tu permiso": "Codes in your project folder, with your permission",
   "Al lado de tu página y con tu cuenta. Elige uno para encenderlo; después puedes cambiarlo.": "Next to your page and with your account. Choose one to turn it on; you can change it later.",
-  "Claude Code lee la carpeta que elijas y pregunta antes de cambiar o ejecutar algo. Las webs no ven tu página ni tu código: solo lo que les pegues. Se apaga en Ajustes › General.": "Claude Code reads the folder you choose and asks before changing or running anything. The websites can’t see your page or your code: only what you paste. Turn it off in Settings › General.",
+  "Claude Code lee la carpeta que elijas y pregunta antes de cambiar o ejecutar algo. Las webs no ven tu página ni tu código: solo lo que les pegues. Se apaga en Ajustes › IA.": "Claude Code reads the folder you choose and asks before changing or running anything. The websites can’t see your page or your code: only what you paste. Turn it off in Settings › AI.",
   "Opcional, al lado de tu página y con tu cuenta (Ctrl+Alt+A). Claude Code programa en tu proyecto": "Optional, next to your page and with your account (Ctrl+Alt+A). Claude Code codes in your project",
   "<b>Chat con IA</b> (<b>Ctrl+Alt+A</b>): Claude Code programa en la carpeta de tu proyecto mientras ves la página; también la web de Claude, ChatGPT, Copilot o Gemini. Viene apagado: se enciende al elegir uno.": "<b>AI chat</b> (<b>Ctrl+Alt+A</b>): Claude Code codes in your project folder while you watch the page; also the website of Claude, ChatGPT, Copilot or Gemini. Off by default: choosing one turns it on.",
   "Editar": "Edit",
@@ -1290,7 +1290,7 @@
   "{n} archivos cambiados": "{n} files changed",
   "Ocultar este botón": "Hide this button",
   "Ajustes del chat…": "Chat settings…",
-  "Botón oculto: Ctrl+Alt+A sigue abriendo el chat; vuelve a mostrarlo en Ajustes › General": "Button hidden: Ctrl+Alt+A still opens the chat; show it again in Settings › General",
+  "Botón oculto: Ctrl+Alt+A sigue abriendo el chat; vuelve a mostrarlo en Ajustes › IA": "Button hidden: Ctrl+Alt+A still opens the chat; show it again in Settings › AI",
   "Chat con IA (Ctrl+Alt+A) · clic derecho, ocultarlo": "AI chat (Ctrl+Alt+A) · right-click to hide it",
   "Agente": "Agent",
   "Chat web": "Web chat",
@@ -1303,5 +1303,7 @@
   "La web del que elijas, con tu cuenta: no ve tu página. «Cerrar sesiones» borra sus cookies y datos de esta máquina.": "The website of the one you choose, with your account: it can’t see your page. «Sign out» deletes its cookies and data from this machine.",
   "Botón del chat": "Chat button",
   "En la barra de título": "In the title bar",
-  "Oculto, el agente y el chat web se abren con Ctrl+Alt+A.": "When hidden, the agent and the web chat open with Ctrl+Alt+A."
+  "Oculto, el agente y el chat web se abren con Ctrl+Alt+A.": "When hidden, the agent and the web chat open with Ctrl+Alt+A.",
+  "IA": "AI",
+  "Ajustes › IA: agente, chat web y su botón": "Settings › AI: agent, web chat and their button"
 }

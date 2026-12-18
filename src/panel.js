@@ -47,11 +47,13 @@ module.exports = x => {
     return run(name, `load(${[all, hostOf(), short, notFixed(err, file, short) || ''].map(v => JSON.stringify(v))})`)
   }
   const fill = (name, text = '', bad = false, busy = false) => ({ // le pasa a la sección sus datos (y un mensaje para el pie)
-    general: () => run(name, `load(${JSON.stringify({ idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, ia: { agente: ia.pref().agente, web: ia.pref().web, lista: ia.lista(), usado: !!ajustes.prefs.ia?.webUsada || !!ia.pref().web, boton: ia.boton() }, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })), dir: home(DIR), desk: desktopInstalled(), msg: text, bad })})`),
+    general: () => run(name, `load(${JSON.stringify({ idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })), dir: home(DIR), desk: desktopInstalled(), msg: text, bad })})`),
     credenciales: () => fileLoad(name, readUsers(), USERS),
     extensiones: () => run(name, `render(${JSON.stringify(extList())}, ${JSON.stringify(text)}, ${bad}, ${busy})`),
     mocks: () => fileLoad(name, readJson(MOCKS), MOCKS),
     bloqueos: () => fileLoad(name, readJson(BLOCKS), BLOCKS),
+    chatia: () => { const { agente, web } = ia.pref()
+      return run(name, `load(${JSON.stringify({ agente, web, lista: ia.lista(), usado: !!ajustes.prefs.ia?.webUsada || !!web, boton: ia.boton(), msg: text, bad })})`) },
     encabezados: () => fileLoad(name, readJson(HEADERS), HEADERS),
     historial: () => run(name, `load(${JSON.stringify({ list: fresh(), file: home(HIST), other: holder() })})`),
     acerca: () => { const p = require('../package.json')
@@ -151,14 +153,20 @@ module.exports = x => {
       else if (o.op === 'reiniciar') return comun.reiniciar()
       else if (o.op === 'link') { if (repoLink(o.u)) shell.openExternal(o.u).catch(() => {}); return }
       else if (o.op === 'url' && MODES.includes(o.v)) ajustes.setUrlMode(o.v)
-      else if (o.op === 'ia' && typeof o.v === 'string') { if (o.v) ia.elegir(o.v); else if (['agente', 'web'].includes(o.q)) ia.apagar(o.q) }
-      else if (o.op === 'iaboton') ia.ponerBoton(o.on)
-      else if (o.op === 'iaborrar') { bad = !await ia.borrar(); text = bad ? t('El chat está abierto en otro argonauta: ciérralo para usarlo aquí') : t('Sesiones del chat cerradas') }
       else if (o.op === 'aviso') ajustes.setAviso(o.k, o.on)
       else if (o.op === 'carpeta') { fs.mkdirSync(DIR, { recursive: true }); text = await shell.openPath(DIR); bad = !!text }
       else if (o.op === 'escritorio') text = o.on ? installDesktop(app.isPackaged) : removeDesktop()
     } catch (e) { text = e.message; bad = true }
     fill('general', text && text[0].toUpperCase() + text.slice(1), bad)
+  }
+  const chatia = async o => { // Ajustes › IA
+    let text = '', bad = false
+    try {
+      if (o.op === 'elegir') { if (o.v) ia.elegir(o.v); else if (['agente', 'web'].includes(o.q)) ia.apagar(o.q) }
+      else if (o.op === 'boton') ia.ponerBoton(o.on)
+      else if (o.op === 'borrar') { bad = !await ia.borrar(); text = bad ? t('El chat está abierto en otro argonauta: ciérralo para usarlo aquí') : t('Sesiones del chat cerradas') }
+    } catch (e) { text = e.message; bad = true }
+    fill('chatia', text, bad)
   }
   const onSection = (name, m) => {
     if (m === 'arg:ajustes-close') return close()
@@ -173,6 +181,7 @@ module.exports = x => {
     else if (name === 'bloqueos' && j[1] === 'bloqueos') saveIf(o, saveBlocks, BLOCKS) && x.rules(here)
     else if (name === 'encabezados' && j[1] === 'encabezados') saveIf(o, all => red.saveHeaders(all, x.P), HEADERS) && x.paintTitle() // valen desde la próxima petición
     else if (name === 'general' && j[1] === 'general') general(o)
+    else if (name === 'chatia' && j[1] === 'chatia') chatia(o)
     else if (name === 'perfiles' && j[1] === 'perfiles') perfilOp(o)
     else if (name === 'sync' && j[1] === 'sync') syncOp(o)
     else if (name === 'sesiones' && j[1] === 'sesiones') { // renombrar, borrar o usarla en esta ventana

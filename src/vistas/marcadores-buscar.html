@@ -102,7 +102,7 @@
   const item = e => e.target.closest?.('.m[data-j]')
   l.onmousedown = e => { const d = item(e); if (d && e.target.closest('.ed')) { e.preventDefault(); return send({ op: 'editar', u: shown[+d.dataset.j].u }) }
     if (d) { e.preventDefault(); go(+d.dataset.j, e.ctrlKey || e.shiftKey || e.button === 1) } }
-  l.onmouseover = e => { const d = item(e); if (d && +d.dataset.j !== sel) mark(+d.dataset.j) }
+  l.onmousemove = e => { if (!e.movementX && !e.movementY) return; const d = item(e); if (d && +d.dataset.j !== sel) mark(+d.dataset.j) }
   org.onclick = () => send({ op: 'org' })
   onmousedown = e => { if (!c.contains(e.target)) console.log('arg:mk-close') }
 </script>

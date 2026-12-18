@@ -627,9 +627,9 @@ web.on('listening', () => tls.on('listening', () => {
       key(bar.webContents, 'Escape'); await until(async () => await bj('i.value') === '', 'Esc la vacía')
       await bj('console.log("arg:bar")'); await wait(300) // clic fuera
       if (!bar.getVisible()) throw new Error('Esc o el clic fuera cerraron la barra')
-      key(bar.webContents, ',', ['control']); await until(() => view('general', w2)?.getVisible() || [...w2.contentView.children].some(v => v.getVisible() && /#(general|historial|marcadores|credenciales|extensiones|mocks|bloqueos|encabezados|acerca)$/.test(v.webContents.getURL())), 'ajustes')
+      key(bar.webContents, ',', ['control']); await until(() => view('general', w2)?.getVisible() || [...w2.contentView.children].some(v => v.getVisible() && /#(general|historial|marcadores|credenciales|extensiones|mocks|bloqueos|encabezados|chatia|acerca)$/.test(v.webContents.getURL())), 'ajustes')
       if (bar.getVisible()) throw new Error('la barra quedó encima de los ajustes')
-      const sec = [...w2.contentView.children].find(v => v.getVisible() && /#(general|historial|marcadores|credenciales|extensiones|mocks|bloqueos|encabezados|acerca)$/.test(v.webContents.getURL()))
+      const sec = [...w2.contentView.children].find(v => v.getVisible() && /#(general|historial|marcadores|credenciales|extensiones|mocks|bloqueos|encabezados|chatia|acerca)$/.test(v.webContents.getURL()))
       key(sec.webContents, 'Escape'); await until(() => bar.getVisible(), 'la barra vuelve al cerrar los ajustes')
       // la paleta ofrece ir a la otra ventana, y al cerrarla vuelve la barra
       key(bar.webContents, 'P', ['control', 'shift']); const pal = await until(() => view('paleta', w2)?.getVisible() && view('paleta', w2), 'paleta')
@@ -1020,7 +1020,7 @@ web.on('listening', () => tls.on('listening', () => {
       await go(`${L}/entrar?u=zoe`, 'Entró'); await go(`${L}/quien`, 'Usuario zoe'); const h = new URL(L).host
       const ck = v => ({ name: 'u', value: v, domain: new URL(L).hostname, hostOnly: true, path: '/', secure: false, httpOnly: true, session: true })
       fs.writeFileSync(F, JSON.stringify({ [h]: { a: { cookies: [ck('ana')], local: [], session: [], fecha: new Date().toISOString() }, b: { cookies: [ck('beto')], local: [], session: [] } }, 'otro:1': { c: { cookies: [] } } }), { mode: 0o600 })
-      key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
+      key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|chatia|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
       await js(any.webContents, 'document.querySelector("nav [data-s=sesiones]")?.click(), 1')
       const sec = await until(() => win.contentView.children.find(v => v.webContents.getURL().endsWith('#sesiones') && v.getVisible()), 'sección Sesiones')
       await until(async () => (await js(sec.webContents, 'rows.textContent')).includes('esta ventana'), 'con el sitio de esta ventana')
@@ -1328,9 +1328,9 @@ web.on('listening', () => tls.on('listening', () => {
         const n = BaseWindow.getAllWindows().length; await js(c.webContents, `window.open(${JSON.stringify(L + '/dos')}), 1`)
         const w2 = await until(() => BaseWindow.getAllWindows().length > n && BaseWindow.getAllWindows().find(w => w !== win && w.getTitle().includes('Dos')), 'enlace en otra ventana'); w2.destroy()
         await ev('sel.value = "gemini"; sel.onchange(), 1'); await until(async () => !await ev('fallo.hidden') && /Nadie responde/.test(await ev('por.textContent')) && !c.getVisible(), 'error de carga')
-        key(wc(), ',', ['control']) // abre la última sección que se usó: de ahí, a General
+        key(wc(), ',', ['control']) // abre la última sección que se usó: de ahí, a IA
         const sec = await until(() => win.contentView.children.find(v => v.getVisible() && require('./src/vistas').SECTIONS.some(n => v.webContents.getURL().endsWith('#' + n))), 'ajustes'); await until(() => !sec.webContents.isLoading(), 'sección')
-        await js(sec.webContents, 'console.log("arg:ajustes:general"), 1'); const g = await until(() => view('general')?.getVisible() && view('general'), 'Ajustes › General')
+        await js(sec.webContents, 'console.log("arg:ajustes:chatia"), 1'); const g = await until(() => view('chatia')?.getVisible() && view('chatia'), 'Ajustes › IA')
         await until(() => js(g.webContents, 'document.querySelector("#iaweb .on")?.dataset.v === "gemini" && document.querySelector("#iagente .on")?.dataset.v === ""'), 'elegido en los ajustes')
         await js(g.webContents, 'iaborrar.click(), 1'); await until(() => js(g.webContents, '/Sesiones del chat cerradas/.test(st.textContent)'), 'cerrar sesiones')
         await js(g.webContents, 'document.querySelector("#iaweb [data-v=\\"\\"]").click(), 1')
@@ -1443,7 +1443,7 @@ web.on('listening', () => tls.on('listening', () => {
     await check('Ajustes › Acerca de: versión, autor y repositorio (el enlace se abre fuera)', async () => {
       const { shell } = require('electron'), opened = [], real = shell.openExternal; shell.openExternal = async u => { opened.push(u) }
       try {
-        key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
+        key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|chatia|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
         await js(any.webContents, 'document.querySelector("nav [data-s=acerca]")?.click(), 1')
         const sec = await until(() => view('acerca')?.getVisible() && view('acerca'), 'sección Acerca de'), ev = c => js(sec.webContents, c)
         const v = require('./package.json').version
@@ -1473,7 +1473,7 @@ web.on('listening', () => tls.on('listening', () => {
       const A = path.join(dir, 'argonauta', 'ajustes.json'), read = () => JSON.parse(fs.readFileSync(A, 'utf8'))
       try {
         await go(`${L}/dos`, 'Dos'); key(wc(), ',', ['control'])
-        const any = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
+        const any = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|chatia|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
         await js(any.webContents, 'document.querySelector("nav [data-s=general]")?.click(), 1')
         const sec = await until(() => view('general')?.getVisible() && view('general'), 'General'), ev = c => js(sec.webContents, c)
         const estado = () => ev('[...idioma.children].find(b => b.className === "on")?.dataset.v + (reini.hidden ? "" : " reiniciar")')
@@ -1499,7 +1499,7 @@ web.on('listening', () => tls.on('listening', () => {
       const shown = n => until(() => view(n)?.getVisible(), `sección ${n} visible`), hidden = n => until(() => !view(n)?.getVisible(), `sección ${n} oculta`)
       const type = (n, sel, v) => ev(n, `{ const e = [...document.querySelectorAll(${JSON.stringify(sel)})].at(-1); e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('input')) }`)
       await go(`${L}/dos`, 'Dos'); key(wc(), ',', ['control']) // abre la última sección usada: de ahí, a General
-      const last = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
+      const last = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|chatia|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
       await last.webContents.executeJavaScript('document.querySelector("nav [data-s=general]")?.click(), 1'); await shown('general')
       await ev('general', 'document.querySelector("[data-v=nunca]").click()'); await until(() => read('ajustes.json').url === 'nunca', 'nunca en ajustes.json')
       await ev('general', 'document.querySelector("[data-v=siempre]").click()'); await until(() => read('ajustes.json').url === 'siempre', 'siempre')
@@ -1605,7 +1605,7 @@ web.on('listening', () => tls.on('listening', () => {
       w3.close(); await until(() => !w3.isDestroyed() ? null : true, 'ventana de Ctrl+N cerrada')
       // Ajustes › Perfiles: lo lista abierto (no se puede borrar); otro que no está abierto se renombra y se borra
       fs.mkdirSync(path.join(PF, 'viejo', 'config'), { recursive: true })
-      key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
+      key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|chatia|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
       await js(any.webContents, 'document.querySelector("nav [data-s=perfiles]")?.click(), 1')
       const sec = await until(() => view('perfiles')?.getVisible() && view('perfiles'), 'sección Perfiles'), ev = c => js(sec.webContents, c)
       const rows = () => ev('[...g.children].map(k => k.textContent.replace(/\\s+/g, " ").trim()).join(" | ")')
