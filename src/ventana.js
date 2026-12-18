@@ -250,7 +250,12 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (idle()) { me.thumb = null; return }
     try { const img = await wc.capturePage(); if (!img.isEmpty()) me.thumb = 'data:image/jpeg;base64,' + img.resize({ width: 320 }).toJPEG(70).toString('base64') } catch {}
   }
-  win.on('focus', () => { me.used = Date.now() }); win.on('blur', () => snap())
+  win.on('focus', () => {
+    me.used = Date.now()
+    // Si al volver nada de adentro tiene el foco, o solo la barra de título (no tiene atajos propios), a la página o a lo
+    // que esté abierto: sin esto, tras Ctrl+Tab había que hacer clic. Después de que Chromium reponga el suyo
+    setTimeout(() => { if (!win.isDestroyed() && win.isFocused() && !win.contentView.children.some(v => v !== title && v.webContents?.isFocused())) rest() }, 50)
+  }); win.on('blur', () => snap())
   wins.add(me); for (const w of wins) if (w !== me) w.paint() // las otras muestran su número desde que hay dos
   title.webContents.on('did-finish-load', () => paintTitle()) // por si la página navegó antes de que cargara la barra
 
@@ -279,7 +284,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   // en blanco, o a la página. Sin mirar las abiertas, la barra se ponía encima de ellas
   const rest = () => {
     const v = [wel, pal, mkv, help, ...panel.views(), ...dv.views(), ...alm.views(), ...ins.views(), ...mk.views(), ...her.views(), ...uti.views()].find(v => v?.getVisible())
-    v ? v.webContents.focus() : idle() ? showBar() : wc.focus()
+    v ? v.webContents.focus() : !idle() ? wc.focus() : bar.getVisible() ? bar.webContents.focus() : showBar() // ya a la vista: sin borrar lo escrito
   }
   const hideBar = force => {
     if (!force && idle()) return bar.webContents.executeJavaScript('i.value = ""; hist = false; show(); i.focus()').catch(() => {}) // Esc: solo borra

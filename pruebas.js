@@ -655,6 +655,11 @@ web.on('listening', () => tls.on('listening', () => {
       if (used !== '1,2') throw new Error(`la elegida no pasó a ser la más reciente: ${used}`)
       const focused = BaseWindow.getFocusedWindow?.() // si el entorno da el foco (sin gestor de ventanas puede no hacerlo)
       if (focused && focused !== win && focused !== w2) throw new Error('el foco fue a otra ventana')
+      // ir y volver: el foco queda en lo de adentro (no en la barra de título ni en el visor oculto), para otro Ctrl+Tab
+      const foco = w => w.contentView.children.find(v => v.webContents.isFocused())
+      if (process.platform === 'linux') for (const [w, v] of [[win, () => win.contentView.children[1]], [w2, () => bar], [win, () => win.contentView.children[1]]]) {
+        w.focus(); await until(() => w.isFocused() && foco(w) === v(), `el foco al volver a la ventana (está en «${foco(w)?.webContents.getURL().slice(-20)}»)`)
+      }
       w2.focus(); await wait(200)
       bar.webContents.insertText(`${L}/`); await until(async () => (await bj('i.value')).startsWith(`${L}/`), 'escrita')
       await wait(100); key(bar.webContents, 'Delete') // sin lo que completó el historial

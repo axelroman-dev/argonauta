@@ -37,6 +37,9 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   parpadea; soltar Ctrl llega como `keyUp` a la vista. **Sin `preventDefault`** en el `before-input-event` del visor:
   si main consume un `keyDown`, Chromium descarta los `keyUp` hasta la próxima tecla, y el Ctrl que se suelta no llegaba.
   La paleta sigue en árbol («Ir a»), y sus comandos de ventana siguiente/anterior van directo, sin el visor.
+  **El foco al cambiar** (18 de diciembre de 2026): ocultar una vista con el foco no se lo pasa a otra, y al volver a esa
+  ventana quedaba en la barra de título o en nada (había que hacer clic). `go()` llama a `rest()` antes de irse, y el
+  evento `focus` de la ventana lo repone si nada de adentro lo tiene.
 - **Alias `argo`:** se descartó `ar` porque choca con binutils, y se probó `arg`.
 - **Perfiles:** los sitios externos usan un perfil temporal (`/tmp/argonauta-<pid>`, se borra al salir y se limpian
   los restos al arrancar). Localhost usa uno persistente en `~/.config/argonauta/localhost`, que solo un proceso a la vez

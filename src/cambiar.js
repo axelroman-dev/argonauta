@@ -39,7 +39,8 @@ module.exports = x => {
   const go = () => {
     if (!open()) return
     const w = list[sel]; hide(); list = []
-    if (w && w !== x.me && wins.has(w)) w.focus(); else x.rest()
+    x.rest() // también al irse: si no, el foco de esta ventana se queda en el visor oculto y al volver no hay teclado
+    if (w && w !== x.me && wins.has(w)) w.focus()
   }
   const input = (e, i) => {
     if (i.type === 'keyUp' && MOD.has(i.key)) return go()
