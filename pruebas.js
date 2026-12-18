@@ -903,6 +903,7 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('Ctrl+Shift+M: móvil y tablet (toque y user-agent) y tamaños de escritorio', async () => {
       await go(`${L}/dos`, 'Dos'); const before = win.getContentSize(), ua = () => js(wc(), '[navigator.userAgent, navigator.maxTouchPoints, navigator.userAgentData.mobile]')
+      const [, own] = await ua() // los puntos táctiles del equipo (con pantalla táctil no son 0)
       shift('M'); await until(() => pg().getBounds().width === 375, `ancho 375 (hay ${pg().getBounds().width})`)
       await until(async () => /^375 × .* · móvil/m.test(await avisos()), 'aviso del tamaño')
       await has('Móvil'); key(wc(), 'R', ['control']); await titled('Dos'); await wait(200)
@@ -913,7 +914,7 @@ web.on('listening', () => tls.on('listening', () => {
       if (!/Android/.test(u) || /Mobile/.test(u) || !touch || mobile) throw new Error(`tablet: ${u} ${touch} ${mobile}`)
       shift('M'); await hasnt('Tablet'); await until(() => pg().getBounds().width === 1280, 'ancho 1280')
       key(wc(), 'R', ['control']); await wait(300); await titled('Dos')
-      ;[u, touch] = await ua(); if (/Android/.test(u) || touch) throw new Error(`escritorio: ${u} ${touch}`)
+      ;[u, touch] = await ua(); if (/Android/.test(u) || touch !== own) throw new Error(`escritorio: ${u} ${touch} (sin emular, ${own})`)
       shift('M'); win.setContentSize(...before); await until(() => pg().getBounds().width === before[0], 'tamaño original')
     })
     await check('Ctrl+Shift+S guarda una captura', async () => {
