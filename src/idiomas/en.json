@@ -1218,7 +1218,6 @@
   "Elige al menos un campo": "Choose at least one field",
   "<b>Utilidades</b> (el botón de las llaves o <b>Ctrl+Alt+J</b>): JSON, Base64, fechas, colores, UUID, regex, comparar textos y más, sin conexión y también en una ventana en blanco.": "<b>Utilities</b> (the braces button or <b>Ctrl+Alt+J</b>): JSON, Base64, dates, colors, UUID, regex, comparing texts and more, offline and in a blank window too.",
   "<b>Para tu backend</b>: crear y comprobar JWT, hash de contraseñas, cron con sus próximas ejecuciones, JSON a TypeScript, JSON y CSV, y datos falsos.": "<b>For your backend</b>: create and check JWTs, password hashes, cron with its next runs, JSON to TypeScript, JSON and CSV, and fake data.",
-  "<b>La llave, más ordenada</b>: una entrada por ventana, con sus pestañas debajo para ir directo a Cookies, Fallidas o Errores de la consola.": "<b>A tidier wrench</b>: one entry per window, with its tabs below to go straight to Cookies, Failed or Console errors.",
   "Abrir las utilidades": "Open the utilities",
   "Qué se quitó y qué se agregó entre dos textos, consultas SQL o JSON": "What was removed and added between two texts, SQL queries or JSONs",
   "solo cambian los espacios o los saltos de línea": "only spaces or line breaks change",
@@ -1370,5 +1369,7 @@
   "Olvidar todo": "Forget everything",
   "Olvidar 1 valor": "Forget 1 value",
   "Olvidar {n} valores": "Forget {n} values",
-  "Ofrece lo que ya escribiste en ese campo, con una ✕ para quitarlo. Solo en localhost y en los perfiles con nombre, en esta máquina; nunca contraseñas ni tarjetas.": "Offers what you already typed in that field, with a ✕ to remove it. Only on localhost and in named profiles, on this machine; never passwords or cards."
+  "Ofrece lo que ya escribiste en ese campo, con una ✕ para quitarlo. Solo en localhost y en los perfiles con nombre, en esta máquina; nunca contraseñas ni tarjetas.": "Offers what you already typed in that field, with a ✕ to remove it. Only on localhost and in named profiles, on this machine; never passwords or cards.",
+  "<b>Autocompletar los campos</b>: en localhost y en los perfiles con nombre, lo que ya escribiste en un campo se ofrece al hacer clic o al escribir, con una ✕ para quitarlo. Nunca contraseñas ni tarjetas.": "<b>Field autofill</b>: on localhost and in named profiles, what you already typed in a field is offered when you click it or type, with a ✕ to remove it. Never passwords or cards.",
+  "Apagarlo u olvidar todo": "Turn it off or forget everything"
 }
