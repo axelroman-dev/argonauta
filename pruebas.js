@@ -344,7 +344,7 @@ web.on('listening', () => tls.on('listening', () => {
       key(wc(), 'J', ['control', 'alt']); await until(() => v.getVisible(), 'con el atajo'); await abre('base64'); if (await sale() !== 'año 🚀') throw new Error('no conservó lo escrito')
       key(v.webContents, 'Escape'); await until(() => !v.getVisible(), 'cerrado otra vez')
       const antes = new Set(BaseWindow.getAllWindows()); key(wc(), 'N', ['control']); const w2 = await until(() => BaseWindow.getAllWindows().find(w => !antes.has(w)), 'ventana en blanco')
-      await until(() => view('barra', w2)?.getVisible(), 'su barra'); await js(view('titulo', w2).webContents, 'uti.click()'); await until(() => view('utilidades', w2)?.getVisible() && !view('barra', w2).getVisible(), 'utilidades sin página')
+      await until(() => view('barra', w2)?.getVisible(), 'su barra'); await until(() => js(view('titulo', w2).webContents, 'typeof uti.onclick === "function" || document.readyState === "complete"'), 'su barra de título'); await js(view('titulo', w2).webContents, 'uti.click()'); await until(() => view('utilidades', w2)?.getVisible() && !view('barra', w2).getVisible(), 'utilidades sin página')
       key(view('utilidades', w2).webContents, 'Escape'); await until(() => view('barra', w2).getVisible(), 'vuelve al inicio'); w2.close(); win.focus()
     })
     await check('zoom con Ctrl+= y Ctrl+0, con el porcentaje en la barra', async () => {
