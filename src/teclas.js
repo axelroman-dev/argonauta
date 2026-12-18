@@ -6,7 +6,7 @@ const KEYS = [
   ['Ctrl+N', t('Ventana nueva en blanco, en el mismo perfil')],
   ['Ctrl+Shift+N', t('Ventana aislada (sesión propia en memoria) con esta página')],
   ['Ctrl+Alt+N', t('Otra ventana con esta página (mismo perfil)')],
-  ['Ctrl+Tab / Ctrl+Shift+Tab', t('Visor de ventanas por uso reciente: con Ctrl apretado, Tab elige y soltar va; un toque vuelve a la anterior')],
+  ['Ctrl+Tab / Ctrl+Shift+Tab', t('Visor de ventanas por uso reciente: las flechas o Tab eligen, Enter va; otra vez o Esc lo cierra')],
   ['Ctrl+1 … Ctrl+9', t('Ir a la ventana con ese número (se ve en la barra si hay más de una)')],
   [t('Rueda / Ctrl+clic'), t('Abrir el enlace en otra ventana (también Shift+clic y el menú contextual)')],
   ['Ctrl+W', t('Cerrar la ventana')],

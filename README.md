@@ -55,7 +55,7 @@ URL bar, absolute or with `~` (`~/project/index.html`). It opens in the temporar
 | `Ctrl+N`         | New blank window, in the same profile, with the bar ready (in a window without a page, the bar doesn't close: `Esc` clears it) |
 | `Ctrl+Shift+N`   | Isolated window with this page (its own in-memory session) |
 | `Ctrl+Alt+N`     | Another window with this page, in the same profile (or the same isolated session) |
-| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Window switcher: a grid with thumbnail, number, title and host, by recent use. Holding `Ctrl`, `Tab`, the arrows or a number pick one, and releasing it goes to that window (`Esc` cancels); a quick tap goes back to the previous one without showing it. In the palette, "Go to: …" lists them as a tree (each followed by the ones its page opened), indented |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Window switcher: a grid with thumbnail, number, title and host, by recent use. It stays open: the arrows or `Tab` pick one, `Enter` or a number go to that window, and `Ctrl+Tab` again or `Esc` close it. In the palette, "Go to: …" lists them as a tree (each followed by the ones its page opened), indented |
 | `Ctrl+1` … `Ctrl+9` | Go to the window with that number. With more than one window, each shows its number in the bar and in the system title (taskbar, Alt+Tab); when one closes, its number is free for the next |
 | Wheel / `Ctrl`+click | Open the link in another window (also `Shift`+click and the context menu) |
 | `Ctrl+H`         | localhost history: search and open (`Shift+Del` deletes one; delete everything in Settings › History) |
@@ -153,9 +153,10 @@ in an earlier version gets, once, a card with what's new (also in the palette: "
   window" from the context menu open it in another argonauta window with the same profile (the localhost session, the
   named profile or that window's isolated session); `Ctrl+Alt+N` does the same with the current page.
 - **Window switcher** (`Ctrl+Tab`): argonauta's windows as cards, with thumbnail, number, title and host, by recent
-  use. Holding `Ctrl`, `Tab` (or the arrows) picks one and releasing it takes you there; a number goes straight to it,
-  `Esc` cancels. A quick tap goes back to the previous one without showing it. With more than one window, each shows
-  its number in the bar and in the system title, and `Ctrl+1`…`Ctrl+9` goes to it.
+  use. It stays open when you release the keys: the arrows move around the grid (↑ and ↓ change row), `Tab` goes to the next
+  one and `Enter` takes you to the chosen one; a number goes straight to it. `Ctrl+Tab` again or `Esc` close it. The previous
+  window comes preselected: `Ctrl+Tab` and `Enter` switch between two. With more than one window, each shows its number in
+  the bar (lit in the one with the focus) and in the system title, and `Ctrl+1`…`Ctrl+9` goes to it.
 
   ![Window switcher (Ctrl+Tab): three windows of the same dashboard as cards with thumbnail, number, title and host; the chosen one highlighted](docs/capturas/ventanas.png)
 - **Permissions:** localhost gets whatever it asks for (camera, microphone, location, notifications…). External sites

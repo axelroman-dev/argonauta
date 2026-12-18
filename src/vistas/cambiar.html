@@ -2,13 +2,13 @@
   Visor de ventanas (Ctrl+Tab): un grid con las ventanas de este proceso, por uso reciente. main llama a
   show({ list: [{ n, t, h, img, cur, hijo, pf }], sel }) (n: su número; t: título; h: host o nombre del puerto; img: miniatura
   en data: URL o null; cur: esta ventana; hijo: la abrió la página de otra; pf: su perfil, { n, c, svg }, o null si es el principal) y a pick(i) para mover la selección. Las teclas
-  las maneja main (Tab, Shift+Tab, flechas, números, soltar Ctrl, Esc). Las tarjetas aparecen a los 200 ms: un toque rápido
-  de Ctrl+Tab cambia de ventana sin que se vea. Avisa arg:cambiar:<i> (clic en una tarjeta) y arg:cambiar-fuera (clic fuera).
+  las maneja main (Tab, Shift+Tab, flechas, números, Enter, Esc). Avisa arg:cambiar:<i> (clic en una tarjeta),
+  arg:cambiar-fuera (clic fuera) y arg:cambiar-cols:<n> (las columnas del grid, para ↑ y ↓).
 -->
 <style>
   body { margin: 0; height: 100vh; overflow: hidden; background: #0000; font: 13px system-ui; color: #ddd; user-select: none }
   #f { position: fixed; inset: 0; display: grid; place-items: center; background: #0009; opacity: 0 }
-  body.on #f { animation: ver .12s 200ms forwards }
+  body.on #f { animation: ver .12s forwards }
   @keyframes ver { to { opacity: 1 } }
   #g {
     display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 240px)); justify-content: center; gap: 14px;
@@ -54,10 +54,13 @@
       c.onclick = e => { e.stopPropagation(); console.log('arg:cambiar:' + i) }
       return c
     })
-    g.replaceChildren(...items); pick(o.sel)
+    g.replaceChildren(...items); pick(o.sel); columnas()
     if (!document.body.classList.contains('on')) document.body.classList.add('on')
   }
   function pick(i) { items.forEach((c, j) => c.classList.toggle('sel', j === i)); items[i]?.scrollIntoView({ block: 'nearest' }) }
-  function hide() { document.body.classList.remove('on') } // la próxima vez, otra vez con la espera
+  function hide() { document.body.classList.remove('on') }
+  const columnas = () => { if (items.length) console.log('arg:cambiar-cols:' + items.filter(c => c.offsetTop === items[0].offsetTop).length) }
+  addEventListener('resize', columnas)
+  onkeydown = e => e.preventDefault() // que Tab y las flechas no muevan el foco ni el scroll
   f.onclick = () => console.log('arg:cambiar-fuera')
 </script>

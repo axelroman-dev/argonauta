@@ -33,8 +33,10 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   **Visor de ventanas** (`Ctrl+Tab`, diciembre de 2026, `cambiar.js` + `cambiar.html`; antes, la siguiente en orden de
   árbol): grid elegido frente a una lista, en orden de **uso reciente** (`me.used`, al tomar el foco o al ir con
   `me.focus()`). Miniaturas en `me.thumb` (JPEG de 320 px: al terminar de cargar, al perder el foco y al abrir el visor).
-  La vista se muestra y toma el foco enseguida y las tarjetas aparecen a los 200 ms (CSS), así un toque rápido no
-  parpadea; soltar Ctrl llega como `keyUp` a la vista. **Sin `preventDefault`** en el `before-input-event` del visor:
+  **Se queda abierto** (18 de diciembre de 2026, pedido del usuario; antes, soltar Ctrl iba a la elegida y un toque rápido volvía a la
+  anterior sin verse): flechas (↑ y ↓ cambian de fila: la vista avisa sus columnas, `arg:cambiar-cols`), Enter va, y otro
+  `Ctrl+Tab` o Esc lo cierran; sin haber soltado Ctrl, Tab sigue avanzando (`suelto`, por el `keyUp`). El número de la barra se
+  enciende en la ventana con el foco (`.foco #nu`). **Sin `preventDefault`** en el `before-input-event` del visor:
   si main consume un `keyDown`, Chromium descarta los `keyUp` hasta la próxima tecla, y el Ctrl que se suelta no llegaba.
   La paleta sigue en árbol («Ir a»), y sus comandos de ventana siguiente/anterior van directo, sin el visor.
   **El foco al cambiar** (18 de diciembre de 2026): ocultar una vista con el foco no se lo pasa a otra, y al volver a esa

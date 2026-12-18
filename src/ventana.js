@@ -258,14 +258,15 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (idle()) { me.thumb = null; return }
     try { const img = await wc.capturePage(); if (!img.isEmpty()) me.thumb = 'data:image/jpeg;base64,' + img.resize({ width: 320 }).toJPEG(70).toString('base64') } catch {}
   }
+  const foco = on => title.webContents.executeJavaScript(`document.body.classList.toggle('foco', ${on})`).catch(() => {}) // el número, encendido en la que tiene el foco
   win.on('focus', () => {
-    me.used = Date.now()
+    me.used = Date.now(); foco(true)
     // Si al volver nada de adentro tiene el foco, o solo la barra de título (no tiene atajos propios), a la página o a lo
     // que esté abierto: sin esto, tras Ctrl+Tab había que hacer clic. Después de que Chromium reponga el suyo
     setTimeout(() => { if (!win.isDestroyed() && win.isFocused() && !win.contentView.children.some(v => v !== title && v.webContents?.isFocused())) rest({ abrir: false }) }, 50) // sin abrir la barra: al arrancar, la página aún no navegó
-  }); win.on('blur', () => snap())
+  }); win.on('blur', () => { snap(); if (!title.webContents.isDestroyed()) foco(false) })
   wins.add(me); for (const w of wins) if (w !== me) w.paint() // las otras muestran su número desde que hay dos
-  title.webContents.on('did-finish-load', () => paintTitle()) // por si la página navegó antes de que cargara la barra
+  title.webContents.on('did-finish-load', () => { paintTitle(); foco(win.isFocused()) }) // por si la página navegó antes de que cargara la barra
 
   const zoom = d => { // d: +1, -1 o 0 (100 %)
     const z = Math.round(wc.getZoomFactor() * 100), f = d > 0 ? ZF.find(f => f > z) : d < 0 ? ZF.findLast(f => f < z) : 100
@@ -452,7 +453,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     else if (c && i.alt && !i.shift && k === 'j') uti.toggle()
     else if (c && i.alt && !i.shift && k === 'a') ia.toggle()
     else if (c && !i.alt && !i.shift && k === 'j') des.toggle()
-    else if (c && i.key === 'Tab') sw.step(i.shift ? -1 : 1)
+    else if (c && i.key === 'Tab') sw.step(i.shift ? -1 : 1, i.isAutoRepeat)
     else if (c && !i.shift && !i.alt && /^Digit[1-9]$/.test(i.code)) jump(+i.code[5]) // por la tecla, no el carácter
     else if (c && i.shift && k === 'p') pal.getVisible() ? hidePalette() : showPalette()
     else if (c && i.shift && k === 'n') blank() && !failed ? open('about:blank', true, { iso: true }) : open(failed || wc.getURL(), false, { iso: true })

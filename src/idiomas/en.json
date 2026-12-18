@@ -821,7 +821,6 @@
   "Ventana nueva en blanco, en el mismo perfil": "New blank window, in the same profile",
   "Ventana aislada (sesión propia en memoria) con esta página": "Isolated window (its own session in memory) with this page",
   "Otra ventana con esta página (mismo perfil)": "Another window with this page (same profile)",
-  "Visor de ventanas por uso reciente: con Ctrl apretado, Tab elige y soltar va; un toque vuelve a la anterior": "Window switcher by recent use: holding Ctrl, Tab picks and releasing goes; a quick tap goes back to the previous one",
   "Ir a la ventana con ese número (se ve en la barra si hay más de una)": "Go to the window with that number (shown in the bar when there is more than one)",
   "Abrir el enlace en otra ventana (también Shift+clic y el menú contextual)": "Open the link in another window (also Shift+click and the context menu)",
   "Reabrir la última ventana cerrada, con su historial": "Reopen the last closed window, with its history",
@@ -1364,5 +1363,6 @@
   "<b>Autocompletar los campos</b>: en localhost y en los perfiles con nombre, lo que ya escribiste en un campo se ofrece al hacer clic o al escribir, con una ✕ para quitarlo. Nunca contraseñas ni tarjetas.": "<b>Field autofill</b>: on localhost and in named profiles, what you already typed in a field is offered when you click it or type, with a ✕ to remove it. Never passwords or cards.",
   "Apagarlo u olvidar todo": "Turn it off or forget everything",
   "¿Guardar el usuario y la clave de «{u}»?": "Save the username and password for «{u}»?",
-  "¿Guardar la clave?": "Save the password?"
+  "¿Guardar la clave?": "Save the password?",
+  "Visor de ventanas por uso reciente: las flechas o Tab eligen, Enter va; otra vez o Esc lo cierra": "Window switcher by recent use: arrows or Tab pick, Enter goes; again or Esc closes it"
 }
