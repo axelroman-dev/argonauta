@@ -1222,5 +1222,7 @@
   "<b>Buscar actualizaciones</b> en Ajustes › Acerca de, sin esperar al aviso.": "<b>Check for updates</b> in Settings › About, without waiting for the notice.",
   "Abrir las utilidades": "Open the utilities",
   "Qué se quitó y qué se agregó entre dos textos, consultas SQL o JSON": "What was removed and added between two texts, SQL queries or JSONs",
-  "solo cambian los espacios o los saltos de línea": "only spaces or line breaks change"
+  "solo cambian los espacios o los saltos de línea": "only spaces or line breaks change",
+  "Ignorar mayúsculas y minúsculas": "Ignore case",
+  "Son iguales, salvo mayúsculas y minúsculas": "They are the same, except for case"
 }

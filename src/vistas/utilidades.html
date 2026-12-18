@@ -141,17 +141,17 @@
   // La expresión corre en un worker: una que se dispara ((a+)+$) se corta al segundo en vez de colgar la vista
   const BUSCAR = `onmessage = ({ data: [p, f, s] }) => { try { const r = new RegExp(p, f), l = []; if (r.global) { for (const m of s.matchAll(r)) { l.push([m.index, m[0], m.slice(1), m.groups && { ...m.groups }]); if (l.length >= 1000) break } } else { const m = r.exec(s); if (m) l.push([m.index, m[0], m.slice(1), m.groups && { ...m.groups }]) } postMessage({ l }) } catch (e) { postMessage({ e: e.message }) } }`
 
-  const diferencias = (a, b) => { // por líneas (LCS), sin lo igual del principio y del final: [[' ' | '-' | '+', línea]]
-    let i = 0, x = a.length, y = b.length
-    while (i < x && i < y && a[i] === b[i]) i++
-    while (x > i && y > i && a[x - 1] === b[y - 1]) x--, y--
-    const A = a.slice(i, x), B = b.slice(i, y), w = B.length + 1, out = a.slice(0, i).map(l => [' ', l])
+  const diferencias = (a, b, f = s => s) => { // por líneas (LCS), sin lo igual del principio y del final: [[' ' | '-' | '+', línea]]; f: con qué se comparan
+    const fa = a.map(f), fb = b.map(f); let i = 0, x = a.length, y = b.length
+    while (i < x && i < y && fa[i] === fb[i]) i++
+    while (x > i && y > i && fa[x - 1] === fb[y - 1]) x--, y--
+    const A = a.slice(i, x), B = b.slice(i, y), FA = fa.slice(i, x), FB = fb.slice(i, y), w = B.length + 1, out = a.slice(0, i).map(l => [' ', l])
     if (A.length * B.length > 9e6) return null
     const T = new Uint32Array((A.length + 1) * w)
-    for (let p = A.length - 1; p >= 0; p--) for (let q = B.length - 1; q >= 0; q--) T[p * w + q] = A[p] === B[q] ? T[(p + 1) * w + q + 1] + 1 : Math.max(T[(p + 1) * w + q], T[p * w + q + 1])
+    for (let p = A.length - 1; p >= 0; p--) for (let q = B.length - 1; q >= 0; q--) T[p * w + q] = FA[p] === FB[q] ? T[(p + 1) * w + q + 1] + 1 : Math.max(T[(p + 1) * w + q], T[p * w + q + 1])
     let p = 0, q = 0
     while (p < A.length || q < B.length) {
-      if (p < A.length && q < B.length && A[p] === B[q]) out.push([' ', A[p++]]), q++
+      if (p < A.length && q < B.length && FA[p] === FB[q]) out.push([' ', A[p++]]), q++
       else if (q >= B.length || (p < A.length && T[(p + 1) * w + q] >= T[p * w + q + 1])) out.push(['-', A[p++]])
       else out.push(['+', B[q++]])
     }
@@ -258,9 +258,9 @@
   // Lo que cambia dentro de unas líneas quitadas (a) y las agregadas en su lugar (b): por palabras y signos, sin contar los
   // espacios ni los saltos de línea (una consulta en una línea contra la misma en varias). Da, por línea, los tramos
   // [texto, ¿cambió?]; null si no tienen ninguna palabra en común (la línea entera es distinta) o son demasiado largas
-  const dentro = (a, b) => {
+  const dentro = (a, b, f) => {
     const trozos = l => l.flatMap((s, i) => [...s.matchAll(/[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]/gu)].map(m => ({ i, at: m.index, t: m[0], x: false })))
-    const A = trozos(a), B = trozos(b), d = diferencias(A.map(w => w.t), B.map(w => w.t)); if (!d || !d.some(([k, t]) => k === ' ' && /[\p{L}\p{N}]/u.test(t))) return null
+    const A = trozos(a), B = trozos(b), d = diferencias(A.map(w => w.t), B.map(w => w.t), f); if (!d || !d.some(([k, t]) => k === ' ' && /[\p{L}\p{N}]/u.test(t))) return null
     let p = 0, q = 0; for (const [k] of d) { if (k !== '+') A[p++].x = k === '-'; if (k !== '-') B[q++].x = k === '+' }
     const tramos = (l, W) => l.map((s, i) => {
       const out = [], pon = (t, x) => { if (t) out.at(-1)?.[1] === x ? out.at(-1)[0] += t : out.push([t, x]) }; let at = 0, antes = false
@@ -419,22 +419,22 @@
       }],
       ['comparar', '{{Comparar textos}}', '{{Qué se quitó y qué se agregó entre dos textos, consultas SQL o JSON}}', 'diff checker diferencias json sql consulta compare', p => {
         const a = area('{{Antes}}'), b = area('{{Después}}'), m = aviso(), r = el('pre', { className: 'caja', style: 'flex: 2' })
-        const [l, js] = tilde('{{Si son JSON, compararlos con formato y las claves ordenadas}}', true, () => calc())
+        const [l, js] = tilde('{{Si son JSON, compararlos con formato y las claves ordenadas}}', true, () => calc()), [l2, may] = tilde('{{Ignorar mayúsculas y minúsculas}}', false, () => calc())
         const calc = () => {
           let x = a.value, y = b.value; r.replaceChildren(); m.di(); if (!x && !y) return
           if (js.checked) try { const n = s => JSON.stringify(ordenar(leer(s)), null, 2); [x, y] = [n(x), n(y)] } catch {}
-          const d = diferencias(x.split(/\r?\n/), y.split(/\r?\n/)); if (!d) return m.di('{{Son demasiado largos para compararlos aquí}}', true)
+          const f = may.checked ? s => s.toLowerCase() : s => s, d = diferencias(x.split(/\r?\n/), y.split(/\r?\n/), f); if (!d) return m.di('{{Son demasiado largos para compararlos aquí}}', true)
           const mas = d.filter(i => i[0] === '+').length, menos = d.filter(i => i[0] === '-').length; linea = (k, t) => el('div', { className: k === '+' ? 'mas' : k === '-' ? 'menos' : '' }, k + ' ', ...(typeof t === 'string' ? [t] : t.map(([s, x]) => x ? el('mark', { textContent: s }) : s)))
           let espacios = true
           for (let i = 0; i < d.length;) {
             if (d[i][0] === ' ') { r.append(linea(...d[i++])); continue }
             const q = [], g = []; while (i < d.length && d[i][0] !== ' ') (d[i][0] === '-' ? q : g).push(d[i++][1]) // un bloque: lo quitado y lo que hay en su lugar
-            const n = q.length && g.length ? dentro(q, g) : null; if (!n || n.cambia) espacios = false
+            const n = q.length && g.length ? dentro(q, g, f) : null; if (!n || n.cambia) espacios = false
             r.append(...(n?.a || q).map(t => linea('-', t)), ...(n?.b || g).map(t => linea('+', t)))
           }
-          m.di(!(mas + menos) ? '{{Son iguales}}' : `+${mas} −${menos}` + (espacios ? ' · {{solo cambian los espacios o los saltos de línea}}' : ''))
+          m.di(!(mas + menos) ? x.replace(/\r/g, '') === y.replace(/\r/g, '') ? '{{Son iguales}}' : '{{Son iguales, salvo mayúsculas y minúsculas}}' : `+${mas} −${menos}` + (espacios ? ' · {{solo cambian los espacios o los saltos de línea}}' : ''))
         }
-        a.oninput = b.oninput = calc; p.append(el('div', { style: 'display: flex; gap: 10px; flex: 1; min-height: 110px' }, a, b), fila(l), m, r)
+        a.oninput = b.oninput = calc; p.append(el('div', { style: 'display: flex; gap: 10px; flex: 1; min-height: 110px' }, a, b), fila(l, l2), m, r)
       }],
       ['texto', '{{Nombres y conteo}}', '{{camelCase, snake_case, kebab-case…; caracteres, palabras y líneas}}', 'case camel snake kebab pascal slug mayusculas minusculas contar contador', p => {
         const a = area('{{Texto}}', { style: 'flex: 0 0 110px' }), m = aviso(), r = filas()

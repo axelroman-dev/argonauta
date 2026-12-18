@@ -308,6 +308,10 @@ web.on('listening', () => tls.on('listening', () => {
       await marcas(sql, "SELECT id, correo, nombre FROM clientes WHERE activo = 0 ORDER BY nombre", '1', 'correo,|0')
       await marcas(sql, "SELECT id, nombre\nFROM clientes\nWHERE activo = 1\n  AND pais = 'MX'\nORDER BY nombre", '', "AND pais = 'MX'") // en una línea contra varias
       await marcas(sql, sql.replace(/ FROM/, '\n  FROM'), '', ''); if (!/solo cambian los espacios/.test(await txt())) throw new Error('solo espacios')
+      const minus = v => ev(`{ const i = [...panel.querySelectorAll('label')].find(l => /Ignorar may/.test(l.textContent)).firstChild; if (i.checked !== ${v}) i.click() } 1`)
+      await marcas(sql, sql.toLowerCase().replace('= 1', '= 2'), 'SELECT|FROM|WHERE|1 ORDER BY', 'select|from|where|2 order by'); await minus(true)
+      await marcas(sql, sql.toLowerCase().replace('= 1', '= 2'), '1', '2'); await marcas(sql, sql.toLowerCase(), '', ''); if (!/Son iguales, salvo/.test(await txt())) throw new Error('solo mayúsculas')
+      await minus(false); if (/Son iguales/.test(await txt())) throw new Error('sin ignorar mayúsculas')
       await marcas('uno dos', 'tres cuatro', '', ''); if (!/\+1 −1$/m.test(await txt())) throw new Error('sin nada en común')
       await abre('ts'); await da('[{"id":1,"dir":{"cp":"x"},"t":["a",2]},{"id":null,"e-mail":"b"}]', 'Interfaces', 'export type Root = RootItem[];\n\nexport interface RootItem {\n  id: number | null;\n  dir?: Dir;\n  t?: (string | number)[];\n  "e-mail"?: string;\n}\n\nexport interface Dir {\n  cp: string;\n}')
       await abre('csv'); await da('[{"a":1,"b":{"c":"x, \\"y\\""}},{"a":12345678901234567890,"d":[1]}]', 'JSON a CSV', 'a,b.c,d\n1,"x, ""y""",\n12345678901234567890,,[1]')
