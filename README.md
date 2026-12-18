@@ -123,8 +123,8 @@ in an earlier version gets, once, a card with what's new (also in the palette: "
 - **Field autofill:** what you type and submit in a field is offered next time, right below it, when you click it, type or press ↓.
   Click, Enter or Tab fill it in; the ✕ (or `Shift+Delete`) removes it; Enter with nothing chosen submits the form as usual. Only on
   localhost and in named profiles, per site, in `campos.json` (plain text, readable only by you; it doesn't travel with the sync).
-  Never passwords, codes, cards or fields with `autocomplete="off"`; nor the ones inside an iframe. Turn it off, or forget
-  everything, in Settings › General.
+  Never passwords, codes, cards or fields with `autocomplete="off"`; nor the ones inside an iframe. Settings › Autofill
+  shows everything saved, per site and field, and deletes a value, a field, a site or all of it; you can also turn it off there.
 - **Save the username and password?** When you log in on localhost or in a named profile (`--perfil=`), if the form goes
   away (the login worked), the second row of the bar asks whether to save them in Credentials: the login dropdown offers
   them (also with `Ctrl+U`). If they were already saved, it doesn't ask; "Never on this site" doesn't ask there again

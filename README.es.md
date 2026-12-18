@@ -124,7 +124,7 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
   escribir o con ↓. Clic, Enter o Tab lo ponen; la ✕ (o `Shift+Supr`) lo quita; Enter sin elegir nada envía el formulario como
   siempre. Solo en localhost y en los perfiles con nombre, por sitio, en `campos.json` (texto plano, solo legible por ti; no viaja con
   el sync). Nunca contraseñas, códigos, tarjetas ni los campos con `autocomplete="off"`; tampoco los que están dentro de un iframe.
-  Se apaga, o se olvida todo, en Ajustes › General.
+  En Ajustes › Autocompletado se ve todo lo guardado, por sitio y campo, y se borra un valor, un campo, un sitio o todo; ahí también se apaga.
 - **¿Guardar el usuario y la clave?** Al entrar en un login de localhost o de un perfil con nombre (`--perfil=`), si el
   formulario desaparece (el login funcionó), la segunda fila de la barra pregunta si guardarlos en Credenciales: el
   desplegable del login los ofrece (también con `Ctrl+U`). Si ya estaban guardados, no pregunta; «Nunca en este sitio» no

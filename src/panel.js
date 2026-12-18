@@ -47,7 +47,7 @@ module.exports = x => {
     return run(name, `load(${[all, hostOf(), short, notFixed(err, file, short) || ''].map(v => JSON.stringify(v))})`)
   }
   const fill = (name, text = '', bad = false, busy = false) => ({ // le pasa a la sección sus datos (y un mensaje para el pie)
-    general: () => run(name, `load(${JSON.stringify({ idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, campos: { on: camposM.activo(), n: camposM.de(x.P).cuantos() }, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })), dir: home(DIR), desk: desktopInstalled(), msg: text, bad })})`),
+    general: () => run(name, `load(${JSON.stringify({ idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })), dir: home(DIR), desk: desktopInstalled(), msg: text, bad })})`),
     credenciales: () => fileLoad(name, readUsers(), USERS),
     extensiones: () => run(name, `render(${JSON.stringify(extList())}, ${JSON.stringify(text)}, ${bad}, ${busy})`),
     mocks: () => fileLoad(name, readJson(MOCKS), MOCKS),
@@ -76,6 +76,8 @@ module.exports = x => {
           return { id, perfil: ap(perfil), archivo, que: describir(archivo, k.join('\t')), mia: v.mia, remota: v.remota, secreto: /^(usuarios|encabezados)\.json$/.test(archivo) } })
         return { n, remoto: st.remoto, ultimo: st.ultimo, error: st.error, cifrado: st.cifrado || 'no', conflictos, perfiles: Object.keys(st.perfiles || {}).map(ap) } })
       return run(name, `load(${JSON.stringify({ repos, msg: text, bad, busy })})`) },
+    campos: () => { const c = camposM.de(x.P), { all, err } = c.todo(), f = home(c.CAMPOS_F)
+      return run(name, `load(${JSON.stringify({ all, host: hostOf(), on: camposM.activo(), file: f, err: notFixed(err, c.CAMPOS_F, f), msg: text, bad })})`) },
     sesiones: () => { const { all, err } = sesiones.summary(), f = home(sesiones.SESIONES)
       return run(name, `load(${JSON.stringify({ all, host: hostOf(), file: f, err: notFixed(err, sesiones.SESIONES, f), msg: text, bad })})`) },
   })[name]()
@@ -156,12 +158,22 @@ module.exports = x => {
       else if (o.op === 'link') { if (repoLink(o.u)) shell.openExternal(o.u).catch(() => {}); return }
       else if (o.op === 'url' && MODES.includes(o.v)) ajustes.setUrlMode(o.v)
       else if (o.op === 'aviso') ajustes.setAviso(o.k, o.on)
-      else if (o.op === 'campos') { ajustes.save({ campos: !!o.on }); for (const w of comun.wins) w.campos?.() }
-      else if (o.op === 'olvidar') { camposM.de(x.P).olvidar(); for (const w of comun.wins) w.campos?.(); text = t('Se olvidó lo escrito en los campos') }
       else if (o.op === 'carpeta') { fs.mkdirSync(DIR, { recursive: true }); text = await shell.openPath(DIR); bad = !!text }
       else if (o.op === 'escritorio') text = o.on ? installDesktop(app.isPackaged) : removeDesktop()
     } catch (e) { text = e.message; bad = true }
     fill('general', text && text[0].toUpperCase() + text.slice(1), bad)
+  }
+  const camposOp = o => { // Ajustes › Autocompletado
+    let text = '', bad = false; const c = camposM.de(x.P)
+    try {
+      if (o.op === 'activar') ajustes.save({ campos: !!o.on })
+      else if (o.op === 'quitar') c.aplicar(String(o.h), [{ k: o.k, v: o.v, quitar: true }])
+      else if (o.op === 'campo') { c.borrar(String(o.h), String(o.k)); text = t('Se olvidó lo escrito en «{k}»', { k: o.k }) }
+      else if (o.op === 'sitio') { c.borrar(String(o.h)); text = t('Se olvidó lo escrito en {h}', { h: o.h }) }
+      else if (o.op === 'todo') { c.olvidar(); text = t('Se olvidó lo escrito en los campos') }
+    } catch (e) { text = e.message; bad = true }
+    for (const w of comun.wins) w.campos?.() // las páginas abiertas, al día
+    fill('campos', text, bad)
   }
   const chatia = async o => { // Ajustes › IA
     let text = '', bad = false
@@ -199,6 +211,7 @@ module.exports = x => {
     else if (name === 'encabezados' && j[1] === 'encabezados') saveIf(o, all => red.saveHeaders(all, x.P), HEADERS) && x.paintTitle() // valen desde la próxima petición
     else if (name === 'general' && j[1] === 'general') general(o)
     else if (name === 'chatia' && j[1] === 'chatia') chatia(o)
+    else if (name === 'campos' && j[1] === 'campos') camposOp(o)
     else if (name === 'descargas' && j[1] === 'descargas') descargasOp(o)
     else if (name === 'perfiles' && j[1] === 'perfiles') perfilOp(o)
     else if (name === 'sync' && j[1] === 'sync') syncOp(o)

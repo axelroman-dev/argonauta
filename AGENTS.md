@@ -123,11 +123,12 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   Nada viene elegido (Enter envía el formulario); en un login con Credenciales, el primer foco es del otro desplegable (`__arg.ofrecido`) y al escribir o
   con otro clic pasa a este (pedido del usuario: entrar con otro usuario que ya escribió). Dentro de un `<dialog>` se
   agrega ahí (lo de afuera no recibe clics). Encendido por defecto; `ajustes.json` → `campos: false`, de la máquina.
+  **Ajustes › Autocompletado** (sección `campos`, pedido del usuario: ver qué hay guardado): por sitio y campo, con buscador; borrar un valor, campo, sitio o todo.
 - **Credenciales de prueba:** `usuarios.json` por host; desplegable en los login (mundo aislado 1001) y editor en
   Ajustes › Credenciales (`Ctrl+Shift+U`).
 - **Ajustes:** al principio, sin interfaz (se probó un botón y se quitó). En diciembre de 2026 el usuario cambió de
   idea: con credenciales, extensiones, mocks y bloqueos, hacía falta un lugar. Panel con `Ctrl+,` o el botón de la
-  barra (dos deslizadores; reemplaza a la llave y a la pieza), con secciones General, Credenciales, Sesiones, Extensiones, Mocks
+  barra (un engranaje desde el 18 de diciembre de 2026; antes, dos deslizadores; reemplaza a la llave y a la pieza), con secciones General, Credenciales, Sesiones, Extensiones, Mocks
   y URLs bloqueadas (después se sumaron Historial, Marcadores y, al final, Acerca de: versión, autor y repo
   sacados de `package.json` (`homepage`), con el ícono; sus enlaces se abren en el navegador del sistema, solo los del repo). Es una vista superpuesta, no una ventana: cada sección es una `WebContentsView` aparte, creada al
   abrirla (`secView`), con el marco común (`marco.html`) alrededor. Los datos siguen en los JSON de siempre. **No van

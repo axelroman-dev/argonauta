@@ -748,6 +748,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       [t('Ajustes › Historial: borrar visitas o todo'), '', () => panel.open('historial'), 'visitas limpiar'],
       [t('Ajustes › Marcadores: organizar en carpetas'), '', () => panel.open('marcadores'), 'favoritos bookmarks carpetas renombrar'],
       [t('Ajustes › Credenciales'), 'Ctrl+Shift+U', () => panel.open('credenciales'), 'usuarios claves login'],
+      [t('Ajustes › Autocompletado: ver y borrar lo guardado en los campos'), '', () => panel.open('campos'), 'formularios sugerencias olvidar valores autocompletar'],
       [t('Ajustes › Sesiones guardadas: renombrar o borrar'), '', () => panel.open('sesiones'), 'usuarios cookies login administrar'],
       [t('Ajustes › Extensiones'), 'Ctrl+Shift+K', () => panel.open('extensiones'), 'react vue redux devtools'],
       [t('Ajustes › Mocks de API'), '', () => panel.open('mocks'), 'respuestas falsas fetch'],
@@ -975,7 +976,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (o.op === 'ir' && o.s === 'utilidades') { hideWelcome(); return uti.toggle() }
     if (o.op === 'ir' && o.s === 'ia') { hideWelcome(); return ia.estado() === 'abierto' || ia.toggle() }
     if (o.op === 'ia' && chatIA.elegir(o.k)) return welDone('ia', t('{n} encendido: Ctrl+Alt+A lo abre', { n: chatIA.SERVICIOS[o.k][0] }), true)
-    if (o.op === 'ir' && ['perfiles', 'sync', 'general', 'marcadores', 'descargas'].includes(o.s)) { hideWelcome(); return panel.open(o.s) }
+    if (o.op === 'ir' && ['perfiles', 'sync', 'general', 'marcadores', 'descargas', 'campos'].includes(o.s)) { hideWelcome(); return panel.open(o.s) }
     try {
       if (o.op === 'sync' && typeof o.remoto === 'string') { // conecta el principal (o trae los perfiles que ya tenga el repo)
         const sx = require('./sincronizar'), r = await sx.S.conectar(o.remoto.trim(), 'personal', null, typeof o.frase === 'string' ? o.frase : '')

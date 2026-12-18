@@ -1,0 +1,73 @@
+<!--
+  Ajustes › Autocompletado: lo que se recuerda de los campos (campos.js), por sitio y campo; el de esta ventana, primero.
+  main llama a load({ all: { host: { campo: [valores] } }, host, on, file, err, msg, bad }). Avisa arg:campos:{ op, … }:
+  activar (on), quitar (h, k, v: un valor), campo (h, k), sitio (h) y todo.
+-->
+<style>
+  #q { width: 250px }
+  #on { display: flex; align-items: center; gap: 12px; padding: 4px 0 12px; border-bottom: 1px solid #242428; cursor: pointer }
+  #on p { margin: 0; color: #777; font-size: 12px } #on b { color: #eee; font-weight: 500 }
+  .h { display: flex; align-items: center; margin: 14px 0 2px; color: #888; font: 12px ui-monospace, monospace }
+  .h b { color: #81c995; font-weight: 400 } .h span { flex: 1 }
+  .r { display: grid; grid-template-columns: minmax(90px, 180px) minmax(0, 1fr) 30px; gap: 10px; align-items: start; padding: 5px 0; border-top: 1px solid #222226 }
+  .k { color: #aaa; font: 12px/26px ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .vs { display: flex; flex-wrap: wrap; gap: 5px }
+  .v { display: flex; align-items: center; max-width: 100%; box-sizing: border-box; height: 26px; padding-left: 9px; border-radius: 13px; background: #2a2a2e; color: #eee }
+  .v span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre }
+  .v button { flex: none; min-width: 22px; width: 22px; height: 22px; margin: 0 2px 0 3px; padding: 0; border-radius: 50%; font-size: 10px }
+  .v button:hover { background: #c42b1c }
+  .r > button, .h button { box-sizing: border-box; width: 30px; height: 26px }
+</style>
+<header>
+  <h1>{{Autocompletar los campos}}</h1>
+  <input id=q placeholder="{{Buscar valor, campo o sitio}}" spellcheck=false>
+</header>
+<div id=rows>
+  <label id=on><button class=sw id=sw></button><div><b>{{Recordar lo que escribo}}</b><p>{{Ofrece lo que ya escribiste en ese campo, con una ✕ para quitarlo. Solo en localhost y en los perfiles con nombre, en esta máquina; nunca contraseñas ni tarjetas.}}</p></div></label>
+  <div id=lista></div>
+</div>
+<footer><span id=st></span><button id=todo class=pri>{{Olvidar todo}}</button></footer>
+<script>
+  let all = {}, here = '', ro = false
+  const send = o => console.log('arg:campos:' + JSON.stringify(o))
+  const suma = c => Object.values(c).reduce((n, l) => n + l.length, 0)
+  const valores = n => n === 1 ? '{{1 valor}}' : $t('{{{n} valores}}', { n })
+  const total = () => Object.values(all).reduce((n, c) => n + suma(c), 0)
+
+  function load(o) {
+    all = o.all; here = o.host; ro = !!o.err
+    sw.className = 'sw' + (o.on ? ' on' : ''); sw.title = o.on ? '{{Apagar}}' : '{{Encender}}'
+    status(o.err || o.msg || valores(total()) + ' · ' + $t('{{{f} (permisos 600)}}', { f: o.file }), !!o.err || o.bad)
+    todo.hidden = ro || !total(); todo.style.display = todo.hidden ? 'none' : ''
+    render(); if (document.activeElement === document.body) q.focus()
+  }
+
+  function render() { // buscar por el sitio o el campo muestra todos sus valores; por un valor, solo los que coinciden
+    const s = q.value.trim().toLowerCase(), hay = x => x.toLowerCase().includes(s), out = []
+    for (const h of Object.keys(all).sort((a, b) => (b === here) - (a === here) || a.localeCompare(b))) {
+      const l = Object.entries(all[h]).map(([k, vs]) => [k, !s || hay(h) || hay(k) ? vs : vs.filter(hay)]).filter(x => x[1].length).sort((a, b) => a[0].localeCompare(b[0]))
+      if (!l.length) continue
+      const r = el('div', { className: 'h' }), n = el('span'); n.append(el('b', { textContent: h }), (h === here ? ' · {{esta ventana}}' : '') + ' · ' + valores(suma(all[h])))
+      r.append(n, borrar('{{Olvidar este sitio}}', () => confirmDel(r, $t('{{¿Olvidar lo escrito en {h}?}}', { h }), () => send({ op: 'sitio', h }), render, '{{Olvidar}}')))
+      out.push(r, ...l.map(([k, vs]) => fila(h, k, vs)))
+    }
+    lista.replaceChildren(...(out.length ? out : [el('div', { className: 'e', textContent: s ? '{{Nada coincide}}' : '{{Nada guardado todavía: aparece aquí lo que escribas y envíes en un formulario.}}' })]))
+  }
+  const borrar = (title, onclick) => el('button', { title, innerHTML: svg(ICON.del), disabled: ro, onclick })
+
+  function fila(h, k, vs) {
+    const r = el('div', { className: 'r' }), d = el('div', { className: 'vs' })
+    d.append(...vs.map(v => {
+      const c = el('div', { className: 'v' })
+      c.append(el('span', { textContent: v, title: v }), el('button', { textContent: '✕', title: '{{Quitar}}', disabled: ro, onclick: () => send({ op: 'quitar', h, k, v }) })); return c
+    }))
+    r.append(el('span', { className: 'k', textContent: k, title: k }), d, borrar('{{Olvidar este campo}}', () => confirmDel(r, $t('{{¿Olvidar lo escrito en «{k}»?}}', { k }), () => send({ op: 'campo', h, k }), render, '{{Olvidar}}')))
+    return r
+  }
+  q.oninput = render
+  sw.onclick = () => send({ op: 'activar', on: !sw.classList.contains('on') })
+  todo.onclick = () => { // la confirmación, arriba de la lista
+    const r = el('div'); lista.prepend(r); lista.parentNode.scrollTop = 0
+    confirmDel(r, $t('{{¿Olvidar todo lo escrito ({n})?}}', { n: valores(total()) }), () => send({ op: 'todo' }), render, '{{Olvidar todo}}')
+  }
+</script>

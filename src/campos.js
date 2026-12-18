@@ -170,8 +170,14 @@ module.exports = porPerfil((dir, p) => {
     if (m.size) all[host] = Object.fromEntries([...m].slice(-CAMPOS)); else delete all[host]
     writeJson(CAMPOS_F, all, 0o600)
   }
-  const cuantos = () => Object.values(readJson(CAMPOS_F).all).reduce((n, h) => n + Object.values(obj(h)).reduce((m, l) => m + (Array.isArray(l) ? l.length : 0), 0), 0)
+  const todo = () => { const { all, err } = readJson(CAMPOS_F); return { all: Object.fromEntries(Object.keys(all).map(h => [h, camposDe(h)])), err } } // para Ajustes › Autocompletado
+  const borrar = (h, k) => { // un campo, o el sitio entero sin k
+    const { all, err } = readJson(CAMPOS_F); if (err) throw new Error(err)
+    if (k !== undefined && all[h]) delete all[h][k]
+    if (k === undefined || !Object.keys(obj(all[h])).length) delete all[h]
+    writeJson(CAMPOS_F, all, 0o600)
+  }
   const olvidar = () => fs.rmSync(CAMPOS_F, { force: true })
-  return { CAMPOS_F, camposDe, aplicar, cuantos, olvidar }
+  return { CAMPOS_F, camposDe, aplicar, todo, borrar, olvidar }
 })
 Object.assign(module.exports, { autocompletar, COLA, camposT, activo })
