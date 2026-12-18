@@ -1344,6 +1344,21 @@ web.on('listening', () => tls.on('listening', () => {
         key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'ajustes cerrados')
       } finally { Object.assign(ia.SERVICIOS, JSON.parse(antes)); ia.apagar(); win.setContentSize(aw, ah) }
     })
+    await check('ventana en blanco: cerrar el panel del chat con utilidades o ajustes abiertos no pone la barra encima', async () => {
+      const antes = new Set(BaseWindow.getAllWindows()), ia = require('./src/ia'); key(wc(), 'N', ['control'])
+      const w2 = await until(() => BaseWindow.getAllWindows().find(w => !antes.has(w)), 'ventana en blanco'), ve = n => view(n, w2), bar = await until(() => ve('barra')?.getVisible() && ve('barra'), 'barra')
+      const alt = v => key(v.webContents, 'A', ['control', 'alt'])
+      try {
+        key(bar.webContents, 'J', ['control', 'alt']); const u = await until(() => ve('utilidades')?.getVisible() && ve('utilidades'), 'utilidades')
+        alt(u); const m = await until(() => ve('ia')?.getVisible() && ve('ia'), 'panel'); key(m.webContents, 'Escape'); await until(() => !m.getVisible(), 'panel cerrado')
+        if (bar.getVisible() || !u.getVisible()) throw new Error('la barra quedó encima de las utilidades')
+        // Apagarlo desde los ajustes cierra el panel: tampoco
+        key(u.webContents, ',', ['control']); const sec = () => w2.contentView.children.find(v => v.getVisible() && require('./src/vistas').SECTIONS.some(n => v.webContents.getURL().endsWith('#' + n)))
+        const a = await until(sec, 'ajustes'); alt(a); await until(() => m.getVisible(), 'panel con los ajustes'); ia.apagar(); await until(() => !m.getVisible(), 'panel cerrado al apagarlo')
+        if (bar.getVisible() || !sec()) throw new Error('la barra quedó encima de los ajustes')
+        key(sec().webContents, 'Escape'); await until(() => !sec() && bar.getVisible(), 'sin nada abierto, la barra vuelve')
+      } finally { w2.destroy() }
+    })
     await check('Claude Code en el panel: carpeta sugerida por el puerto, permisos, ediciones, adjuntar, detener, errores y cerrar', async () => {
       const ia = require('./src/ia'), ajustes = require('./src/ajustes'), ag = require('./src/agente'), proy = fs.mkdtempSync(path.join(dir, 'proy-')), falso = path.join(dir, 'claude.js'), reg = path.join(dir, 'claude.log')
       // Un claude de mentira con su protocolo: anota lo que recibe y, según el mensaje, pide permiso, espera o se cae

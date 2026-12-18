@@ -275,7 +275,12 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   // Ventana en blanco (sin página ni error): la barra no se cierra, para que no quede un hueco negro. Al cerrar algo
   // encima (ajustes, paleta, ayuda) se vuelve a ella; navegar sí la quita (nav)
   const idle = () => blank() && !failed
-  const rest = () => idle() ? showBar() : wc.focus()
+  // Al cerrar una vista: a la que siga abierta (cerrar el panel del chat no cierra las otras), a la barra si la ventana está
+  // en blanco, o a la página. Sin mirar las abiertas, la barra se ponía encima de ellas
+  const rest = () => {
+    const v = [wel, pal, mkv, help, ...panel.views(), ...dv.views(), ...alm.views(), ...ins.views(), ...mk.views(), ...her.views(), ...uti.views()].find(v => v?.getVisible())
+    v ? v.webContents.focus() : idle() ? showBar() : wc.focus()
+  }
   const hideBar = force => {
     if (!force && idle()) return bar.webContents.executeJavaScript('i.value = ""; hist = false; show(); i.focus()').catch(() => {}) // Esc: solo borra
     bar.setVisible(false); wc.focus()
