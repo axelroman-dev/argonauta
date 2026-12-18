@@ -11,27 +11,28 @@
   :root { color-scheme: dark }
   body { margin: 0; height: 100vh; overflow: hidden; background: #0000; font: 13px system-ui; color: #ccc }
   #c {
-    position: absolute; top: 4px; box-sizing: border-box; width: 380px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px);
+    position: absolute; top: 4px; box-sizing: border-box; width: 400px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px);
     display: flex; flex-direction: column; background: #1c1c1f; border: 1px solid #3a3a40; border-radius: 10px;
     box-shadow: 0 14px 36px #000b; overflow: hidden
   }
-  #l { overflow: auto; padding: 4px }
-  h3 { margin: 8px 10px 3px; font: 600 11px system-ui; color: #77777d; text-transform: uppercase; letter-spacing: .05em }
-  h3:first-child { margin-top: 4px }
+  #l { overflow: auto; padding: 6px 8px 8px }
+  h3 { margin: 14px 12px 6px; font: 600 11px system-ui; color: #77777d; text-transform: uppercase; letter-spacing: .05em }
+  h3:first-child { margin-top: 6px }
+  #l > button + button, .tabs + button { margin-top: 3px } /* aire: el fondo del hover no roza los textos vecinos */
   button {
-    all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; padding: 6px 10px;
+    all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 12px;
     border-radius: 7px; cursor: pointer
   }
   button span { flex: 1; min-width: 0 }
   button b { display: block; font-weight: 400; color: #e4e4e4 }
-  button small { display: block; color: #7a7a82; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  button small { display: block; margin-top: 2px; color: #7a7a82; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
   kbd { flex: none; font: 11px ui-monospace, monospace; color: #888; background: #26262a; border: 1px solid #333; border-radius: 4px; padding: 1px 6px }
   button:hover, button:focus { background: #2b4f80 } button:hover small, button:focus small { color: #9fb6d6 }
   button:hover kbd, button:focus kbd { color: #cde; background: #23405f; border-color: #36598a }
-  .tabs { display: flex; flex-wrap: wrap; gap: 5px; padding: 1px 10px 7px }
-  .tabs button { width: auto; padding: 2px 9px; border-radius: 10px; background: #26262a; border: 1px solid #333; font-size: 11.5px; color: #aaa }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 12px 9px }
+  .tabs button { width: auto; padding: 3px 10px; border-radius: 10px; background: #26262a; border: 1px solid #333; font-size: 11.5px; color: #aaa }
   .tabs button:hover, .tabs button:focus { color: #fff; border-color: #36598a }
-  #pie { padding: 7px 14px; border-top: 1px solid #2a2a2e; font-size: 11.5px; color: #66666e }
+  #pie { padding: 9px 20px; border-top: 1px solid #2a2a2e; font-size: 11.5px; color: #66666e }
 </style>
 <div id=c><div id=l></div><div id=pie>{{Todos los comandos: Ctrl+Shift+P}}</div></div>
 <script>
