@@ -219,6 +219,13 @@ module.exports = x => {
 
   // Reporte de error (Ctrl+Alt+R, la paleta o la llave): captura, información de la página, errores con su stack y
   // peticiones que fallaron (como curl, sin secretos), en Markdown al portapapeles y en un .md junto a la captura
+  // Para Claude Code en el panel (agente.js), si el usuario lo adjunta: lo mismo que el reporte, sin la captura
+  const contexto = async () => {
+    if (x.blank() && !x.failed) return '(blank window)'
+    const w = x.wc, u = x.failed || w.getURL(), b = x.page.getBounds(), o = await pageInfo().catch(() => ({ secs: [] }))
+    return reporte.markdown({ titulo: x.pageTitle, u, when: new Date(), size: [b.width, b.height], png: '', errs: errList.filter(e => e.page === w.getURL()),
+      fails: failList.filter(r => r.page === w.getURL()).map(reporte.redact), secs: o.secs, states: [] })
+  }
   const report = async () => {
     if (x.blank() && !x.failed) return note(t('No hay una página para reportar'), 'warn')
     const w = x.wc, u = x.failed || w.getURL(), when = new Date(), stamp = when.toLocaleString('sv-SE').replace(' ', '_').replace(/:/g, '')
@@ -238,7 +245,7 @@ module.exports = x => {
   return {
     devUrl, netEvent, cdp, consoleMsg, navStart, navigated, loaded, showDetails, showErrors: () => showDetails(errList.at(-1)?.n, 'errores'),
     showRequests: () => showDetails(recent.at(-1)?.n, 'todas'),
-    toggleInfo, report, views: () => [det, inf],
+    toggleInfo, report, contexto, views: () => [det, inf],
     ours: () => { mine = true }, // la recarga que viene la pidió argonauta (Ctrl+R, argo --reload, una sesión…): no avisa
     rulesChanged: () => { hdrN = 0; hdrHosts = new Set() }, // otra página: las peticiones con encabezados extra se cuentan de nuevo
     get errors() { return errors }, get lastErr() { return lastErr }, get hdrN() { return hdrN }, get hdrHosts() { return hdrHosts },

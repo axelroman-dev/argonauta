@@ -73,7 +73,7 @@ URL bar, absolute or with `~` (`~/project/index.html`). It opens in the temporar
 | `Ctrl+Alt+O`     | Open this path on another host or port (same path, query and hash) |
 | `Ctrl+Alt+Q`     | Requests: the latest fetch and XHR, to copy as curl or fetch or repeat them |
 | `Ctrl+Alt+J`     | Utilities: JSON, Base64, JWT, hash, UUID, dates, colors, regex, compare texts… |
-| `Ctrl+Alt+A`     | AI chat next to the page: Claude, ChatGPT, Copilot or Gemini (off until you choose one) |
+| `Ctrl+Alt+A`     | AI chat next to the page: Claude Code in your project, or Claude, ChatGPT, Copilot or Gemini (off until you choose one) |
 | `Ctrl+Alt+S`     | Storage: view and edit localStorage, sessionStorage and cookies |
 | `Ctrl+Alt+R`     | Bug report: screenshot, information, errors and requests in Markdown, without secrets |
 | `Ctrl+Alt+I`     | Page information: load, Web Vitals, server, framework, storage (also the ⓘ button) |
@@ -236,12 +236,16 @@ format, and the same in every language.
   with scrypt (and checking them), hash and HMAC, QR, fake data and lorem ipsum. Text: regular expressions, comparing two texts,
   SQL queries or JSONs (it marks the words removed and added, not the whole line; it can ignore case), and camelCase, snake_case… with counts. Everything runs in the window: nothing goes to the network or is saved,
   and what you type lasts until you close it.
-- **AI chat** (`Ctrl+Alt+A` or the palette; **off by default**): the website of Claude, ChatGPT, Copilot or Gemini in a
-  panel to the right of the page, with your own account and no API keys. Choosing one turns it on (there, in the welcome or in
-  Settings › General) and adds its button to the title bar; drag its edge to change the width. It has its own
-  persistent session, shared by all the profiles; «Sign out» in Settings › General deletes it. The chat can't see your
-  page: only what you paste (for example, the `Ctrl+Alt+R` report). Google may refuse to sign in from a
-  browser like this one: use the email option.
+- **AI chat** (`Ctrl+Alt+A` or the palette; **off by default**), in a panel to the right of the page; drag its edge to
+  change the width. Choosing one turns it on (there, in the welcome or in Settings › General) and adds its button to the bar:
+  - **Claude Code** works in your project folder while you watch the page. It uses the `claude` command you already have, with
+    its account and settings. It suggests the folder of the server on that port (Linux) and remembers the one you
+    choose for each site. It **asks before editing or running** anything your Claude Code settings don't already allow, showing
+    the exact change or command; you can accept all the edits of a conversation. You can attach the page's errors or a
+    screenshot, stop it (Esc) and continue the folder's last conversation, also the terminal's (in a copy).
+  - **Claude, ChatGPT, Copilot or Gemini**: their website, with your account, in its own persistent session, shared by all the
+    profiles («Sign out» in Settings › General deletes it). They can't see your page: only what you paste. Google may
+    refuse to sign in from a browser like this one: use the email option.
 - **Errors:** the title bar counts the page's console errors (exceptions, `console.error`, resources that didn't
   load): `● 3`. It resets on navigation; the tooltip shows the last one and a click opens the list (Problems ›
   Errors): each with its type, where it comes from (`file:line:column`) and its stack, identical ones grouped (`× 5`),

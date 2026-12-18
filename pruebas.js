@@ -1311,7 +1311,7 @@ web.on('listening', () => tls.on('listening', () => {
         await go(`${L}/`, 'Inicio'); if (ajustes.prefs.ia?.on || await boton()) throw new Error('no está apagado por defecto')
         const entero = ancho(); alt(); const m = await until(() => view('ia')?.getVisible() && view('ia'), 'panel'), ev = c => js(m.webContents, c)
         const web = t => until(() => win.contentView.children.find(v => v !== pg() && v.webContents.getTitle() === t && v.getVisible()), 'chat ' + t)
-        await until(async () => await ev('lista.children.length') === 4 && !await ev('eleccion.hidden'), 'elección')
+        await until(async () => await ev('lista.children.length') === 5 && !await ev('eleccion.hidden'), 'elección')
         if (ajustes.prefs.ia?.on || ancho() !== entero - 420) throw new Error(`abrir: ${ancho()} de ${entero}`)
         await ev('document.querySelector("[data-k=claude]").click(), 1'); let c = await web('Dos')
         if (!ajustes.prefs.ia.on || c.webContents.session === wc().session) throw new Error('sin encender o en la sesión de la página')
@@ -1334,6 +1334,58 @@ web.on('listening', () => tls.on('listening', () => {
         await until(async () => !ajustes.prefs.ia.on && !await boton() && !m.getVisible() && c.webContents?.isDestroyed() !== false && ancho() === entero, 'apagado')
         key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'ajustes cerrados')
       } finally { Object.assign(ia.SERVICIOS, JSON.parse(antes)); ia.elegir(''); win.setContentSize(aw, ah) }
+    })
+    await check('Claude Code en el panel: carpeta sugerida por el puerto, permisos, ediciones, adjuntar, detener, errores y cerrar', async () => {
+      const ia = require('./src/ia'), ajustes = require('./src/ajustes'), ag = require('./src/agente'), proy = fs.mkdtempSync(path.join(dir, 'proy-')), falso = path.join(dir, 'claude.js'), reg = path.join(dir, 'claude.log')
+      // Un claude de mentira con su protocolo: anota lo que recibe y, según el mensaje, pide permiso, espera o se cae
+      fs.writeFileSync(falso, `#!/usr/bin/env node
+        const fs = require('fs'), w = o => process.stdout.write(JSON.stringify(o) + '\\n'), log = o => fs.appendFileSync(${JSON.stringify(reg)}, JSON.stringify(o) + '\\n')
+        log({ args: process.argv.slice(2), cwd: process.cwd(), pid: process.pid }); let b = ''
+        const usa = (id, name, input) => { w({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name, input }] } }); w({ type: 'control_request', request_id: 'p-' + id, request: { subtype: 'can_use_tool', tool_name: name, input, tool_use_id: id } }) }
+        const texto = s => { for (const d of s.match(/[^]{1,4}/g)) w({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: d } } }); w({ type: 'assistant', message: { content: [{ type: 'text', text: s }] } }) }
+        process.stdin.on('data', d => { b += d; let i; while ((i = b.indexOf('\\n')) >= 0) { const o = JSON.parse(b.slice(0, i)); b = b.slice(i + 1); log(o)
+          if (o.type === 'user') { const s = o.message.content.at(-1).text
+            if (s === 'edita') usa('t1', 'Edit', { file_path: process.cwd() + '/a.txt', old_string: 'uno', new_string: 'dos' })
+            else if (s === 'borra') usa('t2', 'Bash', { command: 'rm a.txt', description: 'Borrar' })
+            else if (s === 'cae') { console.error('se cayó feo'); process.exit(3) }
+            else if (s !== 'espera') { texto('**Hola** <img src=x onerror="document.title=1"> \`x\`'); w({ type: 'result', subtype: 'success' }) } }
+          if (o.type === 'control_response') { const r = o.response.response, id = o.response.request_id.slice(2), ok = r.behavior === 'allow'; if (ok && id === 't1') fs.writeFileSync('a.txt', r.updatedInput.new_string)
+            w({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, is_error: !ok, content: ok ? 'bien' : 'rechazado' }] } }); texto('Listo'); w({ type: 'result', subtype: 'success' }) }
+          if (o.type === 'control_request' && o.request.subtype === 'interrupt') w({ type: 'result', subtype: 'error_during_execution' }) } })
+        process.stdin.on('end', () => process.exit())`, { mode: 0o755 })
+      const recibido = () => fs.readFileSync(reg, 'utf8').trim().split('\n').map(l => JSON.parse(l)), vivo = pid => { try { process.kill(pid, 0); return true } catch { return false } }
+      const [aw, ah] = win.getContentSize(); win.setContentSize(1280, 800); fs.writeFileSync(path.join(proy, 'package.json'), '{}')
+      const srv = require('child_process').spawn(process.execPath, ['-e', 'require("http").createServer((q,r)=>r.setHeader("content-type","text/html").end("<title>Proyecto</title>")).listen(0,function(){console.log(this.address().port)})'], { cwd: proy, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } })
+      try {
+        const puerto = await new Promise(r => srv.stdout.once('data', d => r(+String(d))))
+        if (process.platform === 'linux' && ag.carpetaDe(puerto) !== proy) throw new Error(`carpeta del puerto: ${ag.carpetaDe(puerto)}`)
+        if (process.platform === 'win32') return // un .js no es ejecutable ahí
+        process.env.ARGONAUTA_CLAUDE = falso; await go(`http://localhost:${puerto}/`, 'Proyecto'); ia.elegir('code'); key(wc(), 'A', ['control', 'alt'])
+        const v = await until(() => view('agente')?.getVisible() && view('agente'), 'panel'), ev = c => js(v.webContents, c), log = r => until(async () => r.test(await ev('log.innerText')), `${r}`).catch(async e => { throw new Error(e.message + ' (hay ' + await ev('document.body.innerText') + ')') })
+        const di = s => ev(`t.value = ${JSON.stringify(s)}, t.focus(), 1`).then(() => key(v.webContents, 'Return')), libre = () => until(() => ev('!enviar.hidden'), 'fin del turno'), clic = s => until(() => ev(`(b => b && (b.click(), true))([...document.querySelectorAll('.permiso button')].find(b => b.textContent === ${JSON.stringify(s)}))`), s)
+        await until(() => ev('!inicio.hidden && !sug.hidden'), 'carpeta sugerida'); if (fs.existsSync(reg)) throw new Error('arrancó sin carpeta')
+        await ev('sug.click(), 1'); await until(() => ev('!pie.hidden'), 'listo para escribir')
+        if (ajustes.prefs.ia.carpetas?.[`localhost:${puerto}`] !== proy) throw new Error('carpeta sin recordar')
+        await ev('pagina.checked = captura.checked = true, 1'); await di('hola'); await log(/Hola/); await libre()
+        if (!await ev('!!log.querySelector(".el b") && !log.querySelector("img") && document.title !== "1"')) throw new Error('el texto se puso como HTML')
+        const [ini, u1] = recibido(), c1 = u1.message.content
+        if (ini.cwd !== fs.realpathSync(proy) || ini.args[ini.args.indexOf('--permission-mode') + 1] !== 'default' || ini.args.some(a => /dangerously/.test(a))) throw new Error('arranque: ' + JSON.stringify(ini))
+        if (c1.map(c => c.type).join() !== 'image,text,text' || !c1[1].text.includes(`localhost:${puerto}`)) throw new Error('adjuntos')
+        fs.writeFileSync(path.join(proy, 'a.txt'), 'uno'); await di('edita'); await log(/Permitir: Editar\? a\.txt[\s\S]*- uno[\s\S]*\+ dos/)
+        await wait(200); if (fs.readFileSync(path.join(proy, 'a.txt'), 'utf8') !== 'uno') throw new Error('editó sin permiso')
+        await clic('Permitir'); await log(/1 archivo cambiado/); if (fs.readFileSync(path.join(proy, 'a.txt'), 'utf8') !== 'dos') throw new Error('sin editar')
+        await di('borra'); await log(/rm a\.txt/); if (/todas las ediciones/.test(await ev('log.innerText'))) throw new Error('un comando no es una edición')
+        if (await ev(`getComputedStyle(log.querySelector('.permiso pre')).whiteSpace`) === 'pre') throw new Error('el comando puede quedar cortado')
+        await clic('Rechazar'); await libre(); if (recibido().at(-1).response.response.behavior !== 'deny') throw new Error('rechazar')
+        await di('edita'); await clic('Permitir todas las ediciones'); await libre()
+        if (recibido().at(-1).response.response.updatedPermissions?.[0].mode !== 'acceptEdits' || await ev('modo.value') !== 'acceptEdits') throw new Error('todas las ediciones')
+        await di('espera'); await until(() => ev('!parar.hidden'), 'Detener'); key(v.webContents, 'Escape'); await log(/Detenido/); if (!v.getVisible()) throw new Error('Esc cerró el panel')
+        await di('borra'); await log(/Ejecutar\? Borrar/); key(v.webContents, 'A', ['control', 'alt']); await until(() => !v.getVisible(), 'cerrado')
+        await js(title.webContents, 'ia.click()'); await until(() => v.getVisible(), 'de vuelta'); await clic('Rechazar'); await libre() // la conversación siguió abierta
+        await di('cae'); await log(/se cayó feo/); await di('hola'); await libre()
+        const ult = recibido().filter(o => o.args).at(-1); if (!ult.args.includes('--continue') || !ult.args.includes('--fork-session')) throw new Error('tras caerse no retoma')
+        ia.elegir(''); await until(() => !vivo(ult.pid) && !view('agente'), 'proceso cerrado al apagar')
+      } finally { delete process.env.ARGONAUTA_CLAUDE; srv.kill(); ia.elegir(''); win.setContentSize(aw, ah) }
     })
     await check('bienvenida: cinco pasos (Tus máquinas conecta un repo), desde la paleta; Esc la cierra y queda anotada; las novedades', async () => {
       const ajustes = require('./src/ajustes')

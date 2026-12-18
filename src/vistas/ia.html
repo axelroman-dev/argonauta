@@ -1,7 +1,7 @@
 <!--
   Chat con IA: el marco del panel (ia.js pone la web del chat encima, debajo de la cabecera). Apagado, la elección del
   servicio; encendido, la cabecera (cambiar de servicio, conversación nueva, cerrar) y, si no cargó, el error. El borde
-  izquierdo se arrastra para cambiar el ancho. main llama a load({ on, servicio, ancho, servicios: [{ k, n }], error }).
+  izquierdo se arrastra para cambiar el ancho. main llama a load({ on, servicio, ancho, servicios: [{ k, n, d }], error }).
   Avisa arg:ia:{ op: 'elegir', k } | { op: 'nuevo' } (también reintentar) | { op: 'cerrar' } | { op: 'ancho', w, fin }.
 -->
 <style>
@@ -20,6 +20,7 @@
   p { margin: 0 0 14px; color: #999; line-height: 1.5 }
   .s, #otra { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 10px 14px; margin-bottom: 8px; border: 1px solid #333; border-radius: 8px; background: #26262a; color: #eee; cursor: pointer }
   .s:hover, .s:focus-visible, #otra:hover, #otra:focus-visible { background: #2b4f80; border-color: #36598a }
+  .s span { display: block; color: #8a8a92; font-size: 12px } .s:hover span { color: #cde }
   small { display: block; margin-top: 14px; color: #77777d; font-size: 12px; line-height: 1.5 }
   #otra { width: auto; display: inline-block }
   [hidden] { display: none !important }
@@ -33,9 +34,9 @@
 <main>
   <div id=eleccion>
     <h1>{{¿Con quién quieres hablar?}}</h1>
-    <p>{{Su web, al lado de tu página y con tu cuenta. Elige uno para encenderlo; después puedes cambiarlo.}}</p>
+    <p>{{Al lado de tu página y con tu cuenta. Elige uno para encenderlo; después puedes cambiarlo.}}</p>
     <div id=lista></div>
-    <small>{{El chat no ve tu página ni tu código: solo lo que pegues o adjuntes, que va a ese servicio. Se apaga en Ajustes › General.}}</small>
+    <small>{{Claude Code lee la carpeta que elijas y pregunta antes de cambiar o ejecutar algo. Las webs no ven tu página ni tu código: solo lo que les pegues. Se apaga en Ajustes › General.}}</small>
   </div>
   <div id=fallo hidden><h1>{{No se pudo abrir el chat}}</h1><p id=por></p><button id=otra>{{Reintentar}}</button></div>
 </main>
@@ -44,7 +45,7 @@
   function load(o) {
     tit.hidden = o.on; sel.hidden = nuevo.hidden = !o.on
     sel.replaceChildren(...o.servicios.map(s => new Option(s.n, s.k, false, s.k === o.servicio)))
-    lista.replaceChildren(...o.servicios.map(s => { const b = document.createElement('button'); b.className = 's'; b.dataset.k = s.k; b.textContent = s.n; b.onclick = () => { ask({ op: 'elegir', k: s.k }) }; return b }))
+    lista.replaceChildren(...o.servicios.map(s => { const b = document.createElement('button'); b.className = 's'; b.dataset.k = s.k; b.textContent = s.n; b.append(Object.assign(document.createElement('span'), { textContent: s.d })); b.onclick = () => { ask({ op: 'elegir', k: s.k }) }; return b }))
     eleccion.hidden = o.on; fallo.hidden = !o.on || !o.error; por.textContent = o.error
   }
   sel.onchange = () => { ask({ op: 'elegir', k: sel.value }) }

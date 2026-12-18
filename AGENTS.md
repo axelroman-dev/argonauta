@@ -235,6 +235,14 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   elegir un servicio lo enciende (`ajustes.json` → `ia`, de la máquina: no viaja). Sesión propia (`perfiles.iaSes`,
   `~/.config/argonauta/ia`, un solo proceso), sin extensiones. No ve la página ni se le manda nada solo. Dentro del chat
   mandan sus atajos (`teclas` deja pasar pocos). No se disfraza el user-agent: Google puede rechazar su login.
+- **Claude Code en el panel** (18 de diciembre de 2026, pedido del usuario: «ir programando a la par»; `agente.js` + `agente.html`,
+  servicio `code`): el CLI `claude` instalado, con su sesión, no la API con una clave. Un proceso por ventana, desde el primer
+  mensaje: `-p` con `stream-json` en los dos sentidos y `--permission-prompt-tool stdio` (los permisos llegan como
+  `control_request`/`can_use_tool`; interrumpir y cambiar de modo, también por `control_request`). Todo lo suyo se muestra como
+  texto, nunca HTML. Sin modo «saltar permisos». La carpeta la confirma siempre el usuario (`-p` se salta el diálogo de
+  confianza); `carpetaDe(puerto)` solo la sugiere: no es la lista de puertos que se descartó. `--continue` va con
+  `--fork-session` para no tocar la de la terminal. `AskUserQuestion` desactivada (pregunta en texto). `ARGONAUTA_CLAUDE`: el
+  ejecutable de las pruebas.
 - **Portapapeles:** en Electron 45 es asíncrono (`readText`/`writeText` devuelven promesas; imágenes con `ClipboardItem`).
 - **Errores de carga:** página de error propia; Ctrl+R reintenta la URL original. Sin reintento automático: se probó
   (cada 2 s en localhost) y se quitó, el usuario prefiere recargar a mano.

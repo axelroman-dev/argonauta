@@ -1,0 +1,148 @@
+<!--
+  Claude Code en el panel del chat (agente.js): la conversación, los permisos que pide y el cuadro para escribir. Todo lo
+  que llega se pone como texto (nunca como HTML): el Markdown se arma nodo por nodo. main llama a load({ falta (no está
+  instalado), dir, nombre (el de la carpeta), sug (la carpeta sugerida), host, modo, ocupado }), a limpiar(sigue) y a ev({ k, … }): delta y texto
+  (la respuesta, en vivo y entera), uso y hecho (una herramienta y su resultado), permiso y retirado, fin ({ archivos,
+  corrio (algún comando), error, detenido }). Avisa arg:agente-cerrar y arg:agente:{ op }: enviar ({ s, pagina, captura }), permiso ({ id, r: si,
+  ediciones o no }), detener, modo, sugerida, carpeta, seguir, recargar, revisar y link.
+-->
+<style>
+  :root { color-scheme: dark }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: #1c1c1f; color: #d4d4d8; font: 13px/1.5 system-ui; overflow: hidden }
+  [hidden] { display: none !important }
+  button { font: inherit; color: #8ab4f8; background: #26262a; border: 1px solid #333; border-radius: 6px; padding: 3px 10px; cursor: pointer }
+  button:hover, button:focus-visible { background: #2b4f80; color: #fff; outline: none }
+  button.pri { background: #2b4f80; border-color: #36598a; color: #fff } button.pri:hover { background: #356199 }
+  #carpeta { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid #2a2a2e; font-size: 12px }
+  #carpeta code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #aaa }
+  select { background: #26262a; color: #ccc; border: 1px solid #333; border-radius: 6px; font: 12px system-ui; padding: 2px 4px }
+  #inicio, #vacio { padding: 22px; overflow: auto } #inicio { flex: 1 }
+  h1 { margin: 0 0 6px; font-size: 17px; font-weight: 600; color: #fff } #inicio p, #vacio p { margin: 0 0 14px; color: #999 }
+  #inicio code { color: #ddd; word-break: break-all } #inicio button { display: block; margin-bottom: 8px }
+  #log { flex: 1; overflow: auto; padding: 12px; overflow-wrap: anywhere }
+  .yo { margin: 14px 0 10px 24px; padding: 7px 11px; background: #23405f; color: #eaf1fb; border-radius: 10px; white-space: pre-wrap }
+  .yo small { display: block; color: #9fb6d6 }
+  .el p { margin: 0 0 8px } .el ul, .el ol { margin: 0 0 8px; padding-left: 20px } .el h3 { margin: 10px 0 4px; font-size: 13.5px; color: #fff }
+  a { color: #8ab4f8; cursor: pointer } a:hover { text-decoration: underline }
+  code, pre { font: 12px/1.5 ui-monospace, "JetBrains Mono", monospace } .el code { background: #2a2a2e; border-radius: 4px; padding: 1px 4px }
+  pre { margin: 6px 0; padding: 8px 10px; background: #141416; border: 1px solid #2a2a2e; border-radius: 6px; overflow: auto; max-height: 320px; white-space: pre }
+  .el pre code { background: none; padding: 0 }
+  pre.todo { white-space: pre-wrap } /* un comando se ve entero, sin desplazarse a lo ancho */
+  pre .mas, pre .menos { display: block; min-width: max-content } pre .mas { color: #81c995; background: #1e332566 } pre .menos { color: #f28b82 }
+  details, .linea { margin: 4px 0; font-size: 12px; color: #999 } summary { cursor: pointer } details b, .linea b { color: #ccc; font-weight: 500 }
+  .ok::before { content: '✓ '; color: #81c995 } .mal::before { content: '✕ '; color: #f28b82 } .va::before { content: '· ' }
+  .permiso { margin: 10px 0; padding: 10px 12px; border: 1px solid #a08a52; border-radius: 8px; background: #26231b }
+  .permiso > b { color: #e3c47d } .permiso .r { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px }
+  .fin { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; padding-top: 8px; border-top: 1px solid #2a2a2e; color: #77777d; font-size: 12px } .error { color: #f28b82; white-space: pre-wrap }
+  #pie { flex: none; padding: 8px 10px 10px; border-top: 1px solid #2a2a2e }
+  textarea { box-sizing: border-box; width: 100%; height: 64px; resize: none; background: #141416; color: #eee; border: 1px solid #333; border-radius: 8px; padding: 8px 10px; font: inherit; outline: none }
+  textarea:focus { border-color: #36598a }
+  .b { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 6px; font-size: 12px; color: #999 } .b i { flex: 1 }
+  .b label { display: flex; align-items: center; gap: 4px; cursor: pointer } .b input { margin: 0 }
+</style>
+<div id=carpeta hidden><code id=dir></code>
+  <select id=modo title="{{Qué puede hacer sin preguntar}}"><option value=default>{{Preguntar antes}}</option><option value=acceptEdits>{{Aceptar ediciones}}</option></select>
+  <button id=otra>{{Cambiar}}</button></div>
+<div id=inicio hidden>
+  <div id=falta><h1>{{Falta Claude Code}}</h1><p>{{No se encontró el comando claude. Instálalo, ejecútalo una vez en la terminal para iniciar sesión y vuelve.}}</p>
+    <button id=como class=pri>{{Cómo instalarlo}}</button><button id=revisar>{{Buscar otra vez}}</button></div>
+  <div id=donde><h1>{{¿En qué carpeta trabaja?}}</h1><p id=por></p>
+    <button id=sug class=pri></button><button id=elegir>{{Elegir una carpeta…}}</button>
+    <p>{{Lee sus archivos y, con tu permiso, los cambia y ejecuta comandos, con tu cuenta de Claude Code. Usa la configuración de esa carpeta: elige solo una en la que confíes.}}</p></div>
+</div>
+<div id=log hidden><div id=vacio><h1>{{Pídele un cambio}}</h1><p>{{Se ve en la página de al lado en cuanto lo hace. Antes de editar o ejecutar algo, te pregunta.}}</p><button id=seguir>{{Continuar la última conversación de esta carpeta}}</button></div></div>
+<div id=pie hidden>
+  <textarea id=t placeholder="{{Pide un cambio o pregunta algo… (Enter envía, Shift+Enter otra línea)}}"></textarea>
+  <div class=b><label title="{{URL, errores de la consola y peticiones que fallaron, sin encabezados secretos}}"><input type=checkbox id=pagina>{{Errores de la página}}</label>
+    <label title="{{Una imagen de lo que se ve en la página}}"><input type=checkbox id=captura>{{Captura}}</label><i></i><button id=enviar class=pri>{{Enviar}}</button><button id=parar hidden>{{Detener (Esc)}}</button></div>
+</div>
+<script>
+  const ask = o => console.log('arg:agente:' + JSON.stringify(o))
+  const el = (n, p = {}, ...h) => { const e = Object.assign(document.createElement(n), p); e.append(...h); return e }
+  let ocupado = false, vivo = null, crudo = '', pinta = 0 // vivo: la respuesta que se está escribiendo, y su texto
+  const usos = new Map(), permisos = new Map()
+
+  // Markdown mínimo: código, títulos, listas, negrita, enlaces
+  const enlinea = (s, en) => {
+    const re = /`([^`]+)`|\*\*([^*]+)\*\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g; let i = 0, m
+    while ((m = re.exec(s))) {
+      en.append(s.slice(i, m.index)); i = re.lastIndex
+      en.append(m[1] != null ? el('code', { textContent: m[1] }) : m[2] != null ? el('b', { textContent: m[2] }) : el('a', { textContent: m[3], title: m[4], onclick: (u => () => { ask({ op: 'link', u }) })(m[4]) }))
+    }
+    en.append(s.slice(i)); return en
+  }
+  const md = (s, en) => {
+    en.replaceChildren(); const l = s.split('\n'); let p = null, li = null
+    for (let i = 0; i < l.length; i++) {
+      if (/^\s*```/.test(l[i])) { const c = []; while (++i < l.length && !/^\s*```\s*$/.test(l[i])) c.push(l[i]); en.append(el('pre', {}, el('code', { textContent: c.join('\n') }))); p = li = null; continue }
+      const h = /^#{1,6}\s+(.*)/.exec(l[i]), it = /^\s*([-*]|\d+\.)\s+(.*)/.exec(l[i])
+      if (h) en.append(enlinea(h[1], el('h3'))), p = li = null
+      else if (it) { const n = /\d/.test(it[1]) ? 'OL' : 'UL'; if (li?.tagName !== n) en.append(li = el(n)); li.append(enlinea(it[2], el('li'))); p = null }
+      else if (!l[i].trim()) p = li = null
+      else if (p) p.append(el('br')), enlinea(l[i], p)
+      else en.append(p = enlinea(l[i], el('p'))), li = null
+    }
+  }
+  const detalle = o => { // el código entero de lo que va a hacer: es lo que se aprueba
+    const pre = el('pre'); if (!o.diff) pre.textContent = o.c, pre.className = 'todo'
+    else pre.append(...o.c.split('\n').map(s => el('span', { className: s[0] === '+' ? 'mas' : 'menos', textContent: s })))
+    return pre
+  }
+  const abajo = f => { const fin = log.scrollHeight - log.scrollTop - log.clientHeight < 60; f(); if (fin) log.scrollTop = log.scrollHeight } // sigue el final, salvo que se haya subido
+  const poner = e => abajo(() => { vacio.hidden = true; log.append(e) })
+  const estado = b => { ocupado = b; enviar.hidden = b; parar.hidden = !b }
+
+  function load(o) {
+    const listo = !o.falta && !!o.dir
+    inicio.hidden = listo; falta.hidden = !o.falta; donde.hidden = o.falta
+    carpeta.hidden = log.hidden = pie.hidden = !listo
+    dir.textContent = o.nombre; dir.title = o.dir; modo.value = o.modo; sug.hidden = !o.sug; sug.textContent = $t('{{Usar {d}}}', { d: o.sug })
+    por.textContent = o.sug ? $t('{{Esta es la del servidor de {h}.}}', { h: o.host }) : '{{La de tu proyecto. Se recuerda para este sitio.}}'
+    estado(o.ocupado); if (listo) foco()
+  }
+  const foco = () => { if (!pie.hidden) t.focus() }
+  const ponerModo = v => { modo.value = v }
+  function limpiar(sigue) {
+    log.replaceChildren(vacio); vacio.hidden = !!sigue; vivo = null; crudo = ''; usos.clear(); permisos.clear(); estado(false)
+    if (sigue) log.append(el('div', { className: 'linea', textContent: '{{Sigue la última conversación de esta carpeta, en una copia: la de la terminal no cambia.}}' }))
+  }
+  const escribir = () => { if (!vivo) { vivo = el('div', { className: 'el' }); poner(vivo) } abajo(() => md(crudo, vivo)) }
+  const ver = {
+    delta: o => { crudo += o.s; pinta ||= requestAnimationFrame(() => { pinta = 0; if (crudo) escribir() }) },
+    texto: o => { cancelAnimationFrame(pinta); pinta = 0; crudo = o.s; if (crudo.trim()) escribir(); vivo = null; crudo = '' },
+    uso: o => {
+      const r = [el('b', { textContent: o.n }), ' ' + o.d], d = o.c ? el('details', {}, el('summary', { className: 'va' }, ...r), detalle(o)) : el('div', { className: 'linea va' }, ...r)
+      usos.set(o.id, d); poner(d)
+    },
+    hecho: o => abajo(() => { const d = usos.get(o.id); if (!d) return; (d.querySelector('summary') || d).classList.replace('va', o.mal ? 'mal' : 'ok'); if (o.s) d.append(el('pre', { textContent: o.s })) }),
+    permiso: o => {
+      const b = (s, r, c = '') => el('button', { textContent: s, className: c, onclick: () => { ask({ op: 'permiso', id: o.id, r }) } })
+      const c = el('div', { className: 'permiso' }, el('b', { textContent: $t('{{¿Permitir: {q}?}}', { q: o.n }) }), ' ' + o.d, ...(o.c ? [detalle(o)] : []),
+        el('div', { className: 'r' }, b('{{Permitir}}', 'si', 'pri'), ...(o.edicion ? [b('{{Permitir todas las ediciones}}', 'ediciones')] : []), b('{{Rechazar}}', 'no')))
+      permisos.set(o.id, c); poner(c); c.scrollIntoView({ block: 'nearest' })
+    },
+    retirado: o => { permisos.get(o.id)?.remove(); permisos.delete(o.id) },
+    fin: o => {
+      for (const c of permisos.values()) c.remove(); permisos.clear(); vivo = null; crudo = ''; estado(false)
+      const n = o.archivos.length, f = el('div', { className: 'fin' })
+      if (o.error) f.append(el('span', { className: 'error', textContent: o.error })); else if (o.detenido) f.append('{{Detenido}}')
+      if (n) f.append(el('span', { textContent: n === 1 ? '{{1 archivo cambiado}}' : $t('{{{n} archivos cambiados}}', { n }), title: o.archivos.join('\n') }))
+      if (n || o.corrio) f.append(el('button', { textContent: '{{Recargar la página}}', onclick: () => { ask({ op: 'recargar' }) } }))
+      if (f.childNodes.length) poner(f)
+    },
+  }
+  function ev(o) { ver[o.k]?.(o) }
+  const manda = () => {
+    const s = t.value.trim(); if (!s || ocupado) return
+    const con = [pagina.checked && '{{Errores de la página}}', captura.checked && '{{Captura}}'].filter(Boolean)
+    poner(el('div', { className: 'yo' }, s, ...(con.length ? [el('small', { textContent: '+ ' + con.join(', ') })] : []))); log.scrollTop = log.scrollHeight
+    estado(true); ask({ op: 'enviar', s, pagina: pagina.checked, captura: captura.checked }); t.value = ''; pagina.checked = captura.checked = false
+  }
+  enviar.onclick = manda; parar.onclick = () => { ask({ op: 'detener' }) }
+  t.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); manda() } }
+  addEventListener('keydown', e => { if (e.key === 'Escape') ocupado ? ask({ op: 'detener' }) : console.log('arg:agente-cerrar') })
+  modo.onchange = () => { ask({ op: 'modo', v: modo.value }) }
+  otra.onclick = elegir.onclick = () => { ask({ op: 'carpeta' }) }
+  sug.onclick = () => { ask({ op: 'sugerida' }) }; seguir.onclick = () => { ask({ op: 'seguir' }) }; revisar.onclick = () => { ask({ op: 'revisar' }) }
+  como.onclick = () => { ask({ op: 'link', u: 'https://code.claude.com/docs' }) }
+</script>
