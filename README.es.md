@@ -235,8 +235,9 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   hash de contraseñas con scrypt (y comprobarlo), hash y HMAC, QR, datos falsos y lorem ipsum. Texto: expresiones regulares, comparar dos
   textos, consultas SQL o JSON (marca las palabras quitadas y agregadas, no la línea entera; puede ignorar mayúsculas), y camelCase, snake_case… con conteo. Todo se calcula en la ventana: nada sale a la red ni se
   guarda, y lo escrito dura hasta cerrarla.
-- **Chat con IA** (`Ctrl+Alt+A` o la paleta; **apagado por defecto**), en un panel a la derecha de la página; el ancho se cambia
-  arrastrando su borde. Elegir uno lo enciende (ahí mismo, en la bienvenida o en Ajustes › General) y suma su botón a la barra:
+- **Chat con IA** (su botón en la barra de título, `Ctrl+Alt+A` o la paleta; **apagado por defecto**), en un panel a la derecha de la página; el ancho se cambia
+  arrastrando su borde. Apagado, pregunta cuál usar; elegir uno lo enciende (ahí mismo, en la bienvenida o en Ajustes › General).
+  El clic derecho en el botón, o Ajustes › General, lo oculta:
   - **Claude Code** trabaja en la carpeta de tu proyecto mientras ves la página. Usa el comando `claude` que ya tienes, con su
     cuenta y su configuración. Sugiere la carpeta del servidor de ese puerto (en Linux) y recuerda la que elijas para cada
     sitio. **Pregunta antes de editar o ejecutar** lo que tu configuración de Claude Code no permita ya, con el cambio o el

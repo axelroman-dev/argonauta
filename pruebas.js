@@ -1308,7 +1308,7 @@ web.on('listening', () => tls.on('listening', () => {
       const [aw, ah] = win.getContentSize(); win.setContentSize(1280, 800); await until(() => ancho() > 1200, 'ventana ancha')
       ia.SERVICIOS.claude[1] = `${L}/dos`; ia.SERVICIOS.chatgpt[1] = `${L}/larga`; ia.SERVICIOS.gemini[1] = 'http://localhost:59999/'
       try {
-        await go(`${L}/`, 'Inicio'); if (ajustes.prefs.ia?.on || await boton()) throw new Error('no está apagado por defecto')
+        await go(`${L}/`, 'Inicio'); if (ajustes.prefs.ia?.on || !await boton() || / on\b/.test(await boton())) throw new Error('apagado por defecto, con el botón a la vista')
         const entero = ancho(); alt(); const m = await until(() => view('ia')?.getVisible() && view('ia'), 'panel'), ev = c => js(m.webContents, c)
         const web = t => until(() => win.contentView.children.find(v => v !== pg() && v.webContents.getTitle() === t && v.getVisible()), 'chat ' + t)
         await until(async () => await ev('lista.children.length') === 5 && !await ev('eleccion.hidden'), 'elección')
@@ -1316,7 +1316,7 @@ web.on('listening', () => tls.on('listening', () => {
         await ev('document.querySelector("[data-k=claude]").click(), 1'); let c = await web('Dos')
         if (!ajustes.prefs.ia.on || c.webContents.session === wc().session) throw new Error('sin encender o en la sesión de la página')
         if (c.getBounds().x < pg().getBounds().x + ancho()) throw new Error('encima de la página')
-        await until(async () => /on/.test(await boton()), 'botón de la barra')
+        await until(async () => / on\b/.test(await boton()), 'botón de la barra')
         await ev('sel.value = "chatgpt"; sel.onchange(), 1'); c = await web('Larga')
         await ev(`ask({ op: 'ancho', w: 500, fin: true }), 1`); await until(() => ancho() === entero - 500, 'ancho')
         if (JSON.parse(fs.readFileSync(path.join(dir, 'argonauta', 'ajustes.json'), 'utf8')).ia.ancho !== 500) throw new Error('ancho sin guardar')
@@ -1331,7 +1331,13 @@ web.on('listening', () => tls.on('listening', () => {
         await until(() => js(g.webContents, 'document.querySelector("#ia .on")?.dataset.v === "gemini"'), 'elegido en los ajustes')
         await js(g.webContents, 'iaborrar.click(), 1'); await until(() => js(g.webContents, '/Sesiones del chat cerradas/.test(st.textContent)'), 'cerrar sesiones')
         await js(g.webContents, 'document.querySelector("#ia [data-v=\\"\\"]").click(), 1')
-        await until(async () => !ajustes.prefs.ia.on && !await boton() && !m.getVisible() && c.webContents?.isDestroyed() !== false && ancho() === entero, 'apagado')
+        await until(async () => !ajustes.prefs.ia.on && !/ on\b/.test(await boton()) && !m.getVisible() && c.webContents?.isDestroyed() !== false && ancho() === entero, 'apagado')
+        // El botón se oculta con el clic derecho y vuelve desde los ajustes; el atajo sirve igual
+        shown = null; await js(title.webContents, 'ia.dispatchEvent(new MouseEvent("contextmenu", { cancelable: true })), 1'); (await until(() => shown, 'menú del botón')).items[0].click()
+        await until(async () => !await boton(), 'botón oculto'); key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'ajustes cerrados')
+        alt(); await until(() => m.getVisible(), 'el atajo con el botón oculto'); key(m.webContents, 'Escape'); await until(() => !m.getVisible(), 'Esc lo cierra')
+        key(wc(), ',', ['control']); await until(() => g.getVisible() && js(g.webContents, '!iaboton.classList.contains("on")'), 'apagado en los ajustes')
+        await js(g.webContents, 'iaboton.click(), 1'); await until(async () => !!await boton(), 'botón de vuelta')
         key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'ajustes cerrados')
       } finally { Object.assign(ia.SERVICIOS, JSON.parse(antes)); ia.elegir(''); win.setContentSize(aw, ah) }
     })

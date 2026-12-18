@@ -16,7 +16,7 @@ const { picker, pickerT } = require('./selector')
 const bloqueosM = require('./bloqueos'), paramsM = require('./params')
 const { desktopInstalled, installDesktop } = require('./comandos')
 const { NETS, SIZES, CPUS, REGIONS, active, emulate: cdp, fullShot, responsive } = require('./emulacion')
-const { contextMenu, reloadMenu } = require('./menu')
+const { contextMenu, reloadMenu, chatMenu } = require('./menu')
 const sesionesM = require('./sesiones'), ventanas = require('./ventanas'), marcadoresM = require('./marcadores')
 const red = require('./red'), qr = require('./qr')
 const chatIA = require('./ia')
@@ -197,7 +197,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (ot !== osTitle) { osTitle = ot; win.setTitle(ot) }
     const ap = P && apariencia.de(P)
     const o = { pf: ap ? { n: ap.n, c: ap.color, svg: ap.svg } : null, num: n, title: shown, url: u, local: local(u), name: local(u) ? portName(u) : '', mode: ajustes.urlMode, changed: changed && !!u, chips: c, back: h.canGoBack(), fwd: h.canGoForward(),
-      loading: wc.isLoading() && !wc.getURL().startsWith('data:'), page: !!u, ia: ia.estado(),
+      loading: wc.isLoading() && !wc.getURL().startsWith('data:'), page: !!u, ia: chatIA.boton() ? ia.estado() : '',
       mark: m ? m.f || t('Marcadores') : u ? '' : null }
     title.webContents.executeJavaScript(`state(${JSON.stringify(o)})`).catch(() => {})
     for (const w of wins) if (w.parent === me) w.soon() // su chip lleva este título
@@ -997,6 +997,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const chip = { gcred: () => answer('gcred'), gses: () => answer('gses'), gno: () => answer('gno'), gnunca: () => answer('gnunca'), opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => panel.open('mocks'), device: () => setDevice(''), errs: () => dv.showErrors(),
     zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => panel.open('bloqueos'), headers: () => panel.open('encabezados'), theme: () => theme('system'), top }
   msg(title, m => { if (m === 'arg:uti') return uti.toggle(); if (m === 'arg:ia') return ia.toggle()
+    if (m === 'arg:iamenu') return chatMenu(win, { ajustes: () => panel.open('general'), ocultar: () => { chatIA.ponerBoton(false)
+      note(t('Botón oculto: Ctrl+Alt+A sigue abriendo el chat; vuelve a mostrarlo en Ajustes › General'), { id: 'ia', ms: 6000 }) } })
     const x = /^arg:(info|her):(\d+)$/.exec(m); if (x) return x[1] === 'her' ? her.toggle(+x[2]) : dv.toggleInfo(+x[2])
     const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(ajustes|perfil|bar|errs|mocks|blocks|headers|opener|nombre|marcar|recmenu|inspector)$/.test(r[2]) || wc.focus() })
 

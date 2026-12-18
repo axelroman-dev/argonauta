@@ -1235,7 +1235,6 @@
   "Cerrar (Ctrl+Alt+A)": "Close (Ctrl+Alt+A)",
   "¿Con quién quieres hablar?": "Who do you want to talk to?",
   "No se pudo abrir el chat": "The chat could not be opened",
-  "Chat con IA (Ctrl+Alt+A)": "AI chat (Ctrl+Alt+A)",
   "Cerrar sesiones": "Sign out",
   "Apagado": "Off",
   "Elegir un chat": "Choose a chat",
@@ -1290,5 +1289,10 @@
   "Rechazar": "Reject",
   "Detenido": "Stopped",
   "1 archivo cambiado": "1 file changed",
-  "{n} archivos cambiados": "{n} files changed"
+  "{n} archivos cambiados": "{n} files changed",
+  "Ocultar este botón": "Hide this button",
+  "Ajustes del chat…": "Chat settings…",
+  "Botón oculto: Ctrl+Alt+A sigue abriendo el chat; vuelve a mostrarlo en Ajustes › General": "Button hidden: Ctrl+Alt+A still opens the chat; show it again in Settings › General",
+  "Chat con IA (Ctrl+Alt+A) · clic derecho, ocultarlo": "AI chat (Ctrl+Alt+A) · right-click to hide it",
+  "Botón en la barra": "Button in the title bar"
 }

@@ -236,8 +236,9 @@ format, and the same in every language.
   with scrypt (and checking them), hash and HMAC, QR, fake data and lorem ipsum. Text: regular expressions, comparing two texts,
   SQL queries or JSONs (it marks the words removed and added, not the whole line; it can ignore case), and camelCase, snake_case… with counts. Everything runs in the window: nothing goes to the network or is saved,
   and what you type lasts until you close it.
-- **AI chat** (`Ctrl+Alt+A` or the palette; **off by default**), in a panel to the right of the page; drag its edge to
-  change the width. Choosing one turns it on (there, in the welcome or in Settings › General) and adds its button to the bar:
+- **AI chat** (its button in the title bar, `Ctrl+Alt+A` or the palette; **off by default**), in a panel to the right of the page; drag its edge to
+  change the width. While it's off it asks which one to use; choosing one turns it on (there, in the welcome or in
+  Settings › General). Right-click on the button, or Settings › General, hides it:
   - **Claude Code** works in your project folder while you watch the page. It uses the `claude` command you already have, with
     its account and settings. It suggests the folder of the server on that port (Linux) and remembers the one you
     choose for each site. It **asks before editing or running** anything your Claude Code settings don't already allow, showing

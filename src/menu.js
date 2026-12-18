@@ -30,4 +30,10 @@ const reloadMenu = (win, { reload, hard }) => Menu.buildFromTemplate([
   { label: t('Recargar sin caché'), accelerator: 'Ctrl+Shift+R', registerAccelerator: false, click: hard },
 ]).popup({ window: win })
 
-module.exports = { contextMenu, reloadMenu }
+// Clic derecho en el botón del chat con IA: ocultarlo, o ir a sus ajustes
+const chatMenu = (win, { ocultar, ajustes }) => Menu.buildFromTemplate([
+  { label: t('Ocultar este botón'), click: ocultar },
+  { label: t('Ajustes del chat…'), click: ajustes },
+]).popup({ window: win })
+
+module.exports = { contextMenu, reloadMenu, chatMenu }

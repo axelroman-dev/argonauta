@@ -1,7 +1,7 @@
 // Chat con IA (Ctrl+Alt+A, el botón de la barra de título o la paleta; ventana.js crea uno por ventana con su contexto x):
 // Claude Code trabajando en la carpeta del proyecto (agente.js), o la web de Claude, ChatGPT, Copilot o Gemini, en un panel
 // a la derecha de la página, con la cuenta del usuario (sin claves de API). Apagado hasta que se elige uno: aquí mismo la primera vez, en la bienvenida o en Ajustes › General
-// (ajustes.json → ia: { on, servicio, ancho }, de esta máquina: no viaja con el sync). Su sesión es propia y persistente
+// (ajustes.json → ia: { on, servicio, ancho, boton }, de esta máquina: no viaja con el sync). Su sesión es propia y persistente
 // (perfiles.iaSes), la misma en todos los perfiles. Las webs no ven la página: solo lo que el usuario pega.
 // Dos vistas: el marco (ia.html: la elección, la cabecera y el borde para cambiar el ancho) y, encima, la web del chat o la vista del agente.
 // x: win, mem, wc, htmlFull, over, note, layout, paintAll, rest, msg, twin, keys
@@ -17,6 +17,8 @@ const SERVICIOS = { // sin URL: el agente
 }
 const CAB = 34, BORDE = 5, MIN = 300, PAGINA = 280 // alto de la cabecera, borde que se arrastra, ancho mínimo del chat y de la página
 const pref = () => { const p = ajustes.prefs.ia || {}, ok = Object.hasOwn(SERVICIOS, p.servicio || ''); return { on: !!p.on && ok, servicio: ok ? p.servicio : '', ancho: Number.isFinite(p.ancho) ? p.ancho : 420 } }
+const boton = () => ajustes.prefs.ia?.boton !== false // el de la barra: siempre a la vista (también apagado), salvo que se oculte
+const ponerBoton = on => { ajustes.save({ ia: { ...ajustes.prefs.ia, boton: !!on } }); for (const w of wins) w.paint() }
 const lista = () => Object.entries(SERVICIOS).map(([k, [n, u]]) => ({ k, n, d: u ? t('Su web, con tu cuenta') : t('Programa en la carpeta de tu proyecto, con tu permiso') }))
 // Elegir uno lo enciende; '' lo apaga, en todas las ventanas. Falso si no existe
 const elegir = k => {
@@ -103,7 +105,7 @@ module.exports = x => {
   return {
     navego: () => { if (abierto && esAgente()) ag.pintar() }, // sin carpeta elegida: la de la página nueva
     toggle: () => abierto ? ocultar() : mostrar(), ancho, bounds, views: () => [marco, web, ag.v],
-    estado: () => pref().on ? (abierto ? 'abierto' : 'cerrado') : '', // para el botón de la barra: apagado, no se ve
+    estado: () => abierto ? 'abierto' : 'cerrado', // para el botón de la barra
     cambio: () => { // se eligió otro servicio, o se apagó (en esta ventana o en otra)
       if (pref().on) { if (abierto) cargar() } else { quitar(web); quitar(ag.cerrar()); web = null; actual = error = ''; if (abierto) ocultar() }
       pintar(); x.layout(); x.paintAll()
@@ -111,4 +113,4 @@ module.exports = x => {
     recargar: () => { if (web && actual) ir() },
   }
 }
-Object.assign(module.exports, { SERVICIOS, pref, lista, elegir, borrar })
+Object.assign(module.exports, { SERVICIOS, boton, ponerBoton, pref, lista, elegir, borrar })

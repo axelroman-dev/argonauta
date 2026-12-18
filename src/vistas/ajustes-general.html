@@ -2,7 +2,7 @@
   Ajustes › General. Va dentro de marco.html. main llama a load({ idioma, url, avisos, dir, desk, msg, bad }); avisa
   arg:general:{ op, … }: { op: 'idioma', v } (auto, es o en; idioma: { eleccion, destino, actual, repo }: destino es el
   que tendría al reiniciar), { op: 'reiniciar' }, { op: 'link', u } (los del repo, en el navegador del sistema),
-  { op: 'ia', v } (un servicio o '', apagado; ia: { k, lista: [{ k, n }], usado }), { op: 'iaborrar' },
+  { op: 'ia', v } (un servicio o '', apagado; ia: { k, lista: [{ k, n }], usado, boton }), { op: 'iaborrar' }, { op: 'iaboton', on },
   { op: 'url', v } (siempre, cambio o nunca), { op: 'aviso', k, on } (avisos: [{ k, n, d, on }]), { op: 'carpeta' } y
   { op: 'escritorio', on }.
 -->
@@ -16,7 +16,7 @@
   .seg button.on { background: #2b4f80; color: #fff }
   .v { display: flex; flex-wrap: wrap; align-items: center; gap: 10px } /* con el chat al lado, la ventana queda angosta */
   code { font: 12px ui-monospace, monospace; color: #bbb }
-  .v button { padding: 0 10px; height: 28px }
+  .v button:not(.sw) { padding: 0 10px; height: 28px }
   [hidden] { display: none !important }
   .f.av { align-items: start; grid-template-rows: auto 1fr } .f.av > p { grid-column: 1; grid-row: 2 } /* el título y su explicación, arriba a la izquierda */
   #avisos { display: grid; gap: 10px; padding: 2px 0; grid-row: span 2 }
@@ -24,6 +24,7 @@
   #avisos .sw { grid-row: span 2 }
   #avisos span { color: #ddd } #avisos small { color: #777; font-size: 12px }
   .f p a { color: #8ab4f8; cursor: pointer } .f p a:hover { text-decoration: underline }
+  #iabot { display: flex; align-items: center; gap: 8px; flex-basis: 100%; cursor: pointer }
   #pend { color: #e5c07b; font-size: 12px }
 </style>
 <header><h1>General</h1></header>
@@ -44,7 +45,8 @@
   </div>
   <div class=f>
     <b>{{Chat con IA}}</b>
-    <div class=v><div class=seg id=ia style='flex-wrap: wrap'></div><button class=pri id=iaborrar hidden>{{Cerrar sesiones}}</button></div>
+    <div class=v><div class=seg id=ia style='flex-wrap: wrap'></div><button class=pri id=iaborrar hidden>{{Cerrar sesiones}}</button>
+      <label id=iabot><button class=sw id=iaboton></button>{{Botón en la barra}}</label></div>
     <p>{{Al lado de la página, con tu cuenta (Ctrl+Alt+A). Claude Code trabaja en la carpeta de tu proyecto; los demás son su web y no ven tu página. «Cerrar sesiones» borra las cookies y datos de esas webs en esta máquina.}}</p>
   </div>
   <div class='f av'>
@@ -76,7 +78,7 @@
     repo = i.repo
     for (const b of url.children) b.className = b.dataset.v === o.url ? 'on' : ''
     ia.replaceChildren(...[{ k: '', n: '{{Apagado}}' }, ...o.ia.lista].map(s => { const b = el('button', { textContent: s.n, className: s.k === o.ia.k ? 'on' : '', onclick: () => ask({ op: 'ia', v: s.k }) }); b.dataset.v = s.k; return b }))
-    iaborrar.hidden = !o.ia.usado
+    iaborrar.hidden = !o.ia.usado; iaboton.classList.toggle('on', o.ia.boton)
     avisos.replaceChildren(...o.avisos.map(a => { // un interruptor por tipo
       const b = el('button', { className: 'sw' + (a.on ? ' on' : ''), title: a.on ? '{{Apagar}}' : '{{Encender}}', onclick: () => ask({ op: 'aviso', k: a.k, on: !a.on }) })
       b.dataset.k = a.k
@@ -92,6 +94,7 @@
   reini.onclick = () => ask({ op: 'reiniciar' })
   for (const a of trad.querySelectorAll('[data-u]')) a.onclick = () => repo && ask({ op: 'link', u: repo + (RUTA[a.dataset.u] || '') })
   for (const b of url.children) b.onclick = () => ask({ op: 'url', v: b.dataset.v })
+  iaboton.onclick = () => ask({ op: 'iaboton', on: !iaboton.classList.contains('on') })
   iaborrar.onclick = () => ask({ op: 'iaborrar' })
   abrir.onclick = () => ask({ op: 'carpeta' })
   deskb.onclick = () => ask({ op: 'escritorio', on: !desk })
