@@ -593,8 +593,9 @@ web.on('listening', () => tls.on('listening', () => {
       await until(async () => (await hu()).startsWith([`${L}/dos`, `${L}/editor`, `${L}/larga`].join()) && await hj('i.placeholder') === 'Buscar en el historial de localhost: título o URL', 'historial, lo último primero')
       if (await hj('document.querySelectorAll(".g").length')) throw new Error('el historial no va por carpetas')
       await hj('i.value = "larga"; i.oninput(), 1'); if (await hu() !== `${L}/larga`) throw new Error(`no filtra: ${await hu()}`)
-      key(hv.webContents, 'Delete', ['shift']); await until(() => !file().includes(`${L}/larga`), 'Shift+Supr la borra de historial.json')
-      await hj('i.value = "edit"; i.oninput(), 1'); await until(async () => await hu() === `${L}/editor`, 'filtrado'); key(hv.webContents, 'Return')
+      key(hv.webContents, 'Delete', ['shift']); await until(async () => !await hu(), 'Shift+Supr la quita de la lista') // el archivo no alcanza: se escribe 1 s después y quizá nunca la tuvo
+      await until(() => !file().includes(`${L}/larga`), 'Shift+Supr la borra de historial.json')
+      await hj('i.value = "edit"; i.oninput(), 1'); await until(async () => await hu() === `${L}/editor`, 'filtrado').catch(async e => { throw new Error(`${e.message} (hay ${await hj('i.value + " → " + shown.map(x => x.n + " " + x.u).join(" | ") + " de " + all.map(x => x.u).join(" | ")')})`) }); key(hv.webContents, 'Return')
       await titled('Editor'); await until(() => !hv.getVisible(), 'Enter la abre y se cierra')
       key(wc(), 'H', ['control']); await until(() => hv.getVisible(), 'otra vez'); key(wc(), 'H', ['control']); await until(() => !hv.getVisible(), 'Ctrl+H la cierra')
       key(wc(), 'H', ['control']); await until(() => hv.getVisible(), 'y otra')
