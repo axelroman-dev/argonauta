@@ -232,8 +232,8 @@ format, and the same in every language.
   escape and back), JSON to TypeScript, JSON ↔ CSV, Base64, URL, HTML entities, JWT (and its signature, given the key),
   dates and timestamps, cron (what it means and its next runs; with 6 fields, Spring's), number bases and colors.
   Generate: UUID v4 and v7, passwords and tokens, signed JWTs (HS256/384/512, already expired ones too), password hashes
-  with scrypt (and checking them), hash and HMAC, QR, fake data and lorem ipsum. Text: regular expressions, comparing two texts or two
-  JSONs, and camelCase, snake_case… with counts. Everything runs in the window: nothing goes to the network or is saved,
+  with scrypt (and checking them), hash and HMAC, QR, fake data and lorem ipsum. Text: regular expressions, comparing two texts,
+  SQL queries or JSONs (it marks the words removed and added, not the whole line), and camelCase, snake_case… with counts. Everything runs in the window: nothing goes to the network or is saved,
   and what you type lasts until you close it.
 - **Errors:** the title bar counts the page's console errors (exceptions, `console.error`, resources that didn't
   load): `● 3`. It resets on navigation; the tooltip shows the last one and a click opens the list (Problems ›

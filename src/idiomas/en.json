@@ -1131,7 +1131,6 @@
   "1 coincidencia": "1 match",
   "{n} coincidencias": "{n} matches",
   "Comparar textos": "Compare texts",
-  "Qué líneas cambian entre dos textos o dos JSON": "Which lines change between two texts or two JSONs",
   "Antes": "Before",
   "Después": "After",
   "Si son JSON, compararlos con formato y las claves ordenadas": "If they are JSON, compare them formatted and with sorted keys",
@@ -1221,5 +1220,7 @@
   "<b>Para tu backend</b>: crear y comprobar JWT, hash de contraseñas, cron con sus próximas ejecuciones, JSON a TypeScript, JSON y CSV, y datos falsos.": "<b>For your backend</b>: create and check JWTs, password hashes, cron with its next runs, JSON to TypeScript, JSON and CSV, and fake data.",
   "<b>La llave, más ordenada</b>: una entrada por ventana, con sus pestañas debajo para ir directo a Cookies, Fallidas o Errores de la consola.": "<b>A tidier wrench</b>: one entry per window, with its tabs below to go straight to Cookies, Failed or Console errors.",
   "<b>Buscar actualizaciones</b> en Ajustes › Acerca de, sin esperar al aviso.": "<b>Check for updates</b> in Settings › About, without waiting for the notice.",
-  "Abrir las utilidades": "Open the utilities"
+  "Abrir las utilidades": "Open the utilities",
+  "Qué se quitó y qué se agregó entre dos textos, consultas SQL o JSON": "What was removed and added between two texts, SQL queries or JSONs",
+  "solo cambian los espacios o los saltos de línea": "only spaces or line breaks change"
 }

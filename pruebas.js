@@ -300,6 +300,15 @@ web.on('listening', () => tls.on('listening', () => {
       await abre('regex'); await pon('ana@x beto@y', 2); await pon('(?<u>\\w+)@(\\w)'); await until(async () => /2 coincidencias[\s\S]*1 · u\s+ana/.test(await txt()), 'regex')
       await pon('a'.repeat(40) + '!', 2); await pon('(a+)+$'); await until(async () => /más de un segundo/.test(await txt()), 'regex sin fin cortada')
       await abre('comparar'); await pon('{"a":1,"b":2}'); await pon('{"b":3,"a":1}', 1); await until(async () => /\+1 −1/.test(await txt()), 'comparar')
+      const marcas = async (a, b, quitado, agregado) => { // lo marcado dentro de las líneas, no la línea entera
+        await pon(a); await pon(b, 1); const r = await ev('["menos", "mas"].map(c => [...panel.querySelectorAll(`.${c} mark`)].map(m => m.textContent).join("|")).join(" / ")')
+        if (r !== `${quitado} / ${agregado}`) throw new Error(`comparar: ${r} (esperaba ${quitado} / ${agregado})`)
+      }
+      const sql = "SELECT id, nombre FROM clientes WHERE activo = 1 ORDER BY nombre"
+      await marcas(sql, "SELECT id, correo, nombre FROM clientes WHERE activo = 0 ORDER BY nombre", '1', 'correo,|0')
+      await marcas(sql, "SELECT id, nombre\nFROM clientes\nWHERE activo = 1\n  AND pais = 'MX'\nORDER BY nombre", '', "AND pais = 'MX'") // en una línea contra varias
+      await marcas(sql, sql.replace(/ FROM/, '\n  FROM'), '', ''); if (!/solo cambian los espacios/.test(await txt())) throw new Error('solo espacios')
+      await marcas('uno dos', 'tres cuatro', '', ''); if (!/\+1 −1$/m.test(await txt())) throw new Error('sin nada en común')
       await abre('ts'); await da('[{"id":1,"dir":{"cp":"x"},"t":["a",2]},{"id":null,"e-mail":"b"}]', 'Interfaces', 'export type Root = RootItem[];\n\nexport interface RootItem {\n  id: number | null;\n  dir?: Dir;\n  t?: (string | number)[];\n  "e-mail"?: string;\n}\n\nexport interface Dir {\n  cp: string;\n}')
       await abre('csv'); await da('[{"a":1,"b":{"c":"x, \\"y\\""}},{"a":12345678901234567890,"d":[1]}]', 'JSON a CSV', 'a,b.c,d\n1,"x, ""y""",\n12345678901234567890,,[1]')
       await da('a;b;c\r\n007;"1;\n2";true\r\n', 'CSV a JSON', JSON.stringify([{ a: '007', b: '1;\n2', c: true }], null, 2)); await pon('a,"b'); if (!/comillas/.test(await txt())) throw new Error('CSV sin cerrar')

@@ -44,6 +44,7 @@
     font: 12px/1.5 ui-monospace, monospace; color: #ccc; white-space: pre-wrap; word-break: break-word }
   .caja mark { background: #2b4f80; color: #fff; border-radius: 2px } .caja mark:nth-of-type(even) { background: #5a3f80 }
   .caja div { min-height: 18px } .caja .mas { background: #1e3325; color: #a8dab5 } .caja .menos { background: #3a2022; color: #f5b5ae }
+  .caja .mas mark, .caja .mas mark:nth-of-type(even) { background: #2c8a4b; color: #fff } .caja .menos mark, .caja .menos mark:nth-of-type(even) { background: #b23b41; color: #fff } /* lo que cambió dentro de la línea */
   .muestra { height: 54px; border-radius: 7px; border: 1px solid #333338 }
   .qr { width: 260px; height: 260px; border-radius: 8px; image-rendering: pixelated; align-self: center }
   #cerrar { all: unset; position: absolute; right: 14px; top: 9px; color: #888; font-size: 16px; padding: 2px 6px; cursor: pointer }
@@ -254,6 +255,20 @@
     ['{{telefono}}', false, () => `+1 ${200 + azar(800)} 555 01${String(azar(100)).padStart(2, '0')}`], ['{{ciudad}}', true, () => uno(CIUDADES)], ['{{empresa}}', false, () => uno(EMPRESAS)],
     ['{{edad}}', false, () => 18 + azar(63)], ['{{monto}}', false, () => azar(1e6) / 100], ['{{activo}}', true, () => azar(4) > 0], ['{{creado}}', true, () => new Date(Date.now() - azar(730 * 86400) * 1e3).toISOString()],
   ]
+  // Lo que cambia dentro de unas líneas quitadas (a) y las agregadas en su lugar (b): por palabras y signos, sin contar los
+  // espacios ni los saltos de línea (una consulta en una línea contra la misma en varias). Da, por línea, los tramos
+  // [texto, ¿cambió?]; null si no tienen ninguna palabra en común (la línea entera es distinta) o son demasiado largas
+  const dentro = (a, b) => {
+    const trozos = l => l.flatMap((s, i) => [...s.matchAll(/[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]/gu)].map(m => ({ i, at: m.index, t: m[0], x: false })))
+    const A = trozos(a), B = trozos(b), d = diferencias(A.map(w => w.t), B.map(w => w.t)); if (!d || !d.some(([k, t]) => k === ' ' && /[\p{L}\p{N}]/u.test(t))) return null
+    let p = 0, q = 0; for (const [k] of d) { if (k !== '+') A[p++].x = k === '-'; if (k !== '-') B[q++].x = k === '+' }
+    const tramos = (l, W) => l.map((s, i) => {
+      const out = [], pon = (t, x) => { if (t) out.at(-1)?.[1] === x ? out.at(-1)[0] += t : out.push([t, x]) }; let at = 0, antes = false
+      for (const w of W.filter(w => w.i === i)) { pon(s.slice(at, w.at), antes && w.x); pon(w.t, w.x); at = w.at + w.t.length; antes = w.x } // el espacio entre dos que cambiaron, también
+      pon(s.slice(at), false); return out
+    })
+    return { a: tramos(a, A), b: tramos(b, B), cambia: d.some(([k]) => k !== ' ') }
+  }
   const LOREM = 'lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua enim ad minim veniam quis nostrud exercitation ullamco laboris nisi aliquip ex ea commodo consequat duis aute irure in reprehenderit voluptate velit esse cillum fugiat nulla pariatur'.split(' ')
 
   const UTILES = [
@@ -402,15 +417,22 @@
         }
         e.oninput = f.oninput = a.oninput = calc; p.append(fila(e, f), a, m, r, g)
       }],
-      ['comparar', '{{Comparar textos}}', '{{Qué líneas cambian entre dos textos o dos JSON}}', 'diff diferencias json compare', p => {
+      ['comparar', '{{Comparar textos}}', '{{Qué se quitó y qué se agregó entre dos textos, consultas SQL o JSON}}', 'diff checker diferencias json sql consulta compare', p => {
         const a = area('{{Antes}}'), b = area('{{Después}}'), m = aviso(), r = el('pre', { className: 'caja', style: 'flex: 2' })
         const [l, js] = tilde('{{Si son JSON, compararlos con formato y las claves ordenadas}}', true, () => calc())
         const calc = () => {
           let x = a.value, y = b.value; r.replaceChildren(); m.di(); if (!x && !y) return
           if (js.checked) try { const n = s => JSON.stringify(ordenar(leer(s)), null, 2); [x, y] = [n(x), n(y)] } catch {}
           const d = diferencias(x.split(/\r?\n/), y.split(/\r?\n/)); if (!d) return m.di('{{Son demasiado largos para compararlos aquí}}', true)
-          const mas = d.filter(i => i[0] === '+').length, menos = d.filter(i => i[0] === '-').length; m.di(mas + menos ? `+${mas} −${menos}` : '{{Son iguales}}')
-          r.append(...d.map(([k, t]) => el('div', { className: k === '+' ? 'mas' : k === '-' ? 'menos' : '', textContent: k + ' ' + t })))
+          const mas = d.filter(i => i[0] === '+').length, menos = d.filter(i => i[0] === '-').length; linea = (k, t) => el('div', { className: k === '+' ? 'mas' : k === '-' ? 'menos' : '' }, k + ' ', ...(typeof t === 'string' ? [t] : t.map(([s, x]) => x ? el('mark', { textContent: s }) : s)))
+          let espacios = true
+          for (let i = 0; i < d.length;) {
+            if (d[i][0] === ' ') { r.append(linea(...d[i++])); continue }
+            const q = [], g = []; while (i < d.length && d[i][0] !== ' ') (d[i][0] === '-' ? q : g).push(d[i++][1]) // un bloque: lo quitado y lo que hay en su lugar
+            const n = q.length && g.length ? dentro(q, g) : null; if (!n || n.cambia) espacios = false
+            r.append(...(n?.a || q).map(t => linea('-', t)), ...(n?.b || g).map(t => linea('+', t)))
+          }
+          m.di(!(mas + menos) ? '{{Son iguales}}' : `+${mas} −${menos}` + (espacios ? ' · {{solo cambian los espacios o los saltos de línea}}' : ''))
         }
         a.oninput = b.oninput = calc; p.append(el('div', { style: 'display: flex; gap: 10px; flex: 1; min-height: 110px' }, a, b), fila(l), m, r)
       }],

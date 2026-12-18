@@ -232,7 +232,7 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   das la clave), fechas y timestamps, cron (qué significa y sus próximas ejecuciones; con 6 campos, el de Spring), bases
   numéricas y colores. Generar: UUID v4 y v7, contraseñas y tokens, JWT firmados (HS256/384/512, también ya vencidos),
   hash de contraseñas con scrypt (y comprobarlo), hash y HMAC, QR, datos falsos y lorem ipsum. Texto: expresiones regulares, comparar dos
-  textos o dos JSON, y camelCase, snake_case… con conteo. Todo se calcula en la ventana: nada sale a la red ni se
+  textos, consultas SQL o JSON (marca las palabras quitadas y agregadas, no la línea entera), y camelCase, snake_case… con conteo. Todo se calcula en la ventana: nada sale a la red ni se
   guarda, y lo escrito dura hasta cerrarla.
 - **Errores:** la barra de título cuenta los errores de consola de la página (excepciones, `console.error`,
   recursos que no cargaron): `● 3`. Se reinicia al navegar; el tooltip muestra el último y el clic abre la lista
