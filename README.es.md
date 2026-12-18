@@ -228,8 +228,10 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   debajo que abren directo en esa. Flechas y Enter, o un clic; Esc lo cierra.
 - **Utilidades** (el botón `{ }` junto a la llave, `Ctrl+Alt+J` o la paleta): conversores y generadores sueltos, aparte
   de las herramientas de la página, que sirven también en una ventana en blanco. Convertir: JSON (formatear, minificar,
-  ordenar claves, escapar y al revés), Base64, URL, entidades HTML, JWT, fechas y timestamps, bases numéricas y colores.
-  Generar: UUID v4 y v7, contraseñas y tokens, hash y HMAC, QR y lorem ipsum. Texto: expresiones regulares, comparar dos
+  ordenar claves, escapar y al revés), JSON a TypeScript, JSON ↔ CSV, Base64, URL, entidades HTML, JWT (con su firma, si
+  das la clave), fechas y timestamps, cron (qué significa y sus próximas ejecuciones; con 6 campos, el de Spring), bases
+  numéricas y colores. Generar: UUID v4 y v7, contraseñas y tokens, JWT firmados (HS256/384/512, también ya vencidos),
+  hash de contraseñas con scrypt (y comprobarlo), hash y HMAC, QR, datos falsos y lorem ipsum. Texto: expresiones regulares, comparar dos
   textos o dos JSON, y camelCase, snake_case… con conteo. Todo se calcula en la ventana: nada sale a la red ni se
   guarda, y lo escrito dura hasta cerrarla.
 - **Errores:** la barra de título cuenta los errores de consola de la página (excepciones, `console.error`,

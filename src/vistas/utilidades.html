@@ -2,7 +2,7 @@
   Utilidades (el botón de las llaves de la barra de título, Ctrl+Alt+J o la paleta): a la izquierda la lista por grupos,
   con un filtro; a la derecha la elegida, que calcula al escribir. Cada una se arma la primera vez que se abre y se
   conserva, así lo escrito sigue ahí al cambiar de una a otra o al cerrar el panel. Nada sale a la red ni se guarda.
-  main llama a abrir() al mostrarla y a respuesta(n, valor) por cada pedido. Avisa arg:uti:{ op: copiar|hash|qr, v, clave, n }
+  main llama a abrir() al mostrarla y a respuesta(n, valor) por cada pedido. Avisa arg:uti:{ op: copiar|hash|firma|scrypt|comprobar|qr, v, n… }
   y arg:uti-close (clic fuera o ✕; Esc lo maneja main).
   Para agregar una: una entrada en UTILES ([id, nombre, ayuda, otras palabras, función que llena el panel]).
 -->
@@ -67,6 +67,8 @@
   const boton = (t, f, c = '') => el('button', { className: 'b ' + c, textContent: t, onclick: () => { f() } })
   const fila = (...h) => el('div', { className: 'fila' }, ...h)
   const tilde = (t, on, f) => { const i = el('input', { type: 'checkbox', checked: on, onchange: () => { f() } }); return [el('label', {}, i, t), i] }
+  const elegir = (ops, f) => el('select', { onchange: () => { f() } }, ...ops.map(([v, t]) => el('option', { value: v, textContent: t }))) // [[valor, texto]]
+  const entrada = (ph, f) => el('input', { placeholder: ph, spellcheck: false, oninput: () => { f() } })
   const aviso = () => { const m = el('div', { className: 'msg' }); m.di = (t = '', bad = false) => { m.textContent = t; m.classList.toggle('bad', bad) }; return m }
   const filas = () => { // [[nombre, valor]], cada una con su botón de copiar
     const d = el('div', { className: 'filas' })
@@ -154,6 +156,104 @@
     }
     return [...out, ...a.slice(x).map(l => [' ', l])]
   }
+
+  // JSON a TypeScript: los objetos de una lista se juntan en un solo tipo (lo que falta en alguno, opcional)
+  const tipos = s => {
+    leer(s); const listo = new Map([['Root', null]]), out = [] // nombre -> cuerpo
+    const pascal = k => { const n = palabras(k).map(cap).join('') || 'Item'; return /^\d/.test(n) ? '_' + n : n }
+    const objeto = (l, nombre, raiz) => {
+      const ks = new Map(); for (const o of l) for (const [k, v] of Object.entries(o)) ks.has(k) ? ks.get(k).push(v) : ks.set(k, [v])
+      const cuerpo = [...ks].map(([k, v]) => `  ${/^[\p{L}_$][\p{L}\p{N}_$]*$/u.test(k) ? k : JSON.stringify(k)}${v.length < l.length ? '?' : ''}: ${tipo(v, pascal(k))};`).join('\n')
+      let n = nombre; if (!raiz) for (let i = 2; listo.has(n) && listo.get(n) !== cuerpo; i++) n = nombre + i
+      if (raiz || !listo.has(n)) { listo.set(n, cuerpo); out.unshift(`export interface ${n} {${cuerpo ? '\n' + cuerpo + '\n' : ''}}`) }
+      return n
+    }
+    const tipo = (l, nombre) => {
+      const u = new Set(), de = f => l.filter(f), obj = de(v => v && typeof v === 'object' && !Array.isArray(v)), lis = de(Array.isArray)
+      for (const v of l) if (v !== null && typeof v !== 'object') u.add(typeof v)
+      if (obj.length) u.add(objeto(obj, nombre))
+      if (lis.length) { const t = lis.flat(1).length ? tipo(lis.flat(1), nombre + 'Item') : 'unknown'; u.add(t.includes(' | ') ? `(${t})[]` : t + '[]') }
+      if (l.includes(null)) u.add('null')
+      return [...u].join(' | ')
+    }
+    const v = JSON.parse(s); if (v && typeof v === 'object' && !Array.isArray(v)) objeto([v], 'Root', true); else out.unshift(`export type Root = ${tipo([v], 'Root')};`)
+    return out.join('\n\n')
+  }
+
+  // CSV (RFC 4180): comillas dobles, saltos de línea dentro de un campo
+  const aCsv = sep => s => {
+    let l = leer(s); const obj = v => v && typeof v === 'object' && !Array.isArray(v) && !JSON.isRawJSON(v); if (obj(l)) l = [l]
+    if (!Array.isArray(l) || !l.length || !l.every(obj)) throw new Error('{{Hace falta una lista de objetos}}')
+    const plano = (o, pre = '', m = new Map()) => { for (const [k, v] of Object.entries(o)) obj(v) && Object.keys(v).length ? plano(v, pre + k + '.', m) : m.set(pre + k, v); return m } // { a: { b } }: la columna a.b
+    const campo = v => { const t = v == null ? '' : typeof v === 'string' ? v : JSON.stringify(v); return /["\r\n,;\t]|^\s|\s$/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t }
+    const fs = l.map(o => plano(o)), cols = [...new Set(fs.flatMap(m => [...m.keys()]))]
+    return [cols, ...fs.map(m => cols.map(c => m.get(c)))].map(r => r.map(campo).join(sep)).join('\n')
+  }
+  const deCsv = s => { // el separador, el que más aparece en la primera línea; los números y true/false, sin comillas
+    s = s.replace(/^\uFEFF/, ''); const cab = s.replace(/"(?:[^"]|"")*"/g, '').split(/\r?\n/).find(Boolean) || ''
+    const sep = [',', ';', '\t'].map(c => [c, cab.split(c).length]).sort((a, b) => b[1] - a[1])[0][0], rs = []; let r = [], c = '', q = false, con = false // con: el campo llevaba comillas (es texto)
+    const campo = () => { r.push([c, con]); c = ''; con = false }, linea = () => { campo(); if (r.length > 1 || r[0][0] || r[0][1]) rs.push(r); r = [] }
+    for (let i = 0; i < s.length; i++) {
+      const x = s[i]
+      if (q) { if (x !== '"') c += x; else if (s[i + 1] === '"') c += s[++i]; else q = false }
+      else if (x === '"' && !c) q = con = true
+      else if (x === sep) campo()
+      else if (x === '\n') linea()
+      else if (x !== '\r' || s[i + 1] !== '\n') c += x
+    }
+    if (q) throw new Error('{{Falta cerrar unas comillas}}'); if (c || con || r.length) linea()
+    const [h, ...l] = rs, val = ([t, con] = ['']) => con ? t : t === 'true' ? true : t === 'false' ? false : /^-?(0|[1-9]\d*)(\.\d+)?$/.test(t) ? JSON.rawJSON(t) : t
+    if (!h) return '[]'
+    return JSON.stringify(l.map(r => Object.fromEntries(h.map(([k], i) => [k, val(r[i])]))), null, 2)
+  }
+
+  // Cron: 5 campos (el de Unix) o 6 con los segundos primero (Spring). Cada campo, la lista de valores que coinciden
+  const MESES = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' '), DIAS = 'sun mon tue wed thu fri sat'.split(' ')
+  const ATAJOS = { '@yearly': '0 0 1 1 *', '@annually': '0 0 1 1 *', '@monthly': '0 0 1 * *', '@weekly': '0 0 * * 0', '@daily': '0 0 * * *', '@midnight': '0 0 * * *', '@hourly': '0 * * * *' }
+  const cron = s => {
+    s = s.trim().toLowerCase(); const p = (ATAJOS[s] || s).split(/\s+/); if (p.length !== 5 && p.length !== 6) throw new Error('{{Son 5 campos (minuto, hora, día, mes, día de la semana), o 6 con los segundos primero}}')
+    const seis = p.length === 6; if (!seis) p.unshift('0')
+    const campo = (f, min, max, nombres, base = 0) => {
+      const mal = () => { throw new Error($t('{{No se entiende «{f}»}}', { f })) }, num = t => { const i = nombres ? nombres.indexOf(t) : -1, n = i >= 0 ? i + base : /^\d+$/.test(t) ? +t : mal(); return n < min || n > max ? mal() : n }, v = new Set()
+      for (const parte of f.split(',')) {
+        const m = /^([^/]+)(?:\/(\d+))?$/.exec(parte); if (!m || m[2] === '0') mal()
+        const paso = +(m[2] || 1), [a, b, x] = /^[*?]$/.test(m[1]) ? [min, max] : m[1].split('-').map(num), fin = b ?? (m[2] ? max : a); if (x != null || fin < a) mal()
+        for (let i = a; i <= fin; i += paso) v.add(i)
+      }
+      return v
+    }
+    const [seg, min, hora, dia, mes, sem7] = [campo(p[0], 0, 59), campo(p[1], 0, 59), campo(p[2], 0, 23), campo(p[3], 1, 31), campo(p[4], 1, 12, MESES, 1), campo(p[5], 0, 7, DIAS)]
+    const sem = new Set([...sem7].map(d => d % 7)), o = l => [...l].sort((a, b) => a - b), libre = i => /^[*?]/.test(p[i])
+    return { seis, seg: o(seg), min: o(min), hora: o(hora), dia: o(dia), mes: o(mes), sem: o(sem), alguno: !seis && !libre(3) && !libre(5) } // alguno: en el cron de Unix, con día y día de la semana basta uno
+  }
+  const proximas = (c, desde, n) => { // en la hora local; hasta 9 años (un 29 de febrero)
+    const out = []
+    for (let i = 0; i < 3300 && out.length < n; i++) {
+      const d = new Date(desde.getFullYear(), desde.getMonth(), desde.getDate() + i), a = c.dia.includes(d.getDate()), b = c.sem.includes(d.getDay())
+      if (!c.mes.includes(d.getMonth() + 1) || !(c.alguno ? a || b : a && b)) continue
+      dia: for (const h of c.hora) for (const m of c.min) for (const s of c.seg) {
+        const f = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m, s); if (f <= desde || f.getHours() !== h) continue // la hora que se salta el cambio de horario
+        out.push(f); if (out.length >= n) break dia
+      }
+    }
+    return out
+  }
+  const tramos = (l, total, f = String) => { // [1, 2, 3, 7] -> «1–3, 7»
+    if (l.length === total) return '{{todos}}'
+    const out = []; for (let i = 0; i < l.length;) { let j = i; while (l[j + 1] === l[j] + 1) j++; if (j - i > 1) out.push(f(l[i]) + '–' + f(l[j])), i = j + 1; else out.push(f(l[i++])) } return out.join(', ')
+  }
+
+  // Datos falsos: correos de example.com y teléfonos 555-01xx, que no son de nadie
+  const uno = l => l[azar(l.length)]
+  const NOMBRES = 'Ana Beto Carla Diego Elena Fabián Gloria Hugo Irene Javier Lucía Mateo Nora Óscar Paula Raúl Sofía Tomás Valeria Emma Liam Olivia Noah'.split(' ')
+  const APELLIDOS = 'García López Martínez Sánchez Ramírez Torres Flores Rivera Gómez Díaz Núñez Castro Ortiz Smith Johnson Brown Miller Wilson Moore Clark'.split(' ')
+  const CIUDADES = ['Madrid', 'Ciudad de México', 'Bogotá', 'Lima', 'Buenos Aires', 'Santiago', 'Quito', 'Nueva York', 'Londres', 'París', 'Berlín', 'Tokio'], EMPRESAS = ['Acme', 'Globex', 'Initech', 'Umbrella', 'Hooli', 'Stark', 'Wayne', 'Wonka']
+  const CAMPOS = [ // [clave, marcada, valor: (número de fila, persona)]
+    ['id', true, i => i + 1], ['uuid', false, () => uuid(false)], ['{{nombre}}', true, (i, p) => p.join(' ')],
+    ['{{correo}}', true, (i, p) => p.map(x => x.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()).join('.') + (i + 1) + '@example.com'],
+    ['{{telefono}}', false, () => `+1 ${200 + azar(800)} 555 01${String(azar(100)).padStart(2, '0')}`], ['{{ciudad}}', true, () => uno(CIUDADES)], ['{{empresa}}', false, () => uno(EMPRESAS)],
+    ['{{edad}}', false, () => 18 + azar(63)], ['{{monto}}', false, () => azar(1e6) / 100], ['{{activo}}', true, () => azar(4) > 0], ['{{creado}}', true, () => new Date(Date.now() - azar(730 * 86400) * 1e3).toISOString()],
+  ]
   const LOREM = 'lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua enim ad minim veniam quis nostrud exercitation ullamco laboris nisi aliquip ex ea commodo consequat duis aute irure in reprehenderit voluptate velit esse cillum fugiat nulla pariatur'.split(' ')
 
   const UTILES = [
@@ -161,17 +261,27 @@
       ['json', 'JSON', '{{Formatear, minificar, ordenar claves; pasarlo a texto escapado y al revés}}', 'format pretty minify encode decode stringify parse escape', conversor('{"a": 1}', [
         ['{{Formatear}}', s => JSON.stringify(leer(s), null, 2)], ['{{Minificar}}', s => JSON.stringify(leer(s))], ['{{Ordenar claves}}', s => JSON.stringify(ordenar(leer(s)), null, 2)],
         ['{{A texto escapado}}', s => JSON.stringify(s)], ['{{Desde texto escapado}}', desdeTexto]])],
+      ['ts', '{{JSON a TypeScript}}', '{{Las interfaces de una respuesta; lo que falta en algún elemento, opcional}}', 'typescript types interface tipos ts', conversor('[{"id": 1, "tags": ["a"]}, {"id": 2}]', [['{{Interfaces}}', tipos]])],
+      ['csv', 'JSON ↔ CSV', '{{Una lista de objetos a tabla y al revés (detecta coma, punto y coma o tabulador)}}', 'excel tabla table csv tsv', conversor('{{Una lista de objetos en JSON, o un CSV con encabezados}}', [
+        ['{{JSON a CSV}}', aCsv(',')], ['{{JSON a CSV con ;}}', aCsv(';')], ['{{CSV a JSON}}', deCsv]])],
       ['base64', 'Base64', '{{Texto UTF-8 a Base64 y al revés}}', 'encode decode codificar decodificar base64url', conversor('{{Texto o Base64}}', [
         ['{{Codificar}}', aB64], ['{{Codificar para URL}}', s => aB64(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')], ['{{Decodificar}}', deB64]])],
       ['url', 'URL', '{{Codificar y decodificar (%20), o ver los parámetros como JSON}}', 'encode decode percent uri query params', conversor('{{Texto, URL o query}}', [
         ['{{Codificar}}', s => encodeURIComponent(s.toWellFormed())], ['{{Decodificar}}', deUrl], ['{{Parámetros a JSON}}', query]])],
       ['html', '{{Entidades HTML}}', '{{Escapar texto para HTML y al revés}}', 'html entities escape unescape encode decode', conversor('<b>&</b>', [
         ['{{Escapar}}', s => s.replace(/[&<>"']/g, c => ENT[c])], ['{{Quitar el escape}}', deHtml]])],
-      ['jwt', 'JWT', '{{El contenido de un token y si ya venció (no comprueba la firma)}}', 'token bearer decode decodificar exp', p => {
-        const a = area('eyJhbGciOi…', { style: 'flex: 0 0 110px' }), r = el('div'), calc = () => {
-          const s = a.value.trim(), ok = $decode(s)?.tipo === 'jwt'; r.replaceChildren(...(!s ? [] : ok ? [$decodeBox(s)] : [el('div', { className: 'msg bad', textContent: '{{No es un JWT}}' })]))
+      ['jwt', 'JWT', '{{El contenido de un token, si ya venció y, con la clave, si su firma es válida}}', 'token bearer decode decodificar exp', p => {
+        const a = area('eyJhbGciOi…', { style: 'flex: 0 0 110px' }), r = el('div'), m = aviso(), k = entrada('{{Clave (opcional), para comprobar la firma}}', () => calc()), [l, es64] = tilde('{{La clave está en base64}}', false, () => calc()); let ultimo = 0
+        const calc = () => {
+          const s = a.value.trim(), ok = $decode(s)?.tipo === 'jwt', u = ++ultimo; m.di()
+          if (ok && k.value) {
+            const [c, d, f] = s.replace(/^Bearer\s+/i, '').split('.'), alg = JSON.parse($b64(c)).alg
+            if (!/^HS(256|384|512)$/.test(alg)) m.di($t('{{Solo se comprueban HS256, HS384 y HS512; este es {alg}}}', { alg: alg || '—' }), true)
+            else pedir({ op: 'firma', v: c + '.' + d, alg, clave: k.value, es64: es64.checked }, h => { if (u === ultimo) m.di(h === f ? '{{✓ La firma es válida}}' : '{{✗ La firma no coincide con esa clave}}', h !== f) })
+          }
+          r.replaceChildren(...(!s ? [] : ok ? [$decodeBox(s)] : [el('div', { className: 'msg bad', textContent: '{{No es un JWT}}' })]))
         }
-        a.oninput = calc; p.append(a, r)
+        a.oninput = calc; p.append(a, fila(k, l), m, r)
       }],
       ['fecha', '{{Fecha y timestamp}}', '{{Unix (s, ms, µs o ns) o una fecha, en los demás formatos}}', 'unix epoch iso date time hora utc', p => {
         const i = el('input', { placeholder: '{{1766000000, 2026-01-31T10:00Z… (vacío: ahora)}}', spellcheck: false }), m = aviso(), r = filas(), calc = () => {
@@ -180,6 +290,18 @@
           r.pon([['Unix (s)', String(Math.floor(ms / 1e3))], ['Unix (ms)', String(Math.trunc(ms))], ['ISO 8601 (UTC)', d.toISOString()], ['{{Hora local}}', d.toLocaleString($lang, { dateStyle: 'full', timeStyle: 'long' })], ['HTTP', d.toUTCString()]])
         }
         i.oninput = calc; calc(); p.append(fila(i, boton('{{Ahora}}', () => { i.value = ''; calc() })), m, r)
+      }],
+      ['cron', 'Cron', '{{Qué significa una expresión y cuándo corre}}', 'crontab schedule programar tarea spring', p => {
+        const m = aviso(), r = filas(), x = el('pre', { className: 'caja' }), dos = n => String(n).padStart(2, '0'), i = entrada('*/15 9-17 * * mon-fri', () => calc())
+        const mes = n => new Date(Date.UTC(2023, n - 1, 1)).toLocaleDateString($lang, { month: 'long', timeZone: 'UTC' }), dia = n => new Date(Date.UTC(2023, 0, 1 + n)).toLocaleDateString($lang, { weekday: 'long', timeZone: 'UTC' })
+        const calc = () => {
+          m.di(); r.pon([]); x.textContent = ''; if (!i.value.trim()) return
+          let c; try { c = cron(i.value) } catch (e) { return m.di(e.message, true) }
+          r.pon([...(c.seis ? [['{{Segundos}}', tramos(c.seg, 60)]] : []), ['{{Minutos}}', tramos(c.min, 60)], ['{{Horas}}', tramos(c.hora, 24)], ['{{Días del mes}}', tramos(c.dia, 31)], ['{{Meses}}', tramos(c.mes, 12, mes)], ['{{Días de la semana}}', tramos(c.sem, 7, dia)]])
+          const l = proximas(c, new Date(), 10); if (c.alguno) m.di('{{Corre si coincide el día del mes o el de la semana: basta uno}}')
+          x.textContent = l.length ? $t('{{Próximas ejecuciones ({zona})}}', { zona: Intl.DateTimeFormat().resolvedOptions().timeZone }) + '\n\n' + l.map(d => `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())} ${dos(d.getHours())}:${dos(d.getMinutes())}:${dos(d.getSeconds())}  ${dia(d.getDay())}, ${$rel(d - Date.now())}`).join('\n') : '{{Esa fecha no llega nunca}}'
+        }
+        p.append(fila(i, ...[['{{Cada 5 min}}', '*/5 * * * *'], ['{{Cada día}}', '0 0 * * *'], ['{{Lunes a viernes a las 9}}', '0 9 * * 1-5']].map(([t, v]) => boton(t, () => { i.value = v; calc() }))), m, r, x)
       }],
       ['base', '{{Bases numéricas}}', '{{Decimal, hexadecimal, binario y octal}}', 'hex binary octal decimal number base', p => {
         const i = el('input', { placeholder: '255, 0xff, 0b1010, 0o17', spellcheck: false }), m = aviso(), r = filas()
@@ -216,16 +338,45 @@
         }
         gen(); p.append(fila(n, ...J.map(([l]) => l)), r, m, fila(boton('{{Copiar}}', () => copiar(r.value), 'pri'), boton('{{Generar otra}}', gen)))
       }],
+      ['jwtnuevo', '{{Crear un JWT}}', '{{Firmado con tu clave, para probar roles o sesiones vencidas}}', 'token firmar sign hs256 bearer exp', p => {
+        let ultimo = 0; const f = () => calc(), a = area('{"sub": "1"}', { value: JSON.stringify({ sub: '1', name: 'Ana', role: 'admin' }, null, 2), oninput: f }), k = entrada('{{Clave con la que firma tu backend}}', f), [l, es64] = tilde('{{La clave está en base64}}', false, f)
+        const alg = elegir(['HS256', 'HS384', 'HS512'].map(x => [x, x]), f), v = elegir([['3600', '{{Vence en 1 hora}}'], ['86400', '{{Vence en 1 día}}'], ['2592000', '{{Vence en 30 días}}'], ['-3600', '{{Vencido hace 1 hora}}'], ['', '{{Sin tocar iat ni exp}}']], f)
+        const m = aviso(), r = area('', { readOnly: true }), b64u = s => aB64(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+        const calc = () => {
+          const u = ++ultimo; r.value = ''; m.di(); let d; try { d = leer(a.value) } catch (e) { return m.di(e.message, true) }
+          if (!d || typeof d !== 'object' || Array.isArray(d) || JSON.isRawJSON(d)) return m.di('{{El contenido tiene que ser un objeto}}', true)
+          if (!k.value) return m.di('{{Falta la clave}}')
+          const ya = Math.floor(Date.now() / 1e3); if (v.value) d = { ...d, iat: +v.value < 0 ? ya + 2 * +v.value : ya, exp: ya + +v.value }
+          const s = b64u(JSON.stringify({ alg: alg.value, typ: 'JWT' })) + '.' + b64u(JSON.stringify(d)); pedir({ op: 'firma', v: s, alg: alg.value, clave: k.value, es64: es64.checked }, h => { if (u === ultimo) r.value = s + '.' + h })
+        }
+        calc(); p.append(a, fila(alg, v, k, l), m, r, fila(boton('{{Copiar}}', () => copiar(r.value), 'pri')))
+      }],
+      ['scrypt', '{{Hash de contraseñas}}', '{{Con scrypt: lento a propósito y con sal; y comprobar uno}}', 'password scrypt bcrypt argon2 sal salt verificar contraseña', p => {
+        let ultimo = 0; const k = entrada('{{Contraseña}}', () => { ultimo++; m.di() }), m = aviso(), r = area('{{El hash, o pega uno ($scrypt$ln=…) para comprobarlo}}', { style: 'flex: 0 0 90px', oninput: () => { ultimo++; m.di() } })
+        const ln = elegir([['17', '{{Recomendado (128 MB)}}'], ['16', '{{Medio (64 MB)}}'], ['15', '{{Ligero (32 MB)}}']], () => {})
+        const va = (o, f) => { if (!k.value) { m.di('{{Escribe la contraseña}}', true); return k.focus() } const u = ++ultimo; m.di('{{Calculando…}}'); pedir({ ...o, v: k.value }, x => { if (u === ultimo) f(x) }) }
+        p.append(fila(k), fila(ln, boton('{{Generar el hash}}', () => va({ op: 'scrypt', ln: +ln.value }, h => { r.value = h; m.di(h ? '{{Cada vez sale distinto: la sal es al azar}}' : '{{No se pudo calcular}}', !h) }), 'pri'),
+          boton('{{Comprobar}}', () => va({ op: 'comprobar', hash: r.value }, ok => m.di(ok === null ? '{{No es un hash de scrypt que se pueda comprobar}}' : ok ? '{{✓ La contraseña es correcta}}' : '{{✗ No es esa contraseña}}', !ok)))), m, r, fila(boton('{{Copiar}}', () => copiar(r.value))))
+      }],
       ['hash', '{{Hash y HMAC}}', '{{MD5, SHA-1, SHA-256 y SHA-512 de un texto}}', 'md5 sha1 sha256 sha512 checksum firma', p => {
         let ultimo = 0; const a = area('{{Texto}}'), k = el('input', { placeholder: '{{Clave (opcional): con ella, HMAC}}', spellcheck: false }), r = filas()
         a.oninput = k.oninput = () => { const u = ++ultimo; pedir({ op: 'hash', v: a.value, clave: k.value }, h => { if (u === ultimo) r.pon(['MD5', 'SHA-1', 'SHA-256', 'SHA-512'].map((n, i) => [(k.value ? 'HMAC ' : '') + n, h[i]])) }) }
-        a.oninput(); p.append(a, fila(k), r)
+        a.oninput(); p.append(a, fila(k), el('div', { className: 'msg', textContent: '{{MD5 y SHA-1 están rotos: solo por compatibilidad. Para guardar contraseñas no sirve ninguno de estos: usa «Hash de contraseñas».}}' }), r)
       }],
       ['qr', '{{Código QR}}', '{{De un texto o una URL, para escanearlo con el celular}}', 'qr code celular', p => {
         let ultimo = 0; const a = area('https://…', { style: 'flex: 0 0 90px' }), m = aviso(), i = el('img', { className: 'qr', hidden: true })
         a.oninput = () => { const u = ++ultimo, s = a.value; m.di(); if (!s) return i.hidden = true, undefined
           pedir({ op: 'qr', v: s }, r => { if (u !== ultimo) return; i.hidden = !r; if (r) i.src = r; else m.di('{{Es demasiado largo para un código QR}}', true) }) }
         p.append(a, m, i)
+      }],
+      ['falsos', '{{Datos falsos}}', '{{Personas inventadas, en JSON o CSV, para probar}}', 'fake mock faker seed prueba json csv', p => {
+        let csv = false; const n = numero(10, 1, 1000, () => gen()), r = area('', { readOnly: true }), m = aviso(), T = CAMPOS.map(([k, on, f]) => [k, ...tilde(k, on, () => gen()), f])
+        const bj = boton('JSON', () => { csv = false; gen() }), bc = boton('CSV', () => { csv = true; gen() })
+        const gen = () => {
+          bj.classList.toggle('on', !csv); bc.classList.toggle('on', csv); const c = T.filter(([, , i]) => i.checked); m.di(c.length ? '' : '{{Elige al menos un campo}}', true); if (!c.length) return r.value = '', undefined
+          const j = JSON.stringify(Array.from({ length: val(n) }, (x, i) => { const p = [uno(NOMBRES), uno(APELLIDOS)]; return Object.fromEntries(c.map(([k, , , f]) => [k, f(i, p)])) }), null, 2); r.value = csv ? aCsv(',')(j) : j
+        }
+        gen(); p.append(fila(bj, bc, n), fila(...T.map(([, l]) => l)), m, r, fila(boton('{{Copiar}}', () => copiar(r.value), 'pri'), boton('{{Generar otros}}', gen)))
       }],
       ['lorem', 'Lorem ipsum', '{{Texto de relleno}}', 'placeholder relleno parrafos', p => {
         const n = numero(3, 1, 50, () => gen()), r = area('', { readOnly: true })

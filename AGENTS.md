@@ -223,7 +223,9 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   `utilidades.html`, botón `{ }`, `Ctrl+Alt+J`): **aparte de la llave** (elección del usuario: la llave es de la página y
   del navegador, estas son extras), y por eso funcionan en una ventana en blanco. Sin dependencias ni red, y sin guardar
   lo escrito (puede traer secretos). Para sumar una, una entrada en `UTILES`. Los hash van por main: en una página
-  `data:` no hay `crypto.subtle`. El JSON conserva los números como están escritos (`JSON.rawJSON`); la regex corre en un
+  `data:` no hay `crypto.subtle`; para contraseñas, scrypt (formato PHC): el BoringSSL de Electron no trae Argon2 (probado)
+  y no se suma una dependencia ni se implementa a mano. El cron de 6 campos es el de Spring (día **y** día de la semana);
+  el de 5, el de Unix (basta uno). El JSON conserva los números como están escritos (`JSON.rawJSON`); la regex corre en un
   worker que se corta al segundo. El mismo día, la llave pasó a **una entrada por ventana**: Peticiones y Problemas
   abrían la misma; las pestañas van debajo como botones (sexto elemento de `TOOLS`).
 - **Portapapeles:** en Electron 45 es asíncrono (`readText`/`writeText` devuelven promesas; imágenes con `ClipboardItem`).
