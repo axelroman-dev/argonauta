@@ -1038,11 +1038,6 @@
   "Guardar en marcadores o editarlo: nombre, URL y carpeta": "Bookmark it or edit it: name, URL and folder",
   "Marcador guardado en «{c}» · Ctrl+Shift+B para buscarlos": "Bookmark saved in «{c}» · Ctrl+Shift+B to search them",
   "Guardada en «{c}» · Ctrl+Shift+B para buscarlos": "Saved in «{c}» · Ctrl+Shift+B to search them",
-  "<b>Inspector de la URL</b> (<b>Ctrl+Alt+L</b> o clic derecho en la URL): partes y parámetros editables, JWT, JSON y base64 decodificados, y copiar como curl (con las cookies) o fetch.": "<b>URL inspector</b> (<b>Ctrl+Alt+L</b> or right-click the URL): editable parts and parameters, decoded JWT, JSON and base64, and copy as curl (with the cookies) or fetch.",
-  "<b>Peticiones</b> (<b>Ctrl+Alt+Q</b>): las últimas fetch y XHR con su estado, tiempo y respuesta; copiarlas como curl o fetch y repetirlas.": "<b>Requests</b> (<b>Ctrl+Alt+Q</b>): the latest fetch and XHR calls with their status, time and response; copy them as curl or fetch and repeat them.",
-  "<b>Ctrl+Alt+O</b> abre la misma ruta en otro host (otro puerto, staging…) y <b>Ctrl+Alt+K</b> prende y apaga parámetros guardados por host, como <b>?debug=true</b>.": "<b>Ctrl+Alt+O</b> opens the same path on another host (another port, staging…) and <b>Ctrl+Alt+K</b> toggles parameters saved per host, like <b>?debug=true</b>.",
-  "<b>Marcadores con formulario</b> (<b>Ctrl+D</b>): nombre, URL y carpeta a la vista y editables; en el buscador, ✎ o <b>F2</b> edita cualquiera.": "<b>Bookmarks with a form</b> (<b>Ctrl+D</b>): name, URL and folder in view and editable; in the search, ✎ or <b>F2</b> edits any of them.",
-  "Organizar marcadores": "Organize bookmarks",
   "argonauta: las extensiones no terminaron de cargar en 4 s ({p}): la página carga igual": "argonauta: the extensions did not finish loading in 4 s ({p}): the page loads anyway",
   "Herramientas de desarrollo: peticiones, almacenamiento, inspector de la URL…": "Developer tools: requests, storage, URL inspector…",
   "Todos los comandos: Ctrl+Shift+P": "All commands: Ctrl+Shift+P",
@@ -1221,5 +1216,10 @@
   "MD5 y SHA-1 están rotos: solo por compatibilidad. Para guardar contraseñas no sirve ninguno de estos: usa «Hash de contraseñas».": "MD5 and SHA-1 are broken: only for compatibility. None of these is fit for storing passwords: use «Password hash».",
   "Datos falsos": "Fake data",
   "Personas inventadas, en JSON o CSV, para probar": "Made-up people, in JSON or CSV, for testing",
-  "Elige al menos un campo": "Choose at least one field"
+  "Elige al menos un campo": "Choose at least one field",
+  "<b>Utilidades</b> (el botón de las llaves o <b>Ctrl+Alt+J</b>): JSON, Base64, fechas, colores, UUID, regex, comparar textos y más, sin conexión y también en una ventana en blanco.": "<b>Utilities</b> (the braces button or <b>Ctrl+Alt+J</b>): JSON, Base64, dates, colors, UUID, regex, comparing texts and more, offline and in a blank window too.",
+  "<b>Para tu backend</b>: crear y comprobar JWT, hash de contraseñas, cron con sus próximas ejecuciones, JSON a TypeScript, JSON y CSV, y datos falsos.": "<b>For your backend</b>: create and check JWTs, password hashes, cron with its next runs, JSON to TypeScript, JSON and CSV, and fake data.",
+  "<b>La llave, más ordenada</b>: una entrada por ventana, con sus pestañas debajo para ir directo a Cookies, Fallidas o Errores de la consola.": "<b>A tidier wrench</b>: one entry per window, with its tabs below to go straight to Cookies, Failed or Console errors.",
+  "<b>Buscar actualizaciones</b> en Ajustes › Acerca de, sin esperar al aviso.": "<b>Check for updates</b> in Settings › About, without waiting for the notice.",
+  "Abrir las utilidades": "Open the utilities"
 }
