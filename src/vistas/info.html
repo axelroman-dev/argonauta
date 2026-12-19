@@ -2,7 +2,8 @@
   Información de la página (el botón ⓘ de la barra de título o Ctrl+Alt+I): una tarjeta anclada debajo del botón con
   lo que sirve al desarrollar (carga, Web Vitals, servidor, framework, almacenamiento, esta ventana). La vista ocupa el
   área de la página; un clic fuera de la tarjeta la cierra. main llama a
-  open({ x, url, secs: [{ t, filas: [[clave, valor, tono?, ayuda?]] }], acc: [[id, texto]] }) (tono: ok, warn o err).
+  open({ x, url, secs: [{ t, filas: [[clave, valor, tono?, ayuda?]] }], acc: [[id, texto]], titulo? }) (tono: ok, warn o err).
+  También es la del candado (titulo: «Conexión»), con solo la conexión y el certificado; el botón «mas» agrega las filas de mas.
   Avisa arg:info-close (clic fuera; Esc lo maneja main) y arg:info:act:<id> (un botón).
 -->
 <style>
@@ -25,18 +26,20 @@
   .vacio { color: #66666e; padding: 3px 0 }
   #a { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px; border-top: 1px solid #2a2a2e }
   button { all: unset; padding: 4px 10px; border-radius: 6px; background: #2a2a2f; color: #ddd; cursor: pointer; font-size: 12px }
+  [hidden] { display: none !important }
   button:hover { background: #34343a; color: #fff }
 </style>
-<div id=c><div id=h><b>{{Información de la página}}</b><div id=u></div></div><div id=b></div><div id=a></div></div>
+<div id=c><div id=h><b id=tt></b><div id=u></div></div><div id=b></div><div id=a></div></div>
 <script>
   const el = (t, p = {}) => Object.assign(document.createElement(t), p)
+  const fila = ([k, v, tono, tip]) => {
+    const f = el('div', { className: 'f', title: tip || '' }); f.append(el('span', { textContent: k }), el('span', { textContent: v, className: tono || '' })); return f
+  }
   function open(o) {
     c.style.left = Math.max(8, Math.min(o.x, innerWidth - c.offsetWidth - 8)) + 'px'
-    u.textContent = o.url
-    b.replaceChildren(...o.secs.flatMap(s => [el('h3', { textContent: s.t }), ...(s.filas.length ? s.filas.map(([k, v, tono, tip]) => {
-      const f = el('div', { className: 'f', title: tip || '' }); f.append(el('span', { textContent: k }), el('span', { textContent: v, className: tono || '' })); return f
-    }) : [el('div', { className: 'vacio', textContent: '{{Nada}}' })])]))
-    a.replaceChildren(...o.acc.map(([id, t]) => el('button', { textContent: t, onclick: () => console.log('arg:info:act:' + id) })))
+    u.textContent = o.url; tt.textContent = o.titulo || '{{Información de la página}}'
+    b.replaceChildren(...o.secs.flatMap(s => [...(s.t ? [el('h3', { textContent: s.t })] : []), ...(s.filas.length ? s.filas.map(fila) : [el('div', { className: 'vacio', textContent: '{{Nada}}' })])]))
+    a.replaceChildren(...o.acc.map(([id, t]) => el('button', { textContent: t, onclick: e => { if (id !== 'mas') return console.log('arg:info:act:' + id); b.append(...o.mas.map(fila)); e.target.remove() } })))
     a.hidden = !o.acc.length; b.scrollTop = 0
   }
   document.body.onclick = e => e.target === document.body && console.log('arg:info-close')

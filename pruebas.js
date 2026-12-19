@@ -39,14 +39,19 @@ const routes = {
   '/acceso': html('Acceso', '<form id=f><input id=u><input id=p type=password><button>Entrar</button></form>' +
     '<script>f.onsubmit = e => { e.preventDefault(); setTimeout(() => { f.remove(); document.title = "Dentro" }, 100) }</script>'),
   '/acceso-falla': html('Acceso', '<form id=f onsubmit="event.preventDefault(); document.title = \'Falló\'"><input id=u><input id=p type=password><button>Entrar</button></form>'),
+  '/cambios': html('Cambios', '<input id=i autofocus style="margin:20px"><script>addEventListener("beforeunload", e => { if (i.value) e.preventDefault() })</script>'),
+  '/colgada': html('Colgada', '<script>addEventListener("beforeunload", () => { const f = Date.now() + 4000; while (Date.now() < f); })</script><input id=i>'),
   '/reportes': html('Reportes', '<form id=f method=post action=/post target=_blank><input name=x value=42></form>'),
   '/baja': html('Baja', '<a id=x href=/baja/ventas.xlsx>x</a><a id=b target=_blank href=/baja/ventas.xlsx>b</a><a id=s href=/baja/programa>s</a><a id=l target=_blank href=/baja/lenta>l</a><a id=r href=/baja/rota>r</a><a id=g href=/reporte.pdf>g</a>' +
     '<form id=f method=post action=/baja/post target=_blank><input name=x value=1></form>'),
+  '/foto': html('Foto', '<a href="/baja/ventas.xlsx"><img id=i src="/foto.png" style="display:block;width:200px;height:200px"></a>'),
   '/editor': html('Editor', '<div id=e contenteditable>texto</div><input id=n>' +
     '<script>window.k = []; addEventListener("keydown", e => e.ctrlKey && k.push(e.key))</script>'),
 }
+let bajadas = 0 // las veces que se bajó el AppImage nuevo
 let releases = 0 // las veces que se pidió /releases (el aviso de versión nueva)
 const NUEVO = Buffer.from('#!/bin/sh\necho argonauta 99.1.0\n'.repeat(4000)) // el «AppImage» del release nuevo
+const fotos = [], FOTO = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') // fotos: el Referer de cada pedido
 const reports = [] // lo que manda /perfil desde otros procesos
 const PDF = '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF'
 const handler = (q, r) => {
@@ -62,7 +67,7 @@ const handler = (q, r) => {
       { name: 'argonauta-99.1.0-setup.exe', browser_download_url: at + 'setup.exe', size: 1, digest: '' },
       { name: 'argonauta-99.1.0.AppImage', browser_download_url: at + 'argonauta.AppImage', size: NUEVO.length, digest: 'sha256:' + (q.url.includes('mal') ? '0'.repeat(64) : sha) }] }))
   }
-  if (q.url === '/descarga/argonauta.AppImage') return r.writeHead(200, { 'Content-Length': NUEVO.length }).end(NUEVO)
+  if (q.url === '/descarga/argonauta.AppImage') return bajadas++, r.writeHead(200, { 'Content-Length': NUEVO.length }).end(NUEVO)
   // descargas: un adjunto, uno que llega por POST, un programa, uno lento (por partes) y uno que se corta
   const adj = (n, tipo = 'application/octet-stream', mas = {}) => r.writeHead(200, { 'Content-Type': tipo, 'Content-Disposition': `attachment; filename="${n}"`, ...mas })
   if (q.url === '/baja/ventas.xlsx') return adj('ventas.xlsx').end('x'.repeat(5000))
@@ -71,6 +76,7 @@ const handler = (q, r) => {
   if (q.url === '/baja/lenta') { adj('lenta.zip', undefined, { 'Content-Length': 300000 }).write('y'.repeat(100000)); return lentas.push(r) }
   if (q.url === '/baja/rota') { adj('rota.zip', undefined, { 'Content-Length': 300000 }).write('y'.repeat(1000)); return setTimeout(() => r.destroy(), 200) }
   if (q.url === '/eco') return r.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }).end(JSON.stringify(q.headers))
+  if (q.url.startsWith('/foto.png')) { fotos.push(q.headers.referer); return r.writeHead(200, { 'Content-Type': 'image/png' }).end(FOTO) }
   if (q.url === '/viejo') return r.writeHead(302, { Location: '/dos' }).end()
   if (q.url === '/lenta') return setTimeout(() => r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html('Lenta')), 1500)
   if (q.url.startsWith('/reporte?')) reports.push(q.url.slice(9))
@@ -110,6 +116,9 @@ const check = async (name, f) => { // cada prueba, como mucho 60 s: una trabada 
 // Sin esto, en Windows una excepción del proceso principal abre un cuadro de error que bloquea todo
 process.on('uncaughtException', e => { fails++; console.log(`✗ excepción no capturada: ${e.stack}`) })
 process.on('unhandledRejection', e => console.log(`(promesa rechazada sin capturar: ${e?.stack || e})`))
+
+// Si argonauta se cierra solo a mitad de la batería, es un fallo (saldría con 0 y CI lo daría por bueno). app.exit no emite will-quit
+app.on('will-quit', () => { console.log('✗ argonauta se cerró antes de terminar las pruebas'); app.exit(1) })
 
 web.on('listening', () => tls.on('listening', () => {
   const P = web.address().port, S = tls.address().port, L = `http://localhost:${P}`
@@ -506,10 +515,22 @@ web.on('listening', () => tls.on('listening', () => {
       await go(`${L}/dos`, 'Dos')
       const r = await js(wc(), '(b => [b.x + 5, b.y + 5])(a.getBoundingClientRect())')
       let l = await right(...r)
-      if (labels(l) !== 'Abrir enlace en otra ventana, Copiar enlace, Inspeccionar') throw new Error(`en el enlace: ${labels(l)}`)
+      if (labels(l) !== 'Abrir enlace en otra ventana, Guardar enlace, Copiar enlace, Inspeccionar') throw new Error(`en el enlace: ${labels(l)}`)
       const before = await clipboard.readText() // el tuyo: se restaura después
-      l[1].click(); const got = await clipboard.readText(); clipboard.writeText(before)
+      l[2].click(); const got = await clipboard.readText(); clipboard.writeText(before)
       if (got !== `${L}/destino`) throw new Error(`portapapeles: ${got}`)
+      { // guardar la imagen y el enlace: las reglas de las descargas, y el Referer de la página
+        const D = require('./src/descargas'), aj = require('./src/ajustes'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arg-foto-'))
+        try {
+          D.guardar({ preguntar: false, carpeta: dir }); await go(`${L}/foto`, 'Foto'); l = await right(50, 50); fotos.length = 0
+          if (labels(l) !== 'Abrir enlace en otra ventana, Guardar enlace, Copiar enlace, Guardar imagen, Copiar imagen, Copiar dirección de la imagen, Inspeccionar') throw new Error(`en la imagen: ${labels(l)}`)
+          l[3].click(); await until(() => fs.existsSync(path.join(dir, 'foto.png')), 'foto.png'); if (!fs.readFileSync(path.join(dir, 'foto.png')).equals(FOTO) || fotos.at(-1) !== `${L}/foto`) throw new Error('la imagen o su Referer: ' + fotos)
+          l[1].click(); await until(() => fs.existsSync(path.join(dir, 'ventas.xlsx')), 'ventas.xlsx')
+          key(wc(), 'J', ['control']); const v = await until(() => view('lista-descargas')?.getVisible() && view('lista-descargas'), 'lista'); await until(() => js(v.webContents, 'l.children.length === 2'), 'las dos en la lista')
+          await js(v.webContents, 'vaciar.click(), 1'); await until(() => !D.estado(''), 'vacía'); key(v.webContents, 'Escape'); await until(() => !v.getVisible(), 'cerrada')
+        } finally { aj.save({ descargas: undefined }); fs.rmSync(dir, { recursive: true, force: true }) }
+        await go(`${L}/dos`, 'Dos')
+      }
       l = await right(300, 300)
       if (labels(l) !== 'Atrás, Adelante, Recargar, Inspeccionar') throw new Error(`en la página: ${labels(l)}`)
       await go(`${L}/editor`, 'Editor'); await js(wc(), 'n.value = "abc"; n.focus(); n.select()')
@@ -541,6 +562,92 @@ web.on('listening', () => tls.on('listening', () => {
       await until(async () => (await val())[0] === `localhost:${P}/editor`, 'completa la ruta')
       key(bar.webContents, 'Backspace'); await until(async () => (await val())[0] === `localhost:${P}/e`, 'Retroceso quita lo completado')
       key(bar.webContents, 'Escape'); await until(() => !bar.getVisible(), 'barra oculta')
+    })
+    await check('imprimir: Ctrl+P guarda como PDF (papel, orientación, carpeta), el original si ya es un PDF, y window.print() sin impresoras', async () => {
+      const I = require('./src/imprimir'), aj = require('./src/ajustes'), D = require('./src/descargas'), real = { ...I.T }, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arg-pdf-')), pedidos = []
+      const v = () => view('imprimir'), ev = c => js(v().webContents, c), abierta = async (n, pdf = false) => { await until(() => v()?.getVisible(), 'tarjeta'); await until(() => ev(`!imp.disabled === ${!!n} && ops.hidden === ${pdf} && (nota.hidden === ${!!n && !pdf})`), 'estado') }
+      const caja = f => /MediaBox\s*\[([^\]]*)\]/.exec(fs.readFileSync(f, 'latin1'))?.[1].trim().split(/\s+/).map(n => Math.round(+n)).slice(2).join('x')
+      try {
+        I.T.impresoras = async () => 0; I.T.imprimir = async (w, o) => (pedidos.push(o), 'Print job canceled'); I.olvidar(); D.guardar({ preguntar: false, carpeta: dir })
+        await go(`${L}/dos`, 'Dos'); key(wc(), 'P', ['control']); await abierta(0)
+        await ev('document.querySelector("#papel [data-v=Letter]").click(), document.querySelector("#ori [data-v=\\"1\\"]").click(), 1'); await until(() => aj.prefs.imprimir?.horizontal && aj.prefs.imprimir.papel === 'Letter', 'recordado')
+        for (const type of ['keyDown', 'char', 'keyUp']) v().webContents.sendInputEvent({ type, keyCode: type === 'char' ? '\r' : 'Return' }) // un botón se pulsa con el carácter
+        const f = path.join(dir, 'Dos.pdf'); await until(() => fs.existsSync(f) && caja(f) === '792x612', 'Dos.pdf, carta horizontal')
+        await until(() => !v().getVisible() && D.estado('')?.nueva === true, 'se cierra y queda en la lista')
+        // un PDF abierto: el original, byte a byte
+        wc().loadURL(`${L}/reporte.pdf`).catch(() => {}); await until(async () => await wc().executeJavaScript('document.contentType').catch(() => '') === 'application/pdf', 'PDF en el visor')
+        key(wc(), 'P', ['control']); await abierta(0, true); await ev('pdf.click(), 1'); const g = path.join(dir, 'reporte.pdf'); await until(() => fs.existsSync(g), 'reporte.pdf')
+        if (!fs.readFileSync(g).equals(Buffer.from(await (await fetch(`${L}/reporte.pdf`)).arrayBuffer()))) throw new Error('no es el original')
+        await go(`${L}/dos`, 'Dos')
+        // window.print(): sin impresoras, la tarjeta; con una, «Imprimir…» manda lo elegido, y cancelar no avisa
+        await until(() => js(wc(), '!/native code/.test(String(window.print))'), 'window.print reemplazado'); await js(wc(), 'window.print(), 1'); await abierta(0); key(v().webContents, 'Escape'); await until(() => !v().getVisible(), 'Esc la cierra')
+        I.T.impresoras = async () => 1; I.olvidar(); await go(`${L}/`, 'Inicio'); await until(() => !wc().isLoading(), 'termina de cargar'); if (!await js(wc(), '/native code/.test(String(window.print))')) throw new Error('con impresoras, window.print es el de Chromium')
+        key(wc(), 'P', ['control']); await abierta(1); await ev('imp.click(), 1'); await until(() => pedidos.length === 1, 'imprimió'); const o = pedidos[0]
+        if (o.silent !== false || o.pageSize !== 'Letter' || !o.landscape || !o.printBackground || /No se pudo imprimir/.test(await avisos())) throw new Error('lo que pidió: ' + JSON.stringify(o))
+        key(wc(), 'J', ['control']); const l = await until(() => view('lista-descargas')?.getVisible() && view('lista-descargas'), 'lista'); await until(() => js(l.webContents, '/Dos\\.pdf/.test(l.textContent) && /reporte\\.pdf/.test(l.textContent)'), 'los dos en la lista')
+        await js(l.webContents, 'vaciar.click(), 1'); await until(() => !D.estado(''), 'vacía'); key(l.webContents, 'Escape'); await until(() => !l.getVisible(), 'lista cerrada')
+      } finally { Object.assign(I.T, real); I.olvidar(); aj.save({ imprimir: undefined, descargas: undefined }); fs.rmSync(dir, { recursive: true, force: true }) }
+    })
+    await check('candado: en sitios externos, abre solo la conexión y el certificado; ⓘ sigue aparte', async () => {
+      const tj = c => js(title.webContents, c), I = () => view('info'), txt = () => js(I().webContents, 'c.innerText'), cerrar = async () => { key(I().webContents, 'Escape'); await until(() => !I().getVisible(), 'cerrado') }
+      const { candado } = require('./src/info'), fila = (u, c, failed) => Object.fromEntries(candado({ u, failed, cert: c && { para: 'x.com', de: 'CA', error: '', ...c } }).secs.flatMap(s => s.filas).map(([k, v, tono]) => [k, [v, tono]]))
+      const en = d => Date.now() + d * 86400000 + 3600000, b = fila('https://x.com/', { vence: en(90) }), p = fila('https://x.com/', { vence: en(5) }), v = fila('https://x.com/', { vence: en(-3), error: 'net::ERR_CERT_DATE_INVALID' }, 'https://x.com/')
+      if (b['Conexión'][1] !== 'ok' || !/quedan 90 días/.test(b.Vence[0]) || b.Vence[1] || p.Vence[1] !== 'warn' || v.Vence[1] !== 'err' || !/vencido/.test(v.Vence[0]) || v['Conexión'][0] !== 'No es segura: ERR_CERT_DATE_INVALID') throw new Error(JSON.stringify([b, p, v]))
+      if (fila('https://x.com/', null)['Conexión'][1] !== 'ok' || Object.keys(fila('https://x.com/', null)).length !== 1) throw new Error('sin certificado (de caché)')
+      await go(`${L}/dos`, 'Dos'); await until(() => tj('ca.hidden'), 'localhost: sin candado')
+      await go(`http://externo.test:${P}/dos`, 'Dos'); await until(() => tj('!ca.hidden && ca.className === "no" && ca.getBoundingClientRect().width > 0'), 'http externo: ámbar')
+      await tj('ca.click(), 1'); await until(() => I()?.getVisible(), 'abre su tarjeta'); await until(async () => /^Conexión\n[^]*Sin cifrar \(HTTP\)/.test(await txt()), 'sin cifrar')
+      if (/Cookies|Permisos|Copiar/.test(await txt())) throw new Error('solo la conexión: ' + await txt())
+      await tj('inf.click(), 1'); await until(async () => I().getVisible() && /^Información de la página\n[^]*Cookies[^]*/.test(await txt()) && /sin cámara/.test(await txt()), 'ⓘ la reemplaza, con cookies y permisos'); await tj('inf.click(), 1'); await until(() => !I().getVisible(), 'ⓘ se cierra')
+      // el certificado de las pruebas (propio): en localhost se acepta y ⓘ lo dice; fuera, la página falla y el candado, en rojo, explica por qué
+      const T = tls.address().port
+      await go(`https://localhost:${T}/dos`, 'Dos'); key(wc(), 'I', ['control', 'alt']); await until(() => I().getVisible(), 'ⓘ'); await until(async () => /solo se acepta en localhost/.test(await txt()), 'certificado propio'); await cerrar()
+      wc().loadURL(`https://externo.test:${T}/dos`).catch(() => {}); await until(() => wc().getURL().startsWith('data:') && !wc().isLoading(), 'página de error'); await until(() => tj('!ca.hidden && ca.className === "mal"'), 'rojo')
+      await tj('ca.click(), 1'); await until(async () => I().getVisible() && /No es segura: ERR_CERT/.test(await txt()) && /Emitido para\s+localhost/.test(await txt()), 'dice por qué')
+      if (/SHA-256/.test(await txt())) throw new Error('los detalles, solo si se piden')
+      const btn = n => js(I().webContents, `[...document.querySelectorAll("button")].find(b => b.textContent === ${JSON.stringify(n)}).click(), 1`), antes = await clipboard.readText()
+      await btn('Más detalles'); if (!/Clave\s+RSA 2048/.test(await txt()) || !/autofirmado/.test(await txt()) || !/SHA-256\s+([0-9A-F]{2}:){31}/.test(await txt())) throw new Error('detalles: ' + await txt())
+      await btn('Copiar el certificado (PEM)'); await until(async () => /^-----BEGIN CERTIFICATE-----/.test(await clipboard.readText()), 'PEM copiado'); clipboard.writeText(antes); await cerrar(); await go(`${L}/dos`, 'Dos')
+    })
+    await check('título de la página: oculto si se ve la URL; sale sin URL, o si se enciende en la barra', async () => {
+      const aj = require('./src/ajustes'), B = require('./src/barra'), tj = c => js(title.webContents, c), ve = e => `${e}.getClientRects().length > 0`
+      await go(`${L}/dos`, 'Dos'); await until(() => tj(`!(${ve('ti')}) && !(${ve('s')}) && ${ve('u')} && u.title.startsWith("Dos\\n")`), 'solo la URL, con el título en su ayuda')
+      try {
+        B.poner('tit', true); await until(() => tj(`${ve('ti')} && ${ve('s')} && ${ve('u')}`), 'encendido: los dos'); B.poner('tit', false)
+        aj.setUrlMode('nunca'); await until(() => tj(`${ve('ti')} && !(${ve('u')})`), 'sin URL: el título')
+      } finally { aj.setUrlMode('siempre'); aj.save({ barra: undefined }) }
+      await until(() => tj(`!(${ve('ti')}) && ${ve('u')}`), 'como al principio')
+    })
+    await check('URL de la barra de título: completa, con el dominio resaltado y http:// en ámbar', async () => {
+      const tj = c => js(title.webContents, c), st = u => tj(`(() => { const o = ${JSON.stringify({ pf: null, num: 0, title: 'x', name: '', mode: 'siempre', changed: false, chips: [], back: false, fwd: false, loading: false, page: true, des: { n: 0, pct: 0, nueva: false }, oculto: [], ia: '', mark: null })}; state({ ...o, url: ${JSON.stringify(u)}, local: false }); return [u.textContent, u.querySelector('b').textContent, !!u.querySelector('.sin')] })()`)
+      try {
+        for (const [u, b, sin] of [['https://github.com/a/b?x=1#y', 'github.com'], ['https://api.staging.app.com:8443/', 'app.com:8443'], ['http://www.sat.gob.mx/x', 'sat.gob.mx', true], ['https://gob.mx/', 'gob.mx'],
+          ['http://10.0.0.12:80/', '10.0.0.12:80', true], ['https://banco.com@otro.net/', 'otro.net'], ['https://mired/<i>', 'mired'], ['https://banco.com.otro.net/?u=a@b.c', 'otro.net'], ['https://[::1]:80/', '[::1]:80'], ['file:///tmp/a.html', '']]) {
+          const r = await st(u); if (r[0] !== u || r[1] !== b || r[2] !== !!sin) throw new Error(u + ' → ' + JSON.stringify(r))
+        }
+      } finally { [...require('./src/comun').wins].find(w => w.win === win).paint() }
+    })
+    await check('buscador: lo que no es una dirección se busca; elegir otro o agregar uno propio en Ajustes › Búsqueda', async () => {
+      const B = require('./src/buscador'), aj = require('./src/ajustes'), bar = () => view('barra')
+      const mal = [...['clima mañana', 'clima', 'node.js', 'site:github.com electron', '3.14', 'v1.2.3', 'qué es a/b', 'yo@correo.com', 'km/h', 'error: no existe', 'index.html', 'github.com vs gitlab', '?github.com'].filter(x => !B.busqueda(x)),
+        ...['github.com', 'localhost', 'localhost:5173/a b', 'backend:8080', 'backend/', 'mired', 'mired/x', '10.0.0.1', '[::1]:80', 'https://x', 'about:blank', 'app.test/ruta?q=a', 'yo:clave@staging.com', '/tmp/x', '~/x', 'C:\\x', 'ñandú.cl', 'view-source:https://x.com', ''].filter(x => B.busqueda(x, ['mired']))]
+      if (mal.length) throw new Error('mal clasificadas: ' + mal.join(' | '))
+      if (B.destino('¿a & b?') !== 'https://duckduckgo.com/?q=%C2%BFa%20%26%20b%3F' || B.destino('github.com') !== 'github.com' || B.lista().length !== 5) throw new Error('DuckDuckGo por defecto: ' + B.destino('¿a & b?'))
+      try {
+        await go(`${L}/dos`, 'Dos'); key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => v.getVisible() && require('./src/vistas').SECTIONS.includes(v.webContents.getURL().split('#').pop())), 'ajustes')
+        await js(any.webContents, 'document.querySelector("nav [data-s=busqueda]")?.click(), 1'); const sec = await until(() => view('busqueda')?.getVisible() && view('busqueda'), 'Ajustes › Búsqueda'), es = c => js(sec.webContents, c)
+        const on = () => es('document.querySelector(".b.on")?.dataset.k'); await until(async () => await on() === 'duckduckgo', 'DuckDuckGo elegido')
+        await es('document.querySelector("[data-k=google]").click(), 1'); await until(async () => await on() === 'google' && B.url('x') === 'https://www.google.com/search?q=x', 'Google')
+        await es(`n.value = 'Mío', u.value = '${L}/buscar', mas.click(), 1`); await until(() => es('/%s/.test(st.textContent) && st.className === "err" && n.value === "Mío"'), 'sin %s: lo dice, y conserva lo escrito')
+        await es(`u.value = '${L}/buscar?q=%s', mas.click(), 1`); await until(async () => await on() === 'p:Mío' && await es('n.value') === '', 'el propio, elegido')
+        key(sec.webContents, 'Escape'); await until(() => !sec.getVisible(), 'ajustes cerrados')
+        // en la barra: la primera fila dice que busca; con una dirección, no
+        key(wc(), 'L', ['control']); await until(() => bar()?.getVisible(), 'barra'); const bj = c => js(bar().webContents, c), fila = () => bj('l.querySelector(".bq")?.textContent || ""')
+        await bj('i.value = "", i.focus(), 1'); bar().webContents.insertText('github.com'); await until(async () => await bj('typed && i.value.startsWith("github.com")'), 'escrita'); if (await fila()) throw new Error('una dirección se buscaría')
+        await bj('i.value = "", 1'); bar().webContents.insertText('clima mañana'); await until(async () => await fila() === 'clima mañanaBuscar en Mío' && await bj('!l.hidden'), 'fila de buscar')
+        key(bar().webContents, 'Return'); await until(() => wc().getURL() === `${L}/buscar?q=clima%20ma%C3%B1ana` && !wc().isLoading(), 'buscó')
+        B.quitar('p:Mío'); if (B.actual().k !== 'duckduckgo') throw new Error('al quitar el elegido, vuelve a DuckDuckGo')
+      } finally { aj.save({ buscador: undefined }); key(wc(), ',', ['control']); const s = await until(() => view('busqueda')?.getVisible() && view('busqueda'), 'ajustes otra vez'); await js(s.webContents, 'document.querySelector("nav [data-s=general]").click(), 1'); await until(() => view('general')?.getVisible(), 'General'); key(view('general').webContents, 'Escape'); await until(() => !view('general').getVisible(), 'cerrados') }
     })
     await check('archivos locales: una ruta que existe se abre como file:// (relativa, solo en la línea de comandos)', async () => {
       const { fix } = require('./src/comun'), { pathToFileURL } = require('url')
@@ -601,7 +708,7 @@ web.on('listening', () => tls.on('listening', () => {
       // Ctrl+H: la vista del buscador de marcadores, en modo historial (lo último primero, sin carpetas)
       key(wc(), 'H', ['control']); const hv = await until(() => view('marcadores-buscar')?.getVisible() && view('marcadores-buscar'), 'vista del historial')
       const hj = c => js(hv.webContents, c), hu = () => hj('shown.map(x => x.u).join()')
-      await until(async () => (await hu()).startsWith([`${L}/dos`, `${L}/editor`, `${L}/larga`].join()) && await hj('i.placeholder') === 'Buscar en el historial de localhost: título o URL', 'historial, lo último primero')
+      await until(async () => (await hu()).startsWith([`${L}/dos`, `${L}/editor`, `${L}/larga`].join()) && await hj('i.placeholder') === 'Buscar en el historial: título o URL', 'historial, lo último primero')
       if (await hj('document.querySelectorAll(".g").length')) throw new Error('el historial no va por carpetas')
       await hj('i.value = "larga"; i.oninput(), 1'); if (await hu() !== `${L}/larga`) throw new Error(`no filtra: ${await hu()}`)
       key(hv.webContents, 'Delete', ['shift']); await until(async () => !await hu(), 'Shift+Supr la quita de la lista') // el archivo no alcanza: se escribe 1 s después y quizá nunca la tuvo
@@ -629,6 +736,37 @@ web.on('listening', () => tls.on('listening', () => {
       await ev('document.querySelector("nav [data-s=general]").click()'); await until(() => view('general')?.getVisible(), 'general') // Ctrl+, abre la última
       key(view('general').webContents, 'Escape'); await until(() => !view('general').getVisible(), 'cerrado con Esc')
     })
+    await check('historial de todas las páginas, uno por perfil; no las aisladas; no pisa lo que escribió otro proceso', async () => {
+      const { abrir } = require('./src/comun'), A = path.join(dir, 'argonauta'), f = path.join(A, 'localhost', 'historial.json'), fp = path.join(A, 'perfiles', 'conhist', 'config', 'historial.json')
+      const leer = a => { try { return JSON.parse(fs.readFileSync(a, 'utf8')) } catch { return [] } }, E = `http://externo.test:${P}`
+      const otra = async (u, o) => { const antes = new Set(BaseWindow.getAllWindows()); abrir.open(u, false, o); const w = await until(() => BaseWindow.getAllWindows().find(x => !antes.has(x)), 'ventana'); await until(() => w.contentView.children[1]?.webContents.getTitle() === 'Larga', 'página'); return w }
+      const wi = await otra(`${E}/larga`, { iso: true }), wp = await otra(`${L}/larga`, { perfil: 'conhist' })
+      await until(() => leer(fp)[0]?.u === `${L}/larga`, 'el del perfil'); if (fs.statSync(fp).mode & 0o077 && process.platform !== 'win32') throw new Error('permisos')
+      fs.writeFileSync(f, JSON.stringify([{ u: 'https://otro-proceso.test/', t: 'Otro' }])) // como si lo escribiera otro argonauta
+      const we = await otra(`${E.replace('//', '//yo:secreto@')}/larga#parte`, {})
+      await until(() => leer(f)[0]?.u === `${E}/larga` && leer(f)[0].t === 'Larga', 'un sitio externo, sin clave ni #')
+      if (leer(f)[1]?.u !== 'https://otro-proceso.test/' || leer(f).length !== 2) throw new Error('el principal: ' + JSON.stringify(leer(f))) // ni la aislada ni la del perfil
+      for (const w of [wi, wp, we]) { w.close(); await until(() => w.isDestroyed(), 'cerrada') }
+    })
+    await check('barra de título: ocultar y mostrar botones, con clic derecho o en Ajustes › General', async () => {
+      const aj = require('./src/ajustes'), T = c => js(title.webContents, c)
+      await go(`${L}/dos`, 'Dos')
+      try {
+        shown = null; await T('inf.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })), 1'); const m = await until(() => shown, 'menú')
+        if (m.items.filter(i => i.type === 'checkbox').length !== 11 || !m.items.every(i => i.type !== 'checkbox' || i.checked === (i.label !== 'Título de la página'))) throw new Error('casillas')
+        m.items.find(i => i.label === 'Herramientas de desarrollo').click(); await until(() => T('her.hidden && !inf.hidden && !des.hidden'), 'la llave, oculta')
+        m.items.find(i => i.label === 'Chat con IA').click(); await until(() => T('ia.hidden'), 'el chat, oculto')
+        if (aj.prefs.barra?.her !== false || aj.prefs.ia?.boton !== false) throw new Error('sin guardar')
+        shown.items.at(-1).click(); const g = await until(() => view('general')?.getVisible() && view('general'), 'Ajustes › General'), ev = c => js(g.webContents, c)
+        await until(() => ev('document.querySelectorAll("#botones .sw").length === 11 && !document.querySelector("#botones [data-k=her]").classList.contains("on")'), 'interruptores')
+        for (const k of ['her', 'ia']) await ev(`document.querySelector("#botones [data-k=${k}]").click()`)
+        await until(() => T('!her.hidden && !ia.hidden'), 'de vuelta')
+        for (const k of ['nav', 'rec', 'inf', 'uti', 'mk', 'des', 'ajus', 'mm']) await ev(`document.querySelector("#botones [data-k=${k}]").click()`)
+        await until(() => T('[atras, adelante, rec, inf, uti, mk, des, ajus, mini, maxi].every(e => e.hidden)'), 'todos ocultos')
+        key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'cerrado')
+      } finally { const { ia } = aj.prefs; aj.save({ barra: undefined, ia: { ...ia, boton: undefined } }); for (const w of require('./src/comun').wins) w.paint() }
+      await until(() => T('!ajus.hidden && !ia.hidden'), 'como al principio')
+    })
     // antes de la de CORS, que deja la ventana en la sesión temporal: ahí la lista no se guarda
     await check('descargas: pregunta dónde (o no), lista con Ctrl+J, reportes en otra ventana, carpeta por sitio, PDF y errores', async () => {
       const { dialog, shell } = require('electron'), D = require('./src/descargas'), aj = require('./src/ajustes'), real = { s: dialog.showSaveDialog, o: dialog.showOpenDialog, m: dialog.showMessageBox, a: shell.openPath, f: shell.showItemInFolder }
@@ -642,11 +780,13 @@ web.on('listening', () => tls.on('listening', () => {
       const boton = (i, op) => ev(`document.querySelectorAll(".f")[${i}].querySelector("[data-op=${op}]").click(), 1`)
       const toast = async n => { await until(async () => (await avisos()).includes(n), 'aviso de ' + n); return view('toast').webContents }
       try {
-        await go(`${L}/baja`, 'Baja'); if (!await js(title.webContents, 'des.hidden')) throw new Error('el botón se ve sin descargas')
+        await go(`${L}/baja`, 'Baja') // sin descargas se ve, y repintar la barra no le enciende el punto
+        const yo = [...require('./src/comun').wins].find(w => w.win === win)
+        for (let i = 0; i < 3; i++) { yo.paint(); if (await js(title.webContents, 'des.hidden || des.classList.contains("nueva")')) throw new Error('el botón se ve siempre, sin punto') }
         // pregunta, con el nombre del servidor; el aviso abre el archivo
         await clic('x'); await hay(path.join(A, 'mio.xlsx')); if (pidio[0] !== path.join(S, 'ventas.xlsx')) throw new Error('propuso ' + pidio[0])
         if (fs.statSync(path.join(A, 'mio.xlsx')).size !== 5000) throw new Error('incompleto')
-        const tw = await toast('Descargado: mio.xlsx'); await js(tw, '[...document.querySelectorAll("button")].find(b => b.textContent === "Mostrar en la carpeta").click(), 1'); await until(() => mostrado[0] === path.join(A, 'mio.xlsx'), 'mostrar desde el aviso')
+        const tw = await toast('Descargado: mio.xlsx'); await js(tw, '[...document.querySelectorAll(".c")].find(c => c.textContent.includes("mio.xlsx")).querySelectorAll("button").forEach(b => b.textContent === "Mostrar en la carpeta" && b.click()), 1'); await until(() => mostrado[0] === path.join(A, 'mio.xlsx'), 'mostrar desde el aviso')
         await until(() => js(title.webContents, '!des.hidden && des.classList.contains("nueva")'), 'el botón, con su punto')
         // cancelar el diálogo: no queda nada
         responde = () => ({ canceled: true }); await clic('x'); await until(() => pidio.length === 2 && D.activas().length === 0, 'segundo diálogo'); await until(() => !parciales(S).length && !parciales(A).length, 'sin parcial')
@@ -670,6 +810,12 @@ web.on('listening', () => tls.on('listening', () => {
         await until(async () => (await filas()).startsWith('ok:lenta.zip'), 'terminada en la lista')
         // volver a descargar, y el alfiler: lo de este sitio va a esa carpeta, también si pregunta
         await boton(2, 'repetir'); await hay(path.join(S, 'ventas (2).xlsx')); await until(async () => (await filas()).startsWith('ok:ventas (2).xlsx'), 'repetida')
+        // terminadas: un solo botón, ⋯, con las acciones por su nombre; un clic fuera cierra solo el menú
+        const vistos = () => ev('[...document.querySelectorAll(".f")[0].querySelectorAll(".a button")].filter(b => b.getClientRects().length).map(b => b.textContent || b.title).join("|")')
+        if (await vistos() !== 'Más acciones') throw new Error('a la vista: ' + await vistos())
+        await boton(0, 'menu'); if (!/^Más acciones\|Mostrar en la carpeta\|Copiar la ruta\|Guardar siempre aquí lo de localhost:\d+\|.*Quitar de la lista$/.test(await vistos())) throw new Error('menú: ' + await vistos())
+        if (!await ev('(r => r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight)(document.querySelector(".m.si").getBoundingClientRect())')) throw new Error('el menú se sale')
+        await ev('document.body.click(), 1'); if (await vistos() !== 'Más acciones' || !l().getVisible()) throw new Error('el clic fuera')
         await boton(0, 'fijar'); await until(() => aj.prefs.descargas.sitios[`localhost:${P}`] === S, 'carpeta del sitio'); await ev('preg.click(), 1'); await until(() => aj.prefs.descargas.preguntar === true, 'vuelve a preguntar')
         key(l().webContents, 'Escape'); await clic('s'); await hay(path.join(S, 'programa.sh')); if (pidio.length !== 2) throw new Error('preguntó en un sitio con carpeta')
         if (await js(await toast('Descargado: programa.sh'), '[...document.querySelectorAll(".c")].find(c => c.textContent.includes("programa.sh")).querySelectorAll("button").length') !== 1) throw new Error('ofrece abrir un programa')
@@ -685,7 +831,7 @@ web.on('listening', () => tls.on('listening', () => {
         await es('cambiar.click(), 1'); await until(() => aj.prefs.descargas.carpeta === B, 'otra carpeta'); await es('document.querySelector("#preg [data-v=\\"\\"]").click(), 1'); await es('document.querySelector("#pdf [data-v=\\"1\\"]").click(), 1')
         await until(() => aj.prefs.descargas.pdf === 'descargar' && aj.prefs.descargas.preguntar === false, 'directo, también los PDF'); key(sec.webContents, 'Escape')
         await clic('g'); await hay(path.join(B, 'reporte.pdf')); if (wc().getTitle() !== 'Baja') throw new Error('se fue de la página')
-        key(wc(), 'J', ['control']); await until(() => l().getVisible(), 'lista'); await ev('vaciar.click(), 1'); await until(() => js(title.webContents, 'des.hidden'), 'vacía: sin botón'); if (!fs.existsSync(path.join(B, 'reporte.pdf'))) throw new Error('borró el archivo')
+        key(wc(), 'J', ['control']); await until(() => l().getVisible(), 'lista'); await ev('vaciar.click(), 1'); await until(() => js(title.webContents, '!des.hidden && !des.classList.contains("nueva")'), 'vacía: el botón sigue, sin punto'); if (!fs.existsSync(path.join(B, 'reporte.pdf'))) throw new Error('borró el archivo')
         key(l().webContents, 'Escape')
       } finally { dialog.showSaveDialog = real.s; dialog.showOpenDialog = real.o; dialog.showMessageBox = real.m; shell.openPath = real.a; shell.showItemInFolder = real.f; for (const r of lentas) r.destroy(); aj.save({ descargas: undefined }) }
     })
@@ -975,21 +1121,27 @@ web.on('listening', () => tls.on('listening', () => {
       if (process.platform !== 'linux') return console.log('  (solo con AppImage: se omite)')
       const version = require('./src/version'), file = path.join(dir, 'argonauta.AppImage'), restarts = [], real = version.restart
       fs.writeFileSync(file, 'viejo', { mode: 0o755 })
+      const { dialog } = require('electron'), caja = dialog.showMessageBox; let preg = 0, r = 0
+      dialog.showMessageBox = async (w, o) => { if (!/Actualizar a argonauta 99\.1\.0/.test(o.message) || !/se va a cerrar/.test(o.detail)) throw new Error('diálogo'); preg++; return { response: r } }
       process.env.ARGONAUTA_RELEASES = `${L}/releases?mal`; process.env.APPIMAGE = file; version.restart = (t, f) => restarts.push(t.kind)
       const act = async () => {
-        await js(view('toast').webContents, 'w.replaceChildren(), 1'); await version.check(true)
+        if (view('toast')) await js(view('toast').webContents, 'w.replaceChildren(), 1'); await version.check(true)
         await until(async () => /al actualizar se reinicia/.test(await avisos()), 'aviso con Actualizar')
         await js(view('toast').webContents, '[...document.querySelectorAll(".c button")].find(b => b.textContent === "Actualizar y reiniciar").click(), 1')
       }
       try {
         await act(); await until(async () => /No se pudo actualizar: el archivo no coincide/.test(await avisos()), 'rechaza el sha256 distinto')
         if (fs.readFileSync(file, 'utf8') !== 'viejo' || fs.existsSync(file + '.nuevo') || restarts.length) throw new Error('tocó el AppImage con un archivo que no coincide')
-        process.env.ARGONAUTA_RELEASES = `${L}/releases`; await act()
-        await until(() => restarts.length, 'reinicia')
+        // Con todo bajado pide confirmar, porque se cierra: «Después» no toca nada, y la próxima vez no la baja de nuevo
+        process.env.ARGONAUTA_RELEASES = `${L}/releases`; bajadas = 0; await act()
+        await until(async () => /queda para después/.test(await avisos()), 'Después'); const n = releases
+        if (preg !== 1 || restarts.length || fs.readFileSync(file, 'utf8') !== 'viejo') throw new Error('«Después» actualizó, o no preguntó')
+        r = 1; await act(); await until(() => restarts.length, 'reinicia')
+        if (preg !== 2 || bajadas !== 1 || releases !== n + 2) throw new Error(`preguntas ${preg}, bajadas ${bajadas}, consultas ${releases - n}`) // consulta al avisar y al pulsar
         if (!fs.readFileSync(file).equals(NUEVO) || !(fs.statSync(file).mode & 0o111) || restarts[0] !== 'appimage') throw new Error('no reemplazó el AppImage')
-      } finally { version.restart = real; delete process.env.ARGONAUTA_RELEASES; delete process.env.APPIMAGE }
+      } finally { dialog.showMessageBox = caja; version.restart = real; delete process.env.ARGONAUTA_RELEASES; delete process.env.APPIMAGE }
     })
-    await check('versión nueva: aviso con Descargar, pregunta cada 6 horas, la misma versión como mucho una vez al día; apagado, no pregunta', async () => {
+    await check('versión nueva: aviso con Descargar, siempre consulta la última, la misma versión como mucho una vez al día; apagado, no pregunta', async () => {
       const version = require('./src/version'), { shell } = require('electron'), real = shell.openExternal, opened = []
       if (!version.newer('v0.10.0', '0.9.9') || version.newer('0.4.8', '0.4.8') || version.newer('0.4.7', '0.4.8')) throw new Error('newer() compara mal')
       process.env.ARGONAUTA_RELEASES = `${L}/releases`; shell.openExternal = async u => { opened.push(u) }
@@ -998,13 +1150,11 @@ web.on('listening', () => tls.on('listening', () => {
         await js(view('toast').webContents, '[...document.querySelectorAll(".c button")].find(b => b.textContent === "Descargar").click(), 1')
         await until(() => opened[0] === 'https://github.com/axelroman-dev/argonauta/releases/tag/v99.1.0', 'abre la página del release')
         const n = releases; await js(view('toast').webContents, 'w.replaceChildren(), 1')
-        await version.check(); await wait(500) // ya revisó y avisó hoy: ni pide ni avisa
-        if (releases !== n || /versión nueva/.test(await avisos())) throw new Error('volvió a preguntar o a avisar antes de 6 horas')
-        // pasadas 6 horas vuelve a preguntar, pero la misma versión no se avisa otra vez en el día; una más nueva, sí
+        // siempre consulta, pero la misma versión no se avisa otra vez en el día; una más nueva, sí
         const aj = require('./src/ajustes'), act = () => aj.prefs.actualizacion
-        aj.save({ actualizacion: { ...act(), revisado: Date.now() - version.CADA - 1000 } }); await version.check(); await wait(500)
-        if (releases !== n + 1 || /versión nueva/.test(await avisos())) throw new Error('a las 6 horas no preguntó, o avisó otra vez la misma')
-        aj.save({ actualizacion: { ...act(), revisado: Date.now() - version.CADA - 1000, avisadaV: 'v99.0.0' } }); await version.check()
+        await version.check(); await wait(500)
+        if (releases !== n + 1 || /versión nueva/.test(await avisos())) throw new Error('no consultó, o avisó otra vez la misma')
+        aj.save({ actualizacion: { ...act(), avisadaV: 'v99.0.0' } }); await version.check()
         await until(async () => releases === n + 2 && /versión nueva de argonauta: 99\.1\.0/.test(await avisos()), 'avisa la versión más nueva el mismo día')
         await js(view('toast').webContents, 'w.replaceChildren(), 1')
         require('./src/ajustes').setAviso('version', false); await version.check(true); await wait(500)
@@ -1154,7 +1304,9 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('restaurar las ventanas de la última vez (ventanas.json), desde una ventana en blanco', async () => {
       const F = path.join(dir, 'argonauta', 'ventanas.json')
-      fs.writeFileSync(F, JSON.stringify({ fecha: new Date().toISOString(), list: [{ url: `${L}/dos`, perfil: '', entries: null }, { url: `${L}/`, perfil: '', entries: null }] }), { mode: 0o600 })
+      fs.writeFileSync(F, JSON.stringify({ fecha: new Date().toISOString(), list: [{ url: `${L}/dos`, perfil: '', entries: null }, { url: `${L}/`, perfil: '', entries: null },
+        { url: `${L}/errores`, perfil: 'quedo', entries: null }, { url: `${L}/editor`, perfil: 'borrado', entries: null }] }), { mode: 0o600 })
+      fs.mkdirSync(path.join(dir, 'argonauta', 'perfiles', 'quedo', 'config'), { recursive: true }) // una vuelve a su perfil; la de uno que ya no existe, no se abre
       const others = () => BaseWindow.getAllWindows().filter(w => w !== win && !(w instanceof BrowserWindow) && !w.isDestroyed())
       key(wc(), 'N', ['control']); const blank = await until(() => others()[0], 'ventana en blanco')
       const bar = await until(() => blank.contentView.children.find(v => v.webContents.getURL().endsWith('#barra') && v.getVisible()), 'barra')
@@ -1165,8 +1317,14 @@ web.on('listening', () => tls.on('listening', () => {
       await wait(200); await pal.webContents.executeJavaScript('i.value = "restaurar ventanas"; i.oninput(); 1'); key(pal.webContents, 'Return')
       await until(() => blank.isDestroyed(), 'la ventana en blanco se cierra')
       const titles = async () => (await Promise.all(others().map(w => until(() => w.contentView.children[1]?.webContents, 'página')))).map(w => w.getTitle()).sort().join()
-      await until(async () => (await titles()) === 'Dos,Inicio', 'las dos ventanas restauradas')
+      await until(async () => (await titles()) === 'Dos,Errores,Inicio', 'las tres ventanas restauradas')
+      if ([...require('./src/comun').wins].map(w => `${w.P}:${w.title()}`).filter(x => /Errores/.test(x)).join() !== 'quedo:Errores' || fs.existsSync(path.join(dir, 'argonauta', 'perfiles', 'borrado'))) throw new Error('cada una en su perfil')
       for (const w of others()) w.close(); await until(() => !others().length, 'cerradas')
+      // el botón del inicio, apagado por defecto; el interruptor en Ajustes › General
+      const aj = require('./src/ajustes'), [yo] = require('./src/comun').wins; if (aj.prefs.restaurar) throw new Error('encendido por defecto')
+      yo.ajustes('general'); const g = await until(() => view('general')?.getVisible() && view('general'), 'General'), sw = () => js(g.webContents, 'document.querySelector("#alabrir .sw").classList.contains("on")')
+      await until(async () => await sw() === false, 'apagado'); await js(g.webContents, 'document.querySelector("#alabrir .sw").click(), 1'); await until(async () => aj.prefs.restaurar === true && await sw(), 'encendido')
+      aj.save({ restaurar: undefined }); key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'cerrado')
     })
     await check('marcadores: Ctrl+D (nombre, URL y carpeta: nueva, anidada; editar y mover), la estrella, el buscador con ✎, las tarjetas y Ajustes › Marcadores', async () => {
       const F = path.join(dir, 'argonauta', 'marcadores.json'), saved = () => { try { return JSON.parse(fs.readFileSync(F, 'utf8')) } catch { return null } }
@@ -1250,6 +1408,7 @@ web.on('listening', () => tls.on('listening', () => {
       shift('T')
       const w3 = await until(() => BaseWindow.getAllWindows().find(w => w !== win && !(w instanceof BrowserWindow)), 'reabierta')
       const wc3 = await until(() => w3.contentView.children[1]?.webContents, 'página'); await titled('Errores', wc3)
+      await until(() => [...require('./src/comun').wins].some(w => w.tiene(wc3) && w.title() === 'Errores'), 'con su título en la barra de tareas')
       await until(() => wc3.navigationHistory.canGoBack() && wc3.navigationHistory.canGoForward(), 'con atrás y adelante')
       key(wc3, 'W', ['control']); await until(() => w3.isDestroyed(), 'cerrada otra vez')
       shift('T'); const w4 = await until(() => BaseWindow.getAllWindows().find(w => w !== win && !(w instanceof BrowserWindow)), 'reabierta otra vez')
@@ -1429,7 +1588,16 @@ web.on('listening', () => tls.on('listening', () => {
         else require('net').connect(require('./src/rutas').sockPath(path.dirname(lock)), function () { this.write('arg:quit\n') }).on('error', () => {})
         await new Promise(ok => p.on('exit', ok))
       }
-      await quit(); p = run(); await until(() => reports.length === 3, 'reporte tras reiniciar', 15000)
+      // reabrir una suya desde otro argonauta: la abre el dueño, no este en otro perfil
+      const V = require('./src/ventanas'), principal = fs.existsSync(V.VENTANAS) && fs.readFileSync(V.VENTANAS, 'utf8'), antes = require('./src/comun').wins.size
+      require('./src/perfiles').abrirEn('prueba', `${L}/perfil`); await until(() => reports.length === 3, 'la abre el dueño', 15000)
+      if (reports.pop() !== 'guardado' || require('./src/comun').wins.size !== antes) throw new Error('se abrió en este')
+      await quit()
+      // al cerrarlo, sus ventanas quedan entre sus datos, y el principal (que no se toca) ofrece esas, las más recientes
+      const u = V.last('prueba'), g = V.last('')
+      if (u?.list.length !== 3 || u.list.some(r => r.perfil !== 'prueba' || r.url !== `${L}/perfil`) || g.fecha !== u.fecha) throw new Error('sus ventanas: ' + JSON.stringify([u, g]).slice(0, 400))
+      if ((fs.existsSync(V.VENTANAS) && fs.readFileSync(V.VENTANAS, 'utf8')) !== principal) throw new Error('pisó las del principal')
+      p = run(); await until(() => reports.length === 3, 'reporte tras reiniciar', 15000)
       await quit()
       if (reports[2] !== 'guardado') throw new Error(`tras reiniciar: ${reports[2]}`)
     })
@@ -1517,6 +1685,37 @@ web.on('listening', () => tls.on('listening', () => {
         key(sec().webContents, 'Escape'); await until(() => !sec() && bar.getVisible(), 'sin nada abierto, la barra vuelve')
       } finally { w2.destroy() }
     })
+    await check('cambios sin guardar (beforeunload): pregunta al recargar, navegar y cerrar; Ctrl+Shift+T la reabre; una colgada se cierra', async () => {
+      const { dialog } = require('electron'), S = require('./src/salir'), real = dialog.showMessageBoxSync, espera = S.T.ESPERA, { wins } = require('./src/comun')
+      let preg = 0, r = 0; dialog.showMessageBoxSync = (w, o) => { if (!w || !/Salir sin guardar/.test(o.message)) throw new Error('diálogo'); preg++; return r }
+      const nueva = async (u, titulo) => {
+        const antes = new Set(BaseWindow.getAllWindows()); require('./src/comun').abrir.open(u)
+        const w = await until(() => BaseWindow.getAllWindows().find(x => !antes.has(x)), 'ventana nueva'), c = () => w.contentView.children[1].webContents
+        await titled(titulo, c()); return [w, c]
+      }
+      // Hasta el primer pintado Chromium descarta las teclas: se repite hasta que llegue una
+      const escribir = async c => { c.focus(); await until(async () => {
+        if (await js(c, 'i.focus(), i.value')) return true
+        for (const type of ['keyDown', 'char', 'keyUp']) c.sendInputEvent({ type, keyCode: 'a' })
+      }, `escribir en ${c.getURL()}`) }
+      try {
+        const [w, c] = await nueva(`${L}/cambios`, 'Cambios'); await escribir(c())
+        key(c(), 'R', ['control']); await until(() => preg === 1, 'pregunta al recargar'); if (!await js(c(), 'i.value')) throw new Error('se perdió lo escrito')
+        js(c(), 'location.href = "/dos"').catch(() => {}); await until(() => preg === 2, 'pregunta al navegar'); await titled('Cambios', c())
+        key(c(), 'W', ['control']); await until(() => preg === 3, 'pregunta al cerrar'); await until(() => js(c(), '!!i.value'), 'sigue abierta'); if (w.isDestroyed()) throw new Error('se cerró')
+        r = 1; key(c(), 'R', ['control']); await until(() => preg === 4, 'al recargar, otra vez'); await until(() => js(c(), 'document.title === "Cambios" && i.value === ""'), 'recargada')
+        await escribir(c()); key(c(), 'W', ['control']); await until(() => w.isDestroyed(), 'cerrada'); if (preg !== 5) throw new Error(`preguntas: ${preg}`)
+        const antes = new Set(BaseWindow.getAllWindows()); shift('T') // su estado se guardó antes de cerrar la página
+        const w2 = await until(() => BaseWindow.getAllWindows().find(x => !antes.has(x)), 'reabierta'), c2 = w2.contentView.children[1].webContents; await titled('Cambios', c2)
+        w2.close(); await until(() => w2.isDestroyed(), 'sin cambios, cierra'); if (preg !== 5) throw new Error('preguntó sin cambios')
+        // «Salir y no volver a preguntar»: queda en ajustes.json y la próxima vez no pregunta
+        const aj = require('./src/ajustes'); r = 2
+        for (const veces of [6, 6]) { const [x, cx] = await nueva(`${L}/cambios`, 'Cambios'); await escribir(cx()); key(cx(), 'W', ['control']); await until(() => x.isDestroyed(), 'cerrada sin volver a preguntar'); if (preg !== veces || aj.pregunta('cambios')) throw new Error(`preguntas: ${preg}`) }
+        aj.setPregunta('cambios', true); r = 1
+        S.T.ESPERA = 300; const [w3, c3] = await nueva(`${L}/colgada`, 'Colgada'); await escribir(c3())
+        const t0 = Date.now(); w3.close(); await until(() => w3.isDestroyed(), 'colgada: cierra igual'); if (Date.now() - t0 > 3000) throw new Error('esperó a la página')
+      } finally { require('./src/ajustes').setPregunta('cambios', true); dialog.showMessageBoxSync = real; S.T.ESPERA = espera }
+    })
     await check('Claude Code en el panel: carpeta sugerida por el puerto, permisos, ediciones, adjuntar, detener, errores y cerrar', async () => {
       const ia = require('./src/ia'), ajustes = require('./src/ajustes'), ag = require('./src/agente'), proy = fs.mkdtempSync(path.join(dir, 'proy-')), falso = path.join(dir, 'claude.js'), reg = path.join(dir, 'claude.log')
       // Un claude de mentira con su protocolo: anota lo que recibe y, según el mensaje, pide permiso, espera o se cae
@@ -1561,7 +1760,10 @@ web.on('listening', () => tls.on('listening', () => {
         await clic('Rechazar'); await libre(); if (recibido().at(-1).response.response.behavior !== 'deny') throw new Error('rechazar')
         await di('edita'); await clic('Permitir todas las ediciones'); await libre()
         if (recibido().at(-1).response.response.updatedPermissions?.[0].mode !== 'acceptEdits' || await ev('modo.value') !== 'acceptEdits') throw new Error('todas las ediciones')
-        await di('espera'); await until(() => ev('!parar.hidden'), 'Detener'); key(v.webContents, 'Escape'); await log(/Detenido/); if (!v.getVisible()) throw new Error('Esc cerró el panel')
+        await di('espera'); await until(() => ev('!parar.hidden'), 'Detener')
+        const { dialog } = require('electron'), caja = dialog.showMessageBox; let preg = '' // con Claude trabajando, cerrar pregunta
+        try { dialog.showMessageBox = async (w, o) => { preg = o.message; return { response: 0 } }; win.close(); await until(() => preg === 'Claude Code está trabajando', 'pregunta al cerrar'); if (win.isDestroyed()) throw new Error('se cerró') } finally { dialog.showMessageBox = caja }
+        key(v.webContents, 'Escape'); await log(/Detenido/); if (!v.getVisible()) throw new Error('Esc cerró el panel')
         await di('borra'); await log(/Ejecutar\? Borrar/); key(v.webContents, 'A', ['control', 'alt']); await until(() => !v.getVisible(), 'cerrado')
         await js(title.webContents, 'ia.click()'); await until(() => v.getVisible(), 'de vuelta'); await clic('Rechazar'); await libre() // la conversación siguió abierta
         await di('cae'); await log(/se cayó feo/); await di('hola'); await libre()
@@ -1579,7 +1781,7 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('bienvenida: cinco pasos (Tus máquinas conecta un repo), desde la paleta; Esc la cierra y queda anotada; las novedades', async () => {
       const ajustes = require('./src/ajustes')
-      if (!ajustes.novedades('0.7.2') || !ajustes.novedades('0.10.0') || ajustes.novedades('0.11.0') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.11.0' || ajustes.vista('0.11.1') !== '0.11.1') throw new Error('novedades()')
+      if (!ajustes.novedades('0.7.2') || !ajustes.novedades('0.11.2') || ajustes.novedades('0.12.0') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.12.0' || ajustes.vista('0.12.1') !== '0.12.1') throw new Error('novedades()')
       if (require('./src/ajustes').firstRun) throw new Error('con ajustes.json no es la primera vez')
       shift('P'); const pal = await until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta')
       await js(pal.webContents, 'i.value = "bienvenida"; i.oninput(), 1'); key(pal.webContents, 'Return')
@@ -1603,15 +1805,16 @@ web.on('listening', () => tls.on('listening', () => {
       key(w.webContents, 'Escape'); await until(() => !w.getVisible(), 'Esc la cierra')
       const b = JSON.parse(fs.readFileSync(path.join(dir, 'argonauta', 'ajustes.json'), 'utf8')).bienvenida
       if (b !== ajustes.vista(require('./package.json').version)) throw new Error(`bienvenida: ${b}`)
-      // Las novedades: una tarjeta; su enlace abre las utilidades
+      // Las novedades: una tarjeta; su enlace abre Ajustes › Búsqueda
       shift('P'); const pal2 = await until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta')
       await js(pal2.webContents, 'i.value = "novedades"; i.oninput(), 1'); key(pal2.webContents, 'Return')
       await until(() => w.getVisible(), 'novedades visibles')
       await until(async () => await ev('document.querySelector(".paso.on").id + "|" + sig.textContent + "|" + dots.style.visibility + "|" + atras.hidden') === 'nov|Listo|hidden|true', 'una sola tarjeta')
-      await ev('document.querySelector("#nov a[data-s=utilidades]").click(), 1')
-      const sec = await until(() => view('utilidades')?.getVisible() && view('utilidades'), 'utilidades')
+      await ev('document.querySelector("#nov a[data-s=busqueda]").click(), 1')
+      const sec = await until(() => view('busqueda')?.getVisible() && view('busqueda'), 'búsqueda')
       if (w.getVisible()) throw new Error('las novedades siguen abiertas')
-      key(sec.webContents, 'Escape'); await until(() => !sec.getVisible(), 'utilidades cerradas')
+      await js(sec.webContents, 'document.querySelector("nav [data-s=general]").click(), 1'); const gen = await until(() => view('general')?.getVisible() && view('general'), 'General') // la última sección se recuerda
+      key(gen.webContents, 'Escape'); await until(() => !gen.getVisible(), 'ajustes cerrados')
     })
     await check('Ajustes › Acerca de: versión, autor y repositorio (el enlace se abre fuera)', async () => {
       const { shell } = require('electron'), opened = [], real = shell.openExternal; shell.openExternal = async u => { opened.push(u) }
@@ -1657,7 +1860,15 @@ web.on('listening', () => tls.on('listening', () => {
         await until(async () => await estado() === 'es', 'español, sin reiniciar (es el actual)')
         await ev('idioma.querySelector("[data-v=en]").click()'); await until(() => read().idioma === 'en', 'idioma en en ajustes.json')
         await until(async () => await estado() === 'en reiniciar', 'English, con «Reiniciar ahora»')
-        await ev('reini.click()'); await until(() => reinicios === 1, 'reinició')
+        const { dialog } = require('electron'), caja = dialog.showMessageBox; let preg = 0, r = 0 // pregunta, con «no volver a preguntar»
+        try {
+          dialog.showMessageBox = async (w, o) => { if (!/Reiniciar argonauta/.test(o.message) || o.buttons[2] !== 'Reiniciar y no volver a preguntar') throw new Error('diálogo'); preg++; return { response: r } }
+          await ev('reini.click()'); await until(() => preg === 1, 'pregunta'); await wait(100); if (reinicios) throw new Error('reinició sin confirmar')
+          r = 2; await ev('reini.click()'); await until(() => reinicios === 1, 'reinició'); await ev('reini.click()'); await until(() => reinicios === 2 && preg === 2, 'sin volver a preguntar')
+          await until(async () => read().preguntas?.reiniciar === false, 'guardado')
+          await ev('console.log("arg:general:" + JSON.stringify({ op: "url", v: "siempre" })), 1'); await until(() => ev('!document.querySelector("#preguntas [data-k=reiniciar]").classList.contains("on")'), 'apagada en General')
+          await ev('document.querySelector("#preguntas [data-k=reiniciar]").click()'); await until(() => read().preguntas.reiniciar === true, 'encendida de nuevo')
+        } finally { dialog.showMessageBox = caja }
         await ev('trad.querySelector("[data-u=en]").click()'); await until(() => opened.length, 'enlace a en.json')
         if (opened[0] !== require('./package.json').homepage + '/blob/main/src/idiomas/en.json') throw new Error(opened[0])
         await ev('idioma.querySelector("[data-v=es]").click()'); await until(async () => await estado() === 'es', 'español, sin reiniciar (es el actual)')
@@ -1976,6 +2187,7 @@ web.on('listening', () => tls.on('listening', () => {
       key(wc(), 'F11'); await until(() => title.getVisible() && pg().getBounds().y === 32, 'ventana normal')
     })
     await check('Ctrl+W cierra la ventana', async () => {
+      app.on('before-quit', e => e.preventDefault()) // es la última ventana: sin esto argonauta sale antes del resumen
       key(wc(), 'W', ['control']); await until(() => win.isDestroyed(), 'ventana cerrada')
     })
     console.log(fails ? `\n${fails} prueba(s) fallaron` : '\ntodo bien')

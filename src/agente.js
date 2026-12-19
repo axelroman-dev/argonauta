@@ -183,7 +183,7 @@ module.exports = x => {
       })
       return v
     },
-    get v() { return v }, nuevo: () => { seguir = false; nuevo() }, pintar: () => { if (!dir) pintar() },
+    get v() { return v }, get ocupado() { return ocupado }, nuevo: () => { seguir = false; nuevo() }, pintar: () => { if (!dir) pintar() },
     foco: () => run('foco'), alVer: f => { visible = f },
     cerrar: () => { matar(); const q = v; v = null; cargada = false; dir = ''; seguir = false; return q }, // se apagó: la vista la quita ia.js
   }

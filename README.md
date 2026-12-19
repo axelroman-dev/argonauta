@@ -48,6 +48,9 @@ Without a protocol, `http://` is added for localhost/127.0.0.1 and `https://` fo
 A path to an existing file or folder opens as `file://`: relative to the current folder on the command line; in the
 URL bar, absolute or with `~` (`~/project/index.html`). It opens in the temporary profile.
 
+In the URL bar, what isn't an address is searched: `weather tomorrow`, `node.js`. With `?` in front it always searches
+(`?github.com`), and with a trailing `/` it opens a one-word host (`backend/`). Nothing is sent to the search engine until you press Enter.
+
 ## Shortcuts
 
 | Key              | Action                              |
@@ -58,9 +61,10 @@ URL bar, absolute or with `~` (`~/project/index.html`). It opens in the temporar
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Window switcher: a grid with thumbnail, number, title and host, by recent use. A quick tap goes back to the previous window without showing it; keep it pressed and it appears and stays open: the arrows or `Tab` pick one, `Enter` or a number go to that window, and `Ctrl+Tab` again or `Esc` close it. In the palette, "Go to: …" lists them as a tree (each followed by the ones its page opened), indented |
 | `Ctrl+1` … `Ctrl+9` | Go to the window with that number. With more than one window, each shows its number in the bar and in the system title (taskbar, Alt+Tab); when one closes, its number is free for the next |
 | Wheel / `Ctrl`+click | Open the link in another window (also `Shift`+click and the context menu) |
-| `Ctrl+H`         | localhost history: search and open (`Shift+Del` deletes one; delete everything in Settings › History) |
+| `Ctrl+H`         | The profile's history: search and open (`Shift+Del` deletes one; delete everything in Settings › History) |
 | `Ctrl+D`         | Bookmark the page or edit its bookmark: name, URL and folder (or a new one). Also the star in the title bar |
 | `Ctrl+J`         | Downloads: open, show in folder, pause or download again |
+| `Ctrl+P`         | Print the page or save it as PDF |
 | `Ctrl+Shift+B`   | Search bookmarks, grouped by folder: Enter opens, `Ctrl+Enter` in another window; "Organize into folders…" goes to the settings |
 | `Ctrl+Shift+P`   | Command palette: find any action by its name (accents optional) and run it, with its shortcut next to it |
 | `Ctrl+L`         | URL bar (Enter confirms; Esc or clicking outside closes it) |
@@ -142,9 +146,12 @@ in an earlier version gets, once, a card with what's new (also in the palette: "
   viewer (with download and print). Those windows get the chip "↖ Opened from «title»" (click: go to that window;
   "now closed" if it's gone); in the palette's "Go to" they come right after it, indented, and in the `Ctrl+Tab`
   switcher with "↖" before the title. The ones you open yourself (wheel, `Ctrl`/`Shift`+click) don't get it.
-- **Downloads** (the arrow in the title bar, which shows up with the first one, `Ctrl+J` or the palette): the list with progress and speed;
+- **Print and PDF** (`Ctrl+P`): paper, orientation and whether backgrounds are included; they are remembered. "Save as PDF" follows the
+  downloads' rules and stays in their list; an open PDF is saved as is. "Print…" opens the system dialog. If the page sets its own
+  size (`@page`), that one wins. Without printers, a page's "Print" button (`window.print()`) opens this card.
+- **Downloads** (the arrow in the title bar, `Ctrl+J` or the palette): the list with progress and speed;
   pause, resume or cancel; and, once done, open, show in folder, copy the path or download again. It **asks where to save each
-  file** unless you turn that off (the switch in the list, or Settings › Downloads). The pin in the list saves everything from that
+  file** unless you turn that off (the switch in the list, or Settings › Downloads). Those actions are in each file's ⋯ menu; "Always save … here" saves everything from that
   site in that folder without asking (for example, your backend's reports). Saved directly, an existing name gets `(1)`: nothing is
   overwritten. A window opened only for a download (a report with `target=_blank`) closes by itself. What came from a POST can't be
   downloaded again from the list: run the report again. Programs are shown in their folder, not run. The list is kept for localhost
@@ -163,6 +170,9 @@ in an earlier version gets, once, a card with what's new (also in the palette: "
 - **HTTPS on localhost:** self-signed certificates are accepted (mkcert, `vite --https`). On other hosts, an invalid
   certificate shows the error page.
 - **HTTP authentication** (server or proxy username and password): asked in a dialog; Esc cancels.
+- **Unsaved changes:** if the page asks for it (`beforeunload`), it asks before reloading, leaving it or closing the window.
+  It also asks when you close a window where Claude Code is working, or the last one with a download running. Each question can be
+  turned off with “… and don’t ask again”, and back on in Settings › General.
 - If the page's process crashes (for example, out of memory), an error page shows; `Ctrl+R` reloads it.
 
 ## Settings
@@ -173,15 +183,19 @@ in an earlier version gets, once, a card with what's new (also in the palette: "
 
 - **General:** the language, the URL next to the title, the configuration folder, the applications menu (like
   `argo --escritorio`) and the notifications that arrive by themselves.
+- **Search**: the URL bar's search engine. DuckDuckGo by default, Google, Bing, Brave Search, Ecosia or your own, with `%s` in its URL
+  where the search goes (`https://example.com/search?q=%s`).
 - **Downloads**: always ask or save directly, the folder, a folder per site (without asking) and whether PDFs open in the viewer or are
   downloaded. They are this machine's (`descargas` in `ajustes.json`): they don't travel with the sync.
 - **Bookmarks** (from the search, `Ctrl+Shift+B` › "Organize into folders…", or the palette): a tree, with folders
   inside folders. Name and URL are edited in place, they are dragged by the handle (onto a folder they go inside; onto
   a bookmark, before it), and the open button opens them in the window (`Ctrl`+click or the wheel, in another one).
   The search filters by name, URL or folder.
-- **History**: localhost's, newest first (to search and open quickly, `Ctrl+H` shows it in its own view, like the
+- **Title bar** (in General): which buttons show; also by right-clicking any of them. The shortcuts of hidden ones still work.
+  The page title is hidden by default (hover the URL to see it) and shows only when no URL is visible; turn it on here.
+- **History**: the window's profile's, newest first (to search and open quickly, `Ctrl+H` shows it in its own view, like the
   bookmark search). Search by URL or title, a click opens the page in the window, and each entry or everything can be
-  deleted. If another argonauta process owns the profile, it is read-only.
+  deleted.
 - **Profiles:** a card per profile with its color and icon: open a window in it, edit it, choose which repo it syncs
   with and delete it; "+ New profile" (see [Named profiles](#named-profiles)).
 - **Sync:** the connected git repos, with their profiles and status; connect one, sync now or disconnect it (see
@@ -203,17 +217,17 @@ format, and the same in every language.
 
 ## For development
 
-- **localhost history:** with the persistent profile, the localhost URLs you visit (with their title) are saved in
-  `~/.config/argonauta/localhost/historial.json` (the last 300). Typing in `Ctrl+L` shows the ones that match (in a
+- **History:** the pages you visit (with their title) are saved per profile, external sites included: the main one in
+  `~/.config/argonauta/localhost/historial.json` and the named ones in their folder (the last 1000). Typing in `Ctrl+L` shows the ones that match (in a
   blank window, as when opening `argo` without a URL, the latest show up with a click on the bar or ↓; above is the
   window's profile, which a click switches to another, and below the most used commands with their shortcut); the
   arrows put one in the bar, Enter opens it and `Shift+Del` deletes it. Also, what you type is completed inline with
   the most recent URL that starts the same: first the host (`loc` → `localhost:5173`) and, after the `/`, the path.
   The completion stays selected: Enter accepts it, `Del` or `Backspace` remove it and `Tab` or `→` keep it to go on
   typing. When it opens, the host is highlighted and the cursor is at the end (`Ctrl+A` to replace it all); while
-  editing, the text turns white to read it well. External sites and `--temp` leave no history.
+  editing, the text turns white to read it well. Isolated windows (`Ctrl+Shift+N`) and `--temp` leave no history.
 
-  ![URL bar (Ctrl+L) with the localhost history filtered by what was typed](docs/capturas/barra.png)
+  ![URL bar (Ctrl+L) with the history filtered by what was typed](docs/capturas/barra.png)
 
 - **Bookmarks:** so you don't depend on the history, and for any site (external ones and `--temp` too). `Ctrl+D` or
   the star in the title bar open a form with the name, the URL and the folder, all editable: the folder is one of yours
@@ -223,6 +237,10 @@ format, and the same in every language.
   or the wheel, in another window). They are saved in `~/.config/argonauta/marcadores.json`, which you can edit by hand:
   `[{ "nombre": "Dashboard", "url": "http://localhost:5173/" }, { "carpeta": "Client A", "marcadores": [ … ] }]`.
 - **HTTP status:** if the document answers 4xx or 5xx, the title bar shows it (`500`), even if the page has content.
+- **Padlock** (next to the URL, on external sites): gray if the connection is secure, amber and open if it's `http://`, red if the page didn't open
+  because of its certificate. A click shows the connection and the certificate: who it's for, who issued it and its days left; "More details" adds
+  the domains it covers, the key, the chain and the fingerprint, and it can be copied as PEM.
+- **Save image or link**: in the context menu, with the same rules as downloads.
 - **Page information** (the ⓘ button next to reload, `Ctrl+Alt+I` or the palette): a card with what's useful while
   developing, so the bar doesn't fill up:
   - **Page:** detected framework (React, Vue, Angular, Next.js, Nuxt, Svelte, jQuery, Vite in development, with its
@@ -297,10 +315,10 @@ format, and the same in every language.
   - **Dev server:** "The connection to the dev server (`localhost:5173`) dropped: did it stop?" when the HMR
     WebSocket (Vite, webpack, Next) closes without the page navigating, and "The dev server is back" when it
     reconnects. Handy when the process dies in another terminal and you don't see it.
-  - **New argonauta version:** once a day (installed version only, not from the repo) it checks the latest release on
-    GitHub and, if there's a newer one, says so. At most one notice a day; turned off in the settings, it asks nothing.
+  - **New argonauta version:** when it opens and every 6 hours (installed version only, not from the repo) it checks the latest release on
+    GitHub and, if there's a newer one, says so. Each version is announced at most once a day; turned off in the settings, it asks nothing.
     With the Windows installer or the AppImage, **"Update and restart"** downloads it (with progress), checks that it's
-    the release's (size and sha256) and restarts with it: on Windows it runs the installer silently; on Linux it puts
+    the release's (size and sha256), asks you to confirm, because argonauta closes, and restarts with it (always the newest at that moment): on Windows it runs the installer silently; on Linux it puts
     the new AppImage in place of the current one (its folder must be writable). The localhost windows are offered when
     it comes back, as always. Installed any other way, "Download" opens the release page.
   - **Reloads you didn't do:** "The page reloaded by itself" when the page calls `location.reload()` (Vite's or
@@ -322,10 +340,10 @@ format, and the same in every language.
   page doesn't change size in the middle of a test. On localhost, a green badge with host and port (`localhost:5173`,
   `https · …` if it's https) goes before the title, and the URL shows only the path. A click on the badge gives the
   port a name ("Dashboard" → `Dashboard · 5173`), saved in `ajustes.json` for all its windows.
-- **Windows from last time:** on exit the open windows are saved with their history (if they're closed one by one, the
-  last one); when you open `argo` without a URL, the blank window offers to restore them (also `Ctrl+Shift+T`, or
-  "Restore the windows from last time" in the palette). The process that owns the localhost profile saves them, in
-  `ventanas.json` (permissions `600`).
+- **Windows from last time:** on exit the open windows are saved with their history (if they're closed one by one, the last one), and each
+  goes back to its profile. `Ctrl+Shift+T` in the blank window, or "Restore the windows from last time" in the palette, reopens them. The
+  button that offers them when you open `argo` is off; turn it on in Settings › General (after updating or restarting it always shows).
+  They are saved in `ventanas.json` (permissions `600`), and those of a named profile, among its data.
 - **Always on top:** on Wayland an application can't put itself above the others, so `Ctrl+Shift+A` only says so: use
   your desktop's window menu (on GNOME, `Alt+Space` → "Always on Top"; on KDE, `Alt+F3` → "More Actions" → "Keep
   Above Others"). To have the shortcut, open `argo --ozone-platform=x11` (through XWayland).
@@ -584,7 +602,7 @@ again and replace it.
 ## Profile
 
 - **External sites:** temporary profile. The data directory and the session live in `/tmp/argonauta-<pid>` and are
-  deleted on exit. No history, cookies or cache remain between runs (except with `--perfil=`).
+  deleted on exit. No cookies or cache remain between runs; visited pages do, in the history (except with `--perfil=`).
 - **localhost / 127.0.0.1:** persistent profile in `~/.config/argonauta/localhost`, so you don't have to log in to your
   app every time. Cookies, localStorage and IndexedDB are kept. Session cookies too (without `Expires` or `Max-Age`,
   like those of `express-session` or `PHPSESSID`), which Chrome deletes on close: on exit they're saved with a 30-day

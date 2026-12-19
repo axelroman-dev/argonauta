@@ -48,6 +48,9 @@ Sin protocolo se agrega `http://` para localhost/127.0.0.1 y `https://` para lo 
 Una ruta a un archivo o carpeta que existe se abre como `file://`: relativa a la carpeta actual en la línea de
 comandos; en la barra de URL, absoluta o con `~` (`~/proyecto/index.html`). Se abre en el perfil temporal.
 
+En la barra de URL, lo que no es una dirección se busca: `clima mañana`, `node.js`. Con `?` delante busca siempre
+(`?github.com`), y con `/` al final abre un host de una palabra (`backend/`). Nada se envía al buscador hasta pulsar Enter.
+
 ## Atajos
 
 | Tecla            | Acción                              |
@@ -58,9 +61,10 @@ comandos; en la barra de URL, absoluta o con `~` (`~/proyecto/index.html`). Se a
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Visor de ventanas: un grid con miniatura, número, título y host, por uso reciente. Un toque rápido vuelve a la ventana anterior sin mostrarlo; si lo dejas presionado, aparece y se queda abierto: las flechas o `Tab` eligen, `Enter` o un número van a esa ventana, y otro `Ctrl+Tab` o `Esc` lo cierran. En la paleta, «Ir a: …» las lista en árbol (cada una seguida de las que abrió su página), con sangría |
 | `Ctrl+1` … `Ctrl+9` | Ir a la ventana con ese número. Con más de una ventana, cada una lleva su número en la barra y en el título del sistema (barra de tareas, Alt+Tab); al cerrar una, su número queda libre para la próxima |
 | Rueda / `Ctrl`+clic | Abrir el enlace en otra ventana (también `Shift`+clic y el menú contextual) |
-| `Ctrl+H`         | Historial de localhost: buscar y abrir (`Shift+Supr` borra una; borrar todo, en Ajustes › Historial) |
+| `Ctrl+H`         | Historial del perfil: buscar y abrir (`Shift+Supr` borra una; borrar todo, en Ajustes › Historial) |
 | `Ctrl+D`         | Guardar la página en marcadores o editar su marcador: nombre, URL y carpeta (o una nueva). También la estrella de la barra de título |
 | `Ctrl+J`         | Descargas: abrir, mostrar en la carpeta, pausar o volver a descargar |
+| `Ctrl+P`         | Imprimir la página o guardarla como PDF |
 | `Ctrl+Shift+B`   | Buscar en marcadores, agrupados por carpeta: Enter abre, `Ctrl+Enter` en otra ventana; «Organizar en carpetas…» lleva a los ajustes |
 | `Ctrl+Shift+P`   | Paleta de comandos: busca cualquier acción por su nombre (sin tildes) y la ejecuta, con su atajo al lado |
 | `Ctrl+L`         | Barra de URL (Enter confirma; Esc o clic fuera cierra) |
@@ -143,9 +147,12 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
   de Jasper). Los PDF se ven con el visor de Chromium (con descarga e impresión). Esas ventanas llevan el chip
   «↖ Abierta desde «título»» (clic: se va a esa ventana; «ya cerrada» si no está); en «Ir a» de la paleta van justo
   después de ella, con sangría, y en el visor de `Ctrl+Tab`, con «↖» antes del título. Las que abres tú (rueda, `Ctrl`/`Shift`+clic) no lo llevan.
-- **Descargas** (la flecha de la barra de título, que aparece con la primera, `Ctrl+J` o la paleta): la lista con su avance y velocidad;
+- **Imprimir y PDF** (`Ctrl+P`): papel, orientación y si lleva los fondos; se recuerdan. «Guardar como PDF» sigue las reglas de las
+  descargas y queda en su lista; un PDF abierto se guarda tal cual. «Imprimir…» abre el diálogo del sistema. Si la página define su
+  tamaño (`@page`), manda el suyo. Sin impresoras, el botón «Imprimir» de una página (`window.print()`) abre esta tarjeta.
+- **Descargas** (la flecha de la barra de título, `Ctrl+J` o la paleta): la lista con su avance y velocidad;
   pausar, seguir o cancelar; y, al terminar, abrir, mostrar en la carpeta, copiar la ruta o volver a descargar. **Pregunta dónde guardar
-  cada archivo** salvo que lo apagues (el interruptor de la lista, o Ajustes › Descargas). El alfiler de la lista guarda todo lo de ese
+  cada archivo** salvo que lo apagues (el interruptor de la lista, o Ajustes › Descargas). Esas acciones van en el menú ⋯ de cada archivo; «Guardar siempre aquí» guarda todo lo de ese
   sitio en esa carpeta, sin preguntar (por ejemplo, los reportes de tu backend). Al guardar directo, si el nombre ya existe agrega `(1)`:
   no pisa nada. Una ventana que se abrió solo para descargar (un reporte con `target=_blank`) se cierra sola. Lo que vino de un POST no se
   puede volver a descargar desde la lista: hay que generar el reporte otra vez. Los programas se muestran en su carpeta, no se ejecutan. La
@@ -165,6 +172,9 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
 - **HTTPS en localhost:** se aceptan certificados propios (mkcert, `vite --https`). En otros hosts, un certificado
   inválido muestra la página de error.
 - **Autenticación HTTP** (usuario y clave del servidor, o de un proxy): se piden en un diálogo; Esc cancela.
+- **Cambios sin guardar:** si la página lo pide (`beforeunload`), pregunta antes de recargar, salir de ella o cerrar la ventana.
+  También pregunta al cerrar una ventana donde Claude Code está trabajando, o la última con algo bajando. Cada pregunta se puede
+  apagar con «…y no volver a preguntar», y se enciende otra vez en Ajustes › General.
 - Si el proceso de la página se cae (por ejemplo, sin memoria), se muestra una página de error; `Ctrl+R` la recarga.
 
 ## Ajustes
@@ -174,14 +184,18 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
 ![Panel de ajustes, sección Mocks de API: reglas por host con método, ruta, estado y retraso, y el cuerpo JSON de una de ellas](docs/capturas/es/ajustes.png)
 
 - **General:** la URL junto al título, la carpeta de configuración y el menú de aplicaciones (como `argo --escritorio`).
+- **Búsqueda**: el buscador de la barra de URL. DuckDuckGo por defecto, Google, Bing, Brave Search, Ecosia o uno tuyo, con `%s` en su URL
+  donde va lo que se busca (`https://ejemplo.com/buscar?q=%s`).
 - **Descargas**: preguntar siempre o guardar directo, la carpeta, una carpeta por sitio (sin preguntar) y si los PDF se ven en el visor o se
   descargan. Son de esta máquina (`descargas` en `ajustes.json`): no viajan con el sync.
 - **Marcadores** (desde el buscador, `Ctrl+Shift+B` › «Organizar en carpetas…», o la paleta): en árbol, con carpetas dentro de otras. Se edita el nombre y la URL en el lugar,
   se arrastran por el asa (sobre una carpeta van dentro; sobre un marcador, antes de él), y el botón de abrir los
   abre en la ventana (`Ctrl`+clic o la rueda, en otra). El buscador filtra por nombre, URL o carpeta.
-- **Historial**: el de localhost, lo último primero (para buscar y abrir rápido, `Ctrl+H` lo muestra en su propia
+- **Barra de título** (en General): qué botones se ven; también con clic derecho en cualquiera de ellos. Los atajos de los ocultos siguen.
+  El título de la página viene oculto (al pasar el ratón por la URL se ve) y sale solo si no hay URL a la vista; aquí se enciende.
+- **Historial**: el del perfil de la ventana, lo último primero (para buscar y abrir rápido, `Ctrl+H` lo muestra en su propia
   vista, como el buscador de marcadores). Se busca por URL o título, un clic abre la página en
-  la ventana y se puede borrar cada entrada o todo. Si otro proceso de argonauta es el dueño del perfil, solo se ve.
+  la ventana y se puede borrar cada entrada o todo.
 - **Perfiles:** una tarjeta por perfil con su color e ícono: abrir una ventana en él, editarlo, elegir con qué repo se
   sincroniza y borrarlo; «+ Nuevo perfil» (ver [Perfiles con nombre](#perfiles-con-nombre)).
 - **Sincronización:** los repos git conectados, con sus perfiles y su estado; conectar uno, sincronizar ahora o
@@ -200,17 +214,17 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
 
 ## Para desarrollar
 
-- **Historial de localhost:** con el perfil persistente, las URLs de localhost visitadas (con su título) se guardan
-  en `~/.config/argonauta/localhost/historial.json` (las últimas 300). Al escribir en `Ctrl+L` aparecen las que
+- **Historial:** las páginas que visitas (con su título) se guardan por perfil, también las de sitios externos: el
+  principal en `~/.config/argonauta/localhost/historial.json` y los que tienen nombre en su carpeta (las últimas 1000). Al escribir en `Ctrl+L` aparecen las que
   coinciden (en una ventana en blanco, como al abrir `argo` sin URL, aparecen las últimas con un clic en la barra o ↓;
   arriba se ve el perfil de la ventana, que con un clic cambia a otro, y debajo los comandos más usados con su atajo);
   las flechas ponen una en la barra, Enter la abre y `Shift+Supr` la borra. Además, lo que se escribe se completa
   en línea con la URL más reciente que empieza igual: primero el host (`loc` → `localhost:5173`) y, después de la
   `/`, la ruta. Lo completado queda seleccionado: Enter lo acepta, `Supr` o `Retroceso` lo quitan y `Tab` o `→` lo
   dejan para seguir escribiendo. Al abrirla, el host se resalta y el cursor queda al final (`Ctrl+A` para reemplazarla entera); al editar, el texto pasa a blanco para leerlo bien.
-  Los sitios externos y `--temp` no dejan historial.
+  Las ventanas aisladas (`Ctrl+Shift+N`) y `--temp` no dejan historial.
 
-  ![Barra de URL (Ctrl+L) con el historial de localhost filtrado por lo escrito](docs/capturas/es/barra.png)
+  ![Barra de URL (Ctrl+L) con el historial filtrado por lo escrito](docs/capturas/es/barra.png)
 
 - **Marcadores:** para no depender del historial, y de cualquier sitio (también los externos y con `--temp`).
   `Ctrl+D` o la estrella de la barra de título abren un formulario con el nombre, la URL y la carpeta, todo editable:
@@ -223,6 +237,10 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   `[{ "nombre": "Panel", "url": "http://localhost:5173/" }, { "carpeta": "Cliente A", "marcadores": [ … ] }]`.
 - **Estado HTTP:** si el documento responde 4xx o 5xx, la barra de título lo muestra (`500`), aunque la página
   tenga contenido.
+- **Candado** (junto a la URL, en los sitios externos): gris si la conexión es segura, ámbar y abierto si es `http://`, rojo si la página no abrió por
+  su certificado. Un clic muestra la conexión y el certificado: para quién es, quién lo emitió y los días que le quedan; «Más detalles» agrega los
+  dominios que cubre, la clave, la cadena y la huella, y se puede copiar en PEM.
+- **Guardar imagen o enlace**: en el menú contextual, con las mismas reglas que las descargas.
 - **Información de la página** (el botón ⓘ junto a recargar, `Ctrl+Alt+I` o la paleta): una tarjeta con lo que sirve
   al desarrollar, para no llenar la barra:
   - **Página:** framework detectado (React, Vue, Angular, Next.js, Nuxt, Svelte, jQuery, Vite en desarrollo, con su
@@ -300,10 +318,10 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   - **Servidor de desarrollo:** «Se cortó la conexión con el servidor de desarrollo (`localhost:5173`): ¿se detuvo?»
     cuando se cierra el WebSocket del HMR (Vite, webpack, Next) sin que la página navegue, y «Volvió el servidor de
     desarrollo» cuando se reconecta. Útil cuando el proceso muere en otra terminal y no lo ves.
-  - **Versión nueva de argonauta:** una vez al día (solo la versión instalada, no desde el repo) mira el último release
-    en GitHub y, si hay uno más nuevo, avisa. Como mucho un aviso al día; si se apaga en los ajustes, no pregunta nada.
+  - **Versión nueva de argonauta:** al abrirse y cada 6 horas (solo la versión instalada, no desde el repo) mira el último release
+    en GitHub y, si hay uno más nuevo, avisa. Cada versión se avisa como mucho una vez al día; si se apaga en los ajustes, no pregunta nada.
     Con el instalador de Windows o el AppImage, **«Actualizar y reiniciar»** la baja (se ve el avance), comprueba que
-    sea la del release (tamaño y sha256) y reinicia con ella: en Windows corre el instalador en silencio; en Linux pone
+    sea la del release (tamaño y sha256), pide confirmar, porque argonauta se cierra, y reinicia con ella (siempre la más nueva en ese momento): en Windows corre el instalador en silencio; en Linux pone
     el AppImage nuevo en lugar del actual (hace falta poder escribir en su carpeta). Las ventanas de localhost se
     ofrecen al volver, como siempre. Instalado de otra forma, «Descargar» abre la página del release.
   - **Recargas que no hiciste tú:** «La página se recargó sola» cuando la página llama a `location.reload()` (el HMR de
@@ -324,9 +342,10 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   cambia de tamaño en medio de una prueba. En localhost, una marca verde con el host y el puerto
   (`localhost:5173`, `https · …` si es https) antes del título, y la URL muestra solo la ruta. Un clic en la marca le
   da un nombre al puerto («Panel» → `Panel · 5173`), que se guarda en `ajustes.json` para todas sus ventanas.
-- **Ventanas de la última vez:** al salir se guardan las ventanas abiertas con su historial (si se cierran de a una, la
-  última); al abrir `argo` sin URL, la ventana en blanco ofrece restaurarlas (también `Ctrl+Shift+T`, o «Restaurar las
-  ventanas» en la paleta). Las guarda el proceso dueño del perfil de localhost, en `ventanas.json` (permisos `600`).
+- **Ventanas de la última vez:** al salir se guardan las ventanas abiertas con su historial (si se cierran de a una, la última), y cada
+  una vuelve a su perfil. `Ctrl+Shift+T` en la ventana en blanco, o «Restaurar las ventanas» en la paleta, las reabre. El botón que las
+  ofrece al abrir `argo` está apagado; se enciende en Ajustes › General (tras actualizar o reiniciar sale siempre). Se guardan en
+  `ventanas.json` (permisos `600`), y las de un perfil con nombre, entre sus datos.
 - **Siempre encima:** en Wayland una aplicación no puede ponerse encima de las demás, así que `Ctrl+Shift+A` solo
   avisa: usa el menú de la ventana de tu escritorio (en GNOME, `Alt+Espacio` → «Siempre encima»; en KDE, `Alt+F3` →
   «Más acciones» → «Mantener por encima»). Para tener el atajo, abre `argo --ozone-platform=x11` (por XWayland).
@@ -583,7 +602,7 @@ entrar y reemplázala.
 ## Perfil
 
 - **Sitios externos:** perfil temporal. El directorio de datos y la sesión viven en `/tmp/argonauta-<pid>` y se
-  borran al salir. No queda historial, cookies ni caché entre ejecuciones (salvo con `--perfil=`).
+  borran al salir. No quedan cookies ni caché entre ejecuciones; las páginas visitadas, sí, en el historial (salvo con `--perfil=`).
 - **localhost / 127.0.0.1:** perfil persistente en `~/.config/argonauta/localhost`, para no tener
   que loguearse en tu app cada vez. Se conservan cookies, localStorage e IndexedDB. También las cookies de sesión
   (sin `Expires` ni `Max-Age`, como las de `express-session` o `PHPSESSID`), que Chrome borra al cerrar: al salir se

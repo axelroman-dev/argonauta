@@ -67,7 +67,7 @@
     <!--icono-->
     <h1>{{Bienvenido a argonauta}}</h1>
     <div id=ver></div>
-    <p>{{Un navegador mínimo para desarrollar: <b>una ventana, una página</b>, sin pestañas ni menús. Localhost recuerda tus sesiones; los sitios externos van en un perfil temporal y no dejan rastro. Y si trabajas en varios proyectos o en varias máquinas, cada uno con su perfil, sincronizado con tu git.}}</p>
+    <p>{{Un navegador mínimo para desarrollar: <b>una ventana, una página</b>, sin pestañas ni menús. Localhost recuerda tus sesiones; los sitios externos van en un perfil temporal, que se borra al salir. Y si trabajas en varios proyectos o en varias máquinas, cada uno con su perfil, sincronizado con tu git.}}</p>
     <p>{{Son dos minutos: lo esencial y un par de ajustes. Puedes saltarlo y volver a verlo desde la paleta.}}</p>
   </section>
   <section class=paso id=p2>
@@ -76,7 +76,7 @@
     <h2>{{Moverse}}</h2>
     <div class=ks>
       <kbd>Ctrl+Shift+P</kbd><span>{{Paleta de comandos: todas las acciones}}</span>
-      <kbd>Ctrl+L</kbd><span>{{Abrir una URL (con el historial de localhost)}}</span>
+      <kbd>Ctrl+L</kbd><span>{{Abrir una URL (con tu historial)}}</span>
       <kbd>Ctrl+N</kbd><span>{{Otra ventana; <b>Ctrl+Tab</b> pasa de una a otra}}</span>
       <kbd>Ctrl+Alt+P</kbd><span>{{Ventana en otro perfil (o crear uno)}}</span>
       <kbd>Ctrl+D</kbd><span>{{Guardar en marcadores; <b>Ctrl+Shift+B</b> los busca}}</span>
@@ -145,11 +145,11 @@
     <h1>{{Novedades}}</h1>
     <div id=ver2></div>
     <ul>
-      <li>{{<b>Autocompletar los campos</b>: en localhost y en los perfiles con nombre, lo que ya escribiste en un campo se ofrece al hacer clic o al escribir, con una ✕ para quitarlo. Nunca contraseñas ni tarjetas.}}<a data-s=campos>{{Ver lo guardado o apagarlo}}</a></li>
-      <li>{{<b>Descargas</b> (la flecha de la barra o <b>Ctrl+J</b>): la lista con su avance, abrir, mostrar en la carpeta y volver a descargar. Pregunta dónde guardar, o guarda directo si lo prefieres, con una carpeta para cada sitio.}}<a data-s=descargas>{{Elegir dónde se guardan}}</a></li>
-      <li>{{<b>Chat con IA</b> (<b>Ctrl+Alt+A</b>): Claude Code programa en la carpeta de tu proyecto mientras ves la página; también la web de Claude, ChatGPT, Copilot o Gemini. Viene apagado: se enciende al elegir uno.}}<a data-s=ia>{{Elegir un chat}}</a></li>
-      <li>{{<b>Utilidades</b> (el botón de las llaves o <b>Ctrl+Alt+J</b>): JSON, Base64, fechas, colores, UUID, regex, comparar textos y más, sin conexión y también en una ventana en blanco.}}<a data-s=utilidades>{{Abrir las utilidades}}</a></li>
-      <li>{{<b>Para tu backend</b>: crear y comprobar JWT, hash de contraseñas, cron con sus próximas ejecuciones, JSON a TypeScript, JSON y CSV, y datos falsos.}}</li>
+      <li>{{<b>Buscar desde la barra</b> (<b>Ctrl+L</b>): lo que escribes y no es una dirección se busca. DuckDuckGo por defecto; también Google, Bing, Brave, Ecosia o el tuyo.}}<a data-s=busqueda>{{Elegir el buscador}}</a></li>
+      <li>{{<b>Imprimir y guardar</b>: <b>Ctrl+P</b> imprime la página o la guarda como PDF, y el clic derecho guarda imágenes y enlaces.}}</li>
+      <li>{{<b>Una barra más limpia</b>: resalta el dominio, un candado muestra el certificado y el título de la página deja su lugar a la URL. Elige qué se ve con clic derecho en un botón.}}<a data-s=general>{{Personalizar la barra}}</a></li>
+      <li>{{<b>Pregunta antes de perder algo</b>: cambios sin guardar, descargas a medias o Claude Code trabajando. Cada pregunta se puede apagar.}}</li>
+      <li>{{<b>Historial de todas las páginas</b> (<b>Ctrl+H</b>), uno para cada perfil, y las ventanas cerradas vuelven siempre al suyo.}}<a data-s=historial>{{Administrar el historial}}</a></li>
     </ul>
   </section>
   <div id=st></div>

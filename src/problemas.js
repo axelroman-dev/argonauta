@@ -10,6 +10,7 @@ const { t } = require('./idioma')
 const fs = require('fs'), path = require('path')
 const { local, home } = require('./comun')
 const { DETAILS, INFO } = require('./vistas')
+const { certDe } = require('./perfiles')
 const red = require('./red'), info = require('./info'), reporte = require('./reporte')
 
 const isHmr = (u, proto = '') => /vite-hmr|webpack|hmr/i.test(proto) || /[?&]token=|\/ws\/?(\?|$)|hmr|sockjs|_next\/|__vite/i.test(u)
@@ -199,23 +200,26 @@ module.exports = x => {
       x.ses.cookies.get({ url: u }).catch(() => []),
     ]) : [null, [], []]
     const prof = x.iso ? t('Ventana aislada (sesión propia, se borra al cerrar)') : x.own ? t('Perfil «{p}» (persistente)', { p: x.perfil }) : x.isLocal() ? t('Perfil de localhost (persistente)') : t('Temporal (se borra al salir)')
-    return info.secciones({ u, failed: x.failed, p, fw, ck, doc: docs.get(u) || docs.get(u.replace(/#.*/, '')), status: x.status, statusText: x.statusText,
+    return info.secciones({ u, failed: x.failed, cert: certDe(x.ses, u), p, fw, ck, doc: docs.get(u) || docs.get(u.replace(/#.*/, '')), status: x.status, statusText: x.statusText,
       nFail: failList.filter(r => r.page === u).length, errors, lastErr, zoom: Math.round(w.getZoomFactor() * 100), device: x.device, prof,
       mocks: x.mocks.length, mockN: x.mockN, hdrN, hdrHosts: [...hdrHosts], noCors: x.noCors })
   }
-  const showInfo = async pos => {
+  let solo = false // la tarjeta abierta es la del candado
+  const showInfo = async (pos, cand = false) => {
+    solo = cand
     if (!inf) { inf = overlay(INFO, hideInfo, m => {
       if (m === 'arg:info-close') return hideInfo()
       const a = /^arg:info:act:(\w+)$/.exec(m)?.[1]; if (!a) return
+      if (a === 'pem') { const c = certDe(x.ses, x.failed || x.wc.getURL()); return c && clipboard.writeText(c.pem).then(() => note(t('Certificado copiado'), 'ok')).catch(() => {}) }
       if (a === 'copiar') return pageInfo().then(o => clipboard.writeText(info.texto(o)).then(() => note(t('Información copiada'), 'ok'))).catch(() => {})
     }); x.layout() }
     if (pos == null) pos = await x.title.webContents.executeJavaScript('Math.round(inf.getBoundingClientRect().left)').catch(() => 8)
-    infX = pos; const o = await pageInfo().catch(e => ({ url: x.wc.getURL(), secs: [{ t: 'Error', filas: [[t('No se pudo leer'), e.message, 'err']] }], acc: [] }))
+    infX = pos; const u = x.failed || x.wc.getURL(), o = cand ? info.candado({ u, failed: x.failed, cert: certDe(x.ses, u) }) : await pageInfo().catch(e => ({ url: x.wc.getURL(), secs: [{ t: 'Error', filas: [[t('No se pudo leer'), e.message, 'err']] }], acc: [] }))
     if (!inf.getVisible()) raise(inf)
     whenLoaded(inf, () => inf.webContents.executeJavaScript(`open(${JSON.stringify({ ...o, x: Math.max(0, pos - 8) })})`).catch(() => {}))
   }
   const hideInfo = () => { if (inf?.getVisible()) { inf.setVisible(false); x.rest() } }
-  const toggleInfo = pos => inf?.getVisible() ? hideInfo() : (!x.blank() || x.failed) && showInfo(pos)
+  const toggleInfo = (pos, cand = false) => inf?.getVisible() && solo === cand ? hideInfo() : (!x.blank() || x.failed) && showInfo(pos, cand)
 
   // Reporte de error (Ctrl+Alt+R, la paleta o la llave): captura, información de la página, errores con su stack y
   // peticiones que fallaron (como curl, sin secretos), en Markdown al portapapeles y en un .md junto a la captura

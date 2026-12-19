@@ -9,7 +9,7 @@ const COMPARTIDOS = ['url', 'avisos', 'nombres', 'noGuardar', 'extensiones', 'ap
 const PREFS = path.join(DIR, 'ajustes.json'), MODES = ['siempre', 'cambio', 'nunca']
 // Los avisos (toasts) que se pueden apagar: los que llegan solos. Los que responden a algo que hizo el usuario
 // («Captura guardada», «No se pudo…») no: sin ellos no sabría si funcionó. [clave, nombre, detalle]
-const NOVEDADES = '0.11.0' // la versión de la tarjeta de novedades de la bienvenida (subirla al cambiarla)
+const NOVEDADES = '0.12.0' // la versión de la tarjeta de novedades de la bienvenida (subirla al cambiarla)
 const ver = s => /^\d+\.\d+\.\d+$/.test(s) ? s.split('.').map(Number) : null
 const cmp = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]
 const AVISOS = [
@@ -19,14 +19,21 @@ const AVISOS = [
   ['recargas', t('Recargas que no hiciste tú'), t('location.reload() de la página (el HMR) y argo --reload')],
   ['sincache', t('Recarga sin caché'), t('Ctrl+Shift+R, Shift+clic o el menú del botón de recargar')],
   ['hmr', t('Servidor de desarrollo'), t('Cuando se corta (y cuando vuelve) la conexión del HMR: Vite, webpack, Next')],
-  ['version', t('Versión nueva de argonauta'), t('Una vez al día mira el último release en GitHub (solo la versión instalada); apagado, no pregunta')],
+  ['version', t('Versión nueva de argonauta'), t('Al abrir argonauta y cada 6 horas mira el último release en GitHub (solo la versión instalada); apagado, no pregunta')],
   ['tam', t('Tamaño de la página'), t('Al cambiar el tamaño de la ventana, unos segundos')],
   ['sync', t('Cambios de otras máquinas'), t('Lo que trae el sync con git: «Marcadores y mocks de otra máquina»')],
+]
+// Lo que se pregunta antes de cerrar (salir.js); «…y no volver a preguntar» la apaga. preguntas: { cambios: false }, de la máquina
+const PREGUNTAS = [
+  ['cambios', t('Cambios sin guardar'), t('Al recargar, salir o cerrar una página que lo pide, como un formulario a medias')],
+  ['claude', t('Claude Code trabajando'), t('Al cerrar su ventana')],
+  ['descargas', t('Descargas sin terminar'), t('Al cerrar la última ventana')],
+  ['reiniciar', t('Reiniciar argonauta'), t('Al cambiar el idioma. Actualizar siempre pide confirmación')],
 ]
 const read = (old = {}) => { try { return JSON.parse(fs.readFileSync(PREFS, 'utf8')) } catch { return old } } // si no se puede leer, lo que había
 
 const A = module.exports = {
-  MODES, AVISOS,
+  MODES, AVISOS, PREGUNTAS,
   prefs: read(), // se lee con ajustes.prefs: save() lo reemplaza
   // La primera vez que se abre (se muestra la bienvenida): sin ajustes.json, o con uno que solo trajo el sync (sin la
   // bienvenida ni la última ventana, que se guarda al cerrar cualquiera y no se sincroniza)
@@ -46,6 +53,8 @@ const A = module.exports = {
   reload() { A.prefs = read(A.prefs); A.urlMode = MODES.includes(once) ? once : MODES.includes(A.prefs.url) ? A.prefs.url : 'siempre' }, // lo cambió el sync
   aviso: k => A.prefs.avisos?.[k] !== false, // ¿se muestra ese tipo de aviso? (avisos: { cors: false } en ajustes.json)
   setAviso(k, on) { if (AVISOS.some(x => x[0] === k)) A.save({ avisos: { ...A.prefs.avisos, [k]: !!on } }) },
+  pregunta: k => A.prefs.preguntas?.[k] !== false,
+  setPregunta(k, on) { if (PREGUNTAS.some(x => x[0] === k)) A.save({ preguntas: { ...A.prefs.preguntas, [k]: !!on } }) },
   // Lo que es de cada perfil (nombres de los puertos, «Nunca en este sitio»): el principal, en ajustes.json; un perfil con
   // nombre, en el ajustes.json de su carpeta de datos (solo esas claves). { prefs, save(patch) }
   perfil(p) {

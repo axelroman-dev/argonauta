@@ -63,11 +63,21 @@ const claim = (d, onUrl) => { // se adueña del perfil si nadie lo tiene (un loc
 // los sitios externos, solo los inofensivos. Certificados: en localhost se aceptan los propios (mkcert, vite --https).
 const SAFE = new Set(['fullscreen', 'clipboard-sanitized-write', 'pointerLock'])
 const guarded = new WeakSet()
+// El certificado con el que respondió cada host, por sesión (para el candado y el panel ⓘ): solo se anota, decide Chromium
+const certs = new WeakMap()
+const certDe = (s, u) => { if (!/^https:/i.test(u)) return null; try { return certs.get(s)?.get(new URL(u).hostname.replace(/^\[|\]$/g, '')) || null } catch { return null } }
 const guard = s => { // permisos y extensiones, una vez por sesión
   if (guarded.has(s)) return s
   guarded.add(s)
   s.setPermissionCheckHandler((w, p, origin) => SAFE.has(p) || local(origin + '/'))
   s.setPermissionRequestHandler((w, p, cb, d) => cb(SAFE.has(p) || local(d.requestingUrl || '')))
+  const m = new Map(); certs.set(s, m)
+  s.setCertificateVerifyProc((r, cb) => {
+    const c = r.certificate, cadena = []; for (let k = c; k && cadena.length < 8 && !cadena.includes(k.subjectName); k = k.issuerCert) cadena.push(k.subjectName)
+    m.delete(r.hostname); m.set(r.hostname, { para: c.subjectName, de: c.issuer?.organizations?.[0] || c.issuerName, vence: c.validExpiry * 1000, pem: c.data, cadena, error: r.errorCode ? r.verificationResult : '' })
+    if (m.size > 200) m.delete(m.keys().next().value)
+    cb(-3) // lo que diga Chromium
+  })
   loadExts(s)
   return s
 }
@@ -143,11 +153,11 @@ const renombrar = (a, b) => {
   fs.renameSync(path.join(PERFILES, a), path.join(PERFILES, b))
 }
 const borrar = n => { valido(n); libre(n); fs.rmSync(path.join(PERFILES, n), { recursive: true, force: true }) }
-// Una ventana en blanco en ese perfil ('' el principal): aquí, o en el proceso que lo tiene (por su socket)
-const abrirEn = n => {
+// Una ventana en ese perfil ('' el principal), en blanco o con esa URL: aquí, o en el proceso que lo tiene (por su socket)
+const abrirEn = (n, u = 'about:blank') => {
   const d = n ? path.join(PERFILES, n) : LOCAL
-  if (!holder(d)) return abrir.open('about:blank', true, n ? { perfil: n } : {})
-  const c = net.connect(sockPath(d), () => c.write('about:blank\n')); c.on('error', () => {})
+  if (!holder(d)) return abrir.open(u, u === 'about:blank', n ? { perfil: n } : {})
+  const c = net.connect(sockPath(d), () => c.write(u.replace(/[\r\n]/g, '') + '\n')); c.on('error', () => {})
 }
 
-module.exports = { iaSes, LOCAL, PERFILES, NOMBRE, lista, enUso, crear, renombrar, borrar, abrirEn, holder, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, keepSessionCookies }
+module.exports = { certDe, iaSes, LOCAL, PERFILES, NOMBRE, lista, enUso, crear, renombrar, borrar, abrirEn, holder, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, keepSessionCookies }

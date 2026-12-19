@@ -54,6 +54,7 @@
     nueva = true; bus.classList.add('nueva'); bus.textContent = r.solo ? '{{Actualizar y reiniciar}}' : '{{Descargar}}'
     say($t('{{Hay una versión nueva: {v}}}', { v: r.ultima }), 'new')
   }
+  const libre = () => { bus.disabled = false } // terminó de instalar, falló o se dejó para después
   function load(o) {
     ver.textContent = $t('{{versión {v}}}', { v: o.version })
     link(autor, `https://github.com/${o.autor}`, o.autor); link(repo, o.repo); link(vers, o.repo + '/releases', '{{Todas las versiones y novedades}}')

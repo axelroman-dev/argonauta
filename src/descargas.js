@@ -131,6 +131,20 @@ const empezar = (ses, p, e, item, w) => {
     avisar(d, ventana())
   })()
 }
+// Un archivo hecho por argonauta (el PDF de una página): mismas reglas que una descarga, y queda en la lista. u: de dónde sale
+const guardarDatos = async (x, datosB, nombre, u) => {
+  const h = hostDe(u), n = limpio(nombre.replace(/[/\\]/g, '-')), fijo = sitioDe(h), ask = !fijo && preguntar()
+  let dir = fijo || (ask && cfg().ultima) || carpeta(); if (!usable(dir)) { dir = sistema(); usable(dir) }
+  let f = ''
+  if (ask) {
+    const r = await (cola = cola.then(() => dialog.showSaveDialog(x.win, { title: t('Guardar como'), defaultPath: path.join(dir, n), properties: ['showOverwriteConfirmation', 'createDirectory'] }).catch(() => ({ canceled: true }))))
+    if (r.canceled || !r.filePath) return
+    f = r.filePath; guardar({ ultima: path.dirname(f) })
+  } else f = libre(dir, n)
+  const d = { id: nuevoId(), p: x.P, n: path.basename(f), f, u: '', h, b: datosB.length, g: datosB.length, v: 0, t: Date.now(), e: 'ok', guardar: !!x.P || isLocalSes(x.ses), nueva: true }
+  try { await fs.promises.writeFile(f, datosB) } catch (e) { Object.assign(d, { e: 'falla', err: e.message, f: '', nueva: false }) }
+  const l = lista(x.P); l.unshift(d); if (l.length > MAX) l.splice(MAX); if (d.guardar) luego(x.P); pintar(x.P); avisar(d, x.me)
+}
 const abrir = (d, note) => shell.openPath(d.f).then(e => e && note(t('No se pudo abrir: {e}', { e }), 'err'))
 const avisar = (d, v) => {
   if (!v || v.descargas?.visible()) return
@@ -154,6 +168,15 @@ const vigilar = (ses, p) => { // una vez por sesión
 }
 // Al salir: lo que no terminó se cancela, y con él su parcial (ventana.js pregunta antes, al cerrar la última ventana)
 app.on('before-quit', () => { for (const d of activas()) { try { d.item.cancel() } catch {} try { fs.rmSync(d.parcial, { force: true }) } catch {} } })
+
+// El Referer de lo que se guarda con el menú contextual, como el de la página (algunos sitios niegan la imagen sin él):
+// entero en el mismo origen, solo el origen en otro, y nada de https a http
+const referer = (u, pagina) => {
+  try {
+    const a = new URL(u), b = new URL(pagina); if (!/^https?:$/.test(a.protocol) || !/^https?:$/.test(b.protocol) || (b.protocol === 'https:' && a.protocol === 'http:')) return undefined
+    return { headers: { Referer: a.origin === b.origin ? b.origin + b.pathname + b.search : b.origin + '/' } }
+  } catch { return undefined }
+}
 
 module.exports = x => {
   let v = null
@@ -202,6 +225,8 @@ module.exports = x => {
     v.webContents.isLoading() ? v.webContents.once('did-finish-load', send) : send()
   }
   const hide = () => { if (visible()) { v.setVisible(false); x.rest() } }
-  return { toggle: () => visible() ? hide() : show(), mostrar: show, refrescar, visible, views: () => [v] }
+  return { guardarDatos: (b, n, u) => guardarDatos(x, b, n, u), esPost: u => posts.has(u), bajar: u => { pidio = x.me; x.ses.downloadURL(u) },
+    guardar: (wc, u) => { pidio = x.me; wc.downloadURL(u, referer(u, wc.getURL())) }, // desde la página: un blob: solo existe ahí
+    toggle: () => visible() ? hide() : show(), mostrar: show, refrescar, visible, views: () => [v] }
 }
 Object.assign(module.exports, { vigilar, estado, activas, cfg, guardar, preguntar, carpeta, ponerSitio, elegirCarpeta, limpio, libre, archivo })

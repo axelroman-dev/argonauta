@@ -89,6 +89,6 @@ const perfilDeArgs = (argv, dir = process.env.OWD || process.cwd()) => {
 
 // Reiniciar argonauta (el idioma se aplica así). Las ventanas se guardan al salir (ventanas.js) y la nueva las ofrece en la
 // ventana en blanco. En el AppImage, el ejecutable es el .AppImage, no el binario de adentro. Las pruebas lo reemplazan
-const reiniciar = () => { app.relaunch(process.env.APPIMAGE ? { execPath: process.env.APPIMAGE, args: process.argv.slice(1) } : undefined); app.quit() }
+const reiniciar = () => { require('./ventanas').reinicio(); app.relaunch(process.env.APPIMAGE ? { execPath: process.env.APPIMAGE, args: process.argv.slice(1) } : undefined); app.quit() }
 
 module.exports = { reiniciar, DIR, TMP, PRINCIPAL, datos, porPerfil, perfilDeArgs, ARCHIVO_PERFIL, alCambiar, cambio, rm, wait, home, esc, fix, local, persist, lanIp, readJson, writeJson, wins, abrir }

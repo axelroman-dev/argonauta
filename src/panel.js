@@ -7,11 +7,11 @@ const { app, WebContentsView, shell } = require('electron')
 const { t } = require('./idioma')
 const fs = require('fs'), os = require('os')
 const comun = require('./comun'), { DIR, home, fix, readJson } = comun, idioma = require('./idioma'), pkg = require('../package.json')
-const camposM = require('./campos'), ia = require('./ia'), descargas = require('./descargas')
-const ajustes = require('./ajustes'), { MODES } = ajustes
+const camposM = require('./campos'), ia = require('./ia'), descargas = require('./descargas'), buscador = require('./buscador')
+const ajustes = require('./ajustes'), { MODES } = ajustes, salir = require('./salir')
 const { SECTIONS, SECTION } = require('./vistas')
-const perfiles = require('./perfiles'), { holder } = perfiles, apariencia = require('./apariencia')
-const { HIST, forget, clear: clearHist, fresh } = require('./historial')
+const perfiles = require('./perfiles'), apariencia = require('./apariencia')
+const historialM = require('./historial'), barra = require('./barra')
 const { extList, extOp } = require('./extensiones')
 const mocksM = require('./mocks'), usuariosM = require('./usuarios'), bloqueosM = require('./bloqueos')
 const { desktopInstalled, installDesktop, removeDesktop } = require('./comandos')
@@ -27,6 +27,7 @@ const repoLink = u => typeof u === 'string' && (u === pkg.homepage || u.startsWi
 
 module.exports = x => {
   // Los datos del perfil de la ventana (x.P: '' el principal)
+  const { HIST, visits, forget, clear } = historialM.de(x.P)
   const { MOCKS, saveMocks } = mocksM.de(x.P), { USERS, readUsers, saveUsers } = usuariosM.de(x.P), { BLOCKS, saveBlocks } = bloqueosM.de(x.P)
   const sesiones = sesionesM.de(x.P), marcadores = marcadoresM.de(x.P), HEADERS = red.HEADERS(x.P)
   const secs = {} // sección -> { v, ready }
@@ -47,17 +48,18 @@ module.exports = x => {
     return run(name, `load(${[all, hostOf(), short, notFixed(err, file, short) || ''].map(v => JSON.stringify(v))})`)
   }
   const fill = (name, text = '', bad = false, busy = false) => ({ // le pasa a la sección sus datos (y un mensaje para el pie)
-    general: () => run(name, `load(${JSON.stringify({ idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })), dir: home(DIR), desk: desktopInstalled(), msg: text, bad })})`),
+    general: () => run(name, `load(${JSON.stringify({ idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })), botones: barra.lista(), restaurar: ajustes.prefs.restaurar === true, preguntas: ajustes.PREGUNTAS.map(([k, n, d]) => ({ k, n, d, on: ajustes.pregunta(k) })), dir: home(DIR), desk: desktopInstalled(), msg: text, bad })})`),
     credenciales: () => fileLoad(name, readUsers(), USERS),
     extensiones: () => run(name, `render(${JSON.stringify(extList())}, ${JSON.stringify(text)}, ${bad}, ${busy})`),
     mocks: () => fileLoad(name, readJson(MOCKS), MOCKS),
     bloqueos: () => fileLoad(name, readJson(BLOCKS), BLOCKS),
     chatia: () => { const { agente, web } = ia.pref()
       return run(name, `load(${JSON.stringify({ agente, web, lista: ia.lista(), usado: !!ajustes.prefs.ia?.webUsada || !!web, boton: ia.boton(), msg: text, bad })})`) },
+    busqueda: () => run(name, `load(${JSON.stringify({ motor: buscador.actual().k, lista: buscador.lista(), msg: text, bad, limpiar: !!text && !bad })})`),
     descargas: () => { const c = descargas.cfg()
       return run(name, `load(${JSON.stringify({ preguntar: descargas.preguntar(), carpeta: home(descargas.carpeta()), propia: !!c.carpeta, pdf: c.pdf === 'descargar', sitios: Object.entries(c.sitios || {}).map(([h, d]) => [h, home(d)]), host: hostOf(), msg: text, bad })})`) },
     encabezados: () => fileLoad(name, readJson(HEADERS), HEADERS),
-    historial: () => run(name, `load(${JSON.stringify({ list: fresh(), file: home(HIST), other: holder() })})`),
+    historial: () => run(name, `load(${JSON.stringify({ list: visits(), file: home(HIST), max: historialM.MAX })})`),
     acerca: () => { const p = require('../package.json')
       return run(name, `load(${JSON.stringify({ version: p.version, autor: p.author, repo: p.homepage, electron: process.versions.electron,
         chrome: process.versions.chrome, plataforma: `${os.type()} ${os.release()} (${process.arch})` })})`) },
@@ -154,10 +156,13 @@ module.exports = x => {
     let text = '', bad = false
     try {
       if (o.op === 'idioma' && idioma.OPCIONES.includes(o.v)) ajustes.save({ idioma: o.v }) // vale al reiniciar
-      else if (o.op === 'reiniciar') return comun.reiniciar()
+      else if (o.op === 'reiniciar') { if (await salir.reiniciar(x.win)) return comun.reiniciar() }
       else if (o.op === 'link') { if (repoLink(o.u)) shell.openExternal(o.u).catch(() => {}); return }
       else if (o.op === 'url' && MODES.includes(o.v)) ajustes.setUrlMode(o.v)
       else if (o.op === 'aviso') ajustes.setAviso(o.k, o.on)
+      else if (o.op === 'boton') barra.poner(o.k, o.on)
+      else if (o.op === 'pregunta') ajustes.setPregunta(o.k, o.on)
+      else if (o.op === 'restaurar') ajustes.save({ restaurar: !!o.on })
       else if (o.op === 'carpeta') { fs.mkdirSync(DIR, { recursive: true }); text = await shell.openPath(DIR); bad = !!text }
       else if (o.op === 'escritorio') text = o.on ? installDesktop(app.isPackaged) : removeDesktop()
     } catch (e) { text = e.message; bad = true }
@@ -212,6 +217,15 @@ module.exports = x => {
     else if (name === 'general' && j[1] === 'general') general(o)
     else if (name === 'chatia' && j[1] === 'chatia') chatia(o)
     else if (name === 'campos' && j[1] === 'campos') camposOp(o)
+    else if (name === 'busqueda' && j[1] === 'busqueda') {
+      let text = '', bad = false
+      try {
+        if (o.op === 'elegir') buscador.elegir(o.k)
+        else if (o.op === 'agregar') { buscador.agregar(o.n, o.u); text = t('Ahora se busca con {n}', { n: buscador.actual().n }) }
+        else if (o.op === 'quitar') buscador.quitar(o.k)
+      } catch (e) { text = e.message; bad = true }
+      fill('busqueda', text, bad)
+    }
     else if (name === 'descargas' && j[1] === 'descargas') descargasOp(o)
     else if (name === 'perfiles' && j[1] === 'perfiles') perfilOp(o)
     else if (name === 'sync' && j[1] === 'sync') syncOp(o)
@@ -227,17 +241,16 @@ module.exports = x => {
     else if (name === 'acerca' && j[1] === 'acerca') { // solo los enlaces del autor y el repositorio, en el navegador del sistema
       if (o.op === 'link' && (repoLink(o.u) || o.u === `https://github.com/${pkg.author}`)) shell.openExternal(o.u).catch(() => {})
       else if (o.op === 'buscar') require('./version').buscar().then(r => run('acerca', `buscado(${JSON.stringify(r)})`))
-      else if (o.op === 'instalar') require('./version').instalar()
+      else if (o.op === 'instalar') require('./version').instalar().finally(() => run('acerca', 'libre()'))
     }
     else if (name === 'marcadores' && j[1] === 'marcadores') { // abrir uno (aquí, o en otra ventana) o guardar el árbol entero
       if (o.op === 'go' && typeof o.u === 'string' && o.u.trim()) return o.nueva ? x.twin(fix(o.u.trim())) : (close(), x.nav(o.u.trim()))
       if (o.op === 'save' && Array.isArray(o.list)) try { marcadores.write(o.list); x.paintAll() } catch (e) { fill('marcadores', t('No se pudo guardar: {e}', { e: e.message }), true) }
     }
-    else if (name === 'historial' && j[1] === 'historial') { // abrir una entrada, borrarla o vaciarlo (si no lo usa otro proceso)
+    else if (name === 'historial' && j[1] === 'historial') { // abrir una entrada, borrarla o vaciarlo
       if (o.op === 'go' && typeof o.u === 'string') return close(), x.nav(o.u)
-      if (holder()) return
       if (o.op === 'del' && typeof o.u === 'string') forget(o.u)
-      else if (o.op === 'clear') clearHist()
+      else if (o.op === 'clear') clear()
       fill('historial')
     }
   }

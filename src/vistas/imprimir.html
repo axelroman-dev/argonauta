@@ -1,0 +1,56 @@
+<!--
+  Imprimir o guardar como PDF (Ctrl+P, imprimir.js): una tarjeta arriba de la página; un clic fuera la cierra. main llama
+  a load({ papel, horizontal, fondos, titulo }) al mostrarla y después a estado({ impresoras: cuántas, pdf: la página ya es
+  un PDF, se guarda el original }). Avisa arg:imp-close y arg:imp:{ op: 'pdf' | 'imprimir' } | { op: 'pref', papel,
+  horizontal, fondos } con cada cambio.
+-->
+<style>
+  :root { color-scheme: dark }
+  body { box-sizing: border-box; margin: 0; padding: 16px 0; height: 100vh; overflow: auto; background: #0005; font: 13px system-ui; color: #ccc; user-select: none }
+  [hidden] { display: none !important }
+  #c { box-sizing: border-box; width: min(440px, calc(100% - 24px)); margin: 0 auto; padding: 16px 18px; background: #1c1c1f; border: 1px solid #3a3a40; border-radius: 12px; box-shadow: 0 16px 40px #000a }
+  h1 { margin: 0; font-size: 14px; font-weight: 600; color: #fff }
+  #tt { margin: 3px 0 14px; color: #7a7a82; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  button { all: unset; box-sizing: border-box; cursor: pointer; border-radius: 6px } button:focus-visible { outline: 1px solid #8ab4f8; outline-offset: 1px }
+  .f { display: flex; align-items: center; justify-content: space-between; min-height: 40px }
+  .seg { display: flex; gap: 2px; background: #141416; border: 1px solid #2f2f35; border-radius: 7px; padding: 2px }
+  .seg button { height: 26px; padding: 0 12px; line-height: 26px; color: #aaa } .seg button.on { background: #2b4f80; color: #fff }
+  .sw { position: relative; width: 30px; height: 18px; border-radius: 9px; background: #3a3a40 }
+  .sw::after { content: ''; position: absolute; left: 3px; top: 3px; width: 12px; height: 12px; border-radius: 50%; background: #bbb; transition: left .12s }
+  .sw.on { background: #2b4f80 } .sw.on::after { left: 15px; background: #fff }
+  #nota { margin: 8px 0 0; color: #7a7a82; font-size: 12px; line-height: 1.5 }
+  #b { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px }
+  #b button { height: 32px; padding: 0 14px; line-height: 32px; color: #ccc } #b button:hover { background: #2a2a2e }
+  #b #pdf { background: #2b5fa8; color: #fff } #b #pdf:hover { background: #3570c2 } #b button:disabled { color: #5c5c64; background: none; cursor: default }
+</style>
+<div id=c>
+  <h1>{{Imprimir o guardar como PDF}}</h1><div id=tt></div>
+  <div id=ops>
+    <div class=f><span>{{Papel}}</span><div class=seg id=papel><button data-v=Letter>{{Carta}}</button><button data-v=A4>A4</button><button data-v=Legal>{{Oficio}}</button></div></div>
+    <div class=f><span>{{Orientación}}</span><div class=seg id=ori><button data-v="">{{Vertical}}</button><button data-v=1>{{Horizontal}}</button></div></div>
+    <div class=f><span>{{Colores e imágenes de fondo}}</span><button class=sw id=fon role=switch aria-label="{{Colores e imágenes de fondo}}"></button></div>
+  </div>
+  <p id=nota hidden></p>
+  <div id=b><button id=imp disabled>{{Imprimir…}}</button><button id=pdf>{{Guardar como PDF}}</button></div>
+</div>
+<script>
+  const ask = o => console.log('arg:imp:' + JSON.stringify(o))
+  let p = {}
+  const pintar = () => {
+    for (const b of papel.children) b.classList.toggle('on', b.dataset.v === p.papel)
+    for (const b of ori.children) b.classList.toggle('on', !!b.dataset.v === p.horizontal)
+    fon.classList.toggle('on', p.fondos); fon.ariaChecked = String(p.fondos)
+  }
+  const poner = o => { Object.assign(p, o); pintar(); ask({ op: 'pref', ...p }) }
+  for (const b of papel.children) b.onclick = () => poner({ papel: b.dataset.v })
+  for (const b of ori.children) b.onclick = () => poner({ horizontal: !!b.dataset.v })
+  fon.onclick = () => poner({ fondos: !p.fondos })
+  pdf.onclick = () => ask({ op: 'pdf' }); imp.onclick = () => ask({ op: 'imprimir' })
+  function load({ titulo, ...o }) { p = o; tt.textContent = tt.title = titulo; nota.hidden = true; ops.hidden = false; imp.disabled = true; pintar(); pdf.focus({ focusVisible: false }) }
+  function estado(o) {
+    imp.disabled = !o.impresoras; ops.hidden = o.pdf
+    const l = [o.pdf ? '{{Ya es un PDF: se guarda el original.}}' : '', o.impresoras ? '' : '{{No hay impresoras en este equipo.}}'].filter(Boolean)
+    nota.textContent = l.join(' '); nota.hidden = !l.length
+  }
+  document.body.onclick = e => { if (e.target === document.body || e.target === document.documentElement) console.log('arg:imp-close') }
+</script>

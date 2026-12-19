@@ -1,0 +1,40 @@
+<!--
+  Ajustes › Búsqueda (buscador.js): con cuál se busca lo que se escribe en la barra de URL y no es una dirección, y los
+  propios. Va dentro de marco.html. main llama a load({ motor, lista: [{ k, n, u, propio }], msg, bad, limpiar }); avisa
+  arg:busqueda:{ op: 'elegir', k } | { op: 'agregar', n, u } | { op: 'quitar', k }.
+-->
+<style>
+  .b { display: grid; grid-template-columns: 18px minmax(90px, 170px) minmax(0, 1fr) 30px; gap: 12px; align-items: center; min-height: 40px; padding: 0 6px 0 12px; border-radius: 8px; cursor: pointer }
+  .b:hover { background: #242428 } .b.on { background: #22304a }
+  .b > i { box-sizing: border-box; width: 16px; height: 16px; border: 1.5px solid #66666e; border-radius: 50% } .b.on > i { border: 5px solid #8ab4f8 }
+  .b span { color: #eee; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .b code { color: #77777f; font: 12px ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  h2.t { margin: 22px 0 8px; color: #eee; font-size: 13px; font-weight: 500 }
+  #nuevo { display: grid; grid-template-columns: minmax(100px, 180px) minmax(0, 1fr) auto; gap: 8px; align-items: center } #nuevo button { height: 30px; padding: 0 12px }
+  #rows p { margin: 8px 0 0; color: #777; font-size: 12px; line-height: 1.5 }
+</style>
+<header><h1>{{Búsqueda}}</h1></header>
+<div id=rows>
+  <div id=lista role=radiogroup></div>
+  <p>{{Lo que escribes en la barra de URL (Ctrl+L) y no es una dirección se busca aquí al pulsar Enter. Con ? delante, siempre busca.}}</p>
+  <h2 class=t>{{Agregar otro}}</h2>
+  <div id=nuevo><input id=n maxlength=40 placeholder="{{Nombre}}" spellcheck=false><input id=u placeholder="https://ejemplo.com/buscar?q=%s" spellcheck=false><button class=pri id=mas>{{Agregar}}</button></div>
+  <p>{{En la URL, %s es lo que se busca: haz una búsqueda en ese sitio, copia su URL y cambia tu texto por %s.}}</p>
+</div>
+<footer><span id=st></span></footer>
+<script>
+  const ask = o => console.log('arg:busqueda:' + JSON.stringify(o))
+  const add = () => ask({ op: 'agregar', n: n.value, u: u.value })
+  mas.onclick = add; for (const e of [n, u]) e.onkeydown = x => { if (x.key === 'Enter') add() }
+  function load(o) {
+    lista.replaceChildren(...o.lista.map(b => {
+      const r = el('div', { className: 'b' + (b.k === o.motor ? ' on' : ''), tabIndex: 0, role: 'radio', ariaChecked: String(b.k === o.motor), onclick: () => ask({ op: 'elegir', k: b.k }) })
+      r.dataset.k = b.k; r.onkeydown = e => { if (e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); r.click() } }
+      r.append(el('i'), el('span', { textContent: b.n }), el('code', { textContent: b.u.replace(/^https?:\/\//, ''), title: b.u }))
+      if (b.propio) r.append(el('button', { innerHTML: svg(ICON.del), title: '{{Quitar}}', onclick: e => { e.stopPropagation(); ask({ op: 'quitar', k: b.k }) } }))
+      return r
+    }))
+    if (o.limpiar) n.value = u.value = ''
+    status(o.msg || '', o.bad)
+  }
+</script>

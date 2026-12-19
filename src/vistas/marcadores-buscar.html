@@ -1,6 +1,6 @@
 <!--
   Buscador de marcadores (Ctrl+Shift+B): solo marcadores, agrupados por carpeta, con el nombre y la URL debajo.
-  También el del historial de localhost (Ctrl+H, modo 'historial'; diciembre de 2026, el usuario lo quería aparte de
+  También el del historial (Ctrl+H, modo 'historial'; diciembre de 2026, el usuario lo quería aparte de
   Ajustes › Historial, que queda para administrarlo): lo último primero, sin carpetas, y Shift+Supr borra una.
   main lo abre con open([{ n, u, f: carpeta }], urlDeEstaVentana, modo) y lo cierra con Esc.
   Avisa arg:mk:{"op":"go","u","nueva"} (Enter o clic; nueva: Ctrl/Shift+Enter, Ctrl+clic o la rueda: en otra ventana),
@@ -49,8 +49,8 @@
       ph: '{{Buscar en marcadores: nombre, URL o carpeta}}', p3: '<kbd>Ctrl+D</kbd> {{guardar esta}}', org: '{{Organizar en carpetas…}}',
       nada: '{{Ningún marcador coincide}}', vacio: '{{Todavía no hay marcadores. Ctrl+D (o la estrella de la barra) guarda la página}}' },
     historial: { ic: '<svg width=15 height=15 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.6><circle cx="8" cy="8" r="6.2"/><path d="M8 4.6V8l2.4 1.6" stroke-linecap="round"/></svg>',
-      ph: '{{Buscar en el historial de localhost: título o URL}}', p3: '<kbd>Shift+Supr</kbd> {{borrar}}', org: '{{Administrar el historial…}}',
-      nada: '{{Nada del historial coincide}}', vacio: '{{El historial está vacío: guarda las páginas de localhost que visitas (con el perfil principal)}}' },
+      ph: '{{Buscar en el historial: título o URL}}', p3: '<kbd>Shift+Supr</kbd> {{borrar}}', org: '{{Administrar el historial…}}',
+      nada: '{{Nada del historial coincide}}', vacio: '{{El historial está vacío: guarda las páginas que visitas en este perfil}}' },
   }
   const el = (t, c, x = '') => Object.assign(document.createElement(t), { className: c, textContent: x })
   const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase() // sin tildes

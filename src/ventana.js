@@ -1,14 +1,14 @@
 // Una ventana = una página. BaseWindow con varias WebContentsView: barra de título (32 px), página, ayuda (F1), credenciales,
 // extensiones, buscar, autenticación y barra de URL flotante. Ctrl+N abre otra en blanco, Ctrl+Shift+N una aislada y
 // Ctrl+Alt+N otra con la misma página (como el clic con la rueda en un enlace), con el mismo perfil o sesión aislada.
-const { app, BaseWindow, WebContentsView, session, clipboard, ClipboardItem, nativeTheme, screen, shell, dialog } = require('electron')
+const { app, BaseWindow, WebContentsView, session, clipboard, ClipboardItem, nativeTheme, screen, shell } = require('electron')
 const { t } = require('./idioma')
 const fs = require('fs'), path = require('path'), net = require('net')
-const { home, fix, local, lanIp, wins, abrir } = require('./comun')
+const { persist, home, fix, local, lanIp, wins, abrir } = require('./comun')
 const ajustes = require('./ajustes'), { MODES } = ajustes, apariencia = require('./apariencia')
 const { TITLE, HELP, BAR, FIND, TOAST, AUTH, PALETTE, MARKS, WELCOME, errorPage, why } = require('./vistas')
-const { PERFILES, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, lista: perfilesLista, crear: crearPerfil, abrirEn } = require('./perfiles')
-const { visits, remember, forget, fresh: histFresh } = require('./historial')
+const { certDe, LOCAL, holder, PERFILES, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, lista: perfilesLista, crear: crearPerfil, abrirEn } = require('./perfiles')
+const historialM = require('./historial'), barraM = require('./barra'), buscador = require('./buscador')
 const { ready, extList, extOp } = require('./extensiones')
 const guardar = require('./guardar'), camposM = require('./campos')
 const mocksM = require('./mocks'), { mockHit, fulfill } = mocksM, usuariosM = require('./usuarios')
@@ -19,8 +19,8 @@ const { NETS, SIZES, CPUS, REGIONS, active, emulate: cdp, fullShot, responsive }
 const { contextMenu, reloadMenu, chatMenu } = require('./menu')
 const sesionesM = require('./sesiones'), ventanas = require('./ventanas'), marcadoresM = require('./marcadores')
 const red = require('./red'), qr = require('./qr')
-const chatIA = require('./ia'), descargas = require('./descargas')
-const problemas = require('./problemas'), devtools = require('./devtools'), ajustesPanel = require('./panel'), almacen = require('./almacen'), cambiar = require('./cambiar'), inspector = require('./inspector'), marcar = require('./marcar'), herramientas = require('./herramientas'), utilidades = require('./utilidades')
+const chatIA = require('./ia'), descargas = require('./descargas'), salirDe = require('./salir')
+const problemas = require('./problemas'), devtools = require('./devtools'), ajustesPanel = require('./panel'), almacen = require('./almacen'), cambiar = require('./cambiar'), inspector = require('./inspector'), marcar = require('./marcar'), herramientas = require('./herramientas'), utilidades = require('./utilidades'), imprimir = require('./imprimir')
 
 const G = 32, G2 = 26 // alto de la barra de título y de su segunda fila (los estados, si hay)
 const APP_ICON = path.join(__dirname, '..', 'build', 'icon.png') // para X11; en Wayland el ícono sale del .desktop (argo --escritorio)
@@ -35,7 +35,7 @@ let welcomed = false // la bienvenida ya se mostró en este proceso (la primera 
 let quitting = false, restored = false // restored: ya se restauraron (o se ofreció y se eligió otra cosa) en este proceso
 app.on('before-quit', () => {
   if (quitting) return; quitting = true
-  if (ownsLocal()) try { ventanas.keep([...wins].map(w => w.state()).filter(Boolean)) } catch {}
+  try { ventanas.keep([...wins].map(w => w.state()).filter(Boolean), ownsLocal()) } catch {}
 })
 
 // iso: true (sesión nueva) o la sesión aislada de otra ventana. adopt y ses: la página que creó Chromium para un
@@ -49,7 +49,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   // De qué perfil son sus datos (marcadores, mocks, credenciales, sesiones, nombres de puertos…): '' el principal
   const P = own ? perfil : ''
   const { mocksFor } = mocksM.de(P), { usersFor, loose } = usuariosM.de(P), { blocksFor } = bloqueosM.de(P)
-  const sesiones = sesionesM.de(P), marcadores = marcadoresM.de(P), prefsP = ajustes.perfil(P), params = paramsM.de(P)
+  const sesiones = sesionesM.de(P), marcadores = marcadoresM.de(P), prefsP = ajustes.perfil(P), params = paramsM.de(P), { visits, remember, forget } = historialM.de(P)
   // Tamaño (y posición, en la primera ventana) de la última que se cerró
   const v = ajustes.prefs.ventana, ok = n => Number.isFinite(n) && n >= 200
   const at = v && !wins.size && screen.getAllDisplays().some(({ workArea: a }) => v.x >= a.x && v.y >= a.y && v.x < a.x + a.width - 50 && v.y < a.y + a.height - 50)
@@ -73,7 +73,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const front = v => {
     const mine = panel.views().includes(v)
     if (!mine) panel.hide()
-    for (const o of [...dv.views(), ...alm.views(), ...ins.views(), ...mk.views(), ...her.views(), ...uti.views(), ...des.views()]) if (o && o !== v && o.getVisible()) o.setVisible(false)
+    for (const o of [...dv.views(), ...alm.views(), ...ins.views(), ...mk.views(), ...her.views(), ...uti.views(), ...des.views(), ...imp.views()]) if (o && o !== v && o.getVisible()) o.setVisible(false)
     const c = win.contentView; if (!c.children.includes(v)) return; c.removeChildView(v); c.addChildView(v, over(null))
   }
   const lazy = (u, setup) => {
@@ -115,7 +115,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     nav: u => nav(u), useSession: n => { sesUrl = failed || wc.getURL(); loadSession(n) }, reload: () => reload(), storage: () => alm.toggle(), inspector: () => ins.toggle(), otro: () => showOtro(), params: () => params, marcadores: () => marcadores, marksChanged: () => marksChanged(), tools: () => TOOLS,
     get htmlFull() { return htmlFull }, keys: (e, i) => keys(e, i), contexto: () => dv.contexto(), verChat: () => ia.ver('agente'),
     get me() { return me }, snap: () => snap() }
-  const dv = problemas(ctx), dt = devtools(ctx), panel = ajustesPanel(ctx), alm = almacen(ctx), sw = cambiar(ctx), ins = inspector(ctx), mk = marcar(ctx), her = herramientas(ctx), uti = utilidades(ctx), ia = chatIA(ctx), des = descargas({ win, mem, P, bar, pal, mkv, front: ctx.front, over: ctx.over, note: ctx.note, layout: ctx.layout, rest: ctx.rest, onEsc: ctx.onEsc, msg: ctx.msg, ajustes: () => panel.open('descargas'), get ses() { return ses }, get me() { return me } })
+  const dv = problemas(ctx), dt = devtools(ctx), panel = ajustesPanel(ctx), alm = almacen(ctx), sw = cambiar(ctx), ins = inspector(ctx), mk = marcar(ctx), her = herramientas(ctx), uti = utilidades(ctx), ia = chatIA(ctx), des = descargas({ win, mem, P, bar, pal, mkv, front: ctx.front, over: ctx.over, note: ctx.note, layout: ctx.layout, rest: ctx.rest, onEsc: ctx.onEsc, msg: ctx.msg, ajustes: () => panel.open('descargas'), get ses() { return ses }, get me() { return me } }), imp = imprimir(Object.assign(Object.create(ctx), { des }))
   const layout = () => {
     if (win.isDestroyed()) return // p. ej. la imagen de un toast que termina de cargar con la ventana ya cerrada
     const { width: w, height: h } = win.getContentBounds(), b = border && !full ? 1 : 0, top = full ? 0 : G + (two ? G2 : 0)
@@ -124,7 +124,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const r = area = { x: b, y: b + top, width: w - 2 * b - iw, height: h - 2 * b - top }, pr = dt.pageRect(r)
     ia.bounds({ x: r.x + r.width, y: r.y, width: iw, height: r.height })
     dt.view?.setBounds(r); page?.setBounds(pr) // page: aún no, al abrir
-    for (const v of [help, auth, bar, pal, mkv, wel, ...dv.views(), ...alm.views(), ...ins.views(), ...mk.views(), ...her.views(), ...uti.views(), ...des.views(), ...panel.views()]) v?.setBounds(r)
+    for (const v of [help, auth, bar, pal, mkv, wel, ...dv.views(), ...alm.views(), ...ins.views(), ...mk.views(), ...her.views(), ...uti.views(), ...des.views(), ...imp.views(), ...panel.views()]) v?.setBounds(r)
     sw.views()[0]?.setBounds({ x: 0, y: 0, width: w, height: h }) // el visor de ventanas, sobre toda la ventana
     find.setBounds({ x: pr.x + Math.max(0, pr.width - 380), y: pr.y, width: Math.min(380, pr.width), height: 58 }) // solo el rincón
     if (tstSize) { const w = Math.min(tstSize.w, pr.width), h = Math.min(tstSize.h, pr.height) // el toast: abajo a la derecha de la página
@@ -194,8 +194,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const ot = `${n ? n + ' · ' : ''}${shown || u.replace(/^https?:\/\//, '')}` // en la barra de tareas y el Alt+Tab: sin título, la URL
     if (ot !== osTitle) { osTitle = ot; win.setTitle(ot) }
     const ap = P && apariencia.de(P)
-    const o = { pf: ap ? { n: ap.n, c: ap.color, svg: ap.svg } : null, num: n, title: shown, url: u, local: local(u), name: local(u) ? portName(u) : '', mode: ajustes.urlMode, changed: changed && !!u, chips: c, back: h.canGoBack(), fwd: h.canGoForward(),
-      loading: wc.isLoading() && !wc.getURL().startsWith('data:'), page: !!u, des: descargas.estado(P), ia: chatIA.boton() ? ia.estado() : '',
+    const o = { pf: ap ? { n: ap.n, c: ap.color, svg: ap.svg } : null, num: n, title: shown, url: u, local: local(u), cand: local(u) || !/^https?:/.test(u) ? '' : failed ? /^https:/.test(u) && certDe(ses, u)?.error ? 'mal' : '' : /^https:/.test(u) ? 'si' : 'no', name: local(u) ? portName(u) : '', mode: ajustes.urlMode, changed: changed && !!u, chips: c, back: h.canGoBack(), fwd: h.canGoForward(),
+      loading: wc.isLoading() && !wc.getURL().startsWith('data:'), page: !!u, des: descargas.estado(P) || { n: 0, pct: 0, nueva: false }, oculto: barraM.ocultos(), ia: chatIA.boton() ? ia.estado() : '',
       mark: m ? m.f || t('Marcadores') : u ? '' : null }
     title.webContents.executeJavaScript(`state(${JSON.stringify(o)})`).catch(() => {})
     for (const w of wins) if (w.parent === me) w.soon() // su chip lleva este título
@@ -292,20 +292,22 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   // Al cerrar una vista: a la que siga abierta (cerrar el panel del chat no cierra las otras), a la barra si la ventana está
   // en blanco, o a la página. Sin mirar las abiertas, la barra se ponía encima de ellas
   const rest = ({ abrir = true } = {}) => {
-    const v = [wel, pal, mkv, help, ...panel.views(), ...dv.views(), ...alm.views(), ...ins.views(), ...mk.views(), ...her.views(), ...uti.views(), ...des.views()].find(v => v?.getVisible())
+    const v = [wel, pal, mkv, help, ...panel.views(), ...dv.views(), ...alm.views(), ...ins.views(), ...mk.views(), ...her.views(), ...uti.views(), ...des.views(), ...imp.views()].find(v => v?.getVisible())
     v ? v.webContents.focus() : !idle() ? wc.focus() : bar.getVisible() ? bar.webContents.focus() : abrir ? showBar() : wc.focus() // ya a la vista: sin borrar lo escrito
   }
   const hideBar = force => {
     if (!force && idle()) return bar.webContents.executeJavaScript('i.value = ""; hist = false; show(); i.focus()').catch(() => {}) // Esc: solo borra
     bar.setVisible(false); wc.focus()
   }
-  const showBar = () => { // historial de localhost para sugerir (con el perfil persistente o en una ventana en blanco)
+  const showBar = () => { // con el historial del perfil, para sugerir
     mkv.setVisible(false); bar.setVisible(true); bar.webContents.focus()
     const a = apariencia.de(P), pf = { n: a.n, c: a.color, svg: a.svg, principal: a.principal, iso: !!iso } // en el inicio, arriba de la barra
-    bar.webContents.executeJavaScript(`i.value=${JSON.stringify(failed || (blank() ? '' : wc.getURL()))};i.focus();i.setSelectionRange(i.value.length,i.value.length);i.scrollLeft=i.scrollWidth;` +
-      `recent(${JSON.stringify(isLocalSes(ses) || blank() ? visits() : [])}, ${idle()}, ${idle()}, ${JSON.stringify(lastOffer())}, ${JSON.stringify(marcadores.flat())}, ${JSON.stringify(pf)})`).catch(() => {})
+    bar.webContents.executeJavaScript(`busqueda = ${buscador.busqueda}; i.value=${JSON.stringify(failed || (blank() ? '' : wc.getURL()))};i.focus();i.setSelectionRange(i.value.length,i.value.length);i.scrollLeft=i.scrollWidth;` +
+      `recent(${JSON.stringify(visits())}, ${idle()}, ${idle()}, ${JSON.stringify(lastOffer())}, ${JSON.stringify(marcadores.flat())}, ${JSON.stringify(pf)}, ${JSON.stringify({ n: buscador.actual().n, hosts: cortos() })})`).catch(() => {})
   }
-  const go = () => bar.webContents.executeJavaScript('i.value.trim()').then(u => { if (u) nav(u), hideBar(true) })
+  // Los hosts de una palabra que ya se visitaron o están en marcadores (http://backend/): se abren, no se buscan
+  const cortos = () => [...new Set([...visits(), ...marcadores.flat()].map(x => { try { return new URL(x.u).hostname } catch { return '' } }).filter(h => h && !/[.:]/.test(h)))]
+  const go = () => bar.webContents.executeJavaScript('i.value.trim()').then(u => { if (u) nav(buscador.destino(u, cortos())), hideBar(true) })
   let finding = false, findText = ''
   const showFind = () => { finding = true; find.setVisible(true); find.webContents.focus(); find.webContents.executeJavaScript('i.focus(); i.select()') }
   const hideFind = () => { finding = false; find.setVisible(false); wc.stopFindInPage('keepSelection'); wc.focus() }
@@ -453,6 +455,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     else if (c && i.alt && !i.shift && k === 'j') uti.toggle()
     else if (c && i.alt && !i.shift && k === 'a') ia.toggle()
     else if (c && !i.alt && !i.shift && k === 'j') des.toggle()
+    else if (c && !i.alt && !i.shift && k === 'p') imp.toggle()
     else if (c && i.key === 'Tab') sw.step(i.shift ? -1 : 1, i.isAutoRepeat)
     else if (c && !i.shift && !i.alt && /^Digit[1-9]$/.test(i.code)) jump(+i.code[5]) // por la tecla, no el carácter
     else if (c && i.shift && k === 'p') pal.getVisible() ? hidePalette() : showPalette()
@@ -548,7 +551,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     else { ses = iso || own || sessionFor(u); page = new WebContentsView({ webPreferences: { session: ses, webSecurity: !noCors } }) }
     const w = wc = page.webContents, wid = w.id
     descargas.vigilar(ses, P); red.watch(ses, wid, (k, d) => w === wc && dv.netEvent(k, d), P); w.once('destroyed', () => red.unwatch(wid))
-    w.on('destroyed', () => { if (w === wc && !win.isDestroyed()) win.close() }) // window.close() desde la página
+    w.on('destroyed', () => { if (w !== wc || win.isDestroyed()) return; muerta = true; if (saliendo) salir = true; win.close() }) // window.close() desde la página
     win.contentView.addChildView(page, 1); page.setBackgroundColor(u === 'about:blank' ? '#161618' : '#fff')
     wc.on('before-input-event', (e, i) => keys(e, i, true)); if (active(sim())) emulate()
     wc.debugger.on('message', (e, method, p) => {
@@ -566,8 +569,10 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     }
     wc.on('will-navigate', (e, ...a) => leave(e, e.url ?? a[0]))
     wc.on('will-redirect', (e, ...a) => leave(e, e.url ?? a[0], e.isMainFrame ?? a[2]))
-    const keep = u => { // historial de localhost; sin <title>, Chromium da la URL como título
-      const ti = wc.getTitle(); if (isLocalSes(ses) && local(u)) remember(u, /^(https?:\/\/)?(localhost|127\.|0\.0\.0\.0|\[::1\])/i.test(ti) ? '' : ti)
+    const corta = s => s.replace(/^\w+:\/\/(www\.)?|^www\.|\/$/gi, '')
+    const keep = u => { // historial del perfil (no las aisladas ni con --temp); sin <title>, Chromium da la URL como título
+      if (iso || process.argv.includes('--temp')) return
+      const ti = wc.getTitle(); remember(u, corta(u).startsWith(corta(ti)) ? '' : ti)
     }
     wc.on('did-navigate', (e, u, code, text) => {
       const data = u.startsWith('data:'); if (u !== 'about:blank') cargo = true; failed = data ? errs.get(u) ?? failed : null; dv.navigated(u, data)
@@ -592,11 +597,16 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     wc.on('did-finish-load', () => { if (finding && findText) search(findText); if (!w.getURL().startsWith('data:')) dv.loaded(w), alm.loaded(), ins.loaded() })
     wc.on('enter-html-full-screen', () => { htmlFull = true; fullscreen() })
     wc.on('leave-html-full-screen', () => { htmlFull = false; fullscreen() })
-    wc.on('dom-ready', () => { users(false); watch(); campos() })
+    wc.on('dom-ready', () => { // al volver a una entrada del historial (una ventana reabierta) Chromium no avisa del título: ya lo tenía
+      const w = wc, u = w.getURL(); if (pageTitle || failed) return
+      w.executeJavaScriptInIsolatedWorld(1001, [{ code: 'document.title' }]).then(ti => { if (ti && w === wc && !pageTitle && u === w.getURL()) { pageTitle = ti; keep(u); paintTitle() } }).catch(() => {})
+    })
+    wc.on('dom-ready', () => { users(false); watch(); campos(); imp.preparar() })
     wc.on('console-message', (e, ...a) => { // arg:login:<i>[:s] = el usuario eligió (y :s, enviar el formulario)
       const text = String(e.message ?? a[1]), src = (e.sourceId ?? a[3]) ? `${e.sourceId ?? a[3]}:${e.lineNumber ?? a[2]}` : ''
       if (dv.consoleMsg(text, (e.level ?? a[0]) === 'error' || a[0] === 3, src, dev)) return // los errores se cuentan; los de CORS avisan
       if (text === 'arg:enviado') return sent() // un login enviado (guardar.js)
+      if (text === 'arg:imprimir') return imp.show() // window.print() sin impresoras (imprimir.js)
       if (text === 'arg:campos') return camposCola() // campos.js
       const m = /^arg:login:(\d+)(:s)?$/.exec(text), x = m && usersFor(wc.getURL())[m[1]]
       if (x) world(`__arg.fill(${JSON.stringify(String(x.usuario ?? ''))}, ${JSON.stringify(String(x.clave ?? ''))}, ${!!m[2]})`)
@@ -618,7 +628,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       } }
     })
     wc.on('did-create-window', p => win.once('closed', () => p.isDestroyed() || p.close()))
-    wc.on('context-menu', (e, p) => contextMenu(win, wc, p, { hist, reload, twin, devtools: () => dt.open() }))
+    wc.on('context-menu', (e, p) => contextMenu(win, wc, p, { hist, reload, twin, devtools: () => dt.open(), guardar: u => des.guardar(wc, u) }))
     wc.on('did-finish-load', () => setTimeout(snap, 800)) // la miniatura del visor de ventanas, ya pintada
     wc.on('page-title-updated', (e, ti, explicit) => { pageTitle = explicit ? ti : ''; keep(wc.getURL()); paintTitle() }) // sin <title>, Chromium da la URL
     layout(); if (had) dt.open(had)
@@ -682,6 +692,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       [t('Abrir esta ruta en otro host o puerto'), 'Ctrl+Alt+O', () => showOtro(), 'ruta path host puerto port staging produccion entorno cambiar'],
       [t('Parámetros guardados de este host: prenderlos o apagarlos en la URL'), 'Ctrl+Alt+K', () => showParams(), 'params query debug lang parametros guardados interruptor'],
       [t('Descargas: abrir, mostrar en la carpeta o volver a descargar'), 'Ctrl+J', () => des.toggle(), 'bajar archivos reportes download pdf excel'],
+      [t('Imprimir o guardar como PDF'), 'Ctrl+P', () => imp.show(), 'impresora print exportar reporte papel'],
       [t('Historial: buscar y abrir'), 'Ctrl+H', () => showHist(), 'visitas historial'],
       [t('Buscar en marcadores'), 'Ctrl+Shift+B', () => showMarks(), 'favoritos bookmarks abrir'],
       [t('Guardar en marcadores o editarlo: nombre, URL y carpeta'), 'Ctrl+D', () => showMark(), 'marcador favorito bookmark carpeta estrella editar renombrar'],
@@ -706,7 +717,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     [t('Desarrollo')]: [
       [t('DevTools'), 'F12', () => dt.toggle(), 'inspeccionar consola herramientas'],
       [t('DevTools: a la derecha, abajo, a la izquierda o en otra ventana'), 'Alt+F12', () => dt.nextSide(), 'acoplar lado dock'],
-      [t('Información de la página: carga, Web Vitals, servidor, framework, almacenamiento'), 'Ctrl+Alt+I', () => dv.toggleInfo(), 'rendimiento tiempo lcp cls cookies storage react vue'],
+      [t('Información de la página: carga, Web Vitals, servidor, framework, almacenamiento'), 'Ctrl+Alt+I', () => dv.toggleInfo(), 'permisos cookies rendimiento tiempo lcp cls cookies storage react vue'],
       [t('Herramientas de desarrollo: el menú de la llave, con sus atajos'), '', () => her.toggle(), 'llave herramientas tools menu atajos'],
       [t('Utilidades: JSON, Base64, JWT, hash, UUID, fechas, colores, regex, comparar textos…'), 'Ctrl+Alt+J', () => uti.toggle(), 'it-tools extras convertir generar encode decode codificar decodificar url html timestamp unix epoch color hex rgb contraseña password token qr lorem diff camelcase snake md5 sha256 hmac binario typescript interface csv excel cron crontab scrypt firmar datos falsos fake'],
       [t('Chat con IA al lado de la página: abrir o cerrar'), 'Ctrl+Alt+A', () => ia.toggle(), 'ai asistente inteligencia artificial preguntar'],
@@ -745,6 +756,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       [t('Ajustes'), 'Ctrl+,', () => panel.open(panel.last), 'configuracion preferencias'],
       [t('Ajustes › General'), '', () => panel.open('general'), 'configuracion escritorio carpeta'],
       [t('Ajustes › Perfiles: crear, renombrar, borrar y sincronizar con git'), '', () => panel.open('perfiles'), 'perfil profile sync git repo maquinas sincronizar'],
+      [t('Personalizar la barra: mostrar u ocultar botones'), '', () => panel.open('general'), 'barra titulo botones iconos ocultar'],
+      [t('Ajustes › Búsqueda: elegir el buscador o agregar otro'), '', () => panel.open('busqueda'), 'duckduckgo google bing brave ecosia motor buscar'],
       [t('Ajustes › Historial: borrar visitas o todo'), '', () => panel.open('historial'), 'visitas limpiar'],
       [t('Ajustes › Marcadores: organizar en carpetas'), '', () => panel.open('marcadores'), 'favoritos bookmarks carpetas renombrar'],
       [t('Ajustes › Credenciales'), 'Ctrl+Shift+U', () => panel.open('credenciales'), 'usuarios claves login'],
@@ -836,20 +849,30 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const loadSession = name => { const w = wc
     sesiones.load(w, ses, sesUrl, name).then(() => { if (!w.isDestroyed()) dv.ours(), w.reload(); note(t('Sesión «{s}»', { s: name }), 'ok') })
       .catch(e => note(t('No se pudo cambiar de sesión: {e}', { e: e.message }), 'err')) }
-  const restoreLast = () => { // las ventanas de la última vez; la ventana en blanco desde la que se pidió, se cierra
-    const s = !restored && ventanas.last(); restored = true
-    if (!s) return note(t('No hay ventanas de la última vez para restaurar'))
-    for (const r of s.list) if (typeof r?.url === 'string') open(r.url, false, { ...(r.perfil ? { perfil: r.perfil } : {}), restore: r.entries && r })
-    if (idle()) win.close()
+  // Una ventana guardada vuelve a su perfil: si lo tiene otro argonauta, la abre él (sin su historial de atrás y adelante);
+  // si ya no existe, se dice. Nunca en otro perfil
+  const devolver = r => {
+    const n = r.perfil || '', d = n ? path.join(PERFILES, n) : LOCAL
+    if (n && !fs.existsSync(d)) { note(t('El perfil «{n}» ya no existe: no se reabrió {u}', { n, u: r.url }), 'warn'); return false }
+    if ((n || persist(r.url)) && holder(d)) abrirEn(n, r.url)
+    else open(r.url, false, { ...(n ? { perfil: n } : {}), restore: r.entries && r })
+    return true
   }
-  const lastOffer = () => { // en la ventana en blanco, si es la única y aún no se restauró: { n, fecha }
-    if (restored || !idle() || wins.size !== 1) return null
-    const s = ventanas.last(); return s && { n: s.list.length, fecha: s.fecha }
+  const restoreLast = () => { // las ventanas de la última vez; la ventana en blanco desde la que se pidió, se cierra
+    const s = !restored && ventanas.last(P); restored = true
+    if (!s) return note(t('No hay ventanas de la última vez para restaurar'))
+    const n = s.list.filter(r => typeof r?.url === 'string' && devolver(r)).length
+    if (n && idle()) win.close()
+  }
+  const ultimas = () => restored || !idle() || wins.size !== 1 ? null : ventanas.last(P) // en la ventana en blanco, si es la única y aún no se restauró
+  const lastOffer = () => { // el botón del inicio: si se encendió en los ajustes, o tras reiniciar. perfil: el de todas, si no es este
+    const s = ultimas(); if (!s || !(ajustes.prefs.restaurar === true || s.reinicio)) return null
+    const p = s.list[0].perfil || ''; return { n: s.list.length, fecha: s.fecha, perfil: p !== P && s.list.every(r => (r.perfil || '') === p) ? p : '' }
   }
   const reopen = () => {
-    if (!closedWins.length && lastOffer()) return restoreLast()
+    if (!closedWins.length && ultimas()) return restoreLast()
     const r = closedWins.pop(); if (!r) return note(t('No hay ventanas cerradas para reabrir'))
-    open(r.url, false, { ...(r.perfil ? { perfil: r.perfil } : {}), restore: r.entries && r })
+    devolver(r)
   }
   // «Abrir esta ruta en…» (Ctrl+Alt+O, la paleta o el inspector), en la paleta: los orígenes conocidos (historial de
   // localhost, ventanas abiertas, marcadores, nombres de puertos), lo más reciente primero; escribir un host, un
@@ -868,7 +891,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const cur = new URL(u).origin, seen = new Set([cur]), add = x => { try { const o = new URL(x).origin; if (/^https?:/.test(o) && !seen.has(o)) seen.add(o), otroList.push(o) } catch {} }
     otroList = []
     for (const w of wins) w !== me && add(w.url())
-    for (const x of visits()) add(x.u)
+    for (const x of visits()) if (P || local(x.u)) add(x.u) // en el principal, los externos serían ruido
     for (const h of Object.keys(prefsP.prefs.nombres || {})) add('http://' + h)
     for (const x of marcadores.flat()) add(x.u)
     const ruta = u.slice(cur.length) || '/'
@@ -940,7 +963,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     showList('marcadores', marcadores.flat())
   }
   // Historial (Ctrl+H): buscar y abrir; administrarlo (borrar todo) sigue en Ajustes › Historial
-  const showHist = () => showList('historial', histFresh().map(x => ({ n: x.t, u: x.u, f: '' })))
+  const showHist = () => showList('historial', visits().map(x => ({ n: x.t, u: x.u, f: '' })))
   const toggleList = modo => mkv.getVisible() && mkMode === modo ? hideMarks() : modo === 'historial' ? showHist() : showMarks()
   const hideMarks = () => { mkv.setVisible(false); rest() }
   setups.set(MARKS, v => { onEsc(v, hideMarks); msg(v, m => {
@@ -976,7 +999,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (o.op === 'ir' && o.s === 'utilidades') { hideWelcome(); return uti.toggle() }
     if (o.op === 'ir' && o.s === 'ia') { hideWelcome(); return ia.estado() === 'abierto' || ia.toggle() }
     if (o.op === 'ia' && chatIA.elegir(o.k)) return welDone('ia', t('{n} encendido: Ctrl+Alt+A lo abre', { n: chatIA.SERVICIOS[o.k][0] }), true)
-    if (o.op === 'ir' && ['perfiles', 'sync', 'general', 'marcadores', 'descargas', 'campos'].includes(o.s)) { hideWelcome(); return panel.open(o.s) }
+    if (o.op === 'ir' && ['perfiles', 'sync', 'general', 'marcadores', 'descargas', 'campos', 'busqueda', 'historial'].includes(o.s)) { hideWelcome(); return panel.open(o.s) }
     try {
       if (o.op === 'sync' && typeof o.remoto === 'string') { // conecta el principal (o trae los perfiles que ya tenga el repo)
         const sx = require('./sincronizar'), r = await sx.S.conectar(o.remoto.trim(), 'personal', null, typeof o.frase === 'string' ? o.frase : '')
@@ -1020,39 +1043,54 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       const p = parList[+m.slice(9)]; if (p) { params.remove(parUrl, p.k, p.v); note(t('«{p}» olvidado', { p: p.v === '' ? p.k : `${p.k}=${p.v}` }), 'ok'); showParams() }
     }
   }) })
-  const ctl = { perfil: () => panel.open('perfiles'), marcar: () => showMark(), nombre: () => nameIt(), back: () => hist(-1), fwd: () => hist(1), reload: () => reload(), hard, recmenu: () => (!blank() || failed) && reloadMenu(win, { reload, hard }), stop: () => wc.stop(), bar: () => showBar(), inspector: () => ins.toggle(), ajustes: () => panel.toggle(), min: () => win.minimize(),
+  const ctl = { perfil: () => panel.open('perfiles'), marcar: () => showMark(), nombre: () => nameIt(), back: () => hist(-1), fwd: () => hist(1), reload: () => reload(), hard, barramenu: () => barraM.menu(win, () => panel.open('general')), recmenu: () => (!blank() || failed) && reloadMenu(win, { reload, hard }), stop: () => wc.stop(), bar: () => showBar(), inspector: () => ins.toggle(), ajustes: () => panel.toggle(), min: () => win.minimize(),
     max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
   const chip = { gcred: () => answer('gcred'), gno: () => answer('gno'), gnunca: () => answer('gnunca'), opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => panel.open('mocks'), device: () => setDevice(''), errs: () => dv.showErrors(),
     zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => panel.open('bloqueos'), headers: () => panel.open('encabezados'), theme: () => theme('system'), top }
   msg(title, m => { if (m === 'arg:uti') return uti.toggle(); if (m === 'arg:des') return des.toggle(); if (m === 'arg:ia') return ia.toggle()
-    if (m === 'arg:iamenu') return chatMenu(win, { ajustes: () => panel.open('chatia'), ocultar: () => { chatIA.ponerBoton(false)
+    if (m === 'arg:iamenu') return chatMenu(win, { barra: () => panel.open('general'), ajustes: () => panel.open('chatia'), ocultar: () => { chatIA.ponerBoton(false)
       note(t('Botón oculto: Ctrl+Alt+A sigue abriendo el chat; vuelve a mostrarlo en Ajustes › IA'), { id: 'ia', ms: 6000 }) } })
-    const x = /^arg:(info|her):(\d+)$/.exec(m); if (x) return x[1] === 'her' ? her.toggle(+x[2]) : dv.toggleInfo(+x[2])
-    const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(ajustes|perfil|bar|errs|mocks|blocks|headers|opener|nombre|marcar|recmenu|inspector)$/.test(r[2]) || wc.focus() })
+    const x = /^arg:(info|her|cand):(\d+)$/.exec(m); if (x) return x[1] === 'her' ? her.toggle(+x[2]) : dv.toggleInfo(+x[2], x[1] === 'cand')
+    const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(ajustes|perfil|bar|errs|mocks|blocks|headers|opener|nombre|marcar|recmenu|barramenu|inspector)$/.test(r[2]) || wc.focus() })
 
   // La ventana
   win.on('resize', () => { layout(); if (!page) return; const b = page.getBounds(); note(`${b.width} × ${b.height}${device ? ` · ${device === 'móvil' ? t('móvil') : t('tablet')}` : ''}`, { id: 'tam', tipo: 'tam' }) }) // de la página
-  let salir = false
-  win.on('close', e => { // la última ventana cierra argonauta, y con él lo que está bajando
-    const n = descargas.activas().length; if (salir || quitting || wins.size > 1 || !n) return
-    e.preventDefault()
-    dialog.showMessageBox(win, { type: 'warning', message: t(n === 1 ? 'Hay 1 descarga sin terminar' : 'Hay {n} descargas sin terminar', { n }), detail: t('Si cierras argonauta, se cancela.'), buttons: [t('Seguir descargando'), t('Cerrar y cancelar')], defaultId: 0, cancelId: 0 })
-      .then(r => { if (r.response === 1 && !win.isDestroyed()) { salir = true; win.close() } })
+  // Antes de cerrar se pregunta, de a una cosa: lo que está bajando (la última ventana cierra argonauta), Claude Code
+  // trabajando y los cambios sin guardar de la página (salir.js). Al salir de argonauta entero (quitting), nada
+  let salir = false, cerrandose = false, saliendo = false, muerta = false, ultimo = null // salir: ya se puede; saliendo: la página se está cerrando; muerta: ya se cerró; ultimo: su estado antes de cerrarse
+  const bajando = () => wins.size > 1 ? 0 : descargas.activas().length
+  const viva = () => !muerta && !!wc && !wc.isDestroyed() && !failed && !blank()
+  const despedir = async () => {
+    const n = bajando()
+    if (n && !await salirDe.preguntar(win, 'descargas', t(n === 1 ? 'Hay 1 descarga sin terminar' : 'Hay {n} descargas sin terminar', { n }), t('Si cierras argonauta, se cancela.'), t('Seguir descargando'), t('Cerrar y cancelar'))) return
+    if (win.isDestroyed() || (ia.trabajando() && !await salirDe.preguntar(win, 'claude', t('Claude Code está trabajando'), t('Si cierras la ventana, se detiene y no termina lo que está haciendo.'), t('Dejarlo trabajar'), t('Cerrar y detener')))) return
+    if (win.isDestroyed()) return
+    if (viva()) {
+      ultimo = me.state(); saliendo = true
+      if (!await salirDe.cerrar(wc)) { ultimo = null; return }
+    }
+    salir = true; if (!win.isDestroyed()) win.close()
+  }
+  win.on('close', e => {
+    if (salir || quitting || !(bajando() || ia.trabajando() || viva())) return
+    e.preventDefault(); if (cerrandose) return
+    cerrandose = true; despedir().finally(() => { cerrandose = saliendo = false })
   })
-  win.on('close', () => { // para Ctrl+Shift+T; y si es la última, para la próxima vez que se abra argonauta
-    const st = me.state(); if (!st) return
+  win.on('close', e => { // para Ctrl+Shift+T; y si es la última, para la próxima vez que se abra argonauta
+    if (e.defaultPrevented) return
+    const st = ultimo || me.state(); if (!st) return
     closedWins.push(st); if (closedWins.length > 10) closedWins.shift()
-    if (!quitting && wins.size === 1 && ownsLocal()) try { ventanas.keep([st]) } catch {}
+    if (!quitting && wins.size === 1) try { ventanas.keep([st], ownsLocal()) } catch {}
   })
-  win.on('close', () => { // se recuerdan el tamaño y la posición (no los de móvil/tablet)
-    if (!device) ajustes.save({ ventana: { ...(win.isMaximized() || win.isFullScreen() ? win.getNormalBounds() : win.getBounds()), maximized: win.isMaximized() } })
+  win.on('close', e => { // se recuerdan el tamaño y la posición (no los de móvil/tablet)
+    if (!e.defaultPrevented && !device) ajustes.save({ ventana: { ...(win.isMaximized() || win.isFullScreen() ? win.getNormalBounds() : win.getBounds()), maximized: win.isMaximized() } })
   })
   win.on('leave-full-screen', () => { if (full) { f11 = htmlFull = full = false; layout() } }) // salió por el gestor de ventanas
   win.on('app-command', (e, cmd) => cmd === 'browser-backward' ? hist(-1) : cmd === 'browser-forward' && hist(1)) // botones del ratón
   win.on('closed', () => { // BaseWindow no cierra sus vistas solo
     wins.delete(me); authCb?.(); authCb = null
     for (const w of wins) w.paint() // su chip «↖» pasa a «cerrada»; con una sola ventana, sin número
-    for (const v of [title, page, ...OVER.map(o => o.made), wel, tst, ...dv.views(), ...alm.views(), ...ins.views(), ...mk.views(), ...her.views(), ...uti.views(), ...des.views(), ...ia.views(), dt.view, ...panel.views(), ...sw.views()])
+    for (const v of [title, page, ...OVER.map(o => o.made), wel, tst, ...dv.views(), ...alm.views(), ...ins.views(), ...mk.views(), ...her.views(), ...uti.views(), ...des.views(), ...imp.views(), ...ia.views(), dt.view, ...panel.views(), ...sw.views()])
       if (v?.webContents && !v.webContents.isDestroyed()) v.webContents.close() // la página puede haberse cerrado sola (window.close)
   })
   if (adopt) mount('', adopt) // ya viene navegando

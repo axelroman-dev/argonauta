@@ -3,6 +3,7 @@
   el área de la página; un clic fuera la cierra. main llama a load({ preguntar, l: [{ id, n, h, e, b, g, v, t, err, espera,
   dir, falta, ejec, repetir, fijo }] }) al abrir y con cada cambio, y a abrir() al mostrarla. e: baja, pausa, corte (se puede
   seguir), ok, falla o cancelada; b y g: bytes en total (0: no se sabe) y bajados; espera: falta elegir dónde.
+  Las acciones de una terminada van en su menú ⋯; las de una que baja (pausar, cancelar), a la vista.
   Avisa arg:des-close y arg:des:{ op, id }: abrir, mostrar, copiar, fijar (su carpeta, para ese sitio), repetir, quitar,
   pausar, seguir, cancelar; y sin id: vaciar, carpeta, ajustes, preguntar (on).
 -->
@@ -34,7 +35,14 @@
   .pausa .p i { background: #77777d; animation: none }
   .a { flex: none; display: flex }
   .a button { width: 27px; height: 27px; display: grid; place-items: center; color: #85858d }
-  .a button:hover, .a button:focus-visible { background: #35353b; color: #fff } .a button.on { color: #81c995 }
+  .a button:hover, .a button:focus-visible { background: #35353b; color: #fff } .a button.on { color: #8ab4f8 }
+  .a [data-op=menu] { color: #b5b5bd } .a [data-op=menu] svg { width: 16px; height: 16px; stroke-width: 2.2 }
+  /* el menú ⋯: fijo, para que la lista no lo corte */
+  .m { display: none; position: fixed; z-index: 1; box-sizing: border-box; min-width: 200px; max-width: min(320px, calc(100vw - 16px)); padding: 4px; background: #26262a; border: 1px solid #3f3f46; border-radius: 8px; box-shadow: 0 10px 28px #000b }
+  .m.si { display: block }
+  .a .m button { display: flex; align-items: center; gap: 10px; width: 100%; height: 30px; padding: 0 10px; color: #ddd; font-size: 12.5px }
+  .m svg { flex: none; color: #8f8f98 } .m span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  .m .on::after { content: '✓'; color: #8ab4f8 }
   #nada { padding: 34px 20px; text-align: center; color: #77777d; line-height: 1.6 }
   footer { display: flex; align-items: center; gap: 8px; padding: 9px 10px 9px 16px; border-top: 1px solid #2a2a2e; font-size: 12px; color: #aaa }
   label { flex: 1; display: flex; align-items: center; gap: 9px; cursor: pointer }
@@ -51,7 +59,7 @@
   const el = (k, p = {}) => Object.assign(document.createElement(k), p), ask = (op, o) => console.log('arg:des:' + JSON.stringify({ op, ...o }))
   const I = {
     mostrar: 'M1.5 4v8.5h13V5H8L6.5 3.5h-5z', copiar: 'M5.5 5.5h8v8h-8zM3 10.5h-.5v-8h8V3', repetir: 'M13 8a5 5 0 1 1-1.5-3.5M13 2v3h-3',
-    fijar: 'M10 1.8l4.2 4.2-3 .8-2.4 2.4-.4 3L3.8 7.6l3-.4 2.4-2.4zM6 10l-4 4', quitar: 'M4 4l8 8M12 4l-8 8', pausar: 'M5.5 3.5v9M10.5 3.5v9', seguir: 'M5 3l8 5-8 5z',
+    fijar: 'M10 1.8l4.2 4.2-3 .8-2.4 2.4-.4 3L3.8 7.6l3-.4 2.4-2.4zM6 10l-4 4', quitar: 'M4 4l8 8M12 4l-8 8', menu: 'M3 8h.01M8 8h.01M13 8h.01', pausar: 'M5.5 3.5v9M10.5 3.5v9', seguir: 'M5 3l8 5-8 5z',
   }
   const svg = d => `<svg width=14 height=14 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round stroke-linejoin=round><path d="${d}"/></svg>`
   const tam = b => { const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (b >= 1000 && i < 4) b /= 1000, i++; return b.toLocaleString($lang, { maximumFractionDigits: i && b < 100 ? 1 : 0 }) + ' ' + u[i] }
@@ -77,7 +85,9 @@
   const fila = d => {
     const f = el('div', { className: `f ${d.e}` + (d.e === 'cancelada' || d.falta ? ' no' : '') + (['falla', 'corte'].includes(d.e) ? ' mal' : '') }), q = el('div', { className: 'd' }), a = el('div', { className: 'a' })
     f.dataset.id = d.id
-    const b = (op, title, on) => { const e = el('button', { innerHTML: svg(I[op === 'cancelar' ? 'quitar' : op]), title, className: on ? 'on' : '', onclick: () => ask(op, { id: d.id }) }); e.ariaLabel = title; e.dataset.op = op; a.append(e) }
+    const b = (op, title, hacer = () => ask(op, { id: d.id })) => { const e = el('button', { innerHTML: svg(I[op === 'cancelar' ? 'quitar' : op]), title, onclick: hacer }); e.ariaLabel = title; e.dataset.op = op; a.append(e); return e }
+    const m = el('div', { className: 'm' }); m.role = 'menu'
+    const it = (op, texto, title = '', on) => { const e = el('button', { innerHTML: svg(I[op]), title, className: on ? 'on' : '', onclick: () => { cerrar(); ask(op, { id: d.id }) } }); e.role = 'menuitem'; e.dataset.op = op; e.append(el('span', { textContent: texto })); m.append(e) }
     const ok = d.e === 'ok' && !d.falta, ex = /\.([a-z0-9]{1,4})$/i.exec(d.n)?.[1] || '···'
     const n = el(ok ? 'button' : 'div', { className: 'n', textContent: d.n, title: d.n + (d.dir ? '\n' + d.dir : '') })
     if (ok) { n.dataset.op = 'abrir'; n.onclick = () => ask('abrir', { id: d.id }); if (d.ejec) n.title += '\n{{Es un programa: se muestra en su carpeta, no se ejecuta}}' }
@@ -87,12 +97,21 @@
       if (d.e === 'baja') b('pausar', '{{Pausar}}'); else b('seguir', '{{Seguir}}')
       b('cancelar', '{{Cancelar}}')
     } else {
-      if (ok) { b('mostrar', '{{Mostrar en la carpeta}}'); b('copiar', '{{Copiar la ruta}}')
-        if (d.h) b('fijar', $t(d.fijo ? '{{Lo de {h} se guarda siempre aquí: clic para quitarlo}}' : '{{Guardar siempre aquí lo de {h}, sin preguntar}}', { h: d.h }), d.fijo) }
-      if (d.repetir) b('repetir', '{{Volver a descargar}}')
-      b('quitar', '{{Quitar de la lista (el archivo se queda)}}')
+      b('menu', '{{Más acciones}}', () => m.classList.contains('si') ? cerrar() : menu(f))
+      if (ok) { it('mostrar', '{{Mostrar en la carpeta}}'); it('copiar', '{{Copiar la ruta}}')
+        if (d.h) it('fijar', $t('{{Guardar siempre aquí lo de {h}}}', { h: d.h }), $t(d.fijo ? '{{Lo de {h} se guarda siempre aquí: clic para quitarlo}}' : '{{Guardar siempre aquí lo de {h}, sin preguntar}}', { h: d.h }), d.fijo) }
+      if (d.repetir) it('repetir', '{{Volver a descargar}}')
+      it('quitar', '{{Quitar de la lista}}', '{{Quitar de la lista (el archivo se queda)}}'); a.append(m)
     }
     avance(f, d); return f
+  }
+  const abierto = () => document.querySelector('.m.si')
+  const cerrar = () => { const m = abierto(); if (!m) return false; const foco = m.contains(document.activeElement); m.classList.remove('si'); if (foco) m.parentNode.querySelector('[data-op=menu]').focus(); return true }
+  const menu = f => { // debajo del ⋯, o encima si no cabe
+    cerrar(); const m = f.querySelector('.m'), r = f.querySelector('[data-op=menu]').getBoundingClientRect(); m.classList.add('si')
+    const { width: w, height: h } = m.getBoundingClientRect()
+    m.style.left = Math.max(8, r.right - w) + 'px'; m.style.top = Math.max(8, r.bottom + h + 12 > innerHeight ? r.top - h - 4 : r.bottom + 4) + 'px'
+    m.firstChild.focus({ focusVisible: false })
   }
   let firma = ''
   function load(o) {
@@ -100,20 +119,27 @@
     const s = JSON.stringify(o.l.map(d => [d.id, d.n, d.e, d.falta, d.fijo, d.repetir]))
     if (s === firma) return o.l.forEach((d, i) => viva(d) && avance(l.children[i], d))
     firma = s
-    const a = document.activeElement, id = a?.closest?.('.f')?.dataset.id, k = a?.dataset?.op, y = l.scrollTop
+    const a = document.activeElement, id = a?.closest?.('.f')?.dataset.id, k = a?.dataset?.op, y = l.scrollTop, con = abierto()?.closest('.f').dataset.id
     l.replaceChildren(...o.l.map(fila)); l.scrollTop = y
+    const sigue = con && l.querySelector(`[data-id="${con}"]`); if (sigue?.querySelector('.m')) menu(sigue) // cambió otra fila: el menú no se cierra
     if (id) (l.querySelector(`[data-id="${id}"] [data-op=${k}]`) || l.querySelector(`[data-id="${id}"] button`) || l.querySelector('button'))?.focus()
   }
-  function abrir() { l.scrollTop = 0; (l.querySelector('button') || preg).focus({ focusVisible: false }) }
+  function abrir() { cerrar(); l.scrollTop = 0; (l.querySelector('button') || preg).focus({ focusVisible: false }) }
   vaciar.onclick = () => ask('vaciar'); carpeta.onclick = () => ask('carpeta'); aj.onclick = () => ask('ajustes')
   preg.onclick = () => ask('preguntar', { on: !preg.classList.contains('on') })
   onkeydown = e => { // ↑ ↓ entre los archivos, ← → entre sus botones; Supr lo quita de la lista
+    const m = abierto()
+    if (m && ['ArrowDown', 'ArrowUp'].includes(e.key)) { const b = [...m.children]; b[(b.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1) + b.length) % b.length].focus(); return e.preventDefault() }
+    if (m && e.key !== 'Enter' && e.key !== ' ') cerrar()
     const f = document.activeElement.closest?.('.f'), fs = [...l.children], j = fs.indexOf(f)
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (!fs.length) return; fs[(j + (e.key === 'ArrowDown' ? 1 : j < 0 ? 0 : -1) + fs.length) % fs.length].querySelector('button').focus() }
-    else if (f && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { const b = [...f.querySelectorAll('button')]; b[b.indexOf(document.activeElement) + (e.key === 'ArrowRight' ? 1 : -1)]?.focus() }
+    else if (f && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { const b = [...f.querySelectorAll('button')].filter(x => !x.closest('.m')); b[b.indexOf(document.activeElement) + (e.key === 'ArrowRight' ? 1 : -1)]?.focus() }
     else if (f && e.key === 'Delete') f.querySelector('[data-op=quitar]')?.click()
     else return
     e.preventDefault()
   }
+  // Con el menú abierto, un clic fuera solo lo cierra
+  addEventListener('click', e => { if (abierto() && !e.target.closest('.a') && cerrar()) e.stopPropagation() }, true)
+  l.onscroll = onresize = () => { cerrar() }
   document.body.onclick = e => { if (e.target === document.body) console.log('arg:des-close') }
 </script>

@@ -1,30 +1,43 @@
-// Historial de localhost: solo con el perfil persistente, en ~/.config/argonauta/localhost/historial.json
-// ([{ u, t }], lo último primero). Los sitios externos no dejan rastro.
+// Historial de cada perfil, de todas las páginas ([{ u, t }], lo último primero): el principal en
+// ~/.config/argonauta/localhost/historial.json; uno con nombre, en sus datos (comun.datos). Con permisos 600 y sin sync.
+// No lo dejan las ventanas aisladas ni --temp (ventana.js). Varios procesos pueden escribir el del principal (uno por cada
+// `argo sitio.com`): por eso no se guarda la lista en memoria sino los cambios, y se aplican sobre lo que haya en el disco.
 const fs = require('fs'), path = require('path')
-const { LOCAL } = require('./perfiles')
+const { LOCAL } = require('./perfiles'), { datos, porPerfil } = require('./comun')
 
-const HIST = path.join(LOCAL, 'historial.json')
-let seen = null, timer = null
-
-const visits = () => seen ??= (() => {
-  try { const l = JSON.parse(fs.readFileSync(HIST, 'utf8')); return Array.isArray(l) ? l : [] } catch { return [] }
-})()
-const save = () => {
-  clearTimeout(timer); timer = null
-  try { fs.writeFileSync(HIST + '.tmp', JSON.stringify(seen)); fs.renameSync(HIST + '.tmp', HIST) } catch {}
+const MAX = 1000
+const pendientes = new Set() // los save() con algo sin escribir, de todos los perfiles
+process.on('exit', () => { for (const f of [...pendientes]) f() })
+// Lo que se guarda de una URL: sin #hash ni usuario y clave; '' si no es una página (about:, data:…)
+const limpia = u => {
+  if (!/^(https?|file):/i.test(u)) return ''
+  u = u.replace(/#.*$/, ''); if (!/^\w+:\/\/[^/?]*@/.test(u)) return u
+  try { const x = new URL(u); x.username = x.password = ''; return x.href } catch { return '' }
 }
-const later = () => { clearTimeout(timer); timer = setTimeout(save, 1000) } // se agrupan las escrituras
-process.on('exit', () => timer && save())
 
-const remember = (u, t) => { // al navegar y al cambiar el título; sin #hash
-  u = u.replace(/#.*$/, '')
-  const l = visits(), i = l.findIndex(x => x.u === u), x = i >= 0 ? l.splice(i, 1)[0] : { u, t: '' }
-  if (t) x.t = t
-  l.unshift(x); l.length = Math.min(l.length, 300); later()
-}
-const forget = u => { const l = visits(), i = l.findIndex(x => x.u === u); if (i >= 0) l.splice(i, 1), later() }
-const clear = () => { visits().length = 0; save() }
-// Para mostrarlo (Ajustes › Historial): se relee del disco si no hay nada pendiente de escribir, por si lo cambió otro proceso
-const fresh = () => { if (!timer) seen = null; return visits() }
+module.exports = porPerfil((dir, p) => {
+  const HIST = path.join(p ? datos(p) : LOCAL, 'historial.json')
+  let cambios = [], timer = null // cada cambio: una función que modifica la lista
+  const leer = () => { try { const l = JSON.parse(fs.readFileSync(HIST, 'utf8')); return Array.isArray(l) ? l.filter(x => x && typeof x.u === 'string').map(x => ({ u: x.u, t: String(x.t || '') })) : [] } catch { return [] } }
+  const visits = () => { const l = leer(); for (const f of cambios) f(l); return l }
+  const save = () => {
+    clearTimeout(timer); pendientes.delete(save); if (!cambios.length) return
+    const tmp = `${HIST}.${process.pid}.tmp`
+    try { const l = visits(); fs.mkdirSync(path.dirname(HIST), { recursive: true }); fs.writeFileSync(tmp, JSON.stringify(l), { mode: 0o600 }); fs.renameSync(tmp, HIST) } catch {}
+    cambios = []
+  }
+  const cambiar = f => { cambios.push(f); pendientes.add(save); clearTimeout(timer); timer = setTimeout(save, 1000) } // se agrupan las escrituras
 
-module.exports = { HIST, visits, remember, forget, clear, fresh }
+  const remember = (u, t) => { // al navegar y al cambiar el título
+    if (!(u = limpia(u))) return
+    cambiar(l => {
+      const i = l.findIndex(x => x.u === u), x = i >= 0 ? l.splice(i, 1)[0] : { u, t: '' }
+      if (t) x.t = t
+      l.unshift(x); l.length = Math.min(l.length, MAX)
+    })
+  }
+  const forget = u => cambiar(l => { const i = l.findIndex(x => x.u === u); if (i >= 0) l.splice(i, 1) })
+  const clear = () => { cambiar(l => { l.length = 0 }); save() }
+  return { HIST, visits, remember, forget, clear }
+})
+module.exports.MAX = MAX

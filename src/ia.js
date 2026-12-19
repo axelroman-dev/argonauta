@@ -118,7 +118,7 @@ module.exports = x => {
     navego: () => { if (abierto && esAgente()) ag.pintar() }, // sin carpeta elegida: la de la página nueva
     toggle: () => abierto ? ocultar() : mostrar(), ancho, bounds, views: () => [marco, web, ag.v],
     estado: () => abierto ? 'abierto' : 'cerrado', // para el botón de la barra
-    ver,
+    ver, trabajando: () => ag.ocupado, // al cerrar la ventana se pregunta
     cambio: k => { // se eligió uno (k) o se apagó, en esta ventana o en otra
       const p = pref(); if (k && !abierto) vista = tipo(k)
       if (!p.web) { quitar(web); web = null; actual = error = '' }

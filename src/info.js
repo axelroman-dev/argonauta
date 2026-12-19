@@ -49,12 +49,26 @@ const FRAMEWORK = `(() => { const w = window, d = document, f = []
   else if (d.querySelector('script[src*="webpack"], script[src*="/_next/static/chunks/webpack"]')) f.push('webpack')
   return f })()`
 
+const { X509Certificate } = require('crypto')
+const { local } = require('./comun')
 const { t, actual } = require('./idioma')
 const dec = s => actual === 'es' ? s.replace('.', ',') : s // la coma decimal, en español
 const ms = x => x == null || !(x >= 0) ? '—' : x < 1000 ? `${Math.round(x)} ms` : `${dec((x / 1000).toFixed(2))} s`
 const kb = b => b == null ? '—' : b < 1024 ? `${b} B` : b < 1048576 ? `${dec((b / 1024).toFixed(1))} KB` : `${dec((b / 1048576).toFixed(1))} MB`
 const vital = (x, ok, mal) => x == null ? '' : x <= ok ? 'ok' : x <= mal ? 'warn' : 'err' // como web.dev: bueno, a mejorar, malo
 
+// Las filas de la conexión. d.cert: { para, de, vence, error } (perfiles.certDe), o null si no hubo conexión (p. ej. de caché)
+const conexion = ({ u, failed, cert: c }, ahora = Date.now()) => {
+  const seg = /^https:/.test(u), l = local(u)
+  if (!seg) return [[t('Conexión'), l ? t('Local, sin cifrar: no sale de este equipo') : t('Sin cifrar (HTTP): lo que envíes se puede leer en la red'), l ? '' : 'warn']]
+  const dias = c ? Math.floor((c.vence - ahora) / 86400000) : 0, fecha = c && new Date(c.vence).toLocaleDateString(actual, { day: 'numeric', month: 'short', year: 'numeric' })
+  return [
+    ...(c?.error ? [[t('Conexión'), l ? t('Cifrada, con un certificado que solo se acepta en localhost') : t('No es segura: {e}', { e: c.error.replace(/^net::/, '') }), l ? 'warn' : 'err']]
+      : failed ? [] : [[t('Conexión'), t('Segura (HTTPS)'), 'ok']]),
+    ...(c ? [[t('Emitido para'), c.para], [t('Emitido por'), c.de],
+      [t('Vence'), fecha + ' · ' + (c.vence < ahora ? t('vencido') : dias < 1 ? t('vence hoy') : t(dias === 1 ? 'queda 1 día' : 'quedan {n} días', { n: dias })), c.vence < ahora ? 'err' : dias < 15 ? 'warn' : '']] : []),
+  ]
+}
 // d: { u, failed, p (PERF), fw (FRAMEWORK), ck (cookies), doc (respuesta del documento, CDP), status, statusText,
 // nFail, errors, lastErr, zoom, device, prof, mocks, mockN, hdrN, hdrHosts, noCors }
 const secciones = d => {
@@ -67,6 +81,8 @@ const secciones = d => {
     ...(n?.proto || doc?.proto ? [[t('Protocolo'), (n?.proto || doc.proto) + (doc?.tls ? ` · ${doc.tls}` : '')]] : []),
     ...(doc?.ip ? [[t('Servidor'), `${doc.ip.includes(':') && !doc.ip.startsWith('[') ? `[${doc.ip}]` : doc.ip}:${doc.port}`]] : []),
     ...(n ? [[t('Navegación'), { navigate: t('normal'), reload: t('recarga'), back_forward: t('atrás/adelante'), prerender: 'prerender' }[n.type] || n.type]] : []),
+    ...(d.cert?.error ? [conexion(d)[0]] : []), // el certificado no sirve (o es propio, en localhost); lo demás, en el candado
+    ...(/^https?:/.test(u) ? [[t('Permisos'), local(u) ? t('todos (es localhost)') : t('sin cámara, micrófono, ubicación ni notificaciones')]] : []),
   ] })
   if (n) secs.push({ t: t('Carga'), filas: [
     [t('Primera respuesta'), ms(n.ttfb), n.ttfb > 800 ? 'warn' : '', t('TTFB: cuánto tardó el servidor en empezar a responder el documento')],
@@ -116,4 +132,22 @@ const secciones = d => {
 }
 const texto = o => `${o.url}\n` + o.secs.map(s => `\n${s.t}\n` + s.filas.map(([k, v]) => `  ${k}: ${v}`).join('\n')).join('\n') // «Copiar como texto»
 
-module.exports = { PERF, FRAMEWORK, secciones, texto }
+// «Más detalles» del certificado: lo que cubre, la clave, la huella y la cadena (nada si no se puede leer)
+const detalles = c => {
+  let x; try { x = new X509Certificate(c.pem) } catch { return [] }
+  const k = x.publicKey, d = k.asymmetricKeyDetails || {}, san = (x.subjectAltName || '').split(/,\s*/).map(s => s.replace(/^(DNS|IP Address):/, '')).filter(Boolean)
+  return [
+    ...(san.length ? [[t('Cubre'), san.slice(0, 30).join(', ') + (san.length > 30 ? ` +${san.length - 30}` : '')]] : []),
+    [t('Válido desde'), new Date(x.validFrom).toLocaleDateString(actual, { day: 'numeric', month: 'short', year: 'numeric' })],
+    [t('Clave'), [k.asymmetricKeyType.toUpperCase(), d.modulusLength || d.namedCurve].filter(Boolean).join(' ')],
+    [t('Cadena'), x.subject === x.issuer ? t('propio (autofirmado)') : (c.cadena || []).join(' → ')],
+    [t('Número de serie'), x.serialNumber], ['SHA-256', x.fingerprint256],
+  ]
+}
+// La tarjeta del candado: solo la conexión y el certificado; mas: lo que agrega «Más detalles»
+const candado = d => {
+  const mas = d.cert?.pem ? detalles(d.cert) : []
+  return { titulo: t('Conexión'), url: d.u, secs: [{ t: '', filas: conexion(d).slice(0, 1) }, ...(d.cert ? [{ t: t('Certificado'), filas: conexion(d).slice(1) }] : [])],
+    mas, acc: mas.length ? [['mas', t('Más detalles')], ['pem', t('Copiar el certificado (PEM)')]] : [] }
+}
+module.exports = { PERF, FRAMEWORK, secciones, candado, texto }

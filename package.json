@@ -1,6 +1,6 @@
 {
   "name": "argonauta",
-  "version": "0.11.2",
+  "version": "0.12.0",
   "description": "A minimal, inert browser: one window, one page, nothing else.",
   "author": "axelroman-dev",
   "homepage": "https://github.com/axelroman-dev/argonauta",
