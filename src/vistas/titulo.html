@@ -1,5 +1,5 @@
 <!--
-  Barra de título (32 px) y, debajo, una segunda fila (26 px) con los estados de la ventana, que main muestra
+  Barra de título (38 px) y, debajo, una segunda fila (28 px) con los estados de la ventana, que main muestra
   agrandando la vista solo si hay alguno. Se arrastra para mover la ventana. Avisa a main con console.log("arg:…"):
   arg:perfil (clic en la pastilla del perfil), arg:nombre (clic en la marca de localhost), arg:marcar (la estrella), arg:back y arg:fwd (las flechas), arg:reload, arg:hard (Shift+clic), arg:recmenu (clic derecho) y arg:stop (recargar/detener), arg:info:<x> (el botón ⓘ, con su posición), arg:her:<x> (la llave: herramientas de desarrollo), arg:uti (las llaves: utilidades, también sin página), arg:bar (clic en la URL), arg:inspector (clic derecho en la URL), arg:chip:<acción> (clic en un chip), arg:ajustes, arg:min,
   arg:max, arg:close. main la pinta con state({ title, url, local, name (del puerto), mode, changed, chips, back, fwd, loading, page, mark });
@@ -12,9 +12,9 @@
     margin: 0; height: 100vh; overflow: hidden; display: flex; flex-direction: column;
     background: #1b1b1b; color: #bbb; font: 13px system-ui; user-select: none; -webkit-app-region: drag;
   }
-  #r1 { flex: none; height: 32px; display: flex; align-items: center }
+  #r1 { flex: none; height: 38px; display: flex; align-items: center }
   #r2 {
-    flex: none; height: 26px; box-sizing: border-box; display: flex; align-items: center; gap: 4px; padding: 0 8px;
+    flex: none; height: 28px; box-sizing: border-box; display: flex; align-items: center; gap: 4px; padding: 0 8px;
     background: #161617; border-top: 1px solid #262628; overflow: hidden
   }
   #r2 i {
@@ -23,34 +23,29 @@
   }
   #r2 i[data-a] { cursor: pointer } #r2 i[data-a]:hover { background: #2c2c30 }
   #r2 .err { color: #f28b82 } #r2 .iso { color: #c58af9 } #r2 .warn { color: #e3c47d } #r2 .off { color: #77777d }
-  /* ¿Guardar el inicio de sesión?: la pregunta, sin fondo, y sus botones */
-  #r2 .ask { color: #ddd; background: none; padding-left: 2px; min-width: auto; flex: none }
-  #r2 .btn { color: #8ab4f8; background: #1f2c40; flex: none; min-width: auto } #r2 .btn:hover { background: #2b4f80; color: #fff }
-  #r2 .btn[data-a=gno], #r2 .btn[data-a=gnunca] { color: #999; background: #212124 }
-  #r2 .ask ~ :not(.btn) { margin-left: 10px } /* los demás estados, separados de la pregunta */
   #lo { /* página de localhost */
-    flex: none; margin-right: 8px; padding: 1px 6px; border-radius: 4px; font: 11px ui-monospace, monospace;
+    flex: none; margin-right: 8px; padding: 3px 8px; border-radius: 7px; font: 11px ui-monospace, monospace;
     color: #81c995; background: #1e3325; -webkit-app-region: no-drag; cursor: pointer
   }
   #lo:hover { background: #26402e }
   #pf { /* el perfil (con nombre): pastilla de su color con su ícono, y una línea de ese color abajo de todo */
-    flex: none; display: flex; align-items: center; gap: 5px; margin-right: 8px; padding: 1px 8px 1px 6px; border-radius: 10px;
+    flex: none; display: flex; align-items: center; gap: 5px; margin-right: 8px; padding: 3px 10px 3px 8px; border-radius: 12px;
     font: 12px system-ui; -webkit-app-region: no-drag; cursor: pointer; max-width: 30%; overflow: hidden
   }
   #pf span { overflow: hidden; text-overflow: ellipsis } #pf svg { flex: none }
   #pf:hover { filter: brightness(1.25) }
   #pl { position: fixed; left: 0; right: 0; bottom: 0; height: 2px; pointer-events: none }
   #nu { /* número de la ventana (si hay más de una): Ctrl+1…9 */
-    flex: none; margin-right: 8px; padding: 1px 5px; border-radius: 4px; font: 11px ui-monospace, monospace; color: #aaa; background: #2a2a2e
+    flex: none; margin-right: 8px; padding: 3px 7px; border-radius: 7px; font: 11px ui-monospace, monospace; color: #aaa; background: #2a2a2e
   }
   .foco #nu { color: #000; background: #fff; font-weight: 600 } /* encendido: es la ventana con el foco */
   .nv {
-    -webkit-app-region: no-drag; width: 28px; height: 24px; display: grid; place-items: center; border-radius: 5px; color: #aaa;
+    -webkit-app-region: no-drag; width: 30px; height: 28px; display: grid; place-items: center; border-radius: 8px; color: #aaa;
   }
   .nv:hover { background: #2c2c30; color: #fff }
   #ia.on { background: #2b4f80; color: #fff }
   .nv.off { color: #444; pointer-events: none }
-  #nav { display: flex; gap: 2px; padding-left: 6px }
+  #nav { display: flex; gap: 2px; padding-left: 8px }
   #rec .st, #rec.carga .re { display: none } #rec.carga .st { display: block }
   /* cargando: una franja que corre por el borde de abajo de la primera fila (aparece tras 150 ms: las recargas
      instantáneas de localhost no parpadean) */
@@ -72,18 +67,18 @@
   }
   #s { color: #444; margin: 0 4px 0 10px }
   #u {
-    flex: 0 1 auto; min-width: 0; font: 12px ui-monospace, "JetBrains Mono", monospace; color: #a0a0a8;
-    -webkit-app-region: no-drag; cursor: text; padding: 3px 6px; border-radius: 5px;
+    flex: 0 1 auto; min-width: 0; font: 12.5px ui-monospace, "JetBrains Mono", monospace; color: #a0a0a8;
+    -webkit-app-region: no-drag; cursor: text; padding: 5px 8px; border-radius: 8px;
   }
   #u:hover { background: #262629 }
-  #ca { flex: none; display: flex; align-items: center; padding: 4px 3px; margin: 0 4px; border-radius: 5px; color: #7c7c86; cursor: pointer; -webkit-app-region: no-drag } /* el candado */
+  #ca { flex: none; display: flex; align-items: center; padding: 6px 5px; margin: 0 3px; border-radius: 8px; color: #7c7c86; cursor: pointer; -webkit-app-region: no-drag } /* el candado */
   #ca.si { color: #81c995 } #ca.no { color: #c99a4b } #ca.mal { color: #f28b82 } #ca:hover { background: #262629; color: #ddd } #ca[hidden] { display: none }
   /* Por importancia: el dominio en blanco; el subdominio y la ruta, en gris; https:// y la query, tenues. http:// en ámbar */
   #u b { all: unset; color: #e6e6ea } #u i { font-style: normal; color: #6c6c75 } #u em { font-style: normal; color: #8a8a93 } #u i.sin { color: #c99a4b }
   #u:hover i:not(.sin) { color: #8a8a93 }
   /* descargas: la flecha, con su avance debajo; un punto si terminó algo que no se vio */
-  #des { position: relative; margin-right: 4px } #des.nueva { color: #fff } #des.nueva::after { content: ''; position: absolute; right: 4px; top: 4px; width: 5px; height: 5px; border-radius: 50%; background: #8ab4f8 } #des.va { color: #8ab4f8 }
-  #des i { position: absolute; left: 5px; right: 5px; bottom: 1px; height: 2px; border-radius: 1px; background: #34343a; overflow: hidden }
+  #des { position: relative; margin-right: 4px } #des.nueva { color: #fff } #des.nueva::after { content: ''; position: absolute; right: 5px; top: 5px; width: 5px; height: 5px; border-radius: 50%; background: #8ab4f8 } #des.va { color: #8ab4f8 }
+  #des i { position: absolute; left: 6px; right: 6px; bottom: 2px; height: 2px; border-radius: 1px; background: #34343a; overflow: hidden }
   #des i::after { content: ''; display: block; height: 100%; width: var(--p, 0%); background: #8ab4f8; transition: width .3s }
   #des.ns i::after { width: 40%; animation: ir 1s ease-in-out infinite alternate } @keyframes ir { to { margin-left: 60% } }
   #k { display: flex; gap: 2px; margin-right: 4px }
@@ -91,7 +86,7 @@
   #mk.on svg { fill: currentColor }
   #k i {
     font: normal 12px ui-monospace, monospace; color: #8ab4f8; -webkit-app-region: no-drag;
-    padding: 3px 7px; border-radius: 5px; white-space: nowrap;
+    padding: 4px 8px; border-radius: 8px; white-space: nowrap;
   }
   #k i[data-a] { cursor: pointer }
   #k i[data-a]:hover { background: #262629 }

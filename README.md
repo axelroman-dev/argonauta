@@ -130,10 +130,10 @@ in an earlier version gets, once, a card with what's new (also in the palette: "
   Never passwords, codes, cards or fields with `autocomplete="off"`; nor the ones inside an iframe. Settings › Autofill
   shows everything saved, per site and field, and deletes a value, a field, a site or all of it; you can also turn it off there.
 - **Save the username and password?** When you log in on localhost or in a named profile (`--perfil=`), if the form goes
-  away (the login worked), the second row of the bar asks whether to save them in Credentials: the login dropdown offers
+  away (the login worked), a card over the page asks whether to save them in Credentials: the login dropdown offers
   them (also with `Ctrl+U`). If they were already saved, it doesn't ask; "Never on this site" doesn't ask there again
   (`noGuardar` in `ajustes.json`). The session (cookies and storage) is saved only when you do it, with `Ctrl+Alt+U`.
-  Never on external sites: they use a temporary profile, and `usuarios.json` is plain text, for test users.
+  Never on external sites: `usuarios.json` is plain text, for test users.
 - **In a login with saved users**, the first focus shows the credentials; if you type, or click the field again, it switches to
   what you already typed there (the autofill), to log in as another user.
 
@@ -155,7 +155,7 @@ in an earlier version gets, once, a card with what's new (also in the palette: "
   site in that folder without asking (for example, your backend's reports). Saved directly, an existing name gets `(1)`: nothing is
   overwritten. A window opened only for a download (a report with `target=_blank`) closes by itself. What came from a POST can't be
   downloaded again from the list: run the report again. Programs are shown in their folder, not run. The list is kept for localhost
-  and named profiles; for other sites it's forgotten on exit (the files stay). Closing argonauta with downloads in progress asks first.
+  and named profiles, and for other sites if their sessions are remembered; otherwise it's forgotten on exit (the files stay). Closing argonauta with downloads in progress asks first.
 - **Another window:** middle click, `Ctrl`+click or `Shift`+click on a link, `target=_blank`, and "Open link in another
   window" from the context menu open it in another argonauta window with the same profile (the localhost session, the
   named profile or that window's isolated session); `Ctrl+Alt+N` does the same with the current page.
@@ -167,8 +167,11 @@ in an earlier version gets, once, a card with what's new (also in the palette: "
   ![Window switcher (Ctrl+Tab): three windows of the same dashboard as cards with thumbnail, number, title and host; the chosen one highlighted](docs/capturas/ventanas.png)
 - **Permissions:** localhost gets whatever it asks for (camera, microphone, location, notifications…). External sites
   only the harmless ones (full screen, writing to the clipboard, pointer lock). The camera, microphone, location,
-  notifications and reading the clipboard are asked in the bar, if the site uses https; the rest are denied. The answer
-  lasts until argonauta closes; in a named profile, what you allow is remembered. ⓘ shows them and forgets them.
+  notifications and reading the clipboard are asked in a card over the page, if the site uses https; the rest are denied. The answer
+  lasts until argonauta closes; in a named profile, what you allow is remembered. ⓘ lists the site's
+  permissions, each one with Ask, Allow or Block (in a named profile, a block set there is remembered too).
+- **`alert()`, `confirm()` and `prompt()`:** in argonauta's own card, which says which site is talking. Enter accepts, Esc cancels and,
+  from the second one on, you can silence the page until it navigates. `prompt()`, which Electron lacks, works too (not inside an iframe).
 - **HTTPS on localhost:** self-signed certificates are accepted (mkcert, `vite --https`). On other hosts, an invalid
   certificate shows the error page.
 - **HTTP authentication** (server or proxy username and password): asked in a dialog; Esc cancels.
@@ -240,7 +243,8 @@ format, and the same in every language.
   or a new one (`Client A/API`, one inside another). If the page is already saved (★), the same form edits it or
   removes it; in the search, ✎ (or `F2`) edits any bookmark. `Ctrl+Shift+B` is its search, separate from the URL bar (which stays history only): grouped by folder, with name and URL below,
   accents optional. In the blank window they show as cards, one per folder, below the bar (click opens; `Ctrl`+click
-  or the wheel, in another window). They are saved in `~/.config/argonauta/marcadores.json`, which you can edit by hand:
+  or the wheel, in another window). Each one carries its site's favicon, taken when you visit or save it (its initial until then) and kept in
+  `iconos.json`. They are saved in `~/.config/argonauta/marcadores.json`, which you can edit by hand:
   `[{ "nombre": "Dashboard", "url": "http://localhost:5173/" }, { "carpeta": "Client A", "marcadores": [ … ] }]`.
 - **HTTP status:** if the document answers 4xx or 5xx, the title bar shows it (`500`), even if the page has content.
 - **Padlock** (next to the URL, on external sites): green if the connection is secure, amber and open if it's `http://`, red if the page didn't open
@@ -301,7 +305,7 @@ format, and the same in every language.
   out as `<oculto>`.
 - **Notifications (toasts):** at the bottom right of the page, up to 3 at a time, for 3 s (they stay while the mouse
   is over them; a click closes them). Blue informs, green confirms (screenshot saved, session, bookmark), yellow
-  warns and red is an error. On localhost and named profiles they also tell you about:
+  warns and red is an error. On localhost they also tell you about:
   - **Failing requests:** the page's `fetch` and XHR that answer 4xx or 5xx, or never arrive
     (`GET /api/users → connection refused: is it running?`). The ones from the same moment go together ("3 requests
     failed · the last one: …"). Images and scripts don't notify (`● 3` counts those), nor do cancelled or blocked
@@ -333,7 +337,8 @@ format, and the same in every language.
 
   The ones that arrive by themselves (the above, the reload without cache and the page size while resizing) can be
   turned off by type in Settings › General › Notifications (`avisos` in `ajustes.json`). The ones that answer
-  something you did always show.
+  something you did always show. They only appear on localhost: for a staging site in a named profile, turn on "Notify on
+  other sites too" there.
 - **Isolated window** (`Ctrl+Shift+N`): the same page in its own in-memory session (separate cookies and storage), to
   have two users logged in at once. Each isolated window has its own; it's forgotten when it closes.
 - **Clear site data** (`Ctrl+Shift+Del`): localStorage, IndexedDB, service workers and cache of that origin
@@ -505,10 +510,10 @@ cd ~/projects/client-a/web && argo localhost:5173   # in the client-a profile
 Each profile has a **color and an icon** (from its own set): the title bar carries a pill with them and a line of that
 color at the bottom, and the `Ctrl+Tab` switcher shows them too, so you can tell from afar which profile each window
 is in. The main one has none. `Ctrl+Alt+P` opens a window in another profile (typing a new name creates it), and
-**Settings › Profiles** shows them as cards: "Open", and in the `⋯` menu edit the name, color and icon, which repo it
+**Settings › Profiles** shows them as cards, which you drag to reorder (`Ctrl+Alt+P` follows that order): "Open", and in the `⋯` menu edit the name, color and icon, which repo it
 syncs with, and delete; the "+ New profile" card creates one. Like the localhost one, a profile is used by a single
 process: a second `argo --perfil=staging` passes it the URL and the first one opens the window. "principal" is the name
-of the usual profile (localhost and the temporary one), with its data in `~/.config/argonauta`.
+of the usual profile (localhost and every other site), with its data in `~/.config/argonauta`.
 
 ### Sync between machines (git)
 
@@ -609,18 +614,18 @@ again and replace it.
 
 ## Profile
 
-- **External sites:** temporary profile. The data directory and the session live in `/tmp/argonauta-<pid>` and are
-  deleted on exit. No cookies or cache remain between runs; visited pages do, in the history (except with `--perfil=`).
+- **External sites:** their sessions are remembered, in the same profile as localhost, like in any browser. To make them
+  temporary (in `/tmp/argonauta-<pid>`, deleted on exit), turn off "Remember sessions on other sites" in Settings ›
+  General: it deletes what those sites had, leaving localhost alone. Isolated windows (`Ctrl+Shift+N`) and `--temp` are always temporary.
 - **localhost / 127.0.0.1:** persistent profile in `~/.config/argonauta/localhost`, so you don't have to log in to your
   app every time. Cookies, localStorage and IndexedDB are kept. Session cookies too (without `Expires` or `Max-Age`,
   like those of `express-session` or `PHPSESSID`), which Chrome deletes on close: on exit they're saved with a 30-day
   expiry. To test that the session ends with the browser, `--temp` or `Ctrl+Shift+N`. Named profiles don't do this:
-  there they're deleted on close, as in Chrome. The URL the window opens with decides it. If you navigate from there to
-  an external site, it's saved too.
+  there they're deleted on close, as in Chrome. Neither do external sites.
 - `argo --temp localhost:3000` forces the temporary mode. To forget everything: `rm -rf ~/.config/argonauta`.
-- Only one process at a time uses the localhost profile (the `Ctrl+N` windows share the process's). If one is already
-  open, `argo localhost:…` asks it to open a new window and exits; with `--temp`, or if a blank window from another
-  process navigates to localhost, a temporary profile is used.
+- Only one process at a time uses the main profile (the `Ctrl+N` windows share the process's). If one is already
+  open, `argo <url>` asks it to open a new window and exits; with `--temp`, or if a blank window from another
+  process navigates to a site, a temporary profile is used.
 - If an abrupt shutdown leaves the profile locked, the orphan lock is cleaned up at startup.
 
 ## Tests

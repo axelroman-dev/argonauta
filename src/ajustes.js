@@ -9,16 +9,17 @@ const COMPARTIDOS = ['url', 'avisos', 'nombres', 'noGuardar', 'extensiones', 'ap
 const PREFS = path.join(DIR, 'ajustes.json'), MODES = ['siempre', 'cambio', 'nunca']
 // Los avisos (toasts) que se pueden apagar: los que llegan solos. Los que responden a algo que hizo el usuario
 // («Captura guardada», «No se pudo…») no: sin ellos no sabría si funcionó. [clave, nombre, detalle]
-const NOVEDADES = '0.14.0' // la versión de la tarjeta de novedades de la bienvenida (subirla al cambiarla)
+const NOVEDADES = '0.15.0' // la versión de la tarjeta de novedades de la bienvenida (subirla al cambiarla)
 const ver = s => /^\d+\.\d+\.\d+$/.test(s) ? s.split('.').map(Number) : null
 const cmp = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]
 const AVISOS = [
-  ['peticiones', t('Peticiones que fallan'), t('fetch y XHR con 4xx, 5xx o sin respuesta, en localhost y perfiles con nombre')],
+  ['peticiones', t('Peticiones que fallan'), t('fetch y XHR con 4xx, 5xx o sin respuesta, en localhost')],
   ['cors', t('Bloqueos de CORS'), t('Qué origen rechazó la petición y por qué, con el botón para desactivarlo')],
   ['redir', t('Redirecciones de la página'), t('Redirigida: /dashboard → /login (302)')],
   ['recargas', t('Recargas que no hiciste tú'), t('location.reload() de la página (el HMR) y argo --reload')],
   ['sincache', t('Recarga sin caché'), t('Ctrl+Shift+R, Shift+clic o el menú del botón de recargar')],
   ['hmr', t('Servidor de desarrollo'), t('Cuando se corta (y cuando vuelve) la conexión del HMR: Vite, webpack, Next')],
+  ['otros', t('Avisar también en otros sitios'), t('Los de arriba, en los perfiles con nombre: para staging o paneles')],
   ['version', t('Versión nueva de argonauta'), t('Al abrir argonauta y cada 6 horas mira el último release en GitHub (solo la versión instalada); apagado, no pregunta')],
   ['tam', t('Tamaño de la página'), t('Al cambiar el tamaño de la ventana, unos segundos')],
   ['sync', t('Cambios de otras máquinas'), t('Lo que trae el sync con git: «Marcadores y mocks de otra máquina»')],
@@ -51,7 +52,7 @@ const A = module.exports = {
     if (Object.keys(patch).some(k => COMPARTIDOS.includes(k))) cambio(PREFS)
   },
   reload() { A.prefs = read(A.prefs); A.urlMode = MODES.includes(once) ? once : MODES.includes(A.prefs.url) ? A.prefs.url : 'siempre' }, // lo cambió el sync
-  aviso: k => A.prefs.avisos?.[k] !== false, // ¿se muestra ese tipo de aviso? (avisos: { cors: false } en ajustes.json)
+  aviso: k => A.prefs.avisos?.[k] ?? k !== 'otros', // ¿se muestra ese tipo de aviso? (avisos: { cors: false } en ajustes.json); sin elegir sí, menos los de desarrollo fuera de localhost
   setAviso(k, on) { if (AVISOS.some(x => x[0] === k)) A.save({ avisos: { ...A.prefs.avisos, [k]: !!on } }) },
   pregunta: k => A.prefs.preguntas?.[k] !== false,
   setPregunta(k, on) { if (PREGUNTAS.some(x => x[0] === k)) A.save({ preguntas: { ...A.prefs.preguntas, [k]: !!on } }) },

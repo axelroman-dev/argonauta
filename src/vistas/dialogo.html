@@ -1,0 +1,72 @@
+<!--
+  La tarjeta con la que argonauta pregunta (dialogo.js). main llama a open({ id, ancho, modal, icono (camara, microfono, ubicacion,
+  notificaciones, portapapeles o clave), titulo, texto, entrada (el valor de un prompt, o null), callar (ofrecer no mostrar más),
+  botones: [{ k, n, pri }] }) y a medir(ancho) si cambia el de la ventana. modal: alert, confirm o prompt, sobre la página oscurecida;
+  si no, una pregunta: la vista mide lo que la tarjeta y avisa su alto, arg:dlg-alto:<id>:<px>.
+  Avisa arg:dlg:{ id, k: el botón o null (✕; Esc lo maneja main), texto, callar }.
+-->
+<style>
+  :root { color-scheme: dark }
+  [hidden] { display: none !important }
+  body { margin: 0; overflow: hidden; font: 13.5px system-ui; color: #c4c4cb }
+  body.m { height: 100vh; background: #000a; display: flex; justify-content: center; align-items: flex-start }
+  #c {
+    position: relative; box-sizing: border-box; background: #1e1e22; border: 1px solid #4b6ea3; border-radius: 14px;
+    margin: 10px 16px 30px; padding: 18px; box-shadow: 0 10px 24px #000a
+  }
+  .m #c { width: 440px; max-width: calc(100vw - 24px); margin: min(14vh, 120px) 12px 0; border-color: #3c3c44; box-shadow: 0 18px 50px #000c }
+  #f { display: flex; gap: 14px }
+  #ic { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #24354f; color: #8ab4f8 }
+  #tx { flex: 1; min-width: 0 }
+  h1 { margin: 0; color: #f0f0f3; font: 600 15px/1.35 system-ui; overflow-wrap: anywhere }
+  body:not(.m) h1 { padding-right: 22px } .m h1 { color: #9a9aa4; font-size: 13px }
+  #p { margin-top: 4px; color: #8f8f99; line-height: 1.45; overflow-wrap: anywhere }
+  .m #p { margin-top: 8px; color: #ececf0; font-size: 14.5px; white-space: pre-wrap; max-height: 45vh; overflow: auto }
+  #i { all: unset; box-sizing: border-box; width: 100%; margin-top: 12px; padding: 8px 10px; border: 1px solid #3c3c44; border-radius: 8px; background: #141417; color: #f0f0f3; font: 14px system-ui }
+  #i:focus { border-color: #4b6ea3 }
+  label { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: #8f8f99; font-size: 12.5px; cursor: pointer }
+  #b { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px }
+  #b button { all: unset; padding: 7px 16px; border-radius: 8px; border: 1px solid #3a3a42; background: #29292f; color: #ddd; cursor: pointer }
+  #b button:hover { background: #34343b; color: #fff }
+  #b .pri { background: #2b5f9e; border-color: #2b5f9e; color: #fff } #b .pri:hover { background: #346fb7 }
+  #b button:focus-visible { outline: 2px solid #8ab4f8; outline-offset: 2px }
+  #x { all: unset; position: absolute; top: 12px; right: 12px; width: 22px; height: 22px; border-radius: 6px; color: #85858f; text-align: center; line-height: 22px; cursor: pointer } #x:hover { background: #2e2e35; color: #fff }
+</style>
+<div id=c aria-labelledby=h aria-describedby=p>
+  <div id=f><div id=ic></div><div id=tx><h1 id=h></h1><div id=p></div><input id=i spellcheck=false></div></div>
+  <label id=la><input type=checkbox id=ca>{{No mostrar más mensajes de esta página}}</label>
+  <div id=b></div><button id=x title="{{Ahora no}}">✕</button>
+</div>
+<script>
+  const ICO = {
+    camara: '<rect x=1.8 y=4 width=8.6 height=8 rx=1.6 /><path d="M10.4 7.2l3.8-2.1v5.8l-3.8-2.1"/>',
+    microfono: '<rect x=6 y=1.8 width=4 height=7.4 rx=2 /><path d="M3.6 7.6a4.4 4.4 0 0 0 8.8 0M8 12v2.2"/>',
+    ubicacion: '<path d="M8 14.2s4.6-4.2 4.6-7.6a4.6 4.6 0 0 0-9.2 0c0 3.4 4.6 7.6 4.6 7.6z"/><circle cx=8 cy=6.6 r=1.6 />',
+    notificaciones: '<path d="M3.2 11.4h9.6c-1-1-1.4-2-1.4-4.6a3.4 3.4 0 0 0-6.8 0c0 2.6-.4 3.6-1.4 4.6zM6.7 13.6h2.6"/>',
+    portapapeles: '<rect x=3.4 y=3 width=9.2 height=11 rx=1.4 /><path d="M6 3V1.8h4V3M6 7h4M6 10h4"/>',
+    clave: '<circle cx=5.2 cy=10.8 r=2.8 /><path d="M7.2 8.8l6-6M11 5l1.8 1.8"/>',
+  }
+  let o = {}, desde = 0
+  const lista = () => o.modal || performance.now() - desde > 400 // recién aparecida, un clic que iba a la página no contesta
+  const dar = k => { if (lista()) console.log('arg:dlg:' + JSON.stringify({ id: o.id, k, texto: i.value, callar: ca.checked })) }
+  function medir(ancho) { c.style.width = ancho - 32 + 'px'; console.log(`arg:dlg-alto:${o.id}:${c.offsetTop + c.offsetHeight + 30}`) }
+  function open(d) {
+    o = d; desde = performance.now(); document.body.className = o.modal ? 'm' : ''
+    c.setAttribute('role', o.modal ? 'alertdialog' : 'dialog'); h.textContent = o.titulo; p.textContent = o.texto; p.hidden = !o.texto
+    ic.hidden = !o.icono; ic.innerHTML = o.icono ? `<svg width=21 height=21 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.3 stroke-linecap=round stroke-linejoin=round>${ICO[o.icono]}</svg>` : ''
+    i.hidden = o.entrada == null; i.value = o.entrada ?? ''; la.hidden = !o.callar; ca.checked = false; x.hidden = !!o.modal
+    b.replaceChildren(...o.botones.map(y => { const e = document.createElement('button'); e.textContent = y.n; e.className = y.pri ? 'pri' : ''; e.dataset.k = y.k; e.onclick = () => dar(y.k); return e }))
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) c.animate([{ opacity: 0, transform: o.modal ? 'scale(.97)' : 'translateY(-14px)' }, {}], { duration: o.modal ? 110 : 220, easing: 'cubic-bezier(.2, .9, .3, 1.15)' })
+    if (o.modal) { c.style.width = ''; p.scrollTop = 0; o.entrada == null ? b.querySelector('.pri').focus() : (i.focus(), i.select()) } else medir(o.ancho)
+  }
+  x.onclick = () => dar(null)
+  onkeydown = e => {
+    if (e.key === 'Enter' && e.repeat) return e.preventDefault() // el que dejó apretado quien envió el formulario
+    if (e.key === 'Enter' && e.target === i) { e.preventDefault(); dar('si') }
+    else if (e.key === 'Enter' && o.modal) { e.preventDefault(); dar(e.target.dataset?.k || 'si') }
+    else if (e.key === 'Tab' && o.modal) { // el foco no sale de la tarjeta
+      const l = [...c.querySelectorAll('input, button')].filter(y => y.offsetParent), n = l.indexOf(document.activeElement)
+      e.preventDefault(); l[(n + (e.shiftKey ? -1 : 1) + l.length) % l.length].focus()
+    }
+  }
+</script>

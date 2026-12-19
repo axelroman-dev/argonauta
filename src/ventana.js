@@ -1,4 +1,4 @@
-// Una ventana = una página. BaseWindow con varias WebContentsView: barra de título (32 px), página, ayuda (F1), credenciales,
+// Una ventana = una página. BaseWindow con varias WebContentsView: barra de título (38 px), página, ayuda (F1), credenciales,
 // extensiones, buscar, autenticación y barra de URL flotante. Ctrl+N abre otra en blanco, Ctrl+Shift+N una aislada y
 // Ctrl+Alt+N otra con la misma página (como el clic con la rueda en un enlace), con el mismo perfil o sesión aislada.
 const { app, BaseWindow, WebContentsView, session, clipboard, ClipboardItem, nativeTheme, screen, shell } = require('electron')
@@ -16,14 +16,14 @@ const { picker, pickerT } = require('./selector')
 const bloqueosM = require('./bloqueos'), paramsM = require('./params')
 const { NETS, SIZES, CPUS, REGIONS, active, emulate: cdp, fullShot, responsive } = require('./emulacion')
 const { contextMenu, reloadMenu, chatMenu } = require('./menu')
-const sesionesM = require('./sesiones'), ventanas = require('./ventanas'), marcadoresM = require('./marcadores')
+const sesionesM = require('./sesiones'), ventanas = require('./ventanas'), marcadoresM = require('./marcadores'), iconosM = require('./iconos')
 const red = require('./red'), qr = require('./qr')
 const chatIA = require('./ia'), descargas = require('./descargas'), salirDe = require('./salir')
 const paletaDe = require('./paleta'), listasDe = require('./listas'), bienvenida = require('./bienvenida'), login = require('./login')
-const permisos = require('./permisos'), colgada = require('./colgada'), compartir = require('./compartir')
+const dialogo = require('./dialogo'), permisos = require('./permisos'), colgada = require('./colgada'), compartir = require('./compartir')
 const problemas = require('./problemas'), devtools = require('./devtools'), ajustesPanel = require('./panel'), almacen = require('./almacen'), cambiar = require('./cambiar'), inspector = require('./inspector'), marcar = require('./marcar'), herramientas = require('./herramientas'), utilidades = require('./utilidades'), imprimir = require('./imprimir')
 
-const G = 32, G2 = 26 // alto de la barra de título y de su segunda fila (los estados, si hay)
+const G = 38, G2 = 28 // alto de la barra de título y de su segunda fila (los estados, si hay)
 const APP_ICON = path.join(__dirname, '..', 'build', 'icon.png') // para X11; en Wayland el ícono sale del .desktop (argo --escritorio)
 // En Wayland una aplicación no puede ponerse encima de las demás (isAlwaysOnTop() dice que sí, pero no pasa nada)
 const WAYLAND = app.commandLine.getSwitchValue('ozone-platform') === 'wayland'
@@ -50,7 +50,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   // De qué perfil son sus datos (marcadores, mocks, credenciales, sesiones, nombres de puertos…): '' el principal
   const P = own ? perfil : ''
   const { mocksFor } = mocksM.de(P), { usersFor, loose } = usuariosM.de(P), { blocksFor } = bloqueosM.de(P)
-  const sesiones = sesionesM.de(P), marcadores = marcadoresM.de(P), prefsP = ajustes.perfil(P), params = paramsM.de(P), { visits, vistas, remember, olvidar } = historialM.de(P)
+  const sesiones = sesionesM.de(P), marcadores = marcadoresM.de(P), iconos = iconosM.de(P), prefsP = ajustes.perfil(P), params = paramsM.de(P), { visits, vistas, remember, olvidar } = historialM.de(P)
   // Tamaño (y posición, en la primera ventana) de la última que se cerró
   const v = ajustes.prefs.ventana, ok = n => Number.isFinite(n) && n >= 200
   const at = v && !wins.size && screen.getAllDisplays().some(({ workArea: a }) => v.x >= a.x && v.y >= a.y && v.x < a.x + a.width - 50 && v.y < a.y + a.height - 50)
@@ -113,12 +113,13 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     isLocal: () => isLocalSes(ses), blank: () => blank(), chips: () => chips(), note: (s, o) => note(s, o), paintSoon: () => paintSoon(),
     paintTitle: () => paintTitle(), paintAll: () => paintAll(), layout: () => layout(), rest: () => rest(), onEsc: (v, f) => onEsc(v, f),
     msg: (v, f) => msg(v, f), wipe: () => wipe(), cors: () => cors(), users: show => users(show), rules: u => rules(u), twin: u => twin(u),
-    nav: u => nav(u), useSession: n => paleta.usarSesion(n), reload: () => reload(), storage: () => alm.toggle(), inspector: () => ins.toggle(), otro: () => paleta.otro(), params: () => params, marcadores: () => marcadores, marksChanged: () => listas.marksChanged(), tools: () => TOOLS,
+    nav: u => nav(u), useSession: n => paleta.usarSesion(n), reload: () => reload(), storage: () => alm.toggle(), inspector: () => ins.toggle(), otro: () => paleta.otro(), params: () => params, marcadores: () => marcadores, marksChanged: () => listas.marksChanged(), iconos, favicon: () => fav.tomar(), tools: () => TOOLS,
     get htmlFull() { return htmlFull }, keys: (e, i) => keys(e, i), contexto: () => dv.contexto(), verChat: () => ia.ver('agente'),
     get me() { return me }, snap: () => snap(), setups, sesiones, prefsP, visits, vistas, olvidar, world: c => world(c), portName: u => portName(u),
     get CMDS() { return CMDS }, get panel() { return panel }, get dv() { return dv }, get uti() { return uti }, get ia() { return ia }, get mk() { return mk } }
   const dv = problemas(ctx), dt = devtools(ctx), panel = ajustesPanel(ctx), alm = almacen(ctx), sw = cambiar(ctx), ins = inspector(ctx), mk = marcar(ctx), her = herramientas(ctx), uti = utilidades(ctx), ia = chatIA(ctx), des = descargas({ win, mem, P, bar, pal, mkv, front: ctx.front, over: ctx.over, note: ctx.note, layout: ctx.layout, rest: ctx.rest, onEsc: ctx.onEsc, msg: ctx.msg, ajustes: () => panel.open('descargas'), get ses() { return ses }, get me() { return me } }), imp = imprimir(Object.assign(Object.create(ctx), { des })), com = compartir(ctx), col = colgada(Object.assign(Object.create(ctx), { ours: () => dv.ours(), quitar: id => quitarToast(id) }))
-  const paleta = paletaDe(ctx), listas = listasDe(ctx), bien = bienvenida(ctx), log = login(ctx), per = permisos.deVentana(ctx)
+  const fav = iconosM.deVentana({ iconos, get ses() { return wc.session }, reducir: c => title.webContents.executeJavaScript(c) })
+  const paleta = paletaDe(ctx), listas = listasDe(ctx), bien = bienvenida(ctx), log = login(ctx), per = permisos.deVentana(ctx), dlg = dialogo({ win, mem, per, log, get wc() { return wc }, over: () => over(null), encima: () => over(OVER.at(-1)), layout: () => layout(), rest: () => rest(), onEsc: (v, f) => onEsc(v, f), msg: (v, f) => msg(v, f), pausa: () => col.imprimiendo() })
   const layout = () => {
     if (win.isDestroyed()) return // p. ej. la imagen de un toast que termina de cargar con la ventana ya cerrada
     const { width: w, height: h } = win.getContentBounds(), b = border && !full ? 1 : 0, top = full ? 0 : G + (two ? G2 : 0)
@@ -129,6 +130,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     dt.view?.setBounds(r); page?.setBounds(pr) // page: aún no, al abrir
     for (const v of [help, auth, bar, pal, mkv, bien.view, ...deHerramienta(), ...panel.views()]) v?.setBounds(r)
     sw.views()[0]?.setBounds({ x: 0, y: 0, width: w, height: h }) // el visor de ventanas, sobre toda la ventana
+    dlg.bounds(pr)
     find.setBounds({ x: pr.x + Math.max(0, pr.width - 380), y: pr.y, width: Math.min(380, pr.width), height: 58 }) // solo el rincón
     if (tstSize) { const w = Math.min(tstSize.w, pr.width), h = Math.min(tstSize.h, pr.height) // el toast: abajo a la derecha de la página
       tst.setBounds({ x: pr.x + pr.width - w, y: pr.y + pr.height - h, width: w, height: h }) }
@@ -155,15 +157,6 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const c = [], z = Math.round(wc.getZoomFactor() * 100), th = nativeTheme.themeSource
     if (status >= 400) c.push([String(status), 'err', '', t('El servidor respondió {s}', { s: `${status} ${statusText}`.trim() }), 't'])
     const { errors, hdrN } = dv; if (errors) c.push([`● ${errors}`, 'err', 'errs', t(errors > 1 ? '{n} errores en la consola; clic muestra la lista, con su stack' : '1 error en la consola; clic muestra la lista, con su stack', { n: errors }) + '\n' + dv.lastErr, 't'])
-    if (per.pregunta) { // un sitio externo pide la cámara, la ubicación… (permisos.js)
-      c.push([per.pregunta.texto, 'ask', '', per.pregunta.queda ? t('Se recuerda en este perfil; se olvida desde ⓘ') : t('Vale hasta cerrar argonauta; se olvida desde ⓘ')])
-      c.push([t('Permitir'), 'btn', 'psi', ''], [t('No'), 'btn', 'pno', t('No se vuelve a preguntar hasta cerrar argonauta')])
-    }
-    if (log.pregunta) { // ¿guardar el inicio de sesión? (guardar.js): la pregunta y sus botones
-      const a = log.pregunta
-      c.push([a.u ? t('¿Guardar el usuario y la clave de «{u}»?', { u: a.u }) : t('¿Guardar la clave?'), 'ask', '', t('En {h}', { h: a.host })])
-      c.push([t('Guardar'), 'btn', 'gcred', t('En Credenciales (usuarios.json): el desplegable del login lo ofrecerá (Ctrl+U)')], [t('No'), 'btn', 'gno', t('Esta vez no')], [t('Nunca en este sitio'), 'btn', 'gnunca', t('No volver a preguntar en {h} (ajustes.json → noGuardar)', { h: a.host })])
-    }
     if (parent) { // la abrió la página de otra ventana (target=_blank, window.open): clic vuelve a ella
       const p = parent.title() || t('ventana en blanco'), s = p.length > 40 ? p.slice(0, 39) + '…' : p
       c.push(wins.has(parent) ? ['↖ ' + t('Abierta desde «{s}»', { s }), 'op', 'opener', t('Abierta desde «{s}»: clic para ir a esa ventana', { s: p })]
@@ -197,6 +190,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const u = failed || (blank() ? '' : wc.getURL()), changed = force === true || u !== shownUrl; shownUrl = u
     const h = wc.navigationHistory
     const c = chips(), t2 = topH(c) > G; if (t2 !== two) { two = t2; layout() }
+    dlg.paint() // la pregunta que haya, en su tarjeta
     const m = u && marcadores.find(u) // la estrella: ☆ o ★ (con la carpeta en la ayuda)
     const n = numShown(), shown = idle() ? 'argonauta' : pageTitle // «argonauta» solo en la ventana en blanco
     const ot = `${n ? n + ' · ' : ''}${shown || u.replace(/^https?:\/\//, '')}` // en la barra de tareas y el Alt+Tab: sin título, la URL
@@ -216,7 +210,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const toast = (s, o = {}) => {
     if (win.isDestroyed() || (o.tipo && !ajustes.aviso(o.tipo))) return // tipo: los que se pueden apagar (ajustes.AVISOS)
     if (!tst) {
-      tst = new WebContentsView({ webPreferences: mem }); tst.setBackgroundColor('#0000'); tst.setVisible(false)
+      tst = new WebContentsView({ webPreferences: { ...mem, focusOnNavigation: false } }); // al cargar no le quita el foco a la página
+      tst.setBackgroundColor('#0000'); tst.setVisible(false)
       win.contentView.addChildView(tst); tst.webContents.loadURL(TOAST); tst.webContents.on('before-input-event', keys)
       msg(tst, m => {
         const r = /^arg:toast:(\d+)x(\d+)$/.exec(m), a = /^arg:toast-(act2?|off):(\d+)$/.exec(m)
@@ -248,7 +243,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (win.isDestroyed() || cargo || w !== wc || !vacia || !(adopt && wins.size > 1)) { cerrando = false; if (!win.isDestroyed() && !cargo && vacia && idle() && !bar.getVisible()) showBar(); return }
     win.close()
   }
-  const me = { ia, P, win, compartir: com, permisos: per, campos: () => campos(), descargas: des, tiene: w => !!w && w === wc, descargo, cerrandose: () => cerrando, n: num, used: Date.now(), thumb: null, perfil: () => P && (a => ({ n: a.n, c: a.color, svg: a.svg }))(apariencia.de(P)), label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (s, o) => note(s, o), ajustes: s => panel.open(s), focused: () => !win.isDestroyed() && win.isFocused(),
+  const me = { ia, P, win, compartir: com, permisos: per, dialogo: dlg, campos: () => campos(), descargas: des, tiene: w => !!w && w === wc, descargo, cerrandose: () => cerrando, n: num, used: Date.now(), thumb: null, perfil: () => P && (a => ({ n: a.n, c: a.color, svg: a.svg }))(apariencia.de(P)), label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (s, o) => note(s, o), ajustes: s => panel.open(s), focused: () => !win.isDestroyed() && win.isFocused(),
     state: () => { // para reabrirla: URL, perfil e historial (no las aisladas: su sesión se borra; ni las en blanco)
       if (iso || !wc || wc.isDestroyed() || (blank() && !failed)) return null
       const h = wc.navigationHistory
@@ -271,8 +266,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   win.on('focus', () => {
     me.used = Date.now(); foco(true)
     // Si al volver nada de adentro tiene el foco, o solo la barra de título (no tiene atajos propios), a la página o a lo
-    // que esté abierto: sin esto, tras Ctrl+Tab había que hacer clic. Después de que Chromium reponga el suyo
-    setTimeout(() => { if (!win.isDestroyed() && win.isFocused() && !win.contentView.children.some(v => v !== title && v.webContents?.isFocused())) rest({ abrir: false }) }, 50) // sin abrir la barra: al arrancar, la página aún no navegó
+    // que esté abierto (a un alert que salió en segundo plano, siempre: la página detenida no recibe teclas): sin esto, tras Ctrl+Tab había que hacer clic. Después de que Chromium reponga el suyo
+    setTimeout(() => { if (!win.isDestroyed() && win.isFocused() && (dlg.modal ? !dlg.modal.webContents.isFocused() : !win.contentView.children.some(v => v !== title && v.webContents?.isFocused()))) rest({ abrir: false }) }, 50) // sin abrir la barra: al arrancar, la página aún no navegó
   }); win.on('blur', () => { snap(); if (!title.webContents.isDestroyed()) foco(false) })
   wins.add(me); for (const w of wins) if (w !== me) w.paint() // las otras muestran su número desde que hay dos
   title.webContents.on('did-finish-load', () => { if (win.isDestroyed()) return; paintTitle(); foco(win.isFocused()) }) // por si la página navegó antes de que cargara la barra; o si ya se cerró la ventana
@@ -301,7 +296,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   // Al cerrar una vista: a la que siga abierta (cerrar el panel del chat no cierra las otras), a la barra si la ventana está
   // en blanco, o a la página. Sin mirar las abiertas, la barra se ponía encima de ellas
   const rest = ({ abrir = true } = {}) => {
-    const v = [bien.view, pal, mkv, help, ...panel.views(), ...deHerramienta()].find(v => v?.getVisible())
+    const v = [dlg.modal, bien.view, pal, mkv, help, ...panel.views(), ...deHerramienta()].find(v => v?.getVisible())
     v ? v.webContents.focus() : !idle() ? wc.focus() : bar.getVisible() ? bar.webContents.focus() : abrir ? showBar() : wc.focus() // ya a la vista: sin borrar lo escrito
   }
   const hideBar = force => {
@@ -312,7 +307,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     mkv.setVisible(false); bar.setVisible(true); bar.webContents.focus()
     const a = apariencia.de(P), pf = { n: a.n, c: a.color, svg: a.svg, principal: a.principal, iso: !!iso } // en el inicio, arriba de la barra
     bar.webContents.executeJavaScript(`busqueda = ${buscador.busqueda}; i.value=${JSON.stringify(failed || (blank() ? '' : wc.getURL()))};i.focus();i.setSelectionRange(i.value.length,i.value.length);i.scrollLeft=i.scrollWidth;` +
-      `recent(${JSON.stringify(vistas())}, ${idle()}, ${idle()}, ${JSON.stringify(lastOffer())}, ${JSON.stringify(marcadores.flat())}, ${JSON.stringify(pf)}, ${JSON.stringify({ n: buscador.actual().n, hosts: cortos() })})`).catch(() => {})
+      `recent(${JSON.stringify(vistas())}, ${idle()}, ${idle()}, ${JSON.stringify(lastOffer())}, ${JSON.stringify(marcadores.flat())}, ${JSON.stringify(pf)}, ${JSON.stringify({ n: buscador.actual().n, hosts: cortos() })}, ${JSON.stringify(iconos.mapa())})`).catch(() => {})
   }
   // Los hosts de una palabra que ya se visitaron o están en marcadores (http://backend/): se abren, no se buscan
   const cortos = () => [...new Set([...visits(), ...marcadores.flat()].map(x => { try { return new URL(x.u).hostname } catch { return '' } }).filter(h => h && !/[.:]/.test(h)))]
@@ -537,7 +532,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     descargas.vigilar(ses, P); red.watch(ses, wid, (k, d) => w === wc && dv.netEvent(k, d), P); w.once('destroyed', () => red.unwatch(wid))
     w.on('destroyed', () => { if (w !== wc || win.isDestroyed()) return; muerta = true; if (saliendo) salir = true; win.close() }) // window.close() desde la página
     win.contentView.addChildView(page, 1); page.setBackgroundColor(u === 'about:blank' ? '#161618' : '#fff')
-    per.fuera(); col.vigilar(w); wc.on('before-input-event', (e, i) => keys(e, i, true)); if (active(sim())) emulate()
+    per.fuera(); dlg.vigilar(w); col.vigilar(w); wc.on('before-input-event', (e, i) => keys(e, i, true)); if (active(sim())) emulate()
     wc.debugger.on('message', (e, method, p) => {
       if (method === 'Fetch.requestPaused') mock(w, p)
       else if (method === 'Network.loadingFailed' && p.blockedReason === 'inspector') blockN++, paintSoon() // bloqueada por bloqueos.json
@@ -546,6 +541,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     wc.on('did-start-navigation', (e, ...a) => { const url = e.url ?? a[0], same = e.isSameDocument ?? a[1], main = e.isMainFrame ?? a[2]
       if (main && !same && !url.startsWith('data:')) rules(url)
       if (main && !same) dv.navStart()
+      if (main && !same && !e.initiator) dlg.navega() // la pidió el usuario, no la página
       if (main && !same) leave({ preventDefault() {} }, url) }) // atrás/adelante y las demás que no pasan por will-navigate: la vista se cierra igual
     const leave = (e, url, main = true) => { // sin CORS no se sale de localhost: al irse, se reactiva
       if (!noCors || !main || local(url) || url.startsWith('data:')) return
@@ -562,11 +558,12 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       const data = u.startsWith('data:'); if (u !== 'about:blank') cargo = true; failed = data ? errs.get(u) ?? failed : null; dv.navigated(u, data)
       pageTitle = '' // si la página nueva tiene <title>, llega después (page-title-updated)
       status = data ? 0 : code; statusText = text || ''; keep(u); ia.navego()
-      per.fuera(); if (!data) log.fuera(u)
+      per.fuera(); dlg.fuera(); fav.fuera(); if (!data) log.fuera(u)
       paintTitle()
     })
+    wc.on('page-favicon-updated', (e, l) => { if (w === wc && !failed && !w.getURL().startsWith('data:')) fav.anuncia(w.getURL(), l) })
     wc.on('did-navigate-in-page', (e, u, main) => main && (keep(u), paintTitle())) // rutas de SPA (pushState) y #hash
-    wc.on('did-start-loading', () => paintTitle()); wc.on('did-stop-loading', () => paintTitle()) // barra de carga y botón de recargar/detener
+    wc.on('did-start-loading', () => paintTitle()); wc.on('did-stop-loading', () => { dlg.quieta(); paintTitle() }) // barra de carga y botón de recargar/detener
     wc.on('did-fail-load', (e, code, desc, u, main) => { // -3 = navegación cancelada (no es un error real)
       if (main && code !== -3 && !u.startsWith('data:')) showError(u, t('No se pudo abrir la página'), why(code), `${desc} (${code})`)
     })
@@ -810,7 +807,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   }
   const ctl = { perfil: () => panel.open('perfiles'), marcar: () => listas.marcar(), nombre: () => paleta.nombre(), back: () => hist(-1), fwd: () => hist(1), reload: () => reload(), hard, barramenu: () => barraM.menu(win, () => panel.open('general')), recmenu: () => (!blank() || failed) && reloadMenu(win, { reload, hard }), stop: () => wc.stop(), bar: () => showBar(), inspector: () => ins.toggle(), ajustes: () => panel.toggle(), min: () => win.minimize(),
     max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
-  const chip = { psi: () => per.contestar(true), pno: () => per.contestar(false), gcred: () => log.answer('gcred'), gno: () => log.answer('gno'), gnunca: () => log.answer('gnunca'), opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => panel.open('mocks'), device: () => setDevice(''), errs: () => dv.showErrors(),
+  const chip = { opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => panel.open('mocks'), device: () => setDevice(''), errs: () => dv.showErrors(),
     zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => panel.open('bloqueos'), headers: () => panel.open('encabezados'), theme: () => theme('system'), top }
   msg(title, m => { if (m === 'arg:uti') return uti.toggle(); if (m === 'arg:des') return des.toggle(); if (m === 'arg:ia') return ia.toggle()
     if (m === 'arg:iamenu') return chatMenu(win, { barra: () => panel.open('general'), ajustes: () => panel.open('chatia'), ocultar: () => { chatIA.ponerBoton(false)
@@ -831,8 +828,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (win.isDestroyed() || (ia.trabajando() && !await salirDe.preguntar(win, 'claude', t('Claude Code está trabajando'), t('Si cierras la ventana, se detiene y no termina lo que está haciendo.'), t('Dejarlo trabajar'), t('Cerrar y detener')))) return
     if (win.isDestroyed()) return
     if (viva()) {
-      ultimo = me.state(); saliendo = true
-      if (!await salirDe.cerrar(wc)) { ultimo = null; return }
+      dlg.cerrar(); ultimo = me.state(); saliendo = true
+      if (!await salirDe.cerrar(wc)) { ultimo = null; dlg.fuera(); return }
     }
     salir = true; if (!win.isDestroyed()) win.close()
   }

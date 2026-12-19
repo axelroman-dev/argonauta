@@ -1,9 +1,10 @@
 // Perfiles y sesiones.
-// - Persistentes: el de localhost (~/.config/argonauta/localhost; no hay que loguearse cada vez; --temp lo desactiva) y los
+// - Persistentes: el principal (~/.config/argonauta/localhost, por historia: empezó solo con localhost; también los demás
+//   sitios, salvo que se apague en Ajustes › General; --temp lo desactiva) y los
 //   que tienen nombre (--perfil=staging, en ~/.config/argonauta/perfiles/staging). Cada uno lo usa un solo proceso, su
 //   dueño (pid en argonauta.pid), que escucha en argonauta.sock: otra instancia le pasa la URL y sale, y el dueño abre la ventana.
 //   Si una ventana en blanco navega a localhost con otro dueño, va en temporal.
-// - Temporales (sitios externos, ventanas aisladas): en disco dentro de /tmp/argonauta-<pid>, que se borra al salir; en disco
+// - Temporales (ventanas aisladas, --temp, archivos y, si se apagó recordarlos, los sitios externos): en disco dentro de /tmp/argonauta-<pid>, que se borra al salir; en disco
 //   y no en memoria porque Electron no carga extensiones en sesiones en memoria.
 const { app, session } = require('electron')
 const { t } = require('./idioma')
@@ -69,6 +70,7 @@ const certDe = (s, u) => { if (!/^https:/i.test(u)) return null; try { return ce
 const guard = (s, pf) => { // permisos y extensiones, una vez por sesión; pf: su perfil con nombre
   if (guarded.has(s)) return s
   guarded.add(s)
+  s.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'dialogo-pagina.js') }) // prompt()
   require('./permisos').conectar(s, pf)
   s.setDisplayMediaRequestHandler((q, cb) => require('./compartir').pedir(q, cb))
   const m = new Map(); certs.set(s, m)
@@ -84,11 +86,11 @@ const guard = (s, pf) => { // permisos y extensiones, una vez por sesión; pf: s
 app.on('certificate-error', (e, w, u, err, cert, cb) => { if (local(u)) e.preventDefault(), cb(true); else cb(false) })
 
 const temp = (name = 'sesion') => session.fromPath(path.join(TMP, name))
-let localSes = null // la sesión persistente de localhost, si este proceso es el dueño
+let localSes = null // la sesión persistente del perfil principal, si este proceso es el dueño
 const profile = u => {
   if (!persist(u)) return temp()
   const first = !owned.has(LOCAL), mine = claim(LOCAL, u => abrir.open(u, u === 'about:blank')) // en blanco: con la barra lista
-  if (first && !mine) console.error(t('argonauta: el perfil de localhost está en uso por otro proceso; esta sesión es temporal'))
+  if (first && !mine) console.error(t('argonauta: el perfil principal está en uso por otro proceso; esta sesión es temporal'))
   return mine ? (localSes = session.fromPath(LOCAL)) : temp()
 }
 const sessionFor = u => guard(profile(u))
@@ -96,20 +98,36 @@ const sessionFor = u => guard(profile(u))
 // Cookies de sesión (sin Expires ni Max-Age) de localhost: Chromium las borra al cerrar, y con ellas el login de muchos
 // backends (express-session, PHPSESSID). Al salir se vuelven a guardar con 30 días de caducidad, para que queden en disco.
 // Solo localhost: los perfiles con nombre siguen como Chrome (y --temp o la ventana aislada empiezan sin nada).
+const propia = d => /(^|\.)localhost$/i.test(d) || local(`http://${d.replace(/^\./, '')}/`)
 const keepSessionCookies = async s => {
   const until = Date.now() / 1000 + 30 * 86400
-  for (const c of await s.cookies.get({ session: true })) await s.cookies.set({
+  for (const c of await s.cookies.get({ session: true })) if (propia(c.domain)) await s.cookies.set({
     url: `http${c.secure ? 's' : ''}://${c.domain.replace(/^\./, '')}${c.path || '/'}`, name: c.name, value: c.value,
     ...(c.hostOnly ? {} : { domain: c.domain }), path: c.path, secure: c.secure, httpOnly: c.httpOnly, sameSite: c.sameSite,
     expirationDate: until,
   }).catch(() => {})
   await s.cookies.flushStore()
 }
+// Olvidar los sitios externos del perfil principal (al apagar el ajuste, y al salir si está apagado: se pudo llegar a uno desde
+// localhost): sus cookies y lo demás de esos sitios y de los del historial. Lo de localhost no se toca
+const olvidarExternos = async (s = localSes) => {
+  if (!s) return
+  const l = new Set(), add = u => { try { const o = new URL(u); if (/^https?:$/.test(o.protocol) && !propia(o.hostname)) l.add(o.origin) } catch {} }
+  for (const c of await s.cookies.get({})) { const d = c.domain.replace(/^\./, ''); add(`https://${d}`); add(`http://${d}`); add(`https://www.${d}`) }
+  for (const x of require('./historial').de('').visits()) add(x.u)
+  if (l.size) await s.clearData({ origins: [...l] }) // sin origins borraría todo
+  await s.cookies.flushStore()
+}
+const recuerda = () => require('./ajustes').prefs.externos !== false
+const recordarExternos = async si => { // el ajuste; al apagarlo, se borra lo que había (si el perfil lo tiene otro proceso, lo hace él al salir)
+  require('./ajustes').save({ externos: !!si }); if (!si) await olvidarExternos()
+}
 let kept = false
 app.on('before-quit', e => { // se retiene la salida hasta guardarlas (como mucho 2 s)
   if (kept || !localSes) return
   e.preventDefault(); kept = true
-  Promise.race([keepSessionCookies(localSes), new Promise(r => setTimeout(r, 2000))]).catch(() => {}).finally(() => app.quit())
+  const s = localSes, todo = Promise.allSettled([keepSessionCookies(s), require('./ajustes').reload(), recuerda() || olvidarExternos(s)])
+  Promise.race([todo, new Promise(r => setTimeout(r, 2000))]).catch(() => {}).finally(() => app.quit())
 })
 // La del chat con IA (ia.js): persistente, propia y la misma para todos los perfiles; sin extensiones y solo con los
 // permisos inofensivos. null si la tiene otro proceso (se vuelve a mirar cada vez: puede haberse cerrado)
@@ -139,8 +157,11 @@ const valido = n => {
 const enUso = n => { const d = path.join(PERFILES, n); return owned.get(d) === true ? 'aqui' : holder(d) }
 const lista = () => {
   let l = []; try { l = fs.readdirSync(PERFILES, { withFileTypes: true }).filter(e => e.isDirectory() && NOMBRE.test(e.name) && e.name !== PRINCIPAL).map(e => e.name) } catch {}
-  return [{ n: '', uso: 'aqui' }, ...l.sort((a, b) => a.localeCompare(b)).map(n => ({ n, uso: enUso(n) }))]
+  // El orden que eligió el usuario (ordenPerfiles en ajustes.json, '' el principal); los que no están, al final por nombre
+  const o = require('./ajustes').prefs.ordenPerfiles, orden = Array.isArray(o) ? o : [''], pos = n => { const i = orden.indexOf(n); return i < 0 ? Infinity : i }
+  return ['', ...l.sort((a, b) => a.localeCompare(b))].sort((a, b) => pos(a) === pos(b) ? 0 : pos(a) - pos(b)).map(n => ({ n, uso: n ? enUso(n) : 'aqui' }))
 }
+const ordenar = l => { const hay = lista().map(p => p.n); require('./ajustes').save({ ordenPerfiles: [...new Set(l)].filter(n => hay.includes(n)) }) }
 const libre = n => { const u = enUso(n); if (u) throw new Error(t(u === 'aqui' ? '«{n}» se abrió en esta sesión de argonauta: ciérralo y vuelve a abrirlo para cambiarlo' : '«{n}» está abierto en otro argonauta', { n })) }
 const crear = n => {
   valido(n); const d = path.join(PERFILES, n)
@@ -151,6 +172,7 @@ const renombrar = (a, b) => {
   valido(b); libre(a)
   if (fs.existsSync(path.join(PERFILES, b))) throw new Error(t('ya hay un perfil «{n}»', { n: b }))
   fs.renameSync(path.join(PERFILES, a), path.join(PERFILES, b))
+  const o = require('./ajustes').prefs.ordenPerfiles; if (Array.isArray(o)) require('./ajustes').save({ ordenPerfiles: o.map(n => n === a ? b : n) })
 }
 const borrar = n => { valido(n); libre(n); fs.rmSync(path.join(PERFILES, n), { recursive: true, force: true }) }
 // Una ventana en ese perfil ('' el principal), en blanco o con esa URL: aquí, o en el proceso que lo tiene (por su socket)
@@ -160,4 +182,4 @@ const abrirEn = (n, u = 'about:blank') => {
   const c = net.connect(sockPath(d), () => c.write(u.replace(/[\r\n]/g, '') + '\n')); c.on('error', () => {})
 }
 
-module.exports = { certDe, iaSes, LOCAL, PERFILES, NOMBRE, lista, enUso, crear, renombrar, borrar, abrirEn, holder, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, keepSessionCookies }
+module.exports = { olvidarExternos, recordarExternos, certDe, iaSes, LOCAL, PERFILES, NOMBRE, lista, ordenar, enUso, crear, renombrar, borrar, abrirEn, holder, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, keepSessionCookies }

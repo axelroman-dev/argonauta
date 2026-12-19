@@ -1,6 +1,6 @@
 // Los buscadores de marcadores (Ctrl+Shift+B) y del historial (Ctrl+H): la misma vista (marcadores-buscar.html) en dos modos.
 // ventana.js crea uno por ventana con su contexto x. Organizarlos y borrarlos todos va en los ajustes.
-// x: bar, pal, mkv, wc, failed, setups, marcadores (función), vistas, olvidar, panel, mk, rest, nav, blank, twin, msg, onEsc
+// x: bar, pal, mkv, wc, failed, setups, marcadores (función), iconos, vistas, olvidar, panel, mk, rest, nav, blank, twin, msg, onEsc
 const { fix } = require('./comun'), { MARKS } = require('./vistas')
 
 module.exports = x => {
@@ -13,7 +13,7 @@ module.exports = x => {
   const showList = (modo, list) => {
     mkMode = modo; bar.setVisible(false); pal.setVisible(false); x.panel.hide()
     mkv.setVisible(true); mkv.webContents.focus()
-    mkv.webContents.executeJavaScript(`open(${JSON.stringify(list)}, ${JSON.stringify(x.failed || (blank() ? '' : x.wc.getURL()))}, ${JSON.stringify(modo)})`).catch(() => {})
+    mkv.webContents.executeJavaScript(`open(${JSON.stringify(list)}, ${JSON.stringify(x.failed || (blank() ? '' : x.wc.getURL()))}, ${JSON.stringify(modo)}, ${JSON.stringify(modo === 'marcadores' ? x.iconos.mapa() : {})})`).catch(() => {})
   }
   const showMarks = () => {
     const { err } = x.marcadores().read(); if (err) return x.panel.open('marcadores') // ahí se ve el error

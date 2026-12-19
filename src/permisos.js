@@ -1,14 +1,16 @@
 // Permisos de los sitios externos (localhost recibe todos): cámara, micrófono, ubicación, notificaciones y leer el
-// portapapeles se preguntan con chips en la barra («Permitir» / «No»), solo con https. Lo demás se niega, como siempre.
+// portapapeles se preguntan con una tarjeta sobre la página (dialogo.js: «Permitir» / «Bloquear»), solo con https. Lo demás se niega, como siempre.
 // La respuesta vale para esa sesión hasta cerrar argonauta; en un perfil con nombre, lo permitido se guarda (permisos en su
-// ajustes.json, sin sync). ⓘ los muestra y los olvida. perfiles.js conecta cada sesión; ventana.js crea las preguntas
+// ajustes.json, sin sync; «!camara», lo bloqueado desde ⓘ). ⓘ los muestra y los cambia de a uno. perfiles.js conecta cada sesión; ventana.js crea las preguntas
 // de cada ventana con su contexto x (wc, paintTitle).
+const { ipcMain, webContents } = require('electron'), path = require('path')
 const { t } = require('./idioma'), { local, wins } = require('./comun'), ajustes = require('./ajustes')
 
 // display-capture: qué pantalla se comparte lo elige el usuario cada vez (compartir.js)
 const SAFE = new Set(['fullscreen', 'clipboard-sanitized-write', 'pointerLock', 'display-capture'])
 const NOMBRES = { camara: t('cámara'), microfono: t('micrófono'), ubicacion: t('ubicación'), notificaciones: t('notificaciones'), portapapeles: t('portapapeles') }
 const OTROS = { geolocation: 'ubicacion', notifications: 'notificaciones', 'clipboard-read': 'portapapeles' }
+const CONSULTAS = { camera: 'camara', microphone: 'microfono', ...OTROS } // los nombres de navigator.permissions.query
 const media = m => m === 'video' ? 'camara' : m === 'audio' ? 'microfono' : null
 const pregunta = (h, q) => q.length > 1 ? t('¿Permitir que {h} use la cámara y el micrófono?', { h }) : q[0] === 'camara' ? t('¿Permitir que {h} use la cámara?', { h })
   : q[0] === 'microfono' ? t('¿Permitir que {h} use el micrófono?', { h }) : q[0] === 'ubicacion' ? t('¿Permitir que {h} sepa tu ubicación?', { h })
@@ -21,24 +23,38 @@ const sesiones = new WeakMap() // sesión -> { pf, dados: Map(clave -> { camara:
 
 const anotar = (s, k, que, si) => {
   const { pf, dados } = sesiones.get(s), d = { ...dados.get(k) }; for (const q of que) d[q] = si
-  dados.set(k, d); if (pf && si) guardar(pf, k, Object.keys(d).filter(q => d[q]))
+  dados.set(k, d); if (pf && si) for (const q of que) guardar(pf, k, q, true); avisar(s)
 }
-const guardar = (pf, k, l) => { const a = ajustes.perfil(pf), p = { ...a.prefs.permisos }; if (l.length) p[k] = l; else delete p[k]; a.save({ permisos: p }) }
+// Lo que contesta navigator.permissions.query en la página (permisos-pagina.js): con «sin decidir», que Electron no tiene
+const avisar = s => { for (const w of webContents.getAllWebContents()) if (w.session === s) w.send('arg:permiso') }
+ipcMain.handle('arg:permiso', (e, n) => {
+  const s = sesiones.get(e.sender.session), u = e.senderFrame?.url || ''
+  if (!s || !/^https:/.test(u) || local(u) || !Object.hasOwn(CONSULTAS, n)) return null
+  const v = s.dados.get(clave(u, e.sender.getURL() || u))?.[CONSULTAS[n]]; return v === undefined ? 'prompt' : v ? 'granted' : 'denied'
+})
+const guardar = (pf, k, q, v) => { // v: true, false (bloqueado desde ⓘ: queda; un «No» a la pregunta vale solo hasta cerrar) o undefined
+  const a = ajustes.perfil(pf), p = { ...a.prefs.permisos }, l = (Array.isArray(p[k]) ? p[k] : []).filter(y => y !== q && y !== '!' + q)
+  if (v !== undefined) l.push(v ? q : '!' + q)
+  if (l.length) p[k] = l; else delete p[k]
+  a.save({ permisos: p })
+}
 
 const conectar = (s, pf = '') => { // en cada sesión, una vez; pf: el perfil con nombre, si es la suya
   const dados = new Map()
-  if (pf) for (const [k, l] of Object.entries(ajustes.perfil(pf).prefs.permisos || {})) if (Array.isArray(l)) dados.set(k, Object.fromEntries(l.filter(q => Object.hasOwn(NOMBRES, q)).map(q => [q, true])))
+  if (pf) for (const [k, l] of Object.entries(ajustes.perfil(pf).prefs.permisos || {})) if (Array.isArray(l)) dados.set(k, Object.fromEntries(l.map(q => [String(q).replace(/^!/, ''), !/^!/.test(q)]).filter(([q]) => Object.hasOwn(NOMBRES, q))))
   sesiones.set(s, { pf, dados })
+  s.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'permisos-pagina.js') })
   s.setPermissionCheckHandler((w, p, o, d) => {
     if (SAFE.has(p) || local(o + '/')) return true
     if (!/^https:/.test(o)) return false
     const k = dados.get(clave(o, d.embeddingOrigin || w?.getURL() || o)) || {}
     if (p === 'media') {
       const q = media(d.mediaType); if (d.securityOrigin) return k[q] === true // los nombres de los dispositivos: solo si ya se permitió
-      // Electron no tiene «preguntar»: sin decidir se contesta que sí, porque hay sitios que con un no ni lo piden. No da
+      // Electron no tiene «preguntar»: sin decidir se contesta que sí (a la página se le dice 'prompt': permisos-pagina.js). No da
       // nada: al usarla, Chromium pasa siempre por la petición de abajo (probado)
       return q ? k[q] !== false : k.camara !== false || k.microfono !== false
     }
+    if (p === 'speaker-selection') return k.microfono === true // elegir la bocina: con el micrófono, como en Chrome
     return p === 'geolocation' ? k.ubicacion !== false : k[OTROS[p]] === true
   })
   s.setPermissionRequestHandler((w, p, cb, d) => {
@@ -59,20 +75,33 @@ const conectar = (s, pf = '') => { // en cada sesión, una vez; pf: el perfil co
   })
 }
 
-// Lo decidido para la página u y los marcos que tiene dentro (para ⓘ): { si: [nombres], no: [nombres] }
-const suyas = (s, u) => { const o = origen(u); return [...(sesiones.get(s)?.dados || [])].filter(([k]) => o && (k === o || k.endsWith(' ' + o))) }
-const estado = (s, u) => { const l = suyas(s, u).flatMap(([, d]) => Object.entries(d)), de = v => [...new Set(l.filter(x => x[1] === v).map(x => NOMBRES[x[0]]))]; return { si: de(true), no: de(false) } }
-const olvidar = (s, u) => { const { pf, dados } = sesiones.get(s); for (const [k] of suyas(s, u)) { dados.delete(k); if (pf) guardar(pf, k, []) } }
+// Los permisos de la página u, para ⓘ: [{ k, en, l: [{ q, n: nombre, v: true | false | null (se pregunta) }] }]. Primero los suyos,
+// todos; después los de los marcos de otros sitios que tiene dentro (en: cuál), solo los decididos
+const estado = (s, u) => {
+  const o = origen(u), { dados } = sesiones.get(s) || {}; if (!o || !dados || !/^https:/.test(o) || local(o + '/')) return []
+  const fila = (d, q) => ({ q, n: NOMBRES[q], v: d[q] ?? null }), suyo = dados.get(o) || {}
+  return [{ k: o, en: '', l: Object.keys(NOMBRES).map(q => fila(suyo, q)) },
+    ...[...dados].filter(([k, d]) => k.endsWith(' ' + o) && Object.keys(d).length).map(([k, d]) => ({ k, en: new URL(k.split(' ')[0]).host, l: Object.keys(d).map(q => fila(d, q)) }))]
+}
+// Cambiar uno (v: true, false, o null para que se vuelva a preguntar); solo los de la página u. Devuelve si cambió
+const poner = (s, u, k, q, v) => {
+  if (!estado(s, u).some(g => g.k === k) || !Object.hasOwn(NOMBRES, q)) return false
+  const { pf, dados } = sesiones.get(s), d = { ...dados.get(k) }; if ((d[q] ?? null) === v) return false
+  if (v === null) delete d[q]; else d[q] = v
+  Object.keys(d).length ? dados.set(k, d) : dados.delete(k)
+  if (pf) guardar(pf, k, q, v ?? undefined)
+  avisar(s); return true
+}
 
 // Las preguntas de una ventana, de a una
 const deVentana = x => {
   let cola = []
   const preguntar = (k, que, texto, queda) => {
     const id = k + ' ' + que, ya = cola.find(c => c.id === id); if (ya) return ya.p // la página lo pidió dos veces
-    const c = { id, texto, queda }; c.p = new Promise(r => { c.dar = r }); cola.push(c); x.paintTitle(); return c.p
+    const c = { id, texto, queda, que }; c.p = new Promise(r => { c.dar = r }); cola.push(c); x.paintTitle(); return c.p
   }
   const contestar = r => { const c = cola.shift(); if (c) c.dar(r), x.paintTitle() }
   const fuera = () => { const l = cola; cola = []; for (const c of l) c.dar(null) } // navegó o se cerró
   return { preguntar, contestar, fuera, get pregunta() { return cola[0] } }
 }
-module.exports = { conectar, estado, olvidar, deVentana }
+module.exports = { conectar, estado, poner, deVentana }

@@ -130,10 +130,10 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
   el sync). Nunca contraseñas, códigos, tarjetas ni los campos con `autocomplete="off"`; tampoco los que están dentro de un iframe.
   En Ajustes › Autocompletado se ve todo lo guardado, por sitio y campo, y se borra un valor, un campo, un sitio o todo; ahí también se apaga.
 - **¿Guardar el usuario y la clave?** Al entrar en un login de localhost o de un perfil con nombre (`--perfil=`), si el
-  formulario desaparece (el login funcionó), la segunda fila de la barra pregunta si guardarlos en Credenciales: el
+  formulario desaparece (el login funcionó), una tarjeta sobre la página pregunta si guardarlos en Credenciales: el
   desplegable del login los ofrece (también con `Ctrl+U`). Si ya estaban guardados, no pregunta; «Nunca en este sitio» no
   vuelve a preguntar ahí (`noGuardar` en `ajustes.json`). La sesión (cookies y storage) se guarda solo si tú lo haces, con
-  `Ctrl+Alt+U`. En los sitios externos no pregunta nunca: van en un perfil temporal y `usuarios.json` es texto plano, para
+  `Ctrl+Alt+U`. En los sitios externos no pregunta nunca: `usuarios.json` es texto plano, para
   usuarios de prueba.
 - **En un login con usuarios guardados**, el primer foco muestra las credenciales; si escribes, o haces clic otra vez en el campo,
   pasa a lo que ya escribiste ahí (el autocompletado), para entrar con otro usuario.
@@ -156,7 +156,7 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
   sitio en esa carpeta, sin preguntar (por ejemplo, los reportes de tu backend). Al guardar directo, si el nombre ya existe agrega `(1)`:
   no pisa nada. Una ventana que se abrió solo para descargar (un reporte con `target=_blank`) se cierra sola. Lo que vino de un POST no se
   puede volver a descargar desde la lista: hay que generar el reporte otra vez. Los programas se muestran en su carpeta, no se ejecutan. La
-  lista se conserva en localhost y los perfiles con nombre; la de otros sitios se olvida al salir (los archivos se quedan). Al cerrar
+  lista se conserva en localhost y los perfiles con nombre; la de otros sitios, si se recuerdan sus sesiones; si no, se olvida al salir (los archivos se quedan). Al cerrar
   argonauta con algo bajando, pregunta antes.
 - **Otra ventana:** el clic con la rueda, `Ctrl`+clic o `Shift`+clic en un enlace, `target=_blank`, y «Abrir enlace
   en otra ventana» del menú contextual, lo abren en otra ventana de argonauta con el mismo perfil (la sesión de localhost, el perfil
@@ -169,8 +169,11 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
   ![Visor de ventanas (Ctrl+Tab): tres ventanas del mismo panel como tarjetas con su miniatura, número, título y host; la elegida, resaltada](docs/capturas/es/ventanas.png)
 - **Permisos:** localhost recibe los que pida (cámara, micrófono, ubicación, notificaciones…). Los sitios externos
   solo los inofensivos (pantalla completa, escribir en el portapapeles, bloquear el puntero). La cámara, el micrófono, la
-  ubicación, las notificaciones y leer el portapapeles se preguntan en la barra, si el sitio va por https; el resto se rechaza.
-  La respuesta vale hasta cerrar argonauta; en un perfil con nombre, lo permitido se recuerda. ⓘ los muestra y los olvida.
+  ubicación, las notificaciones y leer el portapapeles se preguntan con una tarjeta sobre la página, si el sitio va por https; el resto se rechaza.
+  La respuesta vale hasta cerrar argonauta; en un perfil con nombre, lo permitido se recuerda. ⓘ lista los
+  del sitio, cada uno con Preguntar, Permitir o Bloquear (en un perfil con nombre, lo bloqueado ahí también se recuerda).
+- **`alert()`, `confirm()` y `prompt()`:** con la tarjeta de argonauta, que dice qué sitio habla. Enter acepta, Esc cancela y, desde el
+  segundo, se puede callar a la página hasta que navegue. `prompt()`, que Electron no trae, también funciona (no dentro de un iframe).
 - **HTTPS en localhost:** se aceptan certificados propios (mkcert, `vite --https`). En otros hosts, un certificado
   inválido muestra la página de error.
 - **Autenticación HTTP** (usuario y clave del servidor, o de un proxy): se piden en un diálogo; Esc cancela.
@@ -202,7 +205,7 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
 - **Historial**: el del perfil de la ventana, lo último primero (para buscar y abrir rápido, `Ctrl+H` lo muestra en su propia
   vista, como el buscador de marcadores). Se busca por URL o título, un clic abre la página en
   la ventana y se puede borrar cada entrada o todo.
-- **Perfiles:** una tarjeta por perfil con su color e ícono: abrir una ventana en él, editarlo, elegir con qué repo se
+- **Perfiles:** una tarjeta por perfil con su color e ícono (se arrastran para ordenarlas, y `Ctrl+Alt+P` sigue ese orden): abrir una ventana en él, editarlo, elegir con qué repo se
   sincroniza y borrarlo; «+ Nuevo perfil» (ver [Perfiles con nombre](#perfiles-con-nombre)).
 - **Sincronización:** los repos git conectados, con sus perfiles y su estado; conectar uno, sincronizar ahora o
   desconectarlo (ver [Sync](#sync-entre-máquinas-git)).
@@ -239,6 +242,7 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   `Ctrl+Shift+B` es su buscador, aparte de la barra de URL (que sigue siendo solo del historial): agrupados por carpeta,
   con el nombre y la URL debajo, sin tildes. En la ventana en blanco se ven como tarjetas, una por carpeta, debajo de
   la barra (clic abre; `Ctrl`+clic o la rueda, en otra ventana).
+  Cada uno lleva el favicon de su sitio, que se toma al visitarlo o guardarlo (hasta entonces, su inicial) y queda en `iconos.json`.
   Se guardan en `~/.config/argonauta/marcadores.json`, que se puede editar a mano:
   `[{ "nombre": "Panel", "url": "http://localhost:5173/" }, { "carpeta": "Cliente A", "marcadores": [ … ] }]`.
 - **Estado HTTP:** si el documento responde 4xx o 5xx, la barra de título lo muestra (`500`), aunque la página
@@ -303,7 +307,7 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   (`password`, `token`, `clave`…) salen como `<oculto>`.
 - **Avisos (toasts):** abajo a la derecha de la página, hasta 3 a la vez, de 3 s (con el ratón encima no se van;
   un clic los cierra). Azul informa, verde confirma (captura guardada, sesión, marcador), amarillo advierte y rojo es
-  un error. En localhost y en los perfiles con nombre avisan además de:
+  un error. En localhost avisan además de:
   - **Peticiones que fallan:** las `fetch` y XHR de la página que responden 4xx o 5xx, o que no llegan
     (`GET /api/users → conexión rechazada: ¿está corriendo?`). Las de un mismo momento van juntas
     («3 peticiones fallaron · la última: …»). No avisan las imágenes ni los scripts (eso lo cuenta `● 3`), las
@@ -336,6 +340,7 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
 
   Los que llegan solos (los de arriba, la recarga sin caché y el tamaño de la página al redimensionar) se apagan por
   tipo en Ajustes › General › Avisos (`avisos` en `ajustes.json`). Los que responden a algo que hiciste se ven siempre.
+  Salen solo en localhost: para un staging en un perfil con nombre, enciende ahí «Avisar también en otros sitios».
 - **Ventana aislada** (`Ctrl+Shift+N`): la misma página en una sesión propia y en memoria (cookies y storage
   aparte), para tener dos usuarios logueados a la vez. Cada ventana aislada tiene la suya; se olvida al cerrarla.
 - **Borrar datos del sitio** (`Ctrl+Shift+Supr`): localStorage, IndexedDB, service workers y caché de ese origen
@@ -509,7 +514,7 @@ cada ventana. El principal no lleva nada. `Ctrl+Alt+P` abre una ventana en otro 
 crea), y **Ajustes › Perfiles** los muestra como tarjetas: «Abrir», y en el menú `⋯` editar el nombre, el color y el
 ícono, con qué repo se sincroniza y borrar; la tarjeta «+ Nuevo perfil» lo crea. Como el de
 localhost, un perfil lo usa un solo proceso: un segundo `argo --perfil=staging` le pasa la URL y el primero abre la
-ventana. «principal» es el nombre del perfil de siempre (localhost y lo temporal), con sus datos en `~/.config/argonauta`.
+ventana. «principal» es el nombre del perfil de siempre (localhost y los demás sitios), con sus datos en `~/.config/argonauta`.
 
 ### Sync entre máquinas (git)
 
@@ -609,18 +614,19 @@ entrar y reemplázala.
 
 ## Perfil
 
-- **Sitios externos:** perfil temporal. El directorio de datos y la sesión viven en `/tmp/argonauta-<pid>` y se
-  borran al salir. No quedan cookies ni caché entre ejecuciones; las páginas visitadas, sí, en el historial (salvo con `--perfil=`).
+- **Sitios externos:** se recuerdan sus sesiones, en el mismo perfil que localhost, como en cualquier navegador. Para que sean
+  temporales (en `/tmp/argonauta-<pid>`, que se borra al salir), apaga «Recordar las sesiones de otros sitios» en
+  Ajustes › General: borra lo que había de esos sitios, sin tocar localhost. Las ventanas aisladas (`Ctrl+Shift+N`) y `--temp` siempre son temporales.
 - **localhost / 127.0.0.1:** perfil persistente en `~/.config/argonauta/localhost`, para no tener
   que loguearse en tu app cada vez. Se conservan cookies, localStorage e IndexedDB. También las cookies de sesión
   (sin `Expires` ni `Max-Age`, como las de `express-session` o `PHPSESSID`), que Chrome borra al cerrar: al salir se
   guardan con 30 días de caducidad. Para probar que la sesión se cierra con el navegador, `--temp` o `Ctrl+Shift+N`.
   En los perfiles con nombre no se hace: ahí se borran al cerrar, como en Chrome.
-  Lo decide la URL con la que se abre la ventana. Si desde ahí navegas a un sitio externo, también queda guardado.
+  Con los sitios externos tampoco.
 - `argo --temp localhost:3000` fuerza el modo temporal. Para olvidar todo: `rm -rf ~/.config/argonauta`.
-- Solo un proceso a la vez usa el perfil de localhost (las ventanas de `Ctrl+N` comparten el del proceso).
-  Si ya hay uno abierto, `argo localhost:…` le pide que abra una ventana nueva y termina; con `--temp`, o si una
-  ventana en blanco de otro proceso navega a localhost, se usa un perfil temporal.
+- Solo un proceso a la vez usa el perfil principal (las ventanas de `Ctrl+N` comparten el del proceso).
+  Si ya hay uno abierto, `argo <url>` le pide que abra una ventana nueva y termina; con `--temp`, o si una
+  ventana en blanco de otro proceso navega a un sitio, se usa un perfil temporal.
 - Si un cierre brusco deja el perfil bloqueado, el lock huérfano se limpia al arrancar.
 
 ## Pruebas

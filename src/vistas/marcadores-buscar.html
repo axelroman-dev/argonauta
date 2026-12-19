@@ -22,7 +22,8 @@
   .m.s .ed, .m:hover .ed { display: block } .ed:hover { background: #ffffff22; color: #fff }
   .g::after { content: ""; flex: 1; height: 1px; background: #2a2a2e }
   .m { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; padding: 6px 10px; border-radius: 8px; cursor: pointer }
-  body:not(.h) .m { padding-right: 36px } /* lugar para el ✎ */
+  body:not(.h) .m { padding-right: 36px; grid-template-columns: 18px minmax(0, 1fr) auto } /* lugar para el ✎ */
+  .m .fv { grid-row: 1 / 3; align-self: center } body:not(.h) .m small { grid-column: 2 } body:not(.h) .m em { grid-column: 3 }
   .m b { font-weight: 500; color: #eee; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   .m small { grid-column: 1; color: #6b6b75; font: 11.5px ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   .m em { grid-row: 1 / 3; grid-column: 2; align-self: center; font: normal 11px system-ui; color: #81c995 }
@@ -33,6 +34,7 @@
   #pie a { margin-left: auto; color: #8ab4f8; cursor: pointer } #pie a:hover { text-decoration: underline }
   kbd { font: 10.5px ui-monospace, monospace; color: #888; background: #26262a; border: 1px solid #333; border-radius: 4px; padding: 0 4px }
 </style>
+<!--favicon-->
 <div id=c>
   <div id=top>
     <span id=ic></span>
@@ -57,7 +59,8 @@
   const send = o => console.log('arg:mk:' + JSON.stringify(o))
 
   let M = MODOS.marcadores
-  function open(list, url, modo = 'marcadores') {
+  function open(list, url, modo = 'marcadores', ics = {}) {
+    iconos = ics
     M = MODOS[modo] || MODOS.marcadores; hist = modo === 'historial'; document.body.classList.toggle('h', hist)
     ic.innerHTML = M.ic; i.placeholder = M.ph; p3.innerHTML = M.p3; org.textContent = M.org
     all = list; here = url; i.value = ''; sel = 0; show(); i.focus()
@@ -79,6 +82,7 @@
       const d = el('div', 'm' + (j === sel ? ' s' : '')); d.dataset.j = j; d.title = x.u
       const b = el('b', ''), u = el('small', '')
       b.append(lit(x.n || x.u.replace(/^https?:\/\//, ''), q)); u.append(lit(x.m || x.u.replace(/^https?:\/\//, ''), q))
+      if (!hist) d.append(favicon(x.u))
       d.append(b); if (x.u === here) d.append(el('em', '', '{{esta página}}')); d.append(u)
       if (!hist) { const ed = el('span', 'ed', '✎'); ed.title = '{{Editar nombre, URL y carpeta (F2)}}'; d.append(ed) }
       out.push(d)

@@ -47,7 +47,7 @@ const routes = {
   '/baja': html('Baja', '<a id=x href=/baja/ventas.xlsx>x</a><a id=b target=_blank href=/baja/ventas.xlsx>b</a><a id=s href=/baja/programa>s</a><a id=l target=_blank href=/baja/lenta>l</a><a id=r href=/baja/rota>r</a><a id=g href=/reporte.pdf>g</a>' +
     '<form id=f method=post action=/baja/post target=_blank><input name=x value=1></form>'),
   '/foto': html('Foto', '<a href="/baja/ventas.xlsx"><img id=i src="/foto.png" style="display:block;width:200px;height:200px"></a>'),
-  '/editor': html('Editor', '<div id=e contenteditable>texto</div><input id=n>' +
+  '/editor': html('Editor', '<link rel=icon href=/foto.png><link rel=icon type="image/svg+xml" href=/icono.svg><div id=e contenteditable>texto</div><input id=n>' +
     '<script>window.k = []; addEventListener("keydown", e => e.ctrlKey && k.push(e.key))</script>'),
 }
 let bajadas = 0 // las veces que se bajó el AppImage nuevo
@@ -79,6 +79,7 @@ const handler = (q, r) => {
   if (q.url === '/baja/rota') { adj('rota.zip', undefined, { 'Content-Length': 300000 }).write('y'.repeat(1000)); return setTimeout(() => r.destroy(), 200) }
   if (q.url === '/eco') return r.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }).end(JSON.stringify(q.headers))
   if (q.url.startsWith('/foto.png')) { fotos.push(q.headers.referer); return r.writeHead(200, { 'Content-Type': 'image/png' }).end(FOTO) }
+  if (q.url === '/icono.svg') return r.writeHead(200, { 'Content-Type': 'image/svg+xml' }).end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path fill="#e02020" d="M0 0h10v10H0z"/></svg>')
   if (q.url === '/viejo') return r.writeHead(302, { Location: '/dos' }).end()
   if (q.url === '/lenta') return setTimeout(() => r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html('Lenta')), 1500)
   if (q.url.startsWith('/reporte?')) reports.push(q.url.slice(9))
@@ -138,6 +139,10 @@ web.on('listening', () => tls.on('listening', () => {
     const has = (t, w) => until(async () => (await chips(w)).includes(t), `chip «${t}»`)
     const hasnt = (t, w) => until(async () => !(await chips(w)).includes(t), `sin el chip «${t}»`)
     const shift = (k, w = wc()) => key(w, k, ['control', 'shift'])
+    // La tarjeta con la que argonauta pregunta (dialogo.js): su texto ('' si no se ve) y sus botones
+    const tarjeta = async (w = win) => { const d = view('dialogo', w); return d?.getVisible() ? js(d.webContents, 'c.innerText') : '' }
+    const pregunta = (t, w) => until(async () => (await tarjeta(w)).includes(t), `tarjeta «${t}»`), sinTarjeta = w => until(async () => !await tarjeta(w), 'sin la tarjeta')
+    const toca = async (n, w = win) => { const d = view('dialogo', w).webContents; await until(() => js(d, 'lista()'), 'tarjeta lista'); await js(d, `[...b.children].find(e => e.textContent === ${JSON.stringify(n)}).click(), 1`) }
     // Los toasts que se ven (abajo a la derecha), uno por línea
     const avisos = async (w = win) => { const t = view('toast', w); return t?.getVisible() ? js(t.webContents, '[...w.querySelectorAll(".c.on")].map(c => c.textContent).join("\\n")') : '' }
     const node = (args, env = {}) => require('child_process').spawn(process.execPath, args, { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', ...env } })
@@ -235,6 +240,14 @@ web.on('listening', () => tls.on('listening', () => {
       await wait(600); if (/127\.0\.0\.1:\d+\/datos/.test(await avisos())) throw new Error('la petición de CORS avisó también como fallida')
       // redirección de la página principal
       await go(`${L}/`, 'Inicio'); wc().loadURL(`${L}/viejo`).catch(() => {}); await titled('Dos'); await wait4(/Redirigida: \/viejo → \/dos \(302\)/, 'aviso de la redirección')
+      // en otros sitios, aunque sea un perfil con nombre, nada hasta encenderlo
+      const antes = new Set(BaseWindow.getAllWindows()), aj = require('./src/ajustes'), E = `http://externo.test:${P}`
+      require('./src/comun').abrir.open(`${E}/`, false, { perfil: 'avisa' }); const wp = await until(() => BaseWindow.getAllWindows().find(x => !antes.has(x)), 'ventana del perfil'), cp = () => wp.contentView.children[1].webContents
+      try {
+        await titled('Inicio', cp()); cp().loadURL(`${E}/viejo`).catch(() => {}); await titled('Dos', cp()); if (/Redirigida/.test(await avisos(wp))) throw new Error('avisó la redirección de otro sitio')
+        aj.setAviso('otros', true); cp().loadURL(`${E}/`).catch(() => {}); await titled('Inicio', cp()); cp().loadURL(`${E}/viejo`).catch(() => {})
+        await until(async () => /Redirigida: \/viejo → \/dos/.test(await avisos(wp)), 'encendido, avisa')
+      } finally { aj.save({ avisos: undefined }); wp.destroy() }
       // recargas: la de la página (location.reload, como el HMR) avisa; Ctrl+R no
       await js(t(), 'w.replaceChildren(), 1')
       key(wc(), 'R', ['control']); await titled('Dos'); await wait(1000)
@@ -362,10 +375,10 @@ web.on('listening', () => tls.on('listening', () => {
       key(wc(), '=', ['control']); await until(() => wc().getZoomFactor() > 1.09, 'zoom 110 %')
       await until(async () => (await chips()).includes('110 %'), 'chip 110 %')
       // es un estado: va en la segunda fila, que aparece y baja la página
-      await until(() => title.getBounds().height === 58 && pg().getBounds().y === 58, 'segunda fila visible y la página debajo')
+      await until(() => title.getBounds().height === 66 && pg().getBounds().y === 66, 'segunda fila visible y la página debajo')
       key(wc(), '0', ['control']); await until(() => wc().getZoomFactor() === 1, 'zoom 100 %')
       await until(async () => !(await chips()).includes('%'), 'chip oculto')
-      await until(() => title.getBounds().height === 32 && pg().getBounds().y === 32, 'sin estados, sin segunda fila')
+      await until(() => title.getBounds().height === 38 && pg().getBounds().y === 38, 'sin estados, sin segunda fila')
     })
     await check('paleta de comandos (Ctrl+Shift+P): buscar sin tildes, Enter o clic ejecutan, lo último usado primero', async () => {
       let pal; const ev = c => pal.webContents.executeJavaScript(c)
@@ -416,29 +429,37 @@ web.on('listening', () => tls.on('listening', () => {
       const T = tls.address().port, O = `https://externo.test:${T}`, per = require('./src/permisos'), antes = new Set(BaseWindow.getAllWindows())
       require('./src/comun').abrir.open('about:blank', true, { iso: true }) // aislada: ahí se acepta el certificado propio de las pruebas
       const w = await until(() => BaseWindow.getAllWindows().find(x => !antes.has(x)), 'ventana aislada'), c = () => w.contentView.children[1].webContents, barra = () => w.contentView.children[0].webContents
-      const toca = async n => { await has(n, w); await js(barra(), `[...r2.querySelectorAll('i')].find(i => i.textContent === '${n}').click(), 1`) }
       const gum = o => js(c(), `navigator.mediaDevices.getUserMedia(${o}).then(s => { s.getTracks().forEach(t => t.stop()); return 'ok' }, e => e.name)`)
       try {
         await until(() => c()?.getURL() === 'about:blank' && !c().isLoading(), 'en blanco'); c().session.setCertificateVerifyProc((r, cb) => cb(0))
         c().loadURL(`${O}/dos`).catch(() => {}); await titled('Dos', c()); await until(() => js(barra(), 'ca.className === "si" && getComputedStyle(ca).color === "rgb(129, 201, 149)"'), 'candado verde')
-        if (await js(c(), 'navigator.permissions.query({ name: "camera" }).then(r => r.state)') === 'denied') throw new Error('dice que no antes de preguntar')
+        // sin decidir, la página lee «prompt» (con un «granted», Meet creía tener permiso y no encontraba dispositivos), y se entera al decidir
+        const est = () => js(c(), 'Promise.all(["camera", "microphone", "notifications"].map(name => navigator.permissions.query({ name }).then(r => r.state))).then(l => l + "," + Notification.permission)')
+        if (await est() !== 'prompt,prompt,prompt,default') throw new Error('sin decidir: ' + await est())
+        await js(c(), 'window.cam = []; navigator.permissions.query({ name: "camera" }).then(r => { window.ps = r; r.onchange = () => cam.push(r.state) }).then(() => 1)')
         if (/\w/.test(await js(c(), 'navigator.mediaDevices.enumerateDevices().then(l => l.map(x => x.label).join(""))'))) throw new Error('nombres de los dispositivos sin permiso')
-        let p = gum('{ audio: true, video: true }'); await has(`¿Permitir que externo.test:${T} use la cámara y el micrófono?`, w); await toca('Permitir')
-        if (await p !== 'ok') throw new Error('permitido: ' + await p); await hasnt('¿Permitir', w)
+        let p = gum('{ audio: true, video: true }'); await pregunta(`¿Permitir que externo.test:${T} use la cámara y el micrófono?`, w)
+        const dv = view('dialogo', w); if (dv.getBounds().height > 260 || dv.webContents.isFocused()) throw new Error(`la pregunta tapa la página o le quita el foco: ${JSON.stringify(dv.getBounds())} ${dv.webContents.isFocused()}`); await toca('Permitir', w)
+        if (await p !== 'ok') throw new Error('permitido: ' + await p); await sinTarjeta(w)
         if (await gum('{ video: true }') !== 'ok') throw new Error('volvió a preguntar')
-        p = js(c(), 'Notification.requestPermission()'); await has('muestre notificaciones', w); await toca('No')
+        p = js(c(), 'Notification.requestPermission()'); await pregunta('muestre notificaciones', w); await toca('Bloquear', w)
         if (await p !== 'denied' || await js(c(), 'Notification.requestPermission()') !== 'denied') throw new Error('notificaciones negadas')
-        const e = per.estado(c().session, O); if (e.si.join() !== 'cámara,micrófono' || e.no.join() !== 'notificaciones') throw new Error(JSON.stringify(e))
+        await until(async () => await est() === 'granted,granted,denied,denied' && await js(c(), 'cam.join()') === 'granted', 'la página ve lo decidido')
+        const de = () => per.estado(c().session, `${O}/dos`).flatMap(g => g.l.map(x => x.q + ':' + x.v)).join(); if (de() !== 'camara:true,microfono:true,ubicacion:null,notificaciones:false,portapapeles:null') throw new Error(de())
         key(c(), 'I', ['control', 'alt']); const I = await until(() => view('info', w)?.getVisible() && view('info', w), 'ⓘ')
-        await until(async () => /permitidos: cámara, micrófono · negados: notificaciones/.test(await js(I.webContents, 'c.innerText')), 'ⓘ los muestra')
-        await js(I.webContents, '[...document.querySelectorAll("button")].find(b => b.textContent === "Olvidar los permisos").click(), 1')
-        await until(async () => /se preguntan/.test(await js(I.webContents, 'c.innerText')), 'olvidados'); key(I.webContents, 'Escape')
-        p = gum('{ audio: true }'); await has('use el micrófono?', w); const q = p.catch(() => 'se fue') // navegar cancela la pregunta, sin recordarla
-        c().loadURL(`${O}/`).catch(() => {}); await titled('Inicio', c()); await hasnt('¿Permitir', w); if (per.estado(c().session, O).no.length) throw new Error('irse contó como un no')
+        const pone = (q, v) => js(I.webContents, `[...document.querySelectorAll('.sg button[data-q=${q}]')][${v}].click(), 1`), ve = () => js(I.webContents, '[...document.querySelectorAll(".sg .on")].map(b => b.textContent).join()')
+        await until(async () => await ve() === 'Permitir,Permitir,Preguntar,Bloquear,Preguntar', 'ⓘ los muestra')
+        await pone('camara', 2); await until(async () => await ve() === 'Bloquear,Permitir,Preguntar,Bloquear,Preguntar' && /^denied,granted/.test(await est()), 'solo la cámara, bloqueada')
+        if (await gum('{ video: true }') !== 'NotAllowedError' || await gum('{ audio: true }') !== 'ok') throw new Error('bloquear la cámara')
+        for (const q of ['camara', 'microfono', 'notificaciones']) { await pone(q, 0); await until(async () => !new RegExp(q + ':(true|false)').test(de()), q + ' se pregunta') }
+        await until(async () => await ve() === 'Preguntar,Preguntar,Preguntar,Preguntar,Preguntar', 'los cinco se preguntan'); key(I.webContents, 'Escape'); await until(async () => await est() === 'prompt,prompt,prompt,default', 'otra vez sin decidir')
+        p = gum('{ audio: true }'); await pregunta('use el micrófono?', w); await until(() => js(view('dialogo', w).webContents, 'lista()'), 'lista'); await js(view('dialogo', w).webContents, 'x.click(), 1'); if (await p !== 'NotAllowedError' || /microfono:(true|false)/.test(de())) throw new Error('la ✕ no es «ahora no»')
+        p = gum('{ audio: true }'); await pregunta('use el micrófono?', w); const q = p.catch(() => 'se fue') // navegar cancela la pregunta, sin recordarla
+        c().loadURL(`${O}/`).catch(() => {}); await titled('Inicio', c()); await sinTarjeta(w); if (/false/.test(de())) throw new Error('irse contó como un no')
         void q
       } finally { w.destroy() }
       // En un perfil con nombre lo permitido queda en su ajustes.json (lo negado, no); vuelve al conectar otra vez su sesión
-      const f = path.join(dir, 'argonauta', 'perfiles', 'permisos', 'config', 'ajustes.json'), falsa = () => ({ setPermissionCheckHandler(h) { this.ver = h }, setPermissionRequestHandler(h) { this.pedir = h } })
+      const f = path.join(dir, 'argonauta', 'perfiles', 'permisos', 'config', 'ajustes.json'), falsa = () => ({ setPermissionCheckHandler(h) { this.ver = h }, setPermissionRequestHandler(h) { this.pedir = h }, registerPreloadScript() {} })
       const s1 = falsa(), U = 'https://meet.test/', me = [...require('./src/comun').wins].find(x => x.win === win); per.conectar(s1, 'permisos')
       const pide = (s, p, d = {}, u = U) => new Promise(r => s.pedir({ getURL: () => U }, p, r, { requestingUrl: u, ...d })), responde = async si => { await until(() => me.permisos.pregunta, 'pregunta'); me.permisos.contestar(si) }
       const antesUsed = me.used; me.used = Infinity
@@ -449,7 +470,10 @@ web.on('listening', () => tls.on('listening', () => {
         if (await pide(s1, 'geolocation', {}, 'http://meet.test/') || await pide(s1, 'midiSysex')) throw new Error('http o un permiso raro')
         const g = JSON.parse(fs.readFileSync(f, 'utf8')).permisos; if (JSON.stringify(g) !== '{"https://meet.test":["microfono"],"https://mapa.test https://meet.test":["ubicacion"]}') throw new Error(JSON.stringify(g))
         const s2 = falsa(); per.conectar(s2, 'permisos'); if (!await pide(s2, 'media', { mediaTypes: ['audio'] }) || !s2.ver(null, 'media', U, { mediaType: 'audio', securityOrigin: U })) throw new Error('no se recordó')
-        per.olvidar(s2, U); if (Object.keys(JSON.parse(fs.readFileSync(f, 'utf8')).permisos).length) throw new Error('no se olvidó')
+        const gu = () => JSON.stringify(JSON.parse(fs.readFileSync(f, 'utf8')).permisos), [mio, marco] = per.estado(s2, U); if (marco?.en !== 'mapa.test' || marco.l.length !== 1) throw new Error('el marco: ' + JSON.stringify(marco))
+        per.poner(s2, U, marco.k, 'ubicacion', null); per.poner(s2, U, mio.k, 'microfono', false); if (gu() !== '{"https://meet.test":["!microfono"]}') throw new Error('bloqueado: ' + gu())
+        const s3 = falsa(); per.conectar(s3, 'permisos'); if (await pide(s3, 'media', { mediaTypes: ['audio'] })) throw new Error('el bloqueo no se recordó')
+        if (per.poner(s3, U, 'https://otro.test', 'camara', true)) throw new Error('cambió el de otro sitio'); per.poner(s3, U, mio.k, 'microfono', null); if (gu() !== '{}') throw new Error('quedó: ' + gu())
       } finally { me.used = antesUsed; fs.rmSync(path.join(dir, 'argonauta', 'perfiles', 'permisos'), { recursive: true, force: true }) }
     })
     await check('certificado propio: se acepta en localhost y no en otro host', async () => {
@@ -727,6 +751,22 @@ web.on('listening', () => tls.on('listening', () => {
       if (c.session || days < 29 || days > 31 || c.value !== 'abc' || !c.httpOnly || !c.hostOnly || c.sameSite !== 'lax') throw new Error(JSON.stringify(c))
       if (l.expirationDate - Date.now() / 1000 > 3700) throw new Error('cambió una cookie que ya tenía caducidad')
       await s.cookies.remove(`${L}/`, 'sesion'); await s.cookies.remove(`${L}/`, 'larga')
+    })
+    await check('sesiones de otros sitios: se recuerdan en el perfil principal; al apagarlo en Ajustes › General se borran, sin tocar localhost', async () => {
+      const aj = require('./src/ajustes'), pf = require('./src/perfiles'), E = `http://externo.test:${P}`, en = () => Date.now() / 1000 + 3600
+      await go(`${E}/dos`, 'Dos'); const s = wc().session; if (!pf.isLocalSes(s)) throw new Error('el sitio externo va en otra sesión')
+      await js(wc(), 'localStorage.token = "x", 1')
+      for (const [url, name, mas] of [[E, 'ext', { expirationDate: en() }], [E, 'extses', {}], [L, 'loc', { expirationDate: en() }]]) await s.cookies.set({ url: url + '/', name, value: '1', ...mas })
+      await pf.keepSessionCookies(s); if (!(await s.cookies.get({ name: 'extses' }))[0].session) throw new Error('guardó una cookie de sesión de otro sitio (como Chrome: no)')
+      const yo = [...require('./src/comun').wins].find(x => x.win === win)
+      try {
+        yo.ajustes('general'); const g = await until(() => view('general')?.getVisible() && view('general'), 'General'), on = () => js(g.webContents, 'document.querySelector("#sesiones .sw").classList.contains("on")')
+        await until(on, 'encendido por defecto'); await js(g.webContents, 'document.querySelector("#sesiones .sw").click(), 1'); await until(async () => !await on(), 'apagado')
+        const n = (await s.cookies.get({})).map(c => c.name); if (n.includes('ext') || n.includes('extses') || !n.includes('loc')) throw new Error('cookies: ' + n)
+        if (pf.isLocalSes(pf.sessionFor(E)) || !pf.isLocalSes(pf.sessionFor(L))) throw new Error('apagado: lo externo, temporal')
+        key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'ajustes cerrados')
+        wc().reload(); await wait(300); await until(() => !wc().isLoading(), 'recargada'); if (await js(wc(), 'localStorage.token') !== undefined && await js(wc(), 'localStorage.token')) throw new Error('quedó el localStorage')
+      } finally { aj.save({ externos: undefined }); await s.cookies.remove(`${L}/`, 'loc') }
     })
     await check('sin URL: ventana en blanco con el perfil, los comandos y el historial al hacer clic en la barra', async () => {
       await go(`${L}/dos`, 'Dos')
@@ -1414,6 +1454,13 @@ web.on('listening', () => tls.on('listening', () => {
       key(bar.webContents, 'Escape'); await until(() => !bar.getVisible(), 'barra oculta')
       shift('B'); const mkv = await until(() => view('marcadores-buscar')?.getVisible() && view('marcadores-buscar'), 'buscador visible')
       const mb = c => js(mkv.webContents, c)
+      // el favicon: el de la página marcada (el SVG, en PNG de 32 px), en el buscador; el de un sitio sin marcar no se guarda
+      const ics = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'argonauta', 'iconos.json'), 'utf8')) } catch { return {} } }, hL = new URL(L).host
+      await until(() => Object.keys(ics()).join() === hL && ics()[hL].startsWith('data:image/png;base64,'), 'iconos.json con el de localhost')
+      const pixel = await js(title.webContents, `new Promise(r => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'), g = c.getContext('2d'); g.drawImage(i, 0, 0); r([i.width, ...g.getImageData(16, 16, 1, 1).data].join()) }; i.src = ${JSON.stringify(ics()[hL])} })`)
+      if (pixel !== '32,224,32,32,255') throw new Error('favicon: ' + pixel)
+      await until(() => mb('[...document.querySelectorAll(".m .fv")].filter(e => e.style.backgroundImage.startsWith("url(") && !e.dataset.l).length === 2'), 'favicons en el buscador')
+      if (await mb('favicon("https://www.ejemplo.com/x").dataset.l') !== 'E') throw new Error('sin favicon, la inicial')
       await until(async () => await mb('document.querySelectorAll(".m").length') === 2, 'los dos marcadores')
       if (await mb('[...l.children].map(e => e.className === "g" ? "#" + e.textContent : e.querySelector("b").textContent).join("|")') !== '#Sin carpeta|Dos|#Trabajo|Editor') throw new Error('agrupados por carpeta')
       await mb('i.value = "trabájo edit"; i.oninput(), 1')
@@ -1427,7 +1474,7 @@ web.on('listening', () => tls.on('listening', () => {
       const sec = await until(() => view('marcadores')?.getVisible() && view('marcadores'), 'Ajustes › Marcadores')
       if (mkv.getVisible()) throw new Error('el buscador quedó encima de los ajustes')
       const se = c => js(sec.webContents, c)
-      await until(async () => await se('document.querySelectorAll(".r").length') === 4, 'Dos, Trabajo, API y Editor')
+      await until(async () => await se('document.querySelectorAll(".r").length') === 4, 'Dos, Trabajo, API y Editor'); if (await se('document.querySelectorAll(".r .fv[style]").length') !== 2) throw new Error('favicons en los ajustes')
       await se('{ const n = document.querySelector(".r input"); n.value = "La dos"; n.oninput() } 1')
       await until(() => saved()[0].nombre === 'La dos', 'renombrada')
       await se('move(list[1].marcadores[1], list[0], "antes"), move(list[2].marcadores[0], null), 1') // Editor al principio; API afuera, al final
@@ -1443,7 +1490,7 @@ web.on('listening', () => tls.on('listening', () => {
       key(wc(), 'N', ['control'])
       const w2 = await until(() => BaseWindow.getAllWindows().find(w => w !== win && !(w instanceof BrowserWindow) && view('barra', w)?.getVisible()), 'ventana en blanco')
       const b2 = view('barra', w2), bj = c => js(b2.webContents, c)
-      await until(async () => await bj('mk.classList.contains("si") && [...mk.querySelectorAll(".cd")].map(c => c.textContent).join("|")') === `★ MarcadoresEditorlocalhost:${P}/editor`, 'tarjeta con Editor')
+      await until(async () => await bj('mk.classList.contains("si") && [...mk.querySelectorAll(".cd")].map(c => c.textContent).join("|")') === `★ MarcadoresEditorlocalhost:${P}/editor`, 'tarjeta con Editor'); if (!await bj('!!mk.querySelector(".fv[style]")')) throw new Error('favicon en la tarjeta')
       b2.webContents.insertText('x'); await until(async () => !(await bj('mk.classList.contains("si")')), 'al escribir, las tarjetas se ocultan')
       await bj('i.value = ""; i.oninput({}); mk.querySelector("a").dispatchEvent(new MouseEvent("mousedown", { button: 0 })), 1')
       await until(() => w2.contentView.children[1].webContents.getTitle() === 'Editor', 'abre el marcador (la vista se vuelve a crear con el perfil de localhost)')
@@ -1502,7 +1549,7 @@ web.on('listening', () => tls.on('listening', () => {
       shift('A'); await until(() => !win.isAlwaysOnTop(), 'ya no'); await hasnt('encima')
     })
     await check('la página no responde: avisa, se recupera sola, «Recargar» la termina y la vuelve a abrir; un alert no cuenta', async () => {
-      const C = require('./src/colgada').T, { dialog } = require('electron'), antes = { ...C }, caja = dialog.showMessageBox
+      const C = require('./src/colgada').T, antes = { ...C }
       const boton = n => js(view('toast').webContents, `[...w.querySelectorAll('.c.on button')].find(b => b.textContent === '${n}').click(), 1`)
       // hasta que la página pinta, Chromium descarta los clics: se repite hasta que llegue
       const clic = async hacer => { await js(wc(), `window.n = 0; b.onclick = () => { if (n++) return; document.title = 'Clic'; setTimeout(() => { ${hacer} }, 60) }; 1`)
@@ -1518,11 +1565,42 @@ web.on('listening', () => tls.on('listening', () => {
         await titled('Bloquea'); if (await js(wc(), 'typeof n') !== 'undefined' || wc().getOSProcessId() === pid) throw new Error('no se recargó')
         if (!wc().getURL().startsWith(L)) throw new Error('mostró el error: ' + wc().getURL().slice(0, 60))
         await until(async () => !/no responde/.test(await avisos()), 'sin el aviso al recargar')
-        let abierto = 0, cerrar; dialog.showMessageBox = () => { abierto++; return new Promise(r => cerrar = () => r({ response: 0, checkboxChecked: false })) }
-        await clic('alert("hola"); document.title = "Cerrado"'); key(wc(), 'a'); await until(() => abierto, 'alert'); await wait(1500)
+        await clic('alert("hola"); document.title = "Cerrado"'); key(wc(), 'a'); await pregunta('hola'); await wait(1500)
         if (/no responde/.test(await avisos())) throw new Error('avisó con un alert abierto')
-        cerrar(); await titled('Cerrado')
-      } finally { Object.assign(C, antes); dialog.showMessageBox = caja }
+        await toca('Aceptar'); await titled('Cerrado')
+        await clic('document.title = String(prompt("nombre"))'); await pregunta('nombre'); await wait(1500) // un prompt tampoco
+        if (/no responde/.test(await avisos())) throw new Error('avisó con un prompt abierto'); await toca('Cancelar'); await titled('null')
+      } finally { Object.assign(C, antes) }
+    })
+    await check('alert, confirm y prompt: con la tarjeta de argonauta; Enter, Esc, callar a la página, y navegar o cerrar con uno abierto', async () => {
+      const d = () => view('dialogo').webContents, r = c => { const p = js(wc(), c); p.catch(() => {}); return p }, h = new URL(L).host
+      await go(`${L}/dos`, 'Dos')
+      let p = r('alert("uno\\ndos <b>tres</b>"), "sigue"'); await pregunta('uno\ndos <b>tres</b>'); await js(d(), 'window.gente = 0; addEventListener("pointerdown", e => { gente += e.isTrusted }, true); 1'); await pregunta(`${h} dice`)
+      if (view('dialogo').getBounds().height !== pg().getBounds().height || await js(d(), 'document.querySelector("#b").children.length + "" + la.hidden') !== '1true') throw new Error('alert')
+      key(d(), 'Return'); if (await p !== 'sigue') throw new Error('alert: ' + await p); await sinTarjeta()
+      p = r('confirm("¿Borrar?")'); await pregunta('¿Borrar?'); await pregunta('No mostrar más mensajes'); key(d(), 'Escape'); if (await p !== false) throw new Error('Esc es cancelar')
+      p = r('confirm("¿Otra?")'); await pregunta('¿Otra?'); await toca('Aceptar'); if (await p !== true) throw new Error('aceptar')
+      p = r('prompt("Nombre", "ana")'); await pregunta('Nombre'); if (await js(d(), 'i.value + document.activeElement.id') !== 'anai') throw new Error('el valor y el foco')
+      await js(d(), 'i.value = "eva \\"x\\" ñ", 1'); key(d(), 'Return'); if (await p !== 'eva "x" ñ') throw new Error('prompt: ' + await p)
+      p = r('prompt("Nada")'); await pregunta('Nada'); await toca('Cancelar'); if (await p !== null) throw new Error('prompt cancelado')
+      // callarla: lo siguiente se contesta solo, hasta navegar
+      p = r('alert("pesada")'); await pregunta('pesada'); await js(d(), 'ca.checked = true'); await toca('Aceptar'); await p
+      if (await r('[alert("x"), confirm("y"), prompt("z")].join()') !== ',false,' || await tarjeta()) throw new Error('sigue mostrándolos')
+      // recargar con uno abierto lo quita, y la página nueva puede volver a preguntar
+      await go(`${L}/`, 'Inicio'); r('alert("abierto")'); await pregunta('abierto'); wc().loadURL(`${L}/dos`).catch(() => {}); await titled('Dos'); await sinTarjeta()
+      for (const [como, f] of [['Ctrl+R en la tarjeta', () => key(d(), 'R', ['control'])], ['el botón de recargar', () => js(title.webContents, 'console.log("arg:reload"), 1')]]) {
+        await go(`${L}/cambios`, 'Cambios'); let otra = 0; r('alert("abierto"), alert("y otro")'); await pregunta('abierto'); wc().once('did-navigate', () => { otra = 1 }); f(); await until(() => otra, como + ' con un alert abierto'); await sinTarjeta(); await until(() => !wc().isLoading(), 'recargada')
+      }
+      p = r('confirm("de nuevo")'); await pregunta('de nuevo'); await toca('Cancelar'); if (await p !== false) throw new Error('tras navegar')
+      // salió con argonauta en segundo plano: al volver, el teclado va a la tarjeta (la página detenida no lo recibe)
+      p = r('alert("detrás")'); await pregunta('detrás'); let foco = 0; const dw = d(), real = [dw.isFocused, dw.focus, win.isFocused]
+      dw.isFocused = () => false; dw.focus = () => { foco++ }; win.isFocused = () => true
+      try { win.emit('focus'); await until(() => foco, 'el foco a la tarjeta al volver') } finally { [dw.isFocused, dw.focus, win.isFocused] = real }
+      await toca('Aceptar'); await p
+      if (await js(d(), 'gente')) throw new Error('alguien hizo clic en la tarjeta: la prueba no vale')
+      // cerrar la ventana con uno abierto no la deja trabada
+      const antes = new Set(BaseWindow.getAllWindows()); require('./src/comun').abrir.open(`${L}/dos`); const w = await until(() => BaseWindow.getAllWindows().find(x => !antes.has(x)), 'otra ventana')
+      await titled('Dos', w.contentView.children[1].webContents); js(w.contentView.children[1].webContents, 'alert("me voy")').catch(() => {}); await pregunta('me voy', w); w.close(); await until(() => w.isDestroyed(), 'cerrada')
     })
     await check('compartir pantalla: la tarjeta con las fuentes, cancelar, y que otra vista la tape; en Wayland, la del portal', async () => {
       const { T } = require('./src/compartir'), real = { ...T }, vacia = require('electron').nativeImage.createFromBuffer(FOTO)
@@ -1721,13 +1799,12 @@ web.on('listening', () => tls.on('listening', () => {
     await check('al iniciar sesión pregunta si guardar el usuario y la clave, no la sesión (solo localhost y perfiles)', async () => {
       const A = path.join(dir, 'argonauta'), file = f => { try { return JSON.parse(fs.readFileSync(path.join(A, f), 'utf8')) } catch { return {} } }
       const before = { u: fs.existsSync(path.join(A, 'usuarios.json')) && fs.readFileSync(path.join(A, 'usuarios.json')), s: fs.existsSync(path.join(A, 'sesiones.json')) && fs.readFileSync(path.join(A, 'sesiones.json')) }
-      const h = new URL(L).host, asked = () => chips().then(c => c.includes('¿Guardar el usuario y la clave'))
+      const h = new URL(L).host, asked = () => tarjeta().then(c => c.includes('¿Guardar el usuario y la clave'))
       const login = async (path_, u, p, t) => { await go(`${L}${path_}`, 'Acceso'); await js(wc(), `u.value = ${JSON.stringify(u)}; p.value = ${JSON.stringify(p)}; document.querySelector('button').click(), 1`); await titled(t) }
-      const btn = a => js(title.webContents, `document.querySelector('[data-a=${a}]').click(), 1`)
       try {
         await login('/acceso', 'ana@x.com', 's3cr3t', 'Dentro')
-        await has('¿Guardar el usuario y la clave de «ana@x.com»?'); await has('Nunca en este sitio'); if (await js(title.webContents, '!!document.querySelector("[data-a=gses]")')) throw new Error('ofrece la sesión')
-        await btn('gcred'); await until(() => file('usuarios.json')[h]?.some(x => x.usuario === 'ana@x.com' && x.clave === 's3cr3t'), 'en usuarios.json')
+        await pregunta('¿Guardar el usuario y la clave de «ana@x.com»?'); await pregunta('Nunca en este sitio')
+        await toca('Guardar'); await until(() => file('usuarios.json')[h]?.some(x => x.usuario === 'ana@x.com' && x.clave === 's3cr3t'), 'en usuarios.json')
         await until(async () => !(await asked()), 'la pregunta se va cuando no queda nada')
         if (file('sesiones.json')[h]?.['ana@x.com']) throw new Error('guardó la sesión sola')
         // lo mismo otra vez: ya está guardado, no pregunta; un login que falla (el formulario sigue), tampoco
@@ -1737,7 +1814,7 @@ web.on('listening', () => tls.on('listening', () => {
         await go(`http://externo.test:${P}/acceso`, 'Acceso'); await js(wc(), 'u.value = "x"; p.value = "y"; document.querySelector("button").click(), 1')
         await titled('Dentro'); await wait(2500); if (await asked()) throw new Error('preguntó en un sitio externo')
         // «Nunca en este sitio»: queda en ajustes.json y no vuelve a preguntar
-        await login('/acceso', 'cora', 'otra', 'Dentro'); await has('de «cora»'); await btn('gnunca')
+        await login('/acceso', 'cora', 'otra', 'Dentro'); await pregunta('de «cora»'); await toca('Nunca en este sitio')
         await until(() => file('ajustes.json').noGuardar?.includes(h), 'noGuardar en ajustes.json'); await until(async () => !(await asked()), 'sin la pregunta')
         await login('/acceso', 'dani', 'otra', 'Dentro'); await wait(2500); if (await asked()) throw new Error('preguntó en un sitio marcado como «nunca»')
       } finally { // como estaban: los usuarios de prueba y las sesiones los usan otras pruebas
@@ -1898,7 +1975,7 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('bienvenida: cinco pasos (Tus máquinas conecta un repo), desde la paleta; Esc la cierra y queda anotada; las novedades', async () => {
       const ajustes = require('./src/ajustes')
-      if (!ajustes.novedades('0.7.2') || !ajustes.novedades('0.11.2') || !ajustes.novedades('0.13.0') || ajustes.novedades('0.14.0') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.14.0' || ajustes.vista('0.14.1') !== '0.14.1') throw new Error('novedades()')
+      if (!ajustes.novedades('0.7.2') || !ajustes.novedades('0.11.2') || !ajustes.novedades('0.14.0') || ajustes.novedades('0.15.0') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.15.0' || ajustes.vista('0.15.1') !== '0.15.1') throw new Error('novedades()')
       if (require('./src/ajustes').firstRun) throw new Error('con ajustes.json no es la primera vez')
       shift('P'); const pal = await until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta')
       await js(pal.webContents, 'i.value = "bienvenida"; i.oninput(), 1'); key(pal.webContents, 'Return')
@@ -1922,7 +1999,7 @@ web.on('listening', () => tls.on('listening', () => {
       key(w.webContents, 'Escape'); await until(() => !w.getVisible(), 'Esc la cierra')
       const b = JSON.parse(fs.readFileSync(path.join(dir, 'argonauta', 'ajustes.json'), 'utf8')).bienvenida
       if (b !== ajustes.vista(require('./package.json').version)) throw new Error(`bienvenida: ${b}`)
-      // Las novedades: una tarjeta; su enlace abre Ajustes › Mocks
+      // Las novedades: una tarjeta; su enlace abre Ajustes › General
       shift('P'); const pal2 = await until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta')
       await js(pal2.webContents, 'i.value = "novedades"; i.oninput(), 1'); key(pal2.webContents, 'Return')
       await until(() => w.getVisible(), 'novedades visibles')
@@ -1931,10 +2008,9 @@ web.on('listening', () => tls.on('listening', () => {
       const aire = () => ev('Math.round(document.querySelector("#nov h1").getBoundingClientRect().top - card.getBoundingClientRect().top)')
       if (await aire() < 24) throw new Error(`el título, a ${await aire()} px del borde`)
       await ev('card.style.height = "320px", 1'); if (await aire() < 24) throw new Error(`con poco alto, a ${await aire()} px`); await ev('card.style.height = "", 1')
-      await ev('document.querySelector("#nov a[data-s=mocks]").click(), 1')
-      const sec = await until(() => view('mocks')?.getVisible() && view('mocks'), 'mocks')
+      await ev('document.querySelector("#nov a[data-s=general]").click(), 1')
+      const gen = await until(() => view('general')?.getVisible() && view('general'), 'General')
       if (w.getVisible()) throw new Error('las novedades siguen abiertas')
-      await js(sec.webContents, 'document.querySelector("nav [data-s=general]").click(), 1'); const gen = await until(() => view('general')?.getVisible() && view('general'), 'General') // la última sección se recuerda
       key(gen.webContents, 'Escape'); await until(() => !gen.getVisible(), 'ajustes cerrados')
     })
     await check('Ajustes › Acerca de: versión, autor y repositorio (el enlace se abre fuera)', async () => {
@@ -2010,7 +2086,7 @@ web.on('listening', () => tls.on('listening', () => {
       await ev('general', 'document.querySelector("[data-v=siempre]").click()'); await until(() => read('ajustes.json').url === 'siempre', 'siempre')
       // avisos: un interruptor por tipo; apagar «Peticiones que fallan» los silencia, y se guarda en ajustes.json
       const sws = await ev('general', '[...document.querySelectorAll("#avisos .sw")].map(b => b.dataset.k + (b.classList.contains("on") ? "+" : "-")).join(" ")')
-      if (sws !== 'peticiones+ cors+ redir+ recargas+ sincache+ hmr+ version+ tam+ sync+') throw new Error(sws)
+      if (sws !== 'peticiones+ cors+ redir+ recargas+ sincache+ hmr+ otros- version+ tam+ sync+') throw new Error(sws)
       await ev('general', 'document.querySelector("#avisos [data-k=peticiones]").click()')
       await until(() => read('ajustes.json').avisos?.peticiones === false, 'peticiones apagado en ajustes.json')
       await until(async () => !(await ev('general', 'document.querySelector("#avisos [data-k=peticiones]").classList.contains("on")')), 'interruptor apagado')
@@ -2082,7 +2158,10 @@ web.on('listening', () => tls.on('listening', () => {
       const A = path.join(dir, 'argonauta'), PF = path.join(A, 'perfiles'), others = () => BaseWindow.getAllWindows().filter(w => w !== win && !(w instanceof BrowserWindow) && !w.isDestroyed())
       const pal = await (async () => { key(wc(), 'P', ['control', 'alt']); return until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta de perfiles') })()
       await wait(200)
-      const items = await js(pal.webContents, 'shown.map(x => x.n).join("|")'); if (!items.startsWith('principal')) throw new Error(items)
+      const items = await js(pal.webContents, 'shown.map(x => x.n).join("|")'); if (!items.startsWith('Principal')) throw new Error(items)
+      if (!await js(pal.webContents, 'l.querySelectorAll(".p .av svg").length === all.length && all.every(x => x.c)')) throw new Error('sin el ícono de cada perfil')
+      if (await js(pal.webContents, 'i.value = "principal", i.oninput(), shown.some(x => x.i[0] === "n")')) throw new Error('ofrece crear «principal»')
+      await js(pal.webContents, 'i.value = "", i.oninput(), 1')
       await js(pal.webContents, 'i.value = "pruebab"; i.oninput(); 1')
       if (!/Crear el perfil «pruebab»/.test(await js(pal.webContents, 'shown.map(x => x.n).join("|")'))) throw new Error('sin la opción de crear')
       key(pal.webContents, 'Return')
@@ -2114,7 +2193,7 @@ web.on('listening', () => tls.on('listening', () => {
       await js(any.webContents, 'document.querySelector("nav [data-s=perfiles]")?.click(), 1')
       const sec = await until(() => view('perfiles')?.getVisible() && view('perfiles'), 'sección Perfiles'), ev = c => js(sec.webContents, c)
       const rows = () => ev('[...g.children].map(k => k.textContent.replace(/\\s+/g, " ").trim()).join(" | ")')
-      await until(async () => /principal.*esta ventana/.test(await rows()) && /pruebab.*abierto/.test(await rows()) && /viejo/.test(await rows()) && /Nuevo perfil/.test(await rows()), 'las tarjetas')
+      await until(async () => /Principal.*esta ventana/.test(await rows()) && /pruebab.*abierto/.test(await rows()) && /viejo/.test(await rows()) && /Nuevo perfil/.test(await rows()), 'las tarjetas')
       const card = n => `[...g.children].find(k => k.querySelector(".nm")?.textContent === ${JSON.stringify(n)})`
       await ev(`${card('pruebab')}.querySelector(".top button").click(), 1`)
       if (!await ev(`[...${card('pruebab')}.querySelectorAll(".mn button")].find(b => b.textContent.startsWith("Borrar")).disabled`)) throw new Error('se puede borrar uno abierto')
@@ -2124,6 +2203,13 @@ web.on('listening', () => tls.on('listening', () => {
       const ap = JSON.parse(fs.readFileSync(path.join(PF, 'nuevo', 'config', 'ajustes.json'), 'utf8')).apariencia
       if (ap?.color !== 'rojo' || ap?.icono !== 'cohete') throw new Error(JSON.stringify(ap))
       await until(async () => /nuevo/.test(await rows()) && await ev(`${card('nuevo')}.style.getPropertyValue("--c")`) === '#f28b82', 'renombrado y rojo en las tarjetas')
+      // Ordenar: arrastrando (aquí, los eventos) y con el menú; queda en ajustes.json y es el de Ctrl+Alt+P
+      const nombres = () => ev('[...g.querySelectorAll(".nm")].map(x => x.textContent).join()'), guardado = () => JSON.stringify(JSON.parse(fs.readFileSync(path.join(dir, 'argonauta', 'ajustes.json'), 'utf8')).ordenPerfiles), n0 = (await nombres()).split(',')
+      await ev(`{ const a = ${card('nuevo')}, b = ${card('Principal')}, r = b.getBoundingClientRect(), d = new DataTransfer(), o = (t, x, e) => e.dispatchEvent(new DragEvent(t, { dataTransfer: d, bubbles: true, cancelable: true, clientX: x, clientY: r.top + 9 }))
+        o('dragstart', 0, a); o('dragover', r.left + 5, b); o('drop', r.left + 5, b) } 1`)
+      const n1 = ['nuevo', ...n0.filter(x => x !== 'nuevo')]; await until(async () => await nombres() === n1.join() && guardado() === JSON.stringify(n1.map(x => x === 'Principal' ? '' : x)), 'arrastrado al principio')
+      if (require('./src/perfiles').lista().map(p => p.n || 'Principal').join() !== n1.join()) throw new Error('la lista de Ctrl+Alt+P')
+      await ev(`${card('nuevo')}.querySelector(".top button").click(), [...${card('nuevo')}.querySelectorAll(".mn button")].find(b => b.textContent === "Mover después").click(), 1`); await until(async () => (await nombres()).startsWith('Principal,nuevo') && /^\["","nuevo"/.test(guardado()), 'movido con el menú')
       await ev('send({ op: "borrar", n: "nuevo" }), 1'); await until(() => !fs.existsSync(path.join(PF, 'nuevo')), 'borrado')
       await ev('send({ op: "crear", n: "principal" }), 1'); await until(async () => /principal/.test(await ev('st.textContent')) && await ev('st.className') === 'err', 'no deja llamar «principal» a un perfil')
       await ev('document.querySelector("nav [data-s=sync]").click(), 1')
@@ -2305,7 +2391,7 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('F11 quita la barra de título y la devuelve', async () => {
       key(wc(), 'F11'); await until(() => !title.getVisible() && pg().getBounds().y === 0, 'pantalla completa')
-      key(wc(), 'F11'); await until(() => title.getVisible() && pg().getBounds().y === 32, 'ventana normal')
+      key(wc(), 'F11'); await until(() => title.getVisible() && pg().getBounds().y === 38, 'ventana normal')
     })
     await check('Ctrl+W cierra la ventana', async () => {
       app.on('before-quit', e => e.preventDefault()) // es la última ventana: sin esto argonauta sale antes del resumen

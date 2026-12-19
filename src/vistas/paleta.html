@@ -1,7 +1,7 @@
 <!--
   Paleta de comandos (Ctrl+Shift+P): buscar una acción por su nombre y ejecutarla, con su atajo al lado para aprenderlo.
   main la abre con open([{ i: índice, n: nombre, k: atajo, a: otras palabras, d: sangría (ventanas abiertas por otra),
-  g: categoría, r: usado hace poco }]) (lo último usado primero) y la cierra con Esc. Sin buscar, con un título por
+  g: categoría, r: usado hace poco, svg y c: ícono y su color (perfiles), otros: otros nombres suyos, en minúsculas }]) (lo último usado primero) y la cierra con Esc. Sin buscar, con un título por
   categoría («Recientes» para los r); al buscar, una lista sola por coincidencia, con la categoría en gris al lado.
   Avisa arg:cmd:<índice> al elegir (Enter o clic) y arg:paleta al hacer clic fuera.
   Con opciones, open(lista, { ph: texto guía, nuevo: 'Guardar … «%»', reemplazar, vacio, pie: ayuda al final }) sirve para otras listas (las sesiones):
@@ -19,6 +19,8 @@
   #l { margin-top: 8px; padding: 4px; max-height: calc(100vh - 110px); overflow: auto }
   .p { display: flex; align-items: center; gap: 14px; padding: 7px 12px; border-radius: 8px; color: #ddd; cursor: pointer }
   .p span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .p .av { flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin: -1px 0 -1px -3px; border-radius: 8px; color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent) }
+  .p.s .av { background: #15151899 }
   .p kbd { flex: none; font: 11px ui-monospace, monospace; color: #888; background: #26262a; border: 1px solid #333; border-radius: 4px; padding: 1px 6px }
   .p.s { background: #2b4f80; color: #fff }
   .p.s kbd { color: #cde; background: #23405f; border-color: #36598a }
@@ -46,7 +48,7 @@
     shown = all.filter(x => q.every(w => hay(x).includes(w)))
     if (q.length) shown.sort((a, b) => !norm(a.n).startsWith(q[0]) - !norm(b.n).startsWith(q[0]))
     const t = i.value.trim()
-    if (opt.nuevo && t && !(opt.reemplazar === '' && all.some(x => x.nombre === t))) { // guardar con ese nombre: después de las que coinciden (se buscaba una); si ya existe, justo debajo
+    if (opt.nuevo && t && !(opt.reemplazar === '' && all.some(x => x.nombre === t || x.otros?.includes(t.toLowerCase())))) { // guardar con ese nombre: después de las que coinciden (se buscaba una); si ya existe, justo debajo
       const has = all.some(x => x.nombre === t), x = { i: 'n:' + t, n: (has ? opt.reemplazar : opt.nuevo).replace('%', t), k: '', a: '' }
       has ? shown.splice(1, 0, x) : shown.push(x)
     }
@@ -57,6 +59,7 @@
       if (gx && gx !== g) rows.push(el('div', 'g', gx)); g = gx
       const d = el('div', 'p' + (j === sel ? ' s' : '')); d.dataset.j = j
       if (x.d) d.style.paddingLeft = 12 + 18 * x.d + 'px'
+      if (x.svg) { const a = el('i', 'av'); a.style.setProperty('--c', x.c); a.innerHTML = x.svg; d.append(a) }
       d.append(el('span', '', x.d ? x.n.replace(/^[^:]+: /, '$&↳ ') : x.n))
       if (q.length && x.g) d.append(el('small', '', x.g)) // buscando: de qué categoría es
       if (x.k) d.append(el('kbd', '', x.k))

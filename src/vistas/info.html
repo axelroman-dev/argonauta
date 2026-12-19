@@ -4,6 +4,8 @@
   área de la página; un clic fuera de la tarjeta la cierra. main llama a
   open({ x, url, secs: [{ t, filas: [[clave, valor, tono?, ayuda?]] }], acc: [[id, texto]], titulo? }) (tono: ok, warn o err).
   También es la del candado (titulo: «Conexión»), con solo la conexión y el certificado; el botón «mas» agrega las filas de mas.
+  Una sección con perm: [{ k, en, l: [{ q, n, v }] }] (permisos.js) son los permisos del sitio: cada uno con Preguntar, Permitir o
+  Bloquear; avisa arg:info:perm:{ k, q, v: null | true | false }. pie: hasta cuándo valen.
   Avisa arg:info-close (clic fuera; Esc lo maneja main) y arg:info:act:<id> (un botón).
 -->
 <style>
@@ -23,6 +25,13 @@
   .f span:first-child { color: #9a9aa2 }
   .f span:last-child { color: #e4e4e4; font: 12px ui-monospace, "JetBrains Mono", monospace; word-break: break-word }
   .ok { color: #81c995 !important } .warn { color: #e3c47d !important } .err { color: #f28b82 !important }
+  .pm { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 3px 0 }
+  .pm > span { color: #ccc } .pm > span::first-letter { text-transform: uppercase } .pm > span { display: block }
+  .sg { display: flex; flex: none; padding: 2px; border-radius: 7px; background: #141416; border: 1px solid #2a2a2e }
+  .sg button { padding: 3px 9px; border-radius: 5px; background: none; color: #85858d; font-size: 11.5px } .sg button:hover { background: #26262b; color: #ddd }
+  .sg button:focus-visible { outline: 1px solid #8ab4f8 }
+  .sg .on, .sg .on:hover { background: #34343b; color: #eee } .sg .on.si { background: #1f3a2a; color: #81c995 } .sg .on.no { background: #42262a; color: #f28b82 }
+  .en { margin-top: 8px; color: #77777d; font-size: 12px } .pie { margin-top: 5px; color: #66666e; font-size: 11.5px }
   .vacio { color: #66666e; padding: 3px 0 }
   #a { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px; border-top: 1px solid #2a2a2e }
   button { all: unset; padding: 4px 10px; border-radius: 6px; background: #2a2a2f; color: #ddd; cursor: pointer; font-size: 12px }
@@ -35,12 +44,21 @@
   const fila = ([k, v, tono, tip]) => {
     const f = el('div', { className: 'f', title: tip || '' }); f.append(el('span', { textContent: k }), el('span', { textContent: v, className: tono || '' })); return f
   }
+  const perm = s => [...s.perm.flatMap(g => [...(g.en ? [el('div', { className: 'en', textContent: $t('{{{h}, dentro de esta página}}', { h: g.en }) })] : []), ...g.l.map(x => {
+    const f = el('div', { className: 'pm' }), sg = el('div', { className: 'sg' })
+    for (const [v, n, c] of [[null, '{{Preguntar}}', ''], [true, '{{Permitir}}', 'si'], [false, '{{Bloquear}}', 'no']]) {
+      const e = el('button', { textContent: n, tabIndex: 0, className: (x.v === v ? 'on ' : '') + c }); e.setAttribute('role', 'button'); e.setAttribute('aria-pressed', x.v === v); e.dataset.q = x.q
+      e.onclick = () => { if (x.v !== v) console.log('arg:info:perm:' + JSON.stringify({ k: g.k, q: x.q, v })) }; sg.append(e)
+    }
+    f.append(el('span', { textContent: x.n }), sg); return f
+  })]), ...(s.pie ? [el('div', { className: 'pie', textContent: s.pie })] : [])]
   function open(o) {
+    const alto = u.textContent === o.url && !o.titulo ? b.scrollTop : 0 // al cambiar un permiso se vuelve a abrir: en el mismo lugar
     c.style.left = Math.max(8, Math.min(o.x, innerWidth - c.offsetWidth - 8)) + 'px'
     u.textContent = o.url; tt.textContent = o.titulo || '{{Información de la página}}'
-    b.replaceChildren(...o.secs.flatMap(s => [...(s.t ? [el('h3', { textContent: s.t })] : []), ...(s.filas.length ? s.filas.map(fila) : [el('div', { className: 'vacio', textContent: '{{Nada}}' })])]))
+    b.replaceChildren(...o.secs.flatMap(s => [...(s.t ? [el('h3', { textContent: s.t })] : []), ...(s.perm ? perm(s) : s.filas.length ? s.filas.map(fila) : [el('div', { className: 'vacio', textContent: '{{Nada}}' })])]))
     a.replaceChildren(...o.acc.map(([id, t]) => el('button', { textContent: t, onclick: e => { if (id !== 'mas') return console.log('arg:info:act:' + id); b.append(...o.mas.map(fila)); e.target.remove() } })))
-    a.hidden = !o.acc.length; b.scrollTop = 0
+    a.hidden = !o.acc.length; b.scrollTop = alto
   }
   document.body.onclick = e => e.target === document.body && console.log('arg:info-close')
 </script>

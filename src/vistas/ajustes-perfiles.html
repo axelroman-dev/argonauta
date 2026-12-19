@@ -7,13 +7,15 @@
   ap: { color, colorK, icono, svg }, sync: { ultimo, error, conflictos } | null }], repos: [{ n, remoto }],
   iconos: { clave: svg }, colores: { clave: hex }, msg, bad, busy }).
   Avisa arg:perfiles:{"op":"abrir","n"} | {"op":"crear","n","color","icono"} | {"op":"editar","n","nombre","color","icono"} |
-  {"op":"borrar","n"} | {"op":"repo","n","repo"} ('' deja de sincronizarlo), y arg:ajustes:sync (ir a Sincronización).
+  {"op":"orden","l":[nombres]} (arrastrando una tarjeta, o con el menú ⋯) | {"op":"borrar","n"} | {"op":"repo","n","repo"} ('' deja de sincronizarlo), y arg:ajustes:sync (ir a Sincronización).
 -->
 <style>
   #rows { padding: 16px }
   #g { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px }
   .k { position: relative; display: flex; flex-direction: column; min-height: 178px; border-radius: 10px; background: #202024; border: 1px solid #2f2f35 }
   .k.yo { border-color: var(--c) }
+  .k[draggable=true] .top, .k[draggable=true] .bd { cursor: grab } .k.arr { opacity: .4 }
+  .k.antes::before, .k.tras::before { content: ''; position: absolute; top: 0; bottom: 0; width: 3px; border-radius: 2px; background: #8ab4f8 } .k.antes::before { left: -9px } .k.tras::before { right: -9px }
   .top { display: flex; align-items: flex-start; justify-content: space-between; padding: 14px 10px 0 14px }
   .av { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent) }
   .bd { flex: 1; padding: 10px 14px 0; min-width: 0 }
@@ -60,6 +62,7 @@
 <div id=rows>
   <div id=g></div>
   <p class=otros>{{Cada perfil tiene sus cookies, sesiones, marcadores, mocks, credenciales, encabezados y nombres de puertos; la interfaz y las extensiones son las mismas en todos. <b>Ctrl+Alt+P</b> abre una ventana en otro.}}</p>
+  <p class=otros>{{Arrastra las tarjetas para ordenarlas: Ctrl+Alt+P las muestra igual.}}</p>
 </div>
 <footer><span id=st></span></footer>
 <script>
@@ -94,16 +97,30 @@
     mb.onclick = e => { e.stopPropagation(); toggleMenu(k, p) }
     top.append(av, mb)
     const bd = el('div', { className: 'bd' })
-    const meta = [p.n ? '' : '{{localhost y lo temporal}}', p.aqui ? '<b>{{esta ventana}}</b>' : '', p.n && p.uso ? (p.uso === 'aqui' ? '{{abierto}}' : '{{abierto en otro argonauta}}') : ''].filter(Boolean).join(' · ')
+    const meta = [p.n ? '' : '{{el de siempre}}', p.aqui ? '<b>{{esta ventana}}</b>' : '', p.n && p.uso ? (p.uso === 'aqui' ? '{{abierto}}' : '{{abierto en otro argonauta}}') : ''].filter(Boolean).join(' · ')
     const sy = el('div', { className: 'sy' + (p.repo ? ' on' : ''), innerHTML: size(svg(SYNC), 12) + '<span></span>' })
     sy.lastChild.innerHTML = !p.repo ? '{{Solo en esta máquina}}'
       : esc(`${p.repo} · `) + (p.sync?.error ? '<span class=w>{{error}}</span>' : esc(ago(p.sync?.ultimo))) + (p.sync?.conflictos ? ' · <span class=w>' + (p.sync.conflictos === 1 ? '{{1 conflicto}}' : $t('{{{n} conflictos}}', { n: p.sync.conflictos })) + '</span>' : '')
     sy.title = p.repo ? (p.sync?.error || $t('{{Se sincroniza con {r}}}', { r: p.repo })) : '{{No se sincroniza: elige un repo en el menú ⋯}}'
-    bd.append(el('div', { className: 'nm', textContent: p.n || '{{principal}}' }), el('div', { className: 'mt', innerHTML: meta || '&nbsp;' }), sy)
+    bd.append(el('div', { className: 'nm', textContent: p.n || '{{Principal}}' }), el('div', { className: 'mt', innerHTML: meta || '&nbsp;' }), sy)
     const ft = el('div', { className: 'ft' }), ab = el('button', { className: 'pri', textContent: '{{Abrir}}', title: '{{Una ventana nueva en este perfil}}' })
     ab.onclick = () => send({ op: 'abrir', n: p.n })
     ft.append(ab); k.append(top, bd, ft)
+    // Arrastrar para ordenar: se suelta antes o después de otra tarjeta, según la mitad
+    const marca = c => { for (const o of g.children) o.classList.remove('antes', 'tras'); if (c) k.classList.add(c) }, lado = e => { const r = k.getBoundingClientRect(); return e.clientX < r.left + r.width / 2 ? 'antes' : 'tras' }
+    k.draggable = !busy
+    k.ondragstart = e => { lleva = p.n; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', p.n); setTimeout(() => k.classList.add('arr')) }
+    k.ondragend = () => { lleva = null; k.classList.remove('arr'); marca() }
+    k.ondragover = e => { if (lleva === null || lleva === p.n) return; e.preventDefault(); marca(lado(e)) }
+    k.ondragleave = e => { if (!k.contains(e.relatedTarget)) marca() }
+    k.ondrop = e => { if (lleva === null) return; e.preventDefault(); const q = lleva, l = lado(e); lleva = null; marca(); if (q !== p.n) mover(q, n => n.indexOf(p.n) + (l === 'tras')) }
     return k
+  }
+
+  let lleva = null // el que se arrastra ('' es el principal)
+  const mover = (n, donde) => { // donde(los demás, en orden) -> su lugar
+    const l = data.perfiles.map(p => p.n).filter(x => x !== n); l.splice(donde(l), 0, n)
+    data.perfiles.sort((a, b) => l.indexOf(a.n) - l.indexOf(b.n)); render(); send({ op: 'orden', l })
   }
 
   function toggleMenu(k, p) {
@@ -115,6 +132,8 @@
       b.onclick = () => { m.remove(); menu = null; f() }; return b
     }
     if (p.n) m.append(item('{{Editar nombre, color e ícono}}', () => { editando = p.n; render() }), el('hr'))
+    const i = data.perfiles.indexOf(p), fin = data.perfiles.length - 1
+    if (fin) m.append(item('{{Mover antes}}', () => mover(p.n, () => i - 1), { dis: !i }), item('{{Mover después}}', () => mover(p.n, () => i + 1), { dis: i === fin }), el('hr'))
     m.append(el('div', { className: 't', textContent: '{{Sincronizar con}}' }),
       item('{{Solo en esta máquina}}', () => send({ op: 'repo', n: p.n || 'principal', repo: '' }), { cls: p.repo ? '' : 'sel' }),
       ...data.repos.map(r => item(r.n, () => send({ op: 'repo', n: p.n || 'principal', repo: r.n }), { cls: p.repo === r.n ? 'sel' : '', extra: host(r.remoto), tip: r.remoto })),

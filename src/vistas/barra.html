@@ -14,6 +14,7 @@
   Avisa arg:bar (clic fuera: cerrar), arg:go (clic en una sugerencia o un marcador), arg:nueva:<url JSON> (un marcador con
   Ctrl+clic o la rueda: en otra ventana), arg:forget:<url JSON> (Shift+Supr) y arg:cmd:<comando> (los botones).
 -->
+<!--favicon-->
 <style>
   :root { color-scheme: dark; --a: min(720px, calc(100% - 48px)) }
   body { margin: 0; height: 100vh; overflow: hidden; background: #0005; font: 14px system-ui }
@@ -55,7 +56,8 @@
   body.inicio #mk.si { display: grid }
   .cd { background: #1c1c1f; border: 1px solid #2a2a2f; border-radius: 12px; padding: 8px 6px 6px }
   .cd h3 { margin: 0 8px 4px; height: 18px; display: flex; gap: 6px; align-items: center; color: #a08a52; font-size: 11.5px; font-weight: 600 }
-  .cd a { display: block; padding: 5px 8px; border-radius: 6px; cursor: pointer; text-decoration: none }
+  .cd a { display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 10px; align-items: center; padding: 5px 8px; border-radius: 6px; cursor: pointer; text-decoration: none }
+  .cd .fv { grid-row: 1 / 3 }
   .cd a:hover { background: #26262b }
   .cd a b { display: block; font-weight: 500; color: #ddd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   .cd a small { display: block; color: #66666e; font: 11px ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
@@ -123,8 +125,8 @@
 
   let all = [], marks = [], shown = [], sel = -1, typed = false, start = false, home = false, hist = false
   let busqueda = () => '', motor = { n: '', hosts: [] }, busca = '', texto = '' // busca: lo que se buscaría con Enter; texto: lo escrito
-  function recent(list, blank, inicio, last, m = [], p = null, b = motor) {
-    motor = b
+  function recent(list, blank, inicio, last, m = [], p = null, b = motor, ics = {}) {
+    motor = b; iconos = ics
     rs.classList.toggle('si', !!last)
     if (last) { // «↺ Restaurar las 3 ventanas de la última vez (ayer 18:20)  Ctrl+Shift+T»
       const d = new Date(last.fecha), days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5)
@@ -167,7 +169,7 @@
       const c = el('div', 'cd'); c.append(el('h3', '', (f ? '▸ ' + f : '★ {{Marcadores}}')))
       for (const x of l) {
         const a = el('a', ''), url = x.u.replace(/^https?:\/\//, ''); a.title = x.u + '\n{{Ctrl+clic o la rueda: en otra ventana}}'
-        a.append(el('b', '', x.n || url), el('small', '', url))
+        a.append(favicon(x.u), el('b', '', x.n || url), el('small', '', url))
         a.onmousedown = e => { e.preventDefault(); if (e.button === 1 || e.ctrlKey || e.shiftKey) console.log('arg:nueva:' + JSON.stringify(x.u)); else if (!e.button) { i.value = x.u; console.log('arg:go') } }
         c.append(a)
       }

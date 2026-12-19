@@ -8,6 +8,7 @@
 <style>
   #q { width: 220px }
   .r { display: grid; grid-template-columns: 18px minmax(0, 1fr) minmax(0, 1.5fr) 30px 30px; gap: 6px; align-items: center; padding: 2px 0; border-radius: 6px }
+  .r:not(.d) { grid-template-columns: 18px 18px minmax(0, 1fr) minmax(0, 1.5fr) 30px 30px }
   .r input { width: 100% }
   .d input { font-family: system-ui; font-weight: 600; color: #e3c47d }
   .n { color: #666; font-size: 12px }
@@ -24,6 +25,7 @@
   #fin.antes { border-color: #5b8def; color: #8ab4f8 }
   .bts { display: flex; gap: 4px }
 </style>
+<!--favicon-->
 <header>
   <h1>{{Marcadores}}</h1>
   <span class=bts><button class=pri id=nuevo>{{+ Marcador}}</button><button class=pri id=carpeta>{{+ Carpeta}}</button></span>
@@ -42,7 +44,8 @@
   const marcadores = n => n === 1 ? '{{1 marcador}}' : $t('{{{n} marcadores}}', { n })
   const info = () => marcadores(count(list)) + ' · ' + $t('{{{f} · Ctrl+D guarda la página}}', { f: file })
 
-  function load({ list: l, file: f, err, msg, bad }) {
+  function load({ list: l, file: f, err, msg, bad, iconos: ics = {} }) {
+    iconos = ics
     list = l; file = f; ro = !!err
     status(err || msg || info(), !!err || !!bad)
     nuevo.disabled = carpeta.disabled = ro
@@ -138,7 +141,7 @@
     const go = el('button', { title: '{{Abrir en esta ventana (Ctrl+clic o la rueda: en otra)}}', innerHTML: svg(ICON.go),
       onclick: e => x.url.trim() && send({ op: 'go', u: x.url, nueva: e.ctrlKey || e.shiftKey }),
       onauxclick: e => e.button === 1 && x.url.trim() && send({ op: 'go', u: x.url, nueva: true }) })
-    r.append(g, field(x, 'nombre', '{{Nombre}}'), field(x, 'url', '{{URL (localhost:5173/…)}}', v => !v.trim()), go, del(r, '', drop(x)))
+    r.append(g, favicon(x.url), field(x, 'nombre', '{{Nombre}}'), field(x, 'url', '{{URL (localhost:5173/…)}}', v => !v.trim()), go, del(r, '', drop(x)))
     if (!flat) draggable(r, x, g), target(r, x)
     return r
   }

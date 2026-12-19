@@ -1,0 +1,17 @@
+<!--
+  El favicon de un marcador: la pieza que comparten las tarjetas del inicio, el buscador y Ajustes › Marcadores (vistas.js la pone donde
+  dice favicon). La vista hace iconos = {…} (host → PNG, iconos.js) y favicon(url) da el elemento; sin ícono, la inicial del host.
+-->
+<style>
+  .fv { flex: none; width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; overflow: hidden; background: center / contain no-repeat }
+  .fv[data-l] { background: #2e2e35 } .fv[data-l]::before { content: attr(data-l); color: #a8a8b2; font: 600 10.5px/1 system-ui } /* en ::before: no es texto de la fila */
+</style>
+<script>
+  let iconos = {}
+  function favicon(u) {
+    const e = document.createElement('span'); e.className = 'fv'; let h = ''
+    try { h = new URL(/^[a-z][\w+.-]*:\/\//i.test(u) ? u : 'http://' + u).host.replace(/^www\./, '') } catch {}
+    if (iconos[h]) e.style.backgroundImage = `url("${iconos[h]}")`; else e.dataset.l = (h[0] || '·').toUpperCase()
+    return e
+  }
+</script>

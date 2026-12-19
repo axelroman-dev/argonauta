@@ -26,7 +26,8 @@ const archivo = (u, rel) => {
 const fix = (u, rel) => archivo(u, rel) || (/^[a-z][\w+.-]*:(\/\/|\D)/i.test(u) ? u
   : (/^(localhost|127\.|0\.0\.0\.0|\[::1\])/i.test(u) ? 'http://' : 'https://') + u)
 const local = u => /^https?:\/\/(localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1\])(:\d+)?([/?#]|$)/i.test(u)
-const persist = u => !process.argv.includes('--temp') && local(u) // va al perfil persistente de localhost
+// ¿Va al perfil persistente del principal? Localhost, y los demás sitios salvo que se apague en Ajustes › General (externos)
+const persist = u => !process.argv.includes('--temp') && (local(u) || (/^https?:/i.test(u) && require('./ajustes').prefs.externos !== false))
 
 const lanIp = () => { // IPv4 de la red local (se prefieren las privadas; sin Docker, VPN ni puentes)
   const all = Object.entries(os.networkInterfaces()).filter(([n]) => !/^(lo|docker|br-|veth|virbr|tun|tap|wg)/.test(n))

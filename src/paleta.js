@@ -4,7 +4,7 @@
 // x: win, bar, pal, mkv, wc, ses, failed, me, P, setups, sesiones, prefsP, params y marcadores (funciones), visits, CMDS, panel, dv,
 // note, rest, nav, blank, msg, keys, portName, paintAll
 const { t } = require('./idioma'), { local, wins } = require('./comun'), { PALETTE } = require('./vistas')
-const { lista: perfilesLista, crear: crearPerfil, abrirEn } = require('./perfiles'), paramsM = require('./params')
+const { lista: perfilesLista, crear: crearPerfil, abrirEn } = require('./perfiles'), paramsM = require('./params'), apariencia = require('./apariencia')
 
 module.exports = x => {
   const { bar, pal, mkv, P, setups, sesiones, prefsP, note, rest, nav, blank, msg, keys, portName, paintAll } = x, params = x.params()
@@ -46,7 +46,7 @@ module.exports = x => {
   const showPerfiles = () => {
     palMode = 'perfil'; pfList = perfilesLista()
     bar.setVisible(false); mkv.setVisible(false); x.panel.hide()
-    const items = pfList.map((p, j) => ({ i: 'p' + j, n: p.n || t('principal'), nombre: p.n || 'principal', k: p.n === P ? t('esta ventana') : '', a: p.n ? '' : 'localhost' }))
+    const items = pfList.map((p, j) => ({ i: 'p' + j, n: p.n || t('Principal'), nombre: p.n || 'principal', otros: p.n ? [] : ['principal', t('Principal').toLowerCase()], ...(({ svg, color }) => ({ svg, c: color }))(apariencia.de(p.n)), k: p.n === P ? t('esta ventana') : '', a: p.n ? '' : 'localhost' }))
     pal.setVisible(true); pal.webContents.focus()
     pal.webContents.executeJavaScript(`open(${JSON.stringify(items)}, ${JSON.stringify({
       ph: t('Ventana nueva en el perfil… (o escribe un nombre para crear uno)'), nuevo: t('Crear el perfil «%» y abrir una ventana'), reemplazar: '',

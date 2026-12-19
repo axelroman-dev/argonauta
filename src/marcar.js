@@ -2,7 +2,7 @@
 // su contexto x): un formulario con el nombre, la URL y la carpeta a la vista (marcar.html). Antes era la paleta en modo
 // «marcar», que solo elegía la carpeta: el usuario quería ver y cambiar el nombre y la URL al guardar.
 // x: win, front, mem, bar, pal, mkv, failed, blank, wc, pageTitle, marcadores (los del perfil), note, layout, rest, onEsc, msg,
-// over, paintAll, marksChanged
+// over, paintAll, marksChanged, favicon (tomar el de la página)
 const { WebContentsView } = require('electron')
 const { t } = require('./idioma')
 const { MARCAR } = require('./vistas')
@@ -18,7 +18,7 @@ module.exports = x => {
       m.save(old, { nombre: String(o.nombre || '').trim(), url, dir })
       x.note(t(old ? 'Marcador guardado en «{c}» · Ctrl+Shift+B para buscarlos' : 'Guardada en «{c}» · Ctrl+Shift+B para buscarlos', { c: dir.join(' › ') || t('Marcadores') }), 'ok')
     } else return
-    hide(); x.paintAll(); x.marksChanged()
+    hide(); x.paintAll(); x.marksChanged(); x.favicon()
   }
   // u: la URL a guardar (o la del marcador que se edita); sin u, la página
   const show = (u, nombre) => {

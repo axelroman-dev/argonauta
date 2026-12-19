@@ -2,7 +2,7 @@
   Ajustes › General. Va dentro de marco.html. main llama a load({ idioma, url, avisos, dir, desk, msg, bad }); avisa
   arg:general:{ op, … }: { op: 'idioma', v } (auto, es o en; idioma: { eleccion, destino, actual, repo }: destino es el
   que tendría al reiniciar), { op: 'reiniciar' }, { op: 'link', u } (los del repo, en el navegador del sistema),
-  { op: 'url', v } (siempre, cambio o nunca), { op: 'aviso', k, on } (avisos: [{ k, n, d, on }]), { op: 'pregunta', k, on } (preguntas: igual), { op: 'boton', k, on } (botones de la barra: igual), { op: 'restaurar', on }, { op: 'carpeta' } y
+  { op: 'url', v } (siempre, cambio o nunca), { op: 'aviso', k, on } (avisos: [{ k, n, d, on }]), { op: 'pregunta', k, on } (preguntas: igual), { op: 'boton', k, on } (botones de la barra: igual), { op: 'restaurar', on }, { op: 'externos', on } (recordar las sesiones de los sitios externos), { op: 'carpeta' } y
   { op: 'escritorio', on }.
 -->
 <style>
@@ -48,6 +48,11 @@
     <p>{{Apagado, también puedes volver a ellas con Ctrl+Shift+T en la ventana en blanco. Tras actualizar o reiniciar se ofrecen siempre.}}</p>
   </div>
   <div class='f av'>
+    <b>{{Sesiones}}</b>
+    <div id=sesiones class=ops></div>
+    <p>{{En el perfil principal. Al apagarlo se borran sus sesiones y datos, y esos sitios pasan a ser temporales; lo de localhost no se toca. Las ventanas aisladas nunca guardan nada.}}</p>
+  </div>
+  <div class='f av'>
     <b>{{Barra de título}}</b>
     <div id=botones class=ops></div>
     <p>{{Los botones que se ven. También con clic derecho en cualquiera de ellos. Ocultos, siguen sus atajos.}}</p>
@@ -90,7 +95,7 @@
       b.dataset.k = a.k
       const l = el('label'); l.append(b, el('span', { textContent: a.n }), el('small', { textContent: a.d })); return l // el clic en el texto también
     }))
-    ops(alabrir, [{ k: 'restaurar', n: '{{Ofrecer las ventanas de la última vez}}', d: '{{Un botón en la ventana en blanco}}', on: o.restaurar }], 'restaurar'); ops(botones, o.botones, 'boton'); ops(avisos, o.avisos, 'aviso'); ops(preguntas, o.preguntas, 'pregunta')
+    ops(alabrir, [{ k: 'restaurar', n: '{{Ofrecer las ventanas de la última vez}}', d: '{{Un botón en la ventana en blanco}}', on: o.restaurar }], 'restaurar'); ops(sesiones, [{ k: 'externos', n: '{{Recordar las sesiones de otros sitios}}', d: '{{Sigues dentro al volver a abrir argonauta}}', on: o.externos }], 'externos'); ops(botones, o.botones, 'boton'); ops(avisos, o.avisos, 'aviso'); ops(preguntas, o.preguntas, 'pregunta')
     dir.textContent = o.dir; desk = o.desk; menu.hidden = desk === null // null: Windows (el acceso directo es del instalador)
     document.getElementById('desk').textContent = desk ? '{{Instalado}}' : '{{No instalado}}'
     deskb.textContent = desk ? '{{Quitar}}' : '{{Instalar}}'

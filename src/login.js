@@ -1,5 +1,5 @@
 // «¿Guardar el inicio de sesión?» en la ventana (ventana.js crea uno por ventana con su contexto x): lee lo que capturó
-// guardar.js al enviarse un login, espera a ver si funcionó y pregunta con chips en la segunda fila de la barra.
+// guardar.js al enviarse un login, espera a ver si funcionó y pregunta con una tarjeta sobre la página (dialogo.js).
 // Solo en localhost y en los perfiles con nombre. x: wc, failed, own, P, world, note, paintTitle, users (el
 // desplegable de credenciales)
 const { t } = require('./idioma'), { local } = require('./comun'), guardar = require('./guardar')

@@ -15,7 +15,7 @@ const historialM = require('./historial'), barra = require('./barra')
 const { extList, extOp } = require('./extensiones')
 const mocksM = require('./mocks'), usuariosM = require('./usuarios'), bloqueosM = require('./bloqueos')
 const { desktopInstalled, installDesktop, removeDesktop } = require('./comandos')
-const sesionesM = require('./sesiones'), marcadoresM = require('./marcadores'), red = require('./red')
+const sesionesM = require('./sesiones'), marcadoresM = require('./marcadores'), iconosM = require('./iconos'), red = require('./red')
 
 const saveIf = (o, save, file) => { // { host: [...] } desde una sección
   if (!o || typeof o !== 'object' || Array.isArray(o)) return false
@@ -48,7 +48,7 @@ module.exports = x => {
     return run(name, `load(${[all, hostOf(), short, notFixed(err, file, short) || ''].map(v => JSON.stringify(v))})`)
   }
   const fill = (name, text = '', bad = false, busy = false) => ({ // le pasa a la sección sus datos (y un mensaje para el pie)
-    general: () => run(name, `load(${JSON.stringify({ idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })), botones: barra.lista(), restaurar: ajustes.prefs.restaurar === true, preguntas: ajustes.PREGUNTAS.map(([k, n, d]) => ({ k, n, d, on: ajustes.pregunta(k) })), dir: home(DIR), desk: desktopInstalled(), msg: text, bad })})`),
+    general: () => run(name, `load(${JSON.stringify({ idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })), botones: barra.lista(), restaurar: ajustes.prefs.restaurar === true, externos: ajustes.prefs.externos !== false, preguntas: ajustes.PREGUNTAS.map(([k, n, d]) => ({ k, n, d, on: ajustes.pregunta(k) })), dir: home(DIR), desk: desktopInstalled(), msg: text, bad })})`),
     credenciales: () => fileLoad(name, readUsers(), USERS),
     extensiones: () => run(name, `render(${JSON.stringify(extList())}, ${JSON.stringify(text)}, ${bad}, ${busy})`),
     mocks: () => fileLoad(name, readJson(MOCKS), MOCKS),
@@ -64,7 +64,7 @@ module.exports = x => {
       return run(name, `load(${JSON.stringify({ version: p.version, autor: p.author, repo: p.homepage, electron: process.versions.electron,
         chrome: process.versions.chrome, plataforma: `${os.type()} ${os.release()} (${process.arch})` })})`) },
     marcadores: () => { const { list, err } = marcadores.read(), f = home(marcadores.MARCADORES)
-      return run(name, `load(${JSON.stringify({ list, file: f, err: notFixed(err, marcadores.MARCADORES, f), msg: text, bad })})`) },
+      return run(name, `load(${JSON.stringify({ list, iconos: iconosM.de(x.P).mapa(), file: f, err: notFixed(err, marcadores.MARCADORES, f), msg: text, bad })})`) },
     perfiles: () => { const S = sincro().S, est = n => S.estado(n) || {}
       const pf = perfiles.lista().map(p => { const repo = S.repoDe(p.n || 'principal') || '', st = repo && est(repo), a = apariencia.de(p.n)
         return { ...p, aqui: p.n === x.P, repo, ap: { color: a.color, colorK: a.colorK, icono: a.icono, svg: a.svg },
@@ -106,6 +106,7 @@ module.exports = x => {
     let text = '', bad = false
     try {
       if (o.op === 'abrir') return perfiles.abrirEn(str(o.n))
+      if (o.op === 'orden' && Array.isArray(o.l)) { perfiles.ordenar(o.l); return fill('perfiles') }
       if (o.op === 'crear') {
         const n = str(o.n); perfiles.crear(n); apariencia.guardar(n, o); perfiles.abrirEn(n); text = t('Perfil «{n}» creado: se abrió una ventana con él', { n })
       } else if (o.op === 'editar') {
@@ -162,6 +163,7 @@ module.exports = x => {
       else if (o.op === 'aviso') ajustes.setAviso(o.k, o.on)
       else if (o.op === 'boton') barra.poner(o.k, o.on)
       else if (o.op === 'pregunta') ajustes.setPregunta(o.k, o.on)
+      else if (o.op === 'externos') await perfiles.recordarExternos(o.on)
       else if (o.op === 'restaurar') ajustes.save({ restaurar: !!o.on })
       else if (o.op === 'carpeta') { fs.mkdirSync(DIR, { recursive: true }); text = await shell.openPath(DIR); bad = !!text }
       else if (o.op === 'escritorio') text = o.on ? installDesktop(app.isPackaged) : removeDesktop()

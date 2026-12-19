@@ -59,7 +59,7 @@ const O = (o, ...d) => '  ' + (o.length > 16 ? o + '\n' + ' '.repeat(19) : o.pad
 const USO = t("uso: argo [--temp] [--fg] [--url=modo] [--cdp[=puerto]] ['url' | archivo]   sin url, ventana en blanco con la barra de URL") + '\n' +
   "     argo --reload ['url']  |  argo --instalar [react|vue|redux|<id>…]  |  argo --quitar <" + t('nombre') + ">…  |  argo --escritorio [quitar]\n" +
   "     argo --sync [remoto | --mia | --remota] [--repo=nombre]  |  argo --sync-estado  |  argo --sync-desconectar\n" + [
-  O('--temp', t('no usar el perfil persistente de localhost')),
+  O('--temp', t('no guardar sesiones: un perfil temporal que se borra al salir')),
   O('--perfil=nombre', t('perfil con nombre (~/.config/argonauta/perfiles/nombre): sus cookies y sus propios marcadores,'),
     t('mocks, credenciales…; p. ej. uno por proyecto o para staging (Ctrl+Alt+P, Ajustes › Perfiles)'),
     t('Sin --perfil, el de un .argonauta-perfil (con su nombre) en esta carpeta o una de arriba;'), t('--perfil=principal lo ignora')),
