@@ -20,7 +20,7 @@
   h2 { margin: 14px 0 7px; color: #a08a52; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase }
   p { margin: 0 0 10px; color: #999; line-height: 1.55 }
   b { color: #ddd; font-weight: 500 }
-  #p1 { align-items: center; justify-content: center; text-align: center }
+  #p1 { align-items: center; justify-content: safe center; text-align: center }
   #p1 svg { width: 88px; height: 88px; margin-bottom: 16px }
   #p1 p { max-width: 440px }
   #ver { color: #8ab4f8; font: 12px ui-monospace, monospace; margin-bottom: 14px }
@@ -54,13 +54,15 @@
   input:focus { border-color: #3b64a0 }
   #remoto { flex: 1; min-width: 0 } #frase { width: 150px }
   .ya { color: #81c995 }
-  #nov { justify-content: center; padding: 30px 56px 10px }
+  /* safe: si no cabe, empieza arriba (centrado a secas se cortaba, y no se llegaba ni con scroll) */
+  #nov { justify-content: safe center; padding: 30px 56px 16px }
+  #card:has(#nov.on) { height: min(660px, calc(100% - 48px)) }
   #nov h1 { font-size: 24px }
   #nov ul { margin: 4px 0 0; padding: 0; list-style: none }
   #nov li { padding: 14px 0; border-bottom: 1px solid #26262a; color: #999; line-height: 1.55 }
   #nov li a { display: table; margin: 4px 0 0 }
   #nov li:last-child { border-bottom: 0 }
-  #nov li a { color: #8ab4f8; cursor: pointer; margin-left: 4px } #nov li a:hover { text-decoration: underline }
+  #nov li a { color: #8ab4f8; cursor: pointer } #nov li a:hover { text-decoration: underline }
 </style>
 <div id=card>
   <section class=paso id=p1>
@@ -145,11 +147,11 @@
     <h1>{{Novedades}}</h1>
     <div id=ver2></div>
     <ul>
-      <li>{{<b>Buscar desde la barra</b> (<b>Ctrl+L</b>): lo que escribes y no es una dirección se busca. DuckDuckGo por defecto; también Google, Bing, Brave, Ecosia o el tuyo.}}<a data-s=busqueda>{{Elegir el buscador}}</a></li>
-      <li>{{<b>Imprimir y guardar</b>: <b>Ctrl+P</b> imprime la página o la guarda como PDF, y el clic derecho guarda imágenes y enlaces.}}</li>
-      <li>{{<b>Una barra más limpia</b>: resalta el dominio, un candado muestra el certificado y el título de la página deja su lugar a la URL. Elige qué se ve con clic derecho en un botón.}}<a data-s=general>{{Personalizar la barra}}</a></li>
-      <li>{{<b>Pregunta antes de perder algo</b>: cambios sin guardar, descargas a medias o Claude Code trabajando. Cada pregunta se puede apagar.}}</li>
-      <li>{{<b>Historial de todas las páginas</b> (<b>Ctrl+H</b>), uno para cada perfil, y las ventanas cerradas vuelven siempre al suyo.}}<a data-s=historial>{{Administrar el historial}}</a></li>
+      <li>{{<b>Una barra de búsqueda nueva</b>: dice si Enter busca o abre, y en el historial las búsquedas se ven como lo que escribiste, con su buscador al lado.}}</li>
+      <li>{{<b>Los sitios preguntan</b> antes de usar la cámara, el micrófono, la ubicación, las notificaciones o el portapapeles. Lo que decidiste se ve y se olvida en ⓘ.}}</li>
+      <li>{{<b>Compartir pantalla</b> en videollamadas: eliges la pantalla o la ventana cada vez.}}</li>
+      <li>{{<b>Rutas lentas</b>: una regla de los mocks puede dejar pasar la petición al servidor y demorarla, para ver cómo carga tu página.}}<a data-s=mocks>{{Abrir los mocks}}</a></li>
+      <li>{{<b>Si una página se queda colgada</b>, te avisa y puedes recargarla sin cerrar la ventana.}}</li>
     </ul>
   </section>
   <div id=st></div>

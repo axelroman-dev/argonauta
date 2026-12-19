@@ -37,7 +37,8 @@ module.exports = porPerfil((dir, p) => {
     })
   }
   const forget = u => cambiar(l => { const i = l.findIndex(x => x.u === u); if (i >= 0) l.splice(i, 1) })
+  const olvidar = u => { for (const v of require('./buscador').iguales(visits(), u)) forget(v) } // como se ve en las listas: una búsqueda, con sus repetidas
   const clear = () => { cambiar(l => { l.length = 0 }); save() }
-  return { HIST, visits, remember, forget, clear }
+  return { HIST, visits, vistas: () => require('./buscador').leidas(visits()), remember, forget, olvidar, clear }
 })
 module.exports.MAX = MAX

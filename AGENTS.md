@@ -94,7 +94,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   Electron), al imprimir ni con las DevTools abiertas (un breakpoint).
 - **Compartir pantalla** (mismo día, `compartir.js`): `setDisplayMediaRequestHandler` en `guard()`. En Wayland, `getSources` abre el
   portal, que ya es el selector; en X11 y Windows, tarjeta propia. Permitido también en sitios externos (elige el usuario cada vez);
-  la cámara y el micrófono siguen solo en localhost. Las pruebas reemplazan las fuentes: el portal y la captura reales, a mano.
+  la cámara y el micrófono se preguntan. Las pruebas reemplazan las fuentes: el portal y la captura reales, a mano.
 - **Sin extensión de KeePassXC:** Electron no implementa *native messaging*. La alternativa es Auto-Type con
   `--ozone-platform=x11`.
 - **Separado de la terminal:** `argo` se separa por defecto; `--fg` lo deja en primer plano con los mensajes.
@@ -146,8 +146,14 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   al panel** las simulaciones de cada ventana (red, CPU, región, móvil, CORS, esquema): son estados, con atajo y chip.
   `ajustes.json`: el modo de la URL (`siempre`/`cambio`/`nunca`, también `Ctrl+Shift+L` o `--url=`), la última ventana
   (`ventana`, al cerrar) y las extensiones desactivadas. `ajustes.save()` relee el archivo antes de escribir.
-- **Permisos y popups:** localhost recibe todos los permisos y acepta certificados propios; los sitios externos solo
-  los inofensivos. Solo `window.open` con tamaño (`disposition: 'new-window'` con `features`) abre un popup real de
+- **Permisos y popups:** localhost recibe todos los permisos y acepta certificados propios; los sitios externos,
+  los inofensivos. **La cámara, el micrófono, la ubicación, las notificaciones y leer el portapapeles se preguntan** (18 de diciembre de
+  2026, pedido del usuario; `permisos.js`; antes se negaban): chips en la segunda fila, solo con https, por origen (un marco de otro
+  sitio, aparte). Valen en esa sesión; en un perfil con nombre, lo permitido va a su `ajustes.json` (`permisos`, sin sync) y lo negado
+  no. ⓘ los muestra y los olvida. Electron no tiene «preguntar»: sin decidir, la consulta de cámara o ubicación contesta que sí
+  (con un «denied» hay sitios que ni piden), y Chromium pide igual al usarlas (probado); los nombres de los dispositivos, no. Con las
+  notificaciones eso las daría sin preguntar: ahí dice que no hasta que se permiten.
+  Solo `window.open` con tamaño (`disposition: 'new-window'` con `features`) abre un popup real de
   Electron, para OAuth; lo demás, una ventana de argonauta (ver «Sin pestañas»).
 - **Paleta de comandos** (`Ctrl+Shift+P`, `paleta.html`): para no tener que recordar ~35 atajos. Se eligió frente a
   mover la ayuda de F1 a los ajustes con un buscador: la paleta ejecuta, y muestra el atajo para aprenderlo. Los
@@ -226,9 +232,11 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   DuckDuckGo por defecto; además Google, Bing, Brave y Ecosia, y los propios (URL con `%s`) en Ajustes › Búsqueda. `busqueda()` decide
   (una sola función, también serializada a la barra, que lo avisa en la primera fila) y solo vale para la barra: `argo x` sigue
   abriendo `https://x`. Sin sugerencias del buscador: nada sale antes de Enter. `ajustes.json` → `buscador`, de la máquina.
+  **En el historial, una búsqueda se ve como lo buscado y el nombre del buscador** (mismo día, pedido del usuario; `leidas`): se guarda la
+  URL de siempre y se reconoce al mostrarla (barra, `Ctrl+H`, Ajustes), también las ya guardadas. Las repetidas se juntan y se borran juntas (`olvidar`).
 - **URL de la barra de título** (mismo día, pedido del usuario: el `https://` en gris, «más bonito sin perder funcionalidad»): el texto completo, por
   importancia: dominio en blanco, subdominio y ruta en gris, esquema y query tenues; `http://` externo en ámbar. La flotante sigue en texto normal.
-- **Candado** (mismo día, pedido del usuario): antes de la URL, solo en sitios externos (gris con `https`, ámbar abierto con `http`, rojo si la página falló
+- **Candado** (mismo día, pedido del usuario): antes de la URL, solo en sitios externos (verde con `https`, también pedido suyo; antes gris; ámbar abierto con `http`, rojo si la página falló
   por su certificado). Abre su propia tarjeta con **solo la conexión y el certificado** (se probó como sección de ⓘ con cookies, permisos y borrar datos, y
   pidió separarlo); usa la vista de ⓘ (`info.candado`). «Más detalles» agrega ahí mismo lo que cubre, la clave, la cadena y la huella. El certificado sale de `setCertificateVerifyProc`, que solo anota (`perfiles.certDe`, por host, sin puerto).
 - **Título de la página, oculto por defecto** (mismo día: «ocupa mucho espacio»): con la URL a la vista no sale (está en la ayuda de la URL, la barra de
@@ -236,6 +244,9 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 - **Barra personalizable** (mismo día, pedido del usuario; `barra.js`): clic derecho en un botón o Ajustes › General; `ajustes.json` →
   `barra`, de la máquina (el del chat, en `ia.boton`). El de descargas se ve siempre, también sin nada en la lista; si terminó algo que no se vio, blanco con un punto azul (en verde no le gustó).
   En la lista, las acciones de cada archivo terminado van en un menú ⋯ con su nombre (eran demasiados íconos); pausar y cancelar, a la vista. Cerrar no se oculta.
+- **La barra del inicio y la de `Ctrl+L`, más cuidadas** (18 de diciembre de 2026, pedido del usuario: «más bonito»; `barra.html`): la caja y la
+  lista son una sola tarjeta (`#k`), con un ícono de lo escrito (lupa, localhost en verde, otro sitio), «Buscar ↵» o «Abrir ↵», letra del
+  sistema y, en la lista, el dominio en blanco y la ruta en gris. La URL que se edita sigue en texto normal (lo de colorearla tapaba el cursor).
 - **Marcadores** (diciembre de 2026, pedido del usuario: no depender del historial, y carpetas para organizarlos):
   `marcadores.json` en `DIR`, de todos los perfiles y sitios (los guarda el usuario: no son rastro). Un árbol
   (`{ nombre, url }` y `{ carpeta, marcadores }`). `Ctrl+D` (como Chrome) y la estrella de la barra: un **formulario**
@@ -503,7 +514,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
      como los mocks, con el sync.
   5. **«Abrir esta ruta en…»** otro host conocido (historial, nombres de puertos), con la misma ruta y params: es
      navegar, no la redirección de peticiones que se descartó.
-- **Sacar una versión** (la última, 0.13.0, el 18 de diciembre de 2026: el aviso de «la página no responde», compartir pantalla, rutas lentas en los mocks y `ventana.js` dividido; la 0.12.0, el mismo día: el buscador, imprimir y PDF, la barra (candado, dominio resaltado, sin título, personalizable), preguntar antes de cerrar, historial de todas las páginas por perfil, guardar imagen y enlace, y las ventanas de la última vez en su perfil; la 0.11.2, el mismo día: `Ctrl+Tab` presionado deja abierto el grid y las flechas cambian de fila, el número encendido en la ventana con el foco, Ajustes › Autocompletado y el engranaje; la 0.11.1, el mismo día: tras el login pregunta solo por el usuario y la clave, y en un login con credenciales se puede pasar a lo ya escrito; la 0.11.0, el mismo día: autocompletar los campos con lo ya escrito, con una ✕ para quitarlo; la 0.10.0, el mismo día: las descargas (`Ctrl+J`), con su lista, preguntar o guardar directo y carpeta por sitio; la 0.9.1, el mismo día: tras `Ctrl+Tab` el teclado queda en la página; la 0.9.0, el mismo día: el panel de IA (`Ctrl+Alt+A`), con Claude Code programando en la carpeta del proyecto y los chats web en pestañas separadas, y Ajustes › IA; la 0.8.1, el mismo día: comparar textos marca las palabras que cambian, no la línea entera, y puede ignorar mayúsculas; la 0.8.0, el mismo día: las utilidades (`{ }`, `Ctrl+Alt+J`), la llave con una entrada por ventana y Electron 45.8.2; la 0.7.2, el 17 de diciembre: una sola vista de herramientas a la vez, «Buscar actualizaciones» en Acerca de y el aviso de versión cada 6 horas; la 0.7.1, el mismo día: el menú de herramientas de desarrollo (la llave), las vistas superpuestas que se abren quedan encima y arreglos de DevTools y extensiones en Windows; la 0.7.0, el 16 de diciembre: las herramientas de URL (inspector,
+- **Sacar una versión** (la última, 0.14.0, el 18 de diciembre de 2026: la barra del inicio y de `Ctrl+L` rediseñada, las búsquedas legibles en el historial, preguntar los permisos y el candado verde; la 0.13.0, el mismo día: el aviso de «la página no responde», compartir pantalla, rutas lentas en los mocks y `ventana.js` dividido; la 0.12.0, el mismo día: el buscador, imprimir y PDF, la barra (candado, dominio resaltado, sin título, personalizable), preguntar antes de cerrar, historial de todas las páginas por perfil, guardar imagen y enlace, y las ventanas de la última vez en su perfil; la 0.11.2, el mismo día: `Ctrl+Tab` presionado deja abierto el grid y las flechas cambian de fila, el número encendido en la ventana con el foco, Ajustes › Autocompletado y el engranaje; la 0.11.1, el mismo día: tras el login pregunta solo por el usuario y la clave, y en un login con credenciales se puede pasar a lo ya escrito; la 0.11.0, el mismo día: autocompletar los campos con lo ya escrito, con una ✕ para quitarlo; la 0.10.0, el mismo día: las descargas (`Ctrl+J`), con su lista, preguntar o guardar directo y carpeta por sitio; la 0.9.1, el mismo día: tras `Ctrl+Tab` el teclado queda en la página; la 0.9.0, el mismo día: el panel de IA (`Ctrl+Alt+A`), con Claude Code programando en la carpeta del proyecto y los chats web en pestañas separadas, y Ajustes › IA; la 0.8.1, el mismo día: comparar textos marca las palabras que cambian, no la línea entera, y puede ignorar mayúsculas; la 0.8.0, el mismo día: las utilidades (`{ }`, `Ctrl+Alt+J`), la llave con una entrada por ventana y Electron 45.8.2; la 0.7.2, el 17 de diciembre: una sola vista de herramientas a la vez, «Buscar actualizaciones» en Acerca de y el aviso de versión cada 6 horas; la 0.7.1, el mismo día: el menú de herramientas de desarrollo (la llave), las vistas superpuestas que se abren quedan encima y arreglos de DevTools y extensiones en Windows; la 0.7.0, el 16 de diciembre: las herramientas de URL (inspector,
   peticiones, otro host, parámetros guardados) y el formulario de marcadores; la 0.6.0, el mismo día: la interfaz, la ayuda, el README y la web en inglés
   y en español, con el inglés por defecto; la 0.5.1, el mismo día: inicio con el perfil y los comandos, historial
   en su vista con Ctrl+H, paleta por categorías, Ctrl+N en el mismo perfil y el RPM con `bun run instalar`; la 0.5.0, el 15 de diciembre de 2026: perfiles como en Firefox con color e ícono,

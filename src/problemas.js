@@ -10,7 +10,7 @@ const { t } = require('./idioma')
 const fs = require('fs'), path = require('path')
 const { local, home } = require('./comun')
 const { DETAILS, INFO } = require('./vistas')
-const { certDe } = require('./perfiles')
+const { certDe } = require('./perfiles'), permisos = require('./permisos')
 const red = require('./red'), info = require('./info'), reporte = require('./reporte')
 
 const isHmr = (u, proto = '') => /vite-hmr|webpack|hmr/i.test(proto) || /[?&]token=|\/ws\/?(\?|$)|hmr|sockjs|_next\/|__vite/i.test(u)
@@ -200,7 +200,7 @@ module.exports = x => {
       x.ses.cookies.get({ url: u }).catch(() => []),
     ]) : [null, [], []]
     const prof = x.iso ? t('Ventana aislada (sesión propia, se borra al cerrar)') : x.own ? t('Perfil «{p}» (persistente)', { p: x.perfil }) : x.isLocal() ? t('Perfil de localhost (persistente)') : t('Temporal (se borra al salir)')
-    return info.secciones({ u, failed: x.failed, cert: certDe(x.ses, u), p, fw, ck, doc: docs.get(u) || docs.get(u.replace(/#.*/, '')), status: x.status, statusText: x.statusText,
+    return info.secciones({ u, failed: x.failed, cert: certDe(x.ses, u), perm: permisos.estado(x.ses, u), p, fw, ck, doc: docs.get(u) || docs.get(u.replace(/#.*/, '')), status: x.status, statusText: x.statusText,
       nFail: failList.filter(r => r.page === u).length, errors, lastErr, zoom: Math.round(w.getZoomFactor() * 100), device: x.device, prof,
       mocks: x.mocks.length, mockN: x.mockN, hdrN, hdrHosts: [...hdrHosts], noCors: x.noCors })
   }
@@ -211,6 +211,7 @@ module.exports = x => {
       if (m === 'arg:info-close') return hideInfo()
       const a = /^arg:info:act:(\w+)$/.exec(m)?.[1]; if (!a) return
       if (a === 'pem') { const c = certDe(x.ses, x.failed || x.wc.getURL()); return c && clipboard.writeText(c.pem).then(() => note(t('Certificado copiado'), 'ok')).catch(() => {}) }
+      if (a === 'permisos') { permisos.olvidar(x.ses, x.failed || x.wc.getURL()); note(t('Permisos olvidados: la próxima vez pregunta de nuevo'), 'ok'); return showInfo(infX) }
       if (a === 'copiar') return pageInfo().then(o => clipboard.writeText(info.texto(o)).then(() => note(t('Información copiada'), 'ok'))).catch(() => {})
     }); x.layout() }
     if (pos == null) pos = await x.title.webContents.executeJavaScript('Math.round(inf.getBoundingClientRect().left)').catch(() => 8)

@@ -2,7 +2,7 @@
   Buscador de marcadores (Ctrl+Shift+B): solo marcadores, agrupados por carpeta, con el nombre y la URL debajo.
   También el del historial (Ctrl+H, modo 'historial'; diciembre de 2026, el usuario lo quería aparte de
   Ajustes › Historial, que queda para administrarlo): lo último primero, sin carpetas, y Shift+Supr borra una.
-  main lo abre con open([{ n, u, f: carpeta }], urlDeEstaVentana, modo) y lo cierra con Esc.
+  main lo abre con open([{ n, u, f: carpeta, m: el buscador, si es una búsqueda (n, lo buscado) }], urlDeEstaVentana, modo) y lo cierra con Esc.
   Avisa arg:mk:{"op":"go","u","nueva"} (Enter o clic; nueva: Ctrl/Shift+Enter, Ctrl+clic o la rueda: en otra ventana),
   arg:mk:{"op":"editar","u"} (marcadores: ✎ o F2, el formulario de Ctrl+D), arg:mk:{"op":"org"} (organizarlos: Ajustes › Marcadores o › Historial), arg:mk:{"op":"forget","u"} (historial:
   Shift+Supr) y arg:mk-close (clic fuera).
@@ -71,14 +71,14 @@
   }
   function show() {
     const q = norm(i.value).split(/\s+/).filter(Boolean)
-    shown = all.filter(x => q.every(w => norm(`${x.n} ${x.u} ${x.f}`).includes(w)))
+    shown = all.filter(x => q.every(w => norm(`${x.n} ${x.u} ${x.f} ${x.m || ''}`).includes(w)))
     sel = Math.min(sel, Math.max(0, shown.length - 1))
     const out = []; let f = null
     shown.forEach((x, j) => {
       if (!hist && x.f !== f) { f = x.f; out.push(el('div', 'g', f || '{{Sin carpeta}}')) }
       const d = el('div', 'm' + (j === sel ? ' s' : '')); d.dataset.j = j; d.title = x.u
       const b = el('b', ''), u = el('small', '')
-      b.append(lit(x.n || x.u.replace(/^https?:\/\//, ''), q)); u.append(lit(x.u.replace(/^https?:\/\//, ''), q))
+      b.append(lit(x.n || x.u.replace(/^https?:\/\//, ''), q)); u.append(lit(x.m || x.u.replace(/^https?:\/\//, ''), q))
       d.append(b); if (x.u === here) d.append(el('em', '', '{{esta página}}')); d.append(u)
       if (!hist) { const ed = el('span', 'ed', '✎'); ed.title = '{{Editar nombre, URL y carpeta (F2)}}'; d.append(ed) }
       out.push(d)

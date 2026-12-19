@@ -166,7 +166,9 @@ in an earlier version gets, once, a card with what's new (also in the palette: "
 
   ![Window switcher (Ctrl+Tab): three windows of the same dashboard as cards with thumbnail, number, title and host; the chosen one highlighted](docs/capturas/ventanas.png)
 - **Permissions:** localhost gets whatever it asks for (camera, microphone, location, notifications…). External sites
-  only the harmless ones (full screen, writing to the clipboard, pointer lock); the rest are denied.
+  only the harmless ones (full screen, writing to the clipboard, pointer lock). The camera, microphone, location,
+  notifications and reading the clipboard are asked in the bar, if the site uses https; the rest are denied. The answer
+  lasts until argonauta closes; in a named profile, what you allow is remembered. ⓘ shows them and forgets them.
 - **HTTPS on localhost:** self-signed certificates are accepted (mkcert, `vite --https`). On other hosts, an invalid
   certificate shows the error page.
 - **HTTP authentication** (server or proxy username and password): asked in a dialog; Esc cancels.
@@ -241,7 +243,7 @@ format, and the same in every language.
   or the wheel, in another window). They are saved in `~/.config/argonauta/marcadores.json`, which you can edit by hand:
   `[{ "nombre": "Dashboard", "url": "http://localhost:5173/" }, { "carpeta": "Client A", "marcadores": [ … ] }]`.
 - **HTTP status:** if the document answers 4xx or 5xx, the title bar shows it (`500`), even if the page has content.
-- **Padlock** (next to the URL, on external sites): gray if the connection is secure, amber and open if it's `http://`, red if the page didn't open
+- **Padlock** (next to the URL, on external sites): green if the connection is secure, amber and open if it's `http://`, red if the page didn't open
   because of its certificate. A click shows the connection and the certificate: who it's for, who issued it and its days left; "More details" adds
   the domains it covers, the key, the chain and the fingerprint, and it can be copied as PEM.
 - **Save image or link**: in the context menu, with the same rules as downloads.

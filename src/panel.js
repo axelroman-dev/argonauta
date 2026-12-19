@@ -27,7 +27,7 @@ const repoLink = u => typeof u === 'string' && (u === pkg.homepage || u.startsWi
 
 module.exports = x => {
   // Los datos del perfil de la ventana (x.P: '' el principal)
-  const { HIST, visits, forget, clear } = historialM.de(x.P)
+  const { HIST, vistas, olvidar, clear } = historialM.de(x.P)
   const { MOCKS, saveMocks } = mocksM.de(x.P), { USERS, readUsers, saveUsers } = usuariosM.de(x.P), { BLOCKS, saveBlocks } = bloqueosM.de(x.P)
   const sesiones = sesionesM.de(x.P), marcadores = marcadoresM.de(x.P), HEADERS = red.HEADERS(x.P)
   const secs = {} // sección -> { v, ready }
@@ -59,7 +59,7 @@ module.exports = x => {
     descargas: () => { const c = descargas.cfg()
       return run(name, `load(${JSON.stringify({ preguntar: descargas.preguntar(), carpeta: home(descargas.carpeta()), propia: !!c.carpeta, pdf: c.pdf === 'descargar', sitios: Object.entries(c.sitios || {}).map(([h, d]) => [h, home(d)]), host: hostOf(), msg: text, bad })})`) },
     encabezados: () => fileLoad(name, readJson(HEADERS), HEADERS),
-    historial: () => run(name, `load(${JSON.stringify({ list: visits(), file: home(HIST), max: historialM.MAX })})`),
+    historial: () => run(name, `load(${JSON.stringify({ list: vistas(), file: home(HIST), max: historialM.MAX })})`),
     acerca: () => { const p = require('../package.json')
       return run(name, `load(${JSON.stringify({ version: p.version, autor: p.author, repo: p.homepage, electron: process.versions.electron,
         chrome: process.versions.chrome, plataforma: `${os.type()} ${os.release()} (${process.arch})` })})`) },
@@ -249,7 +249,7 @@ module.exports = x => {
     }
     else if (name === 'historial' && j[1] === 'historial') { // abrir una entrada, borrarla o vaciarlo
       if (o.op === 'go' && typeof o.u === 'string') return close(), x.nav(o.u)
-      if (o.op === 'del' && typeof o.u === 'string') forget(o.u)
+      if (o.op === 'del' && typeof o.u === 'string') olvidar(o.u)
       else if (o.op === 'clear') clear()
       fill('historial')
     }

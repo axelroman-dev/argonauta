@@ -168,7 +168,9 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
 
   ![Visor de ventanas (Ctrl+Tab): tres ventanas del mismo panel como tarjetas con su miniatura, número, título y host; la elegida, resaltada](docs/capturas/es/ventanas.png)
 - **Permisos:** localhost recibe los que pida (cámara, micrófono, ubicación, notificaciones…). Los sitios externos
-  solo los inofensivos (pantalla completa, escribir en el portapapeles, bloquear el puntero); el resto se rechaza.
+  solo los inofensivos (pantalla completa, escribir en el portapapeles, bloquear el puntero). La cámara, el micrófono, la
+  ubicación, las notificaciones y leer el portapapeles se preguntan en la barra, si el sitio va por https; el resto se rechaza.
+  La respuesta vale hasta cerrar argonauta; en un perfil con nombre, lo permitido se recuerda. ⓘ los muestra y los olvida.
 - **HTTPS en localhost:** se aceptan certificados propios (mkcert, `vite --https`). En otros hosts, un certificado
   inválido muestra la página de error.
 - **Autenticación HTTP** (usuario y clave del servidor, o de un proxy): se piden en un diálogo; Esc cancela.
@@ -241,7 +243,7 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   `[{ "nombre": "Panel", "url": "http://localhost:5173/" }, { "carpeta": "Cliente A", "marcadores": [ … ] }]`.
 - **Estado HTTP:** si el documento responde 4xx o 5xx, la barra de título lo muestra (`500`), aunque la página
   tenga contenido.
-- **Candado** (junto a la URL, en los sitios externos): gris si la conexión es segura, ámbar y abierto si es `http://`, rojo si la página no abrió por
+- **Candado** (junto a la URL, en los sitios externos): verde si la conexión es segura, ámbar y abierto si es `http://`, rojo si la página no abrió por
   su certificado. Un clic muestra la conexión y el certificado: para quién es, quién lo emitió y los días que le quedan; «Más detalles» agrega los
   dominios que cubre, la clave, la cadena y la huella, y se puede copiar en PEM.
 - **Guardar imagen o enlace**: en el menú contextual, con las mismas reglas que las descargas.

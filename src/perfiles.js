@@ -60,18 +60,16 @@ const claim = (d, onUrl) => { // se adueña del perfil si nadie lo tiene (un loc
 }
 
 // Permisos: Electron aprueba todo por defecto. Localhost recibe todos (cámara, micrófono, ubicación, notificaciones…);
-// los sitios externos, solo los inofensivos. Certificados: en localhost se aceptan los propios (mkcert, vite --https).
-// display-capture: qué pantalla se comparte lo elige el usuario cada vez (compartir.js)
-const SAFE = new Set(['fullscreen', 'clipboard-sanitized-write', 'pointerLock', 'display-capture'])
+// los sitios externos, los inofensivos; la cámara, el micrófono y otros se preguntan (permisos.js). Certificados: en localhost se aceptan los propios (mkcert, vite --https).
+const SAFE = new Set(['fullscreen', 'clipboard-sanitized-write', 'pointerLock']) // los del chat con IA
 const guarded = new WeakSet()
 // El certificado con el que respondió cada host, por sesión (para el candado y el panel ⓘ): solo se anota, decide Chromium
 const certs = new WeakMap()
 const certDe = (s, u) => { if (!/^https:/i.test(u)) return null; try { return certs.get(s)?.get(new URL(u).hostname.replace(/^\[|\]$/g, '')) || null } catch { return null } }
-const guard = s => { // permisos y extensiones, una vez por sesión
+const guard = (s, pf) => { // permisos y extensiones, una vez por sesión; pf: su perfil con nombre
   if (guarded.has(s)) return s
   guarded.add(s)
-  s.setPermissionCheckHandler((w, p, origin) => SAFE.has(p) || local(origin + '/'))
-  s.setPermissionRequestHandler((w, p, cb, d) => cb(SAFE.has(p) || local(d.requestingUrl || '')))
+  require('./permisos').conectar(s, pf)
   s.setDisplayMediaRequestHandler((q, cb) => require('./compartir').pedir(q, cb))
   const m = new Map(); certs.set(s, m)
   s.setCertificateVerifyProc((r, cb) => {
@@ -127,7 +125,7 @@ const isLocalSes = s => !!s && s === localSes
 const ownsLocal = () => owned.get(LOCAL) === true // este proceso es el dueño del perfil de localhost
 const profileSes = name => { // --perfil=nombre: null si otro proceso es el dueño
   const d = path.join(PERFILES, name)
-  return claim(d, u => abrir.open(u, u === 'about:blank', { perfil: name })) ? guard(session.fromPath(d)) : null
+  return claim(d, u => abrir.open(u, u === 'about:blank', { perfil: name })) ? guard(session.fromPath(d), name) : null
 }
 
 // Ajustes › Perfiles y Ctrl+Alt+P. El principal (localhost y lo temporal, con sus datos en DIR) y los que tienen nombre:

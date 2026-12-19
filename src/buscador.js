@@ -52,4 +52,25 @@ const url = q => actual().u.replaceAll('%s', () => encodeURIComponent(q))
 // Lo escrito en la barra -> lo que se abre: una ruta que existe y las direcciones, tal cual (nav las completa)
 const destino = (s, hosts) => { const { fix } = require('./comun'); if (/^file:/.test(fix(s))) return s; const q = busqueda(s, hosts); return q ? url(q) : s }
 
-module.exports = { MOTORES, busqueda, valida, lista, actual, elegir, agregar, quitar, url, destino }
+// Al revés: de la página de resultados de un buscador conocido, { q: lo buscado, m: su nombre }; null si no es una.
+// La plantilla dice dónde va lo buscado: en un parámetro (los que agrega el sitio, como &ia=web, no importan) o en la ruta
+const Z = 'zz0buscado0zz', sinW = h => h.replace(/^www\./, ''), reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const lector = () => {
+  const l = lista().map(({ n, u }) => { const y = new URL(u.replaceAll('%s', Z)); return { n, host: sinW(y.host), par: [...y.searchParams], ruta: new RegExp('^' + y.pathname.split(Z).map(reEsc).join('([^/]+)') + '$') } })
+  return u => {
+    let x; try { x = new URL(u) } catch { return null }
+    for (const { n, host, par, ruta } of l) {
+      const r = sinW(x.host) === host && ruta.exec(x.pathname); if (!r || par.some(([k, v]) => v !== Z && x.searchParams.get(k) !== v)) continue
+      const k = par.find(p => p[1] === Z); let q = k ? x.searchParams.get(k[0]) : r[1]
+      if (!k && q) try { q = decodeURIComponent(q) } catch {}
+      if (q?.trim()) return { q: q.trim(), m: n }
+    }
+    return null
+  }
+}
+// El historial para mostrarlo: las búsquedas llevan q y m, y la misma no se repite (DuckDuckGo redirige y deja dos)
+const leidas = l => { const de = lector(), ya = new Set(); return l.flatMap(x => { const c = de(x.u); if (!c) return [x]; const k = c.m + '\n' + c.q; return ya.has(k) ? [] : (ya.add(k), [{ ...x, ...c }]) }) }
+// Las URLs que se ven como esa entrada: borrarla las borra todas
+const iguales = (l, u) => { const de = lector(), c = de(u); return c ? l.map(x => x.u).filter(v => { const d = de(v); return d && d.q === c.q && d.m === c.m }) : [u] }
+
+module.exports = { leidas, iguales, MOTORES, busqueda, valida, lista, actual, elegir, agregar, quitar, url, destino }

@@ -1,10 +1,11 @@
 <!--
-  Barra de URL flotante (Ctrl+L): la URL en texto normal, con el cursor al final (antes, el host resaltado en azul con
+  Barra de URL flotante (Ctrl+L): la URL en texto normal, con el cursor al final y, con la lista abierta, en una sola
+  tarjeta con ella; a la izquierda, qué es lo escrito (buscar, localhost u otro sitio) y, a la derecha, lo que hace Enter (antes, el host resaltado en azul con
   una copia coloreada debajo de un texto transparente: el usuario pidió quitarlo, tapaba el cursor). Debajo, el historial del perfil, que además completa en línea lo que se escribe
   (el resto queda seleccionado: Enter lo acepta, Supr/Retroceso lo quita, Tab o → lo dejan para seguir escribiendo).
   main la abre poniendo i.value y llamando a recent(lista, enBlanco, inicio, { n, fecha, perfil } | null: ofrecer restaurar las
   ventanas de la última vez, que avisa arg:restaurar, marcadores: [{ n, u, f: carpeta }], perfil: { n, c, svg, principal,
-  iso }, buscador: { n: nombre, hosts }); antes define busqueda() (buscador.js), que dice si lo escrito se busca: entonces, la
+  iso }, buscador: { n: nombre, hosts }); antes define busqueda() (buscador.js; la lista trae q y m en las búsquedas: se ve lo buscado y, al lado, el buscador), que dice si lo escrito se busca: entonces, la
   primera fila lo dice («Buscar en DuckDuckGo»). Enter y Esc los maneja main.
   inicio: la ventana no tiene página, así que la barra va más abajo, sin oscurecer el fondo, y no se cierra (Esc solo la
   vacía). Arriba, el perfil de la ventana (clic: otro perfil); debajo, los comandos más usados con su atajo y, mientras
@@ -14,37 +15,45 @@
   Ctrl+clic o la rueda: en otra ventana), arg:forget:<url JSON> (Shift+Supr) y arg:cmd:<comando> (los botones).
 -->
 <style>
-  body { margin: 0; height: 100vh; overflow: hidden; background: #0005 }
+  :root { color-scheme: dark; --a: min(720px, calc(100% - 48px)) }
+  body { margin: 0; height: 100vh; overflow: hidden; background: #0005; font: 14px system-ui }
+  /* #k: la sombra y el ancho de las dos */
+  #k { --b: #3c3c44; position: relative; z-index: 2; width: var(--a); margin: 14px auto 0; filter: drop-shadow(0 12px 16px #0009) } #k:focus-within { --b: #4b6ea3 }
+  /* La caja y la lista son una sola tarjeta: con la lista abierta (body.ab), la caja pierde las esquinas de abajo */
   #c {
-    position: relative; box-sizing: border-box; width: min(760px, calc(100% - 48px)); height: 46px; margin: 16px auto 0; padding: 0 16px;
-    background: #1c1c1f; border: 1px solid #3a3a40; border-radius: 12px; box-shadow: 0 16px 40px #000a, 0 0 0 4px #0003;
+    box-sizing: border-box; height: 48px; padding: 0 12px 0 16px;
+    display: flex; align-items: center; gap: 12px; cursor: text;
+    background: #1e1e22; border: 1px solid var(--b); border-radius: 14px
   }
-  #i { all: unset; display: block; width: 100%; height: 44px; color: #eee; caret-color: #fff; font: 14px/44px ui-monospace, "JetBrains Mono", monospace; white-space: pre } /* all:unset primero: si no, borra la fuente */
-  #i::selection { background: #5b8def55 }
-  #i::placeholder { color: #55555c }
+  body.ab #c { border-radius: 14px 14px 0 0; border-bottom-color: #2e2e34 }
+  #i { all: unset; flex: 1; min-width: 0; height: 46px; color: #f0f0f3; caret-color: #8ab4f8; font: 15px/46px system-ui; white-space: pre } /* all:unset primero: si no, borra la fuente */
+  #i::selection { background: #5b8def66 }
+  #i::placeholder { color: #6b6b74 }
+  svg { flex: none }
+  /* qué es lo escrito: se busca (lupa), localhost (verde) u otro sitio */
+  #ic { flex: none; display: flex; color: #80808a } #ic.lo, .p .lo { color: #81c995 } #ic.bu { color: #8ab4f8 }
+  #qh { flex: none; display: flex; align-items: center; gap: 7px; color: #85858f; font-size: 12px; white-space: nowrap }
+  #qh kbd { font: 12px system-ui; color: #b4b4bd; background: #2b2b31; border: 1px solid #3a3a42; border-radius: 5px; padding: 1px 7px }
   #l {
-    box-sizing: border-box; width: min(760px, calc(100% - 48px)); margin: 8px auto 0; padding: 4px;
-    background: #1c1c1f; border: 1px solid #3a3a40; border-radius: 12px; box-shadow: 0 16px 40px #000a;
+    box-sizing: border-box; padding: 6px;
+    background: #1e1e22; border: 1px solid var(--b); border-top: 0; border-radius: 0 0 14px 14px
   }
-  .h { padding: 6px 12px 4px; color: #666; font: 12px system-ui }
-  .p {
-    display: flex; gap: 14px; padding: 7px 12px; border-radius: 8px; cursor: default;
-    font: 13px ui-monospace, "JetBrains Mono", monospace; color: #fff;
-  }
-  .p { min-width: 0; overflow: hidden }
-  /* URLs largas: se recortan con «…» (el título primero cede su lugar); al pasar el ratón se ve entera */
-  .p b { font-weight: 400; flex: 0 1 auto; min-width: 0; max-width: 75%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-  .p span { flex: 1 1 0; min-width: 0; color: #777; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-  .bq svg { flex: none; align-self: center; color: #8ab4f8 } .bq:hover { background: #26262b }
-  .p.s { background: #2b4f80 }
-  .p.s span { color: #cde }
-  #l { max-height: calc(100vh - 100px); overflow: auto }
+  .h { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px 5px; color: #75757f; font-size: 11.5px } .h b { font-weight: 600 } .h span { color: #5e5e67 }
+  .p { display: flex; align-items: center; gap: 12px; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border-radius: 9px; cursor: pointer; color: #70707a }
+  /* URLs largas: se recortan con «…» (el título primero cede su lugar); al pasar el ratón se ve entera. El dominio, en blanco */
+  .p b { font-weight: 400; flex: 0 1 auto; min-width: 0; max-width: 70%; color: #ececf0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .p b em { font-style: normal; color: #9a9aa4 }
+  .p span { flex: 1 1 0; min-width: 0; color: #70707a; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .p:hover { background: #29292f }
+  .bq svg { color: #8ab4f8 }
+  .p.s { background: #2c4668 } .p.s span, .p.s b em { color: #b9cce6 }
+  #l { max-height: calc(100vh - 80px); overflow: auto }
   body.inicio { overflow: auto; box-sizing: border-box; padding-top: 18vh } /* con muchos marcadores, se desplaza */
   /* Marcadores de la ventana en blanco: tarjetas por carpeta, con el nombre y la URL debajo */
-  #mk { display: none; box-sizing: border-box; width: min(760px, calc(100% - 48px)); margin: 26px auto 40px;
+  #mk { display: none; box-sizing: border-box; width: var(--a); margin: 30px auto 40px;
     grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; align-items: start; font: 13px system-ui }
   body.inicio #mk.si { display: grid }
-  .cd { background: #1c1c1f; border: 1px solid #2e2e33; border-radius: 10px; padding: 8px 6px 6px }
+  .cd { background: #1c1c1f; border: 1px solid #2a2a2f; border-radius: 12px; padding: 8px 6px 6px }
   .cd h3 { margin: 0 8px 4px; height: 18px; display: flex; gap: 6px; align-items: center; color: #a08a52; font-size: 11.5px; font-weight: 600 }
   .cd a { display: block; padding: 5px 8px; border-radius: 6px; cursor: pointer; text-decoration: none }
   .cd a:hover { background: #26262b }
@@ -52,23 +61,26 @@
   .cd a small { display: block; color: #66666e; font: 11px ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   [hidden] { display: none !important }
   body.inicio { background: none }
-  body.inicio #c { margin-top: 0 }
+  body.inicio #k { margin-top: 0 } body.inicio:not(.ab) #k { filter: none }
+  body.inicio #c { height: 56px; padding: 0 16px 0 20px; border-radius: 18px }
+  body.inicio #i { height: 54px; font-size: 16px; line-height: 54px }
+  body.inicio.ab #c { border-radius: 18px 18px 0 0 } body.inicio #l { border-radius: 0 0 18px 18px }
   /* Inicio: el perfil arriba del buscador y los comandos debajo, como botones con su atajo */
-  #pf { display: none; width: max-content; max-width: min(760px, calc(100% - 48px)); margin: 0 auto 12px; padding: 4px 12px 4px 9px;
+  #pf { display: none; width: max-content; max-width: var(--a); margin: 0 auto 18px; padding: 4px 12px 4px 9px;
     border-radius: 999px; align-items: center; gap: 7px; cursor: pointer; font: 12.5px system-ui; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent);
     border: 1px solid color-mix(in srgb, var(--c) 35%, transparent) }
   #pf:hover { background: color-mix(in srgb, var(--c) 24%, transparent) }
   #pf svg { flex: none; width: 14px; height: 14px } #pf b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   #pf small { color: #77777f; font-size: 11.5px }
   body.inicio #pf.si { display: flex }
-  #ay { display: none; width: min(760px, calc(100% - 48px)); margin: 14px auto 0; justify-content: center; flex-wrap: wrap; gap: 6px }
+  #ay { display: none; width: var(--a); margin: 14px auto 0; justify-content: center; flex-wrap: wrap; gap: 6px }
   body.inicio #ay { display: flex }
   #ay button { all: unset; display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 8px; cursor: pointer;
-    color: #aaa; background: #1c1c1f; border: 1px solid #2e2e33; font: 12px system-ui }
+    color: #96969f; border: 1px solid transparent; font: 12.5px system-ui }
   #ay kbd { font-size: 10.5px; padding: 0 4px }
   /* En el inicio, el historial va por encima de los comandos y los marcadores, sin moverlos */
-  body.inicio #l { position: absolute; left: 0; right: 0; z-index: 2 }
-  #ay button:hover { color: #eee; background: #24242a; border-color: #4a4a52 }
+  body.inicio #l { position: absolute; left: 0; right: 0; max-height: calc(82vh - 110px) }
+  #ay button:hover { color: #eee; background: #24242a; border-color: #34343a }
   #rs { display: none; width: max-content; margin: 18px auto 0; padding: 8px 14px; border-radius: 8px; cursor: pointer;
     color: #8ab4f8; background: #1c1c1f; border: 1px solid #3a3a40; font: 13px system-ui }
   #rs:hover { background: #24242a; border-color: #4a4a52 }
@@ -78,13 +90,21 @@
 </style>
 <div id=pf title="{{El perfil de esta ventana: sus cookies, marcadores, mocks y credenciales · clic: otro perfil (Ctrl+Alt+P)}}"
   onmousedown="event.preventDefault(); console.log('arg:cmd:perfil')"></div>
-<div id=c><input id=i spellcheck=false placeholder="{{Busca o escribe una URL…}}"></div>
-<div id=l hidden></div>
+<div id=k><div id=c><span id=ic></span><input id=i spellcheck=false placeholder="{{Busca o escribe una URL…}}"><span id=qh hidden></span></div>
+<div id=l hidden></div></div>
 <div id=rs onmousedown="event.preventDefault(); console.log('arg:restaurar')"></div>
 <div id=ay></div>
 <div id=mk></div>
 <script>
   const el = (t, c, x = '') => Object.assign(document.createElement(t), { className: c, textContent: x })
+
+  // Los íconos: buscar, localhost y otro sitio
+  const ICO = { bu: '<circle cx=7 cy=7 r=4.6 /><path d="M10.5 10.5L14 14"/>', lo: '<rect x=2 y=3 width=12 height=8.2 rx=1.6 /><path d="M5.8 13.6h4.4"/>',
+    ex: '<circle cx=8 cy=8 r=6 /><path d="M2 8h12M8 2c2.1 1.7 3 3.7 3 6s-.9 4.3-3 6c-2.1-1.7-3-3.7-3-6s.9-4.3 3-6z"/>' }
+  const ico = (k, n = 16) => `<svg class=${k} width=${n} height=${n} viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.3 stroke-linecap=round stroke-linejoin=round>${ICO[k]}</svg>`
+  const clase = u => /^(https?:\/\/)?(localhost|127\.\d+\.\d+\.\d+|\[::1\]|[\w.-]+\.localhost)(?=[:\/?#]|$)/i.test(u) ? 'lo' : 'ex'
+  // La URL sin http(s)://, con el dominio aparte: la ruta va en gris
+  const partes = u => { let v = u.replace(/^https?:\/\//, ''); try { v = decodeURI(v) } catch {} const n = v.search(/[\/?#]/); return n < 0 ? [v, ''] : [v.slice(0, n), v.slice(n)] }
 
   // Historial: aparece al escribir; en una ventana en blanco, también antes (lo último)
   // Los comandos de la ventana en blanco: [comando de main, nombre, atajo]
@@ -113,26 +133,32 @@
     }
     all = list; marks = m; cards(); profile(inicio && p); start = blank; home = !!inicio; hist = false; typed = false; sel = -1
     document.body.classList.toggle('inicio', home); show()
+    if (!home && !matchMedia('(prefers-reduced-motion: reduce)').matches) c.animate([{ opacity: 0, transform: 'translateY(-8px)' }, {}], { duration: 130, easing: 'ease-out' })
   }
   // Lo escrito, sin la parte completada (la selección que llega al final)
   const own = () => i.selectionEnd === i.value.length && i.selectionStart < i.selectionEnd ? i.value.slice(0, i.selectionStart) : i.value
   function show() {
     const q = own().trim().toLowerCase()
     // en blanco y sin escribir, lo último; en el inicio, solo después de un clic en la barra o ↓ (hist)
-    shown = typed && q ? all.filter(x => (x.u + ' ' + x.t).toLowerCase().includes(q)).slice(0, 8) : start && !q && (!home || hist) ? all.slice(0, marks.length ? 5 : 8) : []
+    // al recorrerla con las flechas no se vuelve a filtrar (en la barra ya no está lo escrito)
+    if (sel < 0) shown = typed && q ? all.filter(x => `${x.u} ${x.t} ${x.q || ''} ${x.m || ''}`.toLowerCase().includes(q) && !(x.q && x.m === motor.n && x.q === busqueda(i.value, motor.hosts)) /* ya es la primera fila */).slice(0, 8) : start && !q && (!home || hist) ? all.slice(0, marks.length ? 5 : 8) : []
     if (sel < 0) texto = i.value, busca = typed ? busqueda(texto, motor.hosts) : '' // con las flechas no cambia
     l.hidden = !shown.length && !busca; mk.classList.toggle('si', !q && marks.length > 0) // las tarjetas, mientras no se escribe
-    l.replaceChildren(...(busca ? [buscar()] : []), ...(shown.length ? [el('div', 'h', '{{Historial · Shift+Supr borra · Ctrl+H, todo}}')] : []), ...shown.map((x, j) => {
+    document.body.classList.toggle('ab', !l.hidden)
+    const v = i.value.trim(), k = !v || (sel < 0 ? busca : shown[sel]?.q) ? 'bu' : clase(v); ic.className = v ? k : ''; ic.innerHTML = ico(k, home ? 18 : 16)
+    qh.hidden = !v || (!typed && sel < 0); if (!qh.hidden) qh.replaceChildren(busca && sel < 0 ? '{{Buscar}}' : '{{Abrir}}', el('kbd', '', '↵')) // lo que hace Enter
+    l.replaceChildren(...(busca ? [buscar()] : []), ...(shown.length ? [titulo()] : []), ...shown.map((x, j) => {
       const d = el('div', 'p' + (j === sel ? ' s' : ''))
-      d.append(el('b', '', x.u.replace(/^https?:\/\//, '')), el('span', '', x.t)); d.title = x.u + (x.t ? '\n' + x.t : '')
+      const [h, r] = partes(x.u), b = el('b', '', h); b.append(el('em', '', r)); d.innerHTML = ico(clase(x.u)); if (x.q) d.innerHTML = ico('bu'), b.textContent = x.q; d.append(b, el('span', '', x.m || x.t)); d.title = x.u + (x.t ? '\n' + x.t : '')
       d.onmousedown = e => { e.preventDefault(); i.value = x.u; console.log('arg:go') }
       return d
     }))
   }
+  const titulo = () => { const d = el('div', 'h'); d.append(el('b', '', '{{Historial}}'), el('span', '', '{{Shift+Supr borra · Ctrl+H, todo}}')); return d }
   function buscar() {
     const d = el('div', 'p bq'), v = texto
-    d.innerHTML = '<svg width=14 height=14 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.5 stroke-linecap=round><circle cx=7 cy=7 r=4.6 /><path d="M10.5 10.5L14 14"/></svg>'
-    d.append(el('b', '', busca), el('span', '', $t('{{Buscar en {n}}}', { n: motor.n }))); d.onmousedown = e => { e.preventDefault(); i.value = v; console.log('arg:go') }
+    d.innerHTML = ico('bu')
+    d.append(el('b', '', busca), el('span', '', $t('{{Buscar en {n}}}', { n: motor.n }))); d.onmousedown = e => { e.preventDefault(); sel = -1; i.value = v; console.log('arg:go') }
     return d
   }
   function cards() { // una tarjeta por carpeta («Cliente A › API»), en el orden del árbol; los sueltos, en «Marcadores»
@@ -159,6 +185,8 @@
     const full = hit && (q.includes('/') ? hit : hit.replace(/[\/?#].*$/, ''))
     if (full && full.length > q.length) { i.value = v + full.slice(q.length); i.setSelectionRange(v.length, i.value.length) }
   }
+  // Lo que abre Enter (lo pide main): de una búsqueda elegida con las flechas, sus resultados (en la barra se ve lo buscado)
+  const ir = () => { const x = shown[sel]; return x?.q && i.value === x.q ? x.u : i.value.trim() }
   i.oninput = e => { typed = true; sel = -1; complete(e); show() }
   i.onkeydown = e => { // flechas: ponen la sugerencia en la barra; Shift+Supr: la borra del historial; Tab acepta lo completado
     const n = shown.length
@@ -168,14 +196,15 @@
     if (!n && e.key === 'ArrowDown' && home && !hist && all.length) { hist = true; show(); return e.preventDefault() }
     if (!n) return
     if (e.key === 'Delete' && e.shiftKey && sel >= 0) {
-      const x = shown[sel]; all = all.filter(y => y !== x)
+      const x = shown[sel]; all = all.filter(y => y !== x); shown = shown.filter(y => y !== x)
       console.log('arg:forget:' + JSON.stringify(x.u)); show(); sel = Math.min(sel, shown.length - 1); show()
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       sel = e.key === 'ArrowDown' ? (sel + 1) % n : sel <= 0 ? n - 1 : sel - 1
-      i.value = shown[sel].u; show()
+      i.value = shown[sel].q || shown[sel].u; show()
     } else return
     e.preventDefault()
   }
   i.onmousedown = () => { if (home && !hist) hist = true, show() } // el historial del inicio: al hacer clic en la barra
+  c.onmousedown = e => { if (e.target !== i) e.preventDefault(), i.focus() } // el ícono y los bordes también son la caja
   onmousedown = e => { if (!c.contains(e.target) && !l.contains(e.target) && !mk.contains(e.target)) console.log('arg:bar') }
 </script>

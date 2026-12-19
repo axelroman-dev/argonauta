@@ -12,6 +12,7 @@ process.env.ARGONAUTA_IDIOMA = 'es' // las pruebas miran los textos en español,
 process.env.ARGONAUTA_SYNC_MS = '300' // el sync tras guardar, enseguida // las capturas también van al directorio temporal
 fs.mkdirSync(path.join(dir, 'argonauta')); fs.writeFileSync(path.join(dir, 'argonauta', 'ajustes.json'), '{ "bienvenida": "prueba" }') // sin la bienvenida
 app.commandLine.appendSwitch('host-resolver-rules', 'MAP externo.test 127.0.0.1')
+app.commandLine.appendSwitch('use-fake-device-for-media-stream') // una cámara y un micrófono de mentira
 // Extensión de prueba: un script estático y otro que registra su service worker (como React DevTools)
 const ext = path.join(dir, 'argonauta', 'extensiones', 'prueba'); fs.mkdirSync(ext, { recursive: true })
 for (const [f, c] of Object.entries({
@@ -411,6 +412,46 @@ web.on('listening', () => tls.on('listening', () => {
       const p = await js(wc(), 'Notification.requestPermission()')
       if (p !== 'denied') throw new Error(`externo.test recibió «${p}»`)
     })
+    await check('permisos: un sitio externo con https los pregunta; permitir, negar, olvidar desde ⓘ, y lo que se guarda en un perfil', async () => {
+      const T = tls.address().port, O = `https://externo.test:${T}`, per = require('./src/permisos'), antes = new Set(BaseWindow.getAllWindows())
+      require('./src/comun').abrir.open('about:blank', true, { iso: true }) // aislada: ahí se acepta el certificado propio de las pruebas
+      const w = await until(() => BaseWindow.getAllWindows().find(x => !antes.has(x)), 'ventana aislada'), c = () => w.contentView.children[1].webContents, barra = () => w.contentView.children[0].webContents
+      const toca = async n => { await has(n, w); await js(barra(), `[...r2.querySelectorAll('i')].find(i => i.textContent === '${n}').click(), 1`) }
+      const gum = o => js(c(), `navigator.mediaDevices.getUserMedia(${o}).then(s => { s.getTracks().forEach(t => t.stop()); return 'ok' }, e => e.name)`)
+      try {
+        await until(() => c()?.getURL() === 'about:blank' && !c().isLoading(), 'en blanco'); c().session.setCertificateVerifyProc((r, cb) => cb(0))
+        c().loadURL(`${O}/dos`).catch(() => {}); await titled('Dos', c()); await until(() => js(barra(), 'ca.className === "si" && getComputedStyle(ca).color === "rgb(129, 201, 149)"'), 'candado verde')
+        if (await js(c(), 'navigator.permissions.query({ name: "camera" }).then(r => r.state)') === 'denied') throw new Error('dice que no antes de preguntar')
+        if (/\w/.test(await js(c(), 'navigator.mediaDevices.enumerateDevices().then(l => l.map(x => x.label).join(""))'))) throw new Error('nombres de los dispositivos sin permiso')
+        let p = gum('{ audio: true, video: true }'); await has(`¿Permitir que externo.test:${T} use la cámara y el micrófono?`, w); await toca('Permitir')
+        if (await p !== 'ok') throw new Error('permitido: ' + await p); await hasnt('¿Permitir', w)
+        if (await gum('{ video: true }') !== 'ok') throw new Error('volvió a preguntar')
+        p = js(c(), 'Notification.requestPermission()'); await has('muestre notificaciones', w); await toca('No')
+        if (await p !== 'denied' || await js(c(), 'Notification.requestPermission()') !== 'denied') throw new Error('notificaciones negadas')
+        const e = per.estado(c().session, O); if (e.si.join() !== 'cámara,micrófono' || e.no.join() !== 'notificaciones') throw new Error(JSON.stringify(e))
+        key(c(), 'I', ['control', 'alt']); const I = await until(() => view('info', w)?.getVisible() && view('info', w), 'ⓘ')
+        await until(async () => /permitidos: cámara, micrófono · negados: notificaciones/.test(await js(I.webContents, 'c.innerText')), 'ⓘ los muestra')
+        await js(I.webContents, '[...document.querySelectorAll("button")].find(b => b.textContent === "Olvidar los permisos").click(), 1')
+        await until(async () => /se preguntan/.test(await js(I.webContents, 'c.innerText')), 'olvidados'); key(I.webContents, 'Escape')
+        p = gum('{ audio: true }'); await has('use el micrófono?', w); const q = p.catch(() => 'se fue') // navegar cancela la pregunta, sin recordarla
+        c().loadURL(`${O}/`).catch(() => {}); await titled('Inicio', c()); await hasnt('¿Permitir', w); if (per.estado(c().session, O).no.length) throw new Error('irse contó como un no')
+        void q
+      } finally { w.destroy() }
+      // En un perfil con nombre lo permitido queda en su ajustes.json (lo negado, no); vuelve al conectar otra vez su sesión
+      const f = path.join(dir, 'argonauta', 'perfiles', 'permisos', 'config', 'ajustes.json'), falsa = () => ({ setPermissionCheckHandler(h) { this.ver = h }, setPermissionRequestHandler(h) { this.pedir = h } })
+      const s1 = falsa(), U = 'https://meet.test/', me = [...require('./src/comun').wins].find(x => x.win === win); per.conectar(s1, 'permisos')
+      const pide = (s, p, d = {}, u = U) => new Promise(r => s.pedir({ getURL: () => U }, p, r, { requestingUrl: u, ...d })), responde = async si => { await until(() => me.permisos.pregunta, 'pregunta'); me.permisos.contestar(si) }
+      const antesUsed = me.used; me.used = Infinity
+      try {
+        let r = pide(s1, 'media', { mediaTypes: ['audio'] }); await responde(true); if (!await r) throw new Error('perfil: permitido')
+        r = pide(s1, 'geolocation'); await responde(false); if (await r) throw new Error('perfil: negado')
+        r = pide(s1, 'geolocation', {}, 'https://mapa.test/'); await until(() => /mapa\.test \(en meet\.test\)/.test(me.permisos.pregunta?.texto), 'marco de otro sitio'); me.permisos.contestar(true); await r
+        if (await pide(s1, 'geolocation', {}, 'http://meet.test/') || await pide(s1, 'midiSysex')) throw new Error('http o un permiso raro')
+        const g = JSON.parse(fs.readFileSync(f, 'utf8')).permisos; if (JSON.stringify(g) !== '{"https://meet.test":["microfono"],"https://mapa.test https://meet.test":["ubicacion"]}') throw new Error(JSON.stringify(g))
+        const s2 = falsa(); per.conectar(s2, 'permisos'); if (!await pide(s2, 'media', { mediaTypes: ['audio'] }) || !s2.ver(null, 'media', U, { mediaType: 'audio', securityOrigin: U })) throw new Error('no se recordó')
+        per.olvidar(s2, U); if (Object.keys(JSON.parse(fs.readFileSync(f, 'utf8')).permisos).length) throw new Error('no se olvidó')
+      } finally { me.used = antesUsed; fs.rmSync(path.join(dir, 'argonauta', 'perfiles', 'permisos'), { recursive: true, force: true }) }
+    })
     await check('certificado propio: se acepta en localhost y no en otro host', async () => {
       await go(`https://localhost:${S}/seguro`, 'Seguro')
       await go(`https://externo.test:${S}/seguro`, 'No se pudo abrir la página')
@@ -644,9 +685,18 @@ web.on('listening', () => tls.on('listening', () => {
         key(sec.webContents, 'Escape'); await until(() => !sec.getVisible(), 'ajustes cerrados')
         // en la barra: la primera fila dice que busca; con una dirección, no
         key(wc(), 'L', ['control']); await until(() => bar()?.getVisible(), 'barra'); const bj = c => js(bar().webContents, c), fila = () => bj('l.querySelector(".bq")?.textContent || ""')
-        await bj('i.value = "", i.focus(), 1'); bar().webContents.insertText('github.com'); await until(async () => await bj('typed && i.value.startsWith("github.com")'), 'escrita'); if (await fila()) throw new Error('una dirección se buscaría')
-        await bj('i.value = "", 1'); bar().webContents.insertText('clima mañana'); await until(async () => await fila() === 'clima mañanaBuscar en Mío' && await bj('!l.hidden'), 'fila de buscar')
+        await bj('i.value = "", i.focus(), 1'); bar().webContents.insertText('github.com'); await until(async () => await bj('typed && i.value.startsWith("github.com")'), 'escrita'); if (await bj('qh.textContent + ic.className') !== 'Abrir↵ex') throw new Error('no dice que abre: ' + await bj('qh.textContent + ic.className')); if (await fila()) throw new Error('una dirección se buscaría')
+        await bj('i.value = "", 1'); bar().webContents.insertText('clima mañana'); await until(async () => await fila() === 'clima mañanaBuscar en Mío' && await bj('!l.hidden && qh.textContent === "Buscar↵" && ic.className === "bu"'), 'fila de buscar')
         key(bar().webContents, 'Return'); await until(() => wc().getURL() === `${L}/buscar?q=clima%20ma%C3%B1ana` && !wc().isLoading(), 'buscó')
+        // el historial: lo buscado y el buscador al lado, sin la URL; DuckDuckGo deja dos y se ve una; borrarla borra las dos
+        const D = 'https://duckduckgo.com/?q=git+hub', V = [{ u: D + '&ia=web', t: 'x' }, { u: D, t: '' }, { u: 'https://duckduckgo.com/about?q=a', t: '' }, { u: 'https://google.com/search?client=x&q=a%26b', t: '' }, { u: `${L}/buscar?q=clima`, t: '' }]
+        if (B.leidas(V).map(x => `${x.q}|${x.m}`).join() !== 'git hub|DuckDuckGo,undefined|undefined,a&b|Google,clima|Mío') throw new Error(JSON.stringify(B.leidas(V)))
+        if (B.iguales(V, D).length !== 2 || B.iguales(V, V[2].u).length !== 1) throw new Error('iguales')
+        const R = `${L}/buscar?q=clima%20ma%C3%B1ana`; key(wc(), 'L', ['control']); await until(() => bar().getVisible(), 'barra con el historial')
+        await bj('i.select(), 1'); bar().webContents.insertText('clima'); await until(() => bj('[...l.querySelectorAll(".p:not(.bq)")].some(d => d.textContent === "clima mañanaMío")'), 'la búsqueda en el historial')
+        key(bar().webContents, 'Down'); await until(() => bj(`i.value === 'clima mañana' && ir() === ${JSON.stringify(R)} && l.querySelector('.p.s')?.textContent === 'clima mañanaMío'`), 'elegida con la flecha'); key(bar().webContents, 'Escape')
+        key(wc(), 'H', ['control']); const hv = await until(() => view('marcadores-buscar')?.getVisible() && view('marcadores-buscar'), 'Ctrl+H'); await until(() => js(hv.webContents, '[...l.querySelectorAll(".m")].some(d => d.querySelector("b").textContent === "clima mañana" && d.querySelector("small").textContent === "Mío")'), 'también en Ctrl+H')
+        key(hv.webContents, 'Escape'); await until(() => !hv.getVisible(), 'Ctrl+H cerrado')
         B.quitar('p:Mío'); if (B.actual().k !== 'duckduckgo') throw new Error('al quitar el elegido, vuelve a DuckDuckGo')
       } finally { aj.save({ buscador: undefined }); key(wc(), ',', ['control']); const s = await until(() => view('busqueda')?.getVisible() && view('busqueda'), 'ajustes otra vez'); await js(s.webContents, 'document.querySelector("nav [data-s=general]").click(), 1'); await until(() => view('general')?.getVisible(), 'General'); key(view('general').webContents, 'Escape'); await until(() => !view('general').getVisible(), 'cerrados') }
     })
@@ -1848,7 +1898,7 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('bienvenida: cinco pasos (Tus máquinas conecta un repo), desde la paleta; Esc la cierra y queda anotada; las novedades', async () => {
       const ajustes = require('./src/ajustes')
-      if (!ajustes.novedades('0.7.2') || !ajustes.novedades('0.11.2') || ajustes.novedades('0.12.0') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.12.0' || ajustes.vista('0.12.1') !== '0.12.1') throw new Error('novedades()')
+      if (!ajustes.novedades('0.7.2') || !ajustes.novedades('0.11.2') || !ajustes.novedades('0.13.0') || ajustes.novedades('0.14.0') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.14.0' || ajustes.vista('0.14.1') !== '0.14.1') throw new Error('novedades()')
       if (require('./src/ajustes').firstRun) throw new Error('con ajustes.json no es la primera vez')
       shift('P'); const pal = await until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta')
       await js(pal.webContents, 'i.value = "bienvenida"; i.oninput(), 1'); key(pal.webContents, 'Return')
@@ -1872,13 +1922,17 @@ web.on('listening', () => tls.on('listening', () => {
       key(w.webContents, 'Escape'); await until(() => !w.getVisible(), 'Esc la cierra')
       const b = JSON.parse(fs.readFileSync(path.join(dir, 'argonauta', 'ajustes.json'), 'utf8')).bienvenida
       if (b !== ajustes.vista(require('./package.json').version)) throw new Error(`bienvenida: ${b}`)
-      // Las novedades: una tarjeta; su enlace abre Ajustes › Búsqueda
+      // Las novedades: una tarjeta; su enlace abre Ajustes › Mocks
       shift('P'); const pal2 = await until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta')
       await js(pal2.webContents, 'i.value = "novedades"; i.oninput(), 1'); key(pal2.webContents, 'Return')
       await until(() => w.getVisible(), 'novedades visibles')
       await until(async () => await ev('document.querySelector(".paso.on").id + "|" + sig.textContent + "|" + dots.style.visibility + "|" + atras.hidden') === 'nov|Listo|hidden|true', 'una sola tarjeta')
-      await ev('document.querySelector("#nov a[data-s=busqueda]").click(), 1')
-      const sec = await until(() => view('busqueda')?.getVisible() && view('busqueda'), 'búsqueda')
+      // con poco alto tampoco se corta por arriba (estaba centrada a secas: el título quedaba pegado al borde)
+      const aire = () => ev('Math.round(document.querySelector("#nov h1").getBoundingClientRect().top - card.getBoundingClientRect().top)')
+      if (await aire() < 24) throw new Error(`el título, a ${await aire()} px del borde`)
+      await ev('card.style.height = "320px", 1'); if (await aire() < 24) throw new Error(`con poco alto, a ${await aire()} px`); await ev('card.style.height = "", 1')
+      await ev('document.querySelector("#nov a[data-s=mocks]").click(), 1')
+      const sec = await until(() => view('mocks')?.getVisible() && view('mocks'), 'mocks')
       if (w.getVisible()) throw new Error('las novedades siguen abiertas')
       await js(sec.webContents, 'document.querySelector("nav [data-s=general]").click(), 1'); const gen = await until(() => view('general')?.getVisible() && view('general'), 'General') // la última sección se recuerda
       key(gen.webContents, 'Escape'); await until(() => !gen.getVisible(), 'ajustes cerrados')

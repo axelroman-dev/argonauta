@@ -34,14 +34,14 @@
 
   function render() {
     const s = q.value.trim().toLowerCase()
-    const shown = s ? list.filter(x => (x.u + ' ' + x.t).toLowerCase().includes(s)) : list
+    const shown = s ? list.filter(x => `${x.u} ${x.t} ${x.q || ''} ${x.m || ''}`.toLowerCase().includes(s)) : list
     rows.replaceChildren(...(shown.length ? shown.map(row) : [el('div', { className: 'e',
       textContent: s ? '{{Nada coincide}}' : '{{Vacío. Se guardan las páginas que abres en este perfil, menos las de ventanas aisladas}}' })]))
   }
 
   function row(x) {
     const r = el('div', { className: 'r' }), v = el('div', { className: 'v', title: x.u, onclick: () => send({ op: 'go', u: x.u }) })
-    v.append(el('b', { textContent: x.u.replace(/^https?:\/\//, '') }), el('span', { textContent: x.t }))
+    v.append(el('b', { textContent: x.q || x.u.replace(/^https?:\/\//, '') }), el('span', { textContent: x.m || x.t }))
     r.append(v, el('button', { title: '{{Borrar del historial}}', innerHTML: svg(ICON.del), onclick: () => send({ op: 'del', u: x.u }) }))
     return r
   }

@@ -82,7 +82,7 @@ const secciones = d => {
     ...(doc?.ip ? [[t('Servidor'), `${doc.ip.includes(':') && !doc.ip.startsWith('[') ? `[${doc.ip}]` : doc.ip}:${doc.port}`]] : []),
     ...(n ? [[t('Navegación'), { navigate: t('normal'), reload: t('recarga'), back_forward: t('atrás/adelante'), prerender: 'prerender' }[n.type] || n.type]] : []),
     ...(d.cert?.error ? [conexion(d)[0]] : []), // el certificado no sirve (o es propio, en localhost); lo demás, en el candado
-    ...(/^https?:/.test(u) ? [[t('Permisos'), local(u) ? t('todos (es localhost)') : t('sin cámara, micrófono, ubicación ni notificaciones')]] : []),
+    ...(/^https?:/.test(u) ? [[t('Permisos'), local(u) ? t('todos (es localhost)') : /^http:/.test(u) ? t('sin cámara, micrófono, ubicación ni notificaciones') : perm(d.perm)]] : []),
   ] })
   if (n) secs.push({ t: t('Carga'), filas: [
     [t('Primera respuesta'), ms(n.ttfb), n.ttfb > 800 ? 'warn' : '', t('TTFB: cuánto tardó el servidor en empezar a responder el documento')],
@@ -128,8 +128,9 @@ const secciones = d => {
     ...(d.mocks ? [['Mocks', t(d.mocks === 1 ? '1 regla' : '{n} reglas', { n: d.mocks }) + ' · ' + t(d.mockN === 1 ? '1 respuesta' : '{n} respuestas', { n: d.mockN }), 'warn']] : []),
     ...(d.hdrN ? [[t('Encabezados extra'), t(d.hdrN === 1 ? '1 petición' : '{n} peticiones', { n: d.hdrN }) + ' · ' + d.hdrHosts.join(', '), 'warn']] : []),
     ...(d.noCors ? [['CORS', t('desactivado'), 'err']] : [])] })
-  return { url: u, secs, acc: [['copiar', t('Copiar como texto')]] } // las herramientas van en la llave (herramientas.js)
+  return { url: u, secs, acc: [['copiar', t('Copiar como texto')], ...(d.perm && (d.perm.si.length || d.perm.no.length) ? [['permisos', t('Olvidar los permisos')]] : [])] } // las herramientas van en la llave (herramientas.js)
 }
+const perm = p => [p?.si.length ? t('permitidos: {l}', { l: p.si.join(', ') }) : '', p?.no.length ? t('negados: {l}', { l: p.no.join(', ') }) : ''].filter(Boolean).join(' · ') || t('se preguntan (cámara, micrófono, ubicación…)')
 const texto = o => `${o.url}\n` + o.secs.map(s => `\n${s.t}\n` + s.filas.map(([k, v]) => `  ${k}: ${v}`).join('\n')).join('\n') // «Copiar como texto»
 
 // «Más detalles» del certificado: lo que cubre, la clave, la huella y la cadena (nada si no se puede leer)
