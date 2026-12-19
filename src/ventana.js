@@ -271,7 +271,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     setTimeout(() => { if (!win.isDestroyed() && win.isFocused() && !win.contentView.children.some(v => v !== title && v.webContents?.isFocused())) rest({ abrir: false }) }, 50) // sin abrir la barra: al arrancar, la página aún no navegó
   }); win.on('blur', () => { snap(); if (!title.webContents.isDestroyed()) foco(false) })
   wins.add(me); for (const w of wins) if (w !== me) w.paint() // las otras muestran su número desde que hay dos
-  title.webContents.on('did-finish-load', () => { paintTitle(); foco(win.isFocused()) }) // por si la página navegó antes de que cargara la barra
+  title.webContents.on('did-finish-load', () => { if (win.isDestroyed()) return; paintTitle(); foco(win.isFocused()) }) // por si la página navegó antes de que cargara la barra; o si ya se cerró la ventana
 
   const zoom = d => { // d: +1, -1 o 0 (100 %)
     const z = Math.round(wc.getZoomFactor() * 100), f = d > 0 ? ZF.find(f => f > z) : d < 0 ? ZF.findLast(f => f < z) : 100
