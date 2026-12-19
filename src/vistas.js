@@ -14,7 +14,7 @@ const TITLE = data(read('titulo'), 'titulo'), BAR = data(read('barra'), 'barra')
 const DECODIFICAR = read('decodificar') // JWT, JSON y base64: la pieza que comparten el inspector, Almacenamiento y Problemas
 const conDecodificar = html => html.replace('<!--decodificar-->', () => DECODIFICAR)
 const IA = data(read('ia'), 'ia'), AGENTE = data(read('agente'), 'agente')
-const TOAST = data(read('toast'), 'toast'), DETAILS = data(conDecodificar(read('detalle')), 'detalle'), INFO = data(read('info'), 'info'), HERRAMIENTAS = data(read('herramientas'), 'herramientas'), DESCARGAS = data(read('descargas'), 'lista-descargas'), IMPRIMIR = data(read('imprimir'), 'imprimir'), UTILIDADES = data(conDecodificar(read('utilidades')), 'utilidades')
+const TOAST = data(read('toast'), 'toast'), DETAILS = data(conDecodificar(read('detalle')), 'detalle'), INFO = data(read('info'), 'info'), HERRAMIENTAS = data(read('herramientas'), 'herramientas'), DESCARGAS = data(read('descargas'), 'lista-descargas'), COMPARTIR = data(read('compartir'), 'compartir'), IMPRIMIR = data(read('imprimir'), 'imprimir'), UTILIDADES = data(conDecodificar(read('utilidades')), 'utilidades')
 const ALMACEN = data(conDecodificar(read('almacen')), 'almacen'), INSPECTOR = data(conDecodificar(read('inspector')), 'inspector'), SWITCHER = data(read('cambiar'), 'cambiar')
 const ICON = fs.readFileSync(path.join(__dirname, '..', 'build', 'icon.svg'), 'utf8') // la vela, en Acerca de y en la bienvenida
 const WELCOME = data(read('bienvenida').replace('<!--icono-->', () => ICON), 'bienvenida')
@@ -45,4 +45,4 @@ const WHY = {
 }
 const why = code => WHY[code] || (code <= -200 && code > -300 ? t('El certificado del sitio no es válido.') : t('Falló la carga.'))
 
-module.exports = { IA, AGENTE, TITLE, HELP, BAR, FIND, TOAST, DETAILS, INFO, HERRAMIENTAS, DESCARGAS, IMPRIMIR, UTILIDADES, ALMACEN, INSPECTOR, SWITCHER, AUTH, PALETTE, MARKS, MARCAR, WELCOME, SECTIONS, SECTION, errorPage, why }
+module.exports = { IA, AGENTE, TITLE, HELP, BAR, FIND, TOAST, DETAILS, INFO, HERRAMIENTAS, DESCARGAS, COMPARTIR, IMPRIMIR, UTILIDADES, ALMACEN, INSPECTOR, SWITCHER, AUTH, PALETTE, MARKS, MARCAR, WELCOME, SECTIONS, SECTION, errorPage, why }

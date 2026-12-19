@@ -174,6 +174,10 @@ in an earlier version gets, once, a card with what's new (also in the palette: "
   It also asks when you close a window where Claude Code is working, or the last one with a download running. Each question can be
   turned off with “… and don’t ask again”, and back on in Settings › General.
 - If the page's process crashes (for example, out of memory), an error page shows; `Ctrl+R` reloads it.
+- **The page isn't responding:** if it doesn't answer within about 6 seconds of a click or a key, a notice offers "Reload" (ends its
+  process and opens it again) or "Wait". It stays quiet with the DevTools open or an `alert` on screen.
+- **Screen sharing** (`getDisplayMedia`): you always choose what is shared, on any site: on Wayland, with your desktop's dialog; on
+  X11 and Windows, in a card with the screens and windows (on Windows, the computer's audio too).
 
 ## Settings
 
@@ -429,6 +433,8 @@ To fake responses without touching the backend, create rules in Settings › API
   ignored unless the path has a `?`. `metodo` (method) is optional (any, by default).
 - `estado` (status, 200 by default), `json` or `texto` (text), `encabezados` (headers), `retraso` (delay) in ms,
   `activo: false` (active) to turn it off.
+- `"real": true` makes **a path slow**: the request goes to the real server, `retraso` ms later ("+ Slow down a path" in Settings).
+  It shows as `Slow paths: N`. Example: `{ "ruta": "/api/orders", "real": true, "retraso": 2000 }`.
 - Fake responses carry the CORS headers and answer the *preflight*, so they also work against another origin. Every
   other request goes to the server as usual.
 - It's reread on every navigation. The title bar shows `Mocks: N rules` (the active ones); the tooltip lists them with

@@ -1,4 +1,5 @@
 // Mocks de API: ~/.config/argonauta/mocks.json, { "host:puerto": [{ ruta, metodo, estado, json | texto, encabezados, retraso, activo }] }.
+// Con real: true no hay respuesta falsa: la petición va al servidor, retraso ms más tarde (una ruta lenta).
 // Se relee en cada navegación; las peticiones que coinciden se responden por CDP (Fetch) sin llegar al servidor.
 const fs = require('fs'), path = require('path')
 const { readJson, writeJson, porPerfil } = require('./comun')

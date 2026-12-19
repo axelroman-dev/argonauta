@@ -1,6 +1,7 @@
 <!--
   Ajustes › Mocks de API: edita mocks.json ({ "host:puerto": [{ ruta, metodo, estado, json | texto, encabezados, retraso, activo }] })
   y se guarda solo, salvo que haya un campo inválido (en naranja). Los campos que no conoce se conservan.
+  Con real: true la petición va al servidor, después del retraso (sin estado, cuerpo ni encabezados).
   Va dentro de marco.html. main llama a load(datos, hostActual, rutaDelArchivo, error); avisa arg:mocks:<datos JSON>.
 -->
 <style>
@@ -13,6 +14,7 @@
   .det label { color: #777; font-size: 12px; padding-top: 7px }
   .det textarea { min-height: 120px }
   .det .h { min-height: 34px }
+  .det .real { color: #999; align-self: center; line-height: 1.45 }
   .det .tipo { display: flex; flex-direction: column; gap: 6px }
   button.abierto svg { transform: rotate(180deg) }
 </style>
@@ -57,11 +59,11 @@
     bad.clear()
     const h = host.value.trim(), list = Array.isArray(all[h]) ? all[h] : []
     const hd = el('div', { className: 'r hd', innerHTML: '<span></span><span>{{Método}}</span><span>{{Ruta (o URL completa; * vale cualquier cosa)}}</span><span>{{Estado}}</span><span>{{Retraso ms}}</span>' })
-    const add = el('button', { className: 'add', textContent: '{{+ Agregar regla}}', disabled: !h || locked, onclick() {
-      const r = { ruta: '/api/', json: {} }; (all[h] = list).push(r); opened.add(r); render()
+    const nueva = (texto, base) => el('button', { className: 'add', textContent: texto, disabled: !h || locked, onclick() {
+      const r = { ruta: '/api/', ...base() }; (all[h] = list).push(r); if (!r.real) opened.add(r); render()
       const i = [...rows.querySelectorAll('.ruta')].at(-1); i.focus(); i.setSelectionRange(5, 5)
     } })
-    rows.replaceChildren(hd, ...(list.length ? list.flatMap(row) : [el('div', { className: 'e', textContent: h ? $t('{{Sin reglas para {h}}}', { h }) : '{{Escribe un host}}' })]), add, ...others(all, h, x => { host.value = x; render() }))
+    rows.replaceChildren(hd, ...(list.length ? list.flatMap(row) : [el('div', { className: 'e', textContent: h ? $t('{{Sin reglas para {h}}}', { h }) : '{{Escribe un host}}' })]), nueva('{{+ Agregar regla}}', () => ({ json: {} })), nueva('{{+ Hacer lenta una ruta}}', () => ({ real: true, retraso: 2000 })), ...others(all, h, x => { host.value = x; render() }))
   }
 
   function row(r, i, list) {
@@ -73,7 +75,7 @@
     m.value = METHODS.includes(String(r.metodo ?? '').toUpperCase()) ? String(r.metodo ?? '').toUpperCase() : ''
     const ruta = el('input', { className: 'ruta', value: r.ruta ?? '', placeholder: '/api/usuarios', spellcheck: false, disabled: dis,
       oninput() { r.ruta = this.value; mark(this, !!this.value.trim()) } })
-    const est = el('input', { value: r.estado ?? '', placeholder: '200', disabled: dis, oninput: num(r, 'estado') })
+    const est = el('input', { value: r.real ? '' : r.estado ?? '', placeholder: r.real ? '{{real}}' : '200', title: r.real ? '{{La respuesta es la del servidor}}' : '', disabled: dis || r.real, oninput: num(r, 'estado') })
     const ret = el('input', { value: r.retraso ?? '', placeholder: '0', disabled: dis, oninput: num(r, 'retraso') })
     const more = el('button', { title: '{{Cuerpo y encabezados}}', className: opened.has(r) ? 'abierto' : '', innerHTML: svg(ICON.more),
       onclick() { opened.has(r) ? opened.delete(r) : opened.add(r); render() } })
@@ -84,10 +86,21 @@
     if (!opened.has(r)) return [line]
 
     // Detalle: el cuerpo (JSON o texto) y los encabezados (un objeto JSON)
-    const det = el('div', { className: 'det' }), json = r.texto === undefined
+    const det = el('div', { className: 'det' }), json = !r.real && r.texto === undefined
     const tipo = el('select', { disabled: dis })
-    tipo.append(el('option', { value: 'json', textContent: 'JSON' }), el('option', { value: 'texto', textContent: '{{Texto}}' }))
-    tipo.value = json ? 'json' : 'texto'
+    tipo.append(el('option', { value: 'json', textContent: 'JSON' }), el('option', { value: 'texto', textContent: '{{Texto}}' }), el('option', { value: 'real', textContent: '{{Servidor}}' }))
+    tipo.value = r.real ? 'real' : json ? 'json' : 'texto'
+    const lab = el('div', { className: 'tipo' }); lab.append(el('label', { textContent: '{{Cuerpo}}' }), tipo)
+    const cambia = () => { // al servidor de verdad o de vuelta: cambian los campos que hay
+      if (tipo.value === 'real') { r.real = true; for (const k of ['json', 'texto', 'estado', 'encabezados']) delete r[k] }
+      else { delete r.real; tipo.value === 'texto' ? r.texto = '' : r.json = {} }
+      render(); save()
+    }
+    if (r.real) {
+      tipo.onchange = cambia
+      det.append(lab, el('div', { className: 'real', textContent: '{{La petición va al servidor de siempre, pero sale después del retraso: para ver cómo se porta la página cuando esa ruta tarda.}}' }))
+      return [line, det]
+    }
     const body = el('textarea', { spellcheck: false, disabled: dis, placeholder: json ? '{ "ok": true }' : '{{Respuesta en texto}}',
       value: json ? JSON.stringify(r.json ?? {}, null, 2) : String(r.texto) })
     const setBody = () => {
@@ -95,7 +108,7 @@
       try { r.json = JSON.parse(body.value); delete r.texto; mark(body, true) } catch { mark(body, false) }
     }
     body.oninput = setBody
-    tipo.onchange = () => { body.placeholder = tipo.value === 'json' ? '{ "ok": true }' : '{{Respuesta en texto}}'; setBody() }
+    tipo.onchange = () => { if (tipo.value === 'real') return cambia(); body.placeholder = tipo.value === 'json' ? '{ "ok": true }' : '{{Respuesta en texto}}'; setBody() }
     const head = el('textarea', { className: 'h', spellcheck: false, disabled: dis, placeholder: '{ "X-Version": "2" }',
       value: r.encabezados ? JSON.stringify(r.encabezados, null, 2) : '' })
     head.oninput = () => {
@@ -103,7 +116,6 @@
       try { const o = JSON.parse(head.value); const ok = o && typeof o === 'object' && !Array.isArray(o); if (ok) r.encabezados = o; mark(head, ok) }
       catch { mark(head, false) }
     }
-    const lab = el('div', { className: 'tipo' }); lab.append(el('label', { textContent: '{{Cuerpo}}' }), tipo)
     det.append(lab, body, el('label', { textContent: '{{Encabezados}}' }), head)
     return [line, det]
   }

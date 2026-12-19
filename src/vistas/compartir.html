@@ -1,0 +1,60 @@
+<!--
+  Compartir pantalla (compartir.js), en X11 y Windows: las pantallas y las ventanas con su miniatura. Un clic elige; «Compartir»,
+  Enter o doble clic confirma. main llama a open({ host, audio, fuentes: [{ id, n, pantalla, img, icono }] }); avisa
+  arg:com:{ id, audio } o arg:com-close (Cancelar, un clic fuera; Esc lo maneja main).
+-->
+<style>
+  :root { color-scheme: dark }
+  [hidden] { display: none !important }
+  body { margin: 0; height: 100vh; overflow: hidden; background: #0008; font: 13px system-ui; color: #ccc; display: flex; align-items: center; justify-content: center }
+  #c {
+    box-sizing: border-box; width: 720px; max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); display: flex; flex-direction: column;
+    background: #1c1c1f; border: 1px solid #3a3a40; border-radius: 10px; box-shadow: 0 14px 36px #000b; overflow: hidden
+  }
+  h1 { margin: 0; padding: 16px 20px 4px; font: 600 15px system-ui; color: #eee; overflow-wrap: anywhere }
+  #l { overflow: auto; padding: 4px 20px 16px }
+  h3 { margin: 14px 0 8px; font: 600 11px system-ui; color: #77777d; text-transform: uppercase; letter-spacing: .05em }
+  .g { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px }
+  .f { all: unset; box-sizing: border-box; min-width: 0; padding: 8px; border: 1px solid #333; border-radius: 8px; background: #232327; cursor: pointer }
+  .f:hover { border-color: #55555d } .f:focus-visible { outline: 2px solid #4a7db8; outline-offset: 1px }
+  .f.on { border-color: #4a8fdc; background: #22344a }
+  .m { display: flex; align-items: center; justify-content: center; height: 108px; background: #121214; border-radius: 5px; overflow: hidden }
+  .m img { max-width: 100%; max-height: 100% }
+  .n { display: flex; align-items: center; gap: 6px; margin-top: 7px; color: #ddd }
+  .n img { flex: none; width: 16px; height: 16px } .n span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+  footer { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-top: 1px solid #2a2a2e }
+  label { display: flex; align-items: center; gap: 7px; cursor: pointer } i { flex: 1 }
+  footer button { all: unset; padding: 6px 14px; border-radius: 6px; border: 1px solid #3a3a40; background: #26262a; color: #ddd; cursor: pointer }
+  footer button:focus-visible { outline: 2px solid #4a7db8; outline-offset: 1px }
+  #si { background: #2b5f9e; border-color: #2b5f9e; color: #fff } #si:disabled { opacity: .45; cursor: default }
+</style>
+<div id=c role=dialog aria-labelledby=h>
+  <h1 id=h></h1><div id=l></div>
+  <footer><label id=la><input type=checkbox id=au>{{Compartir también el audio del equipo}}</label><i></i><button id=no>{{Cancelar}}</button><button id=si>{{Compartir}}</button></footer>
+</div>
+<script>
+  const el = (t, p = {}, ...h) => { const e = Object.assign(document.createElement(t), p); e.append(...h); return e }
+  let sel = null
+  const todas = () => [...l.querySelectorAll('.f')]
+  const marcar = b => { sel = b; for (const x of todas()) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b) } si.disabled = !b }
+  const dar = () => sel && console.log('arg:com:' + JSON.stringify({ id: sel.dataset.id, audio: !la.hidden && au.checked }))
+  function open(o) {
+    h.textContent = $t('{{{h} quiere ver tu pantalla}}', { h: o.host }); la.hidden = !o.audio; au.checked = false
+    const grupo = (t, fs) => fs.length ? [el('h3', { textContent: t }), el('div', { className: 'g' }, ...fs.map(f => {
+      const b = el('button', { className: 'f', title: f.n, onclick: () => marcar(b), ondblclick: () => dar() },
+        el('div', { className: 'm' }, ...(f.img ? [el('img', { src: f.img, alt: '' })] : [])),
+        el('div', { className: 'n' }, ...(f.icono ? [el('img', { src: f.icono, alt: '' })] : []), el('span', { textContent: f.n })))
+      b.dataset.id = f.id; return b
+    }))] : []
+    l.replaceChildren(...grupo('{{Pantallas}}', o.fuentes.filter(f => f.pantalla)), ...grupo('{{Ventanas}}', o.fuentes.filter(f => !f.pantalla)))
+    l.scrollTop = 0; marcar(null); todas()[0]?.focus()
+  }
+  si.onclick = dar; no.onclick = () => console.log('arg:com-close')
+  onmousedown = e => { if (e.target === document.body) console.log('arg:com-close') }
+  onkeydown = e => { // Enter en una la comparte; las flechas van de una a otra
+    const a = document.activeElement; if (!a.matches('.f')) return
+    if (e.key === 'Enter') { marcar(a); dar(); return e.preventDefault() }
+    const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return
+    const t = todas(), b = t[(t.indexOf(a) + d + t.length) % t.length]; b.focus(); marcar(b); e.preventDefault()
+  }
+</script>

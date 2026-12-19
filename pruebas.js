@@ -41,6 +41,7 @@ const routes = {
   '/acceso-falla': html('Acceso', '<form id=f onsubmit="event.preventDefault(); document.title = \'Falló\'"><input id=u><input id=p type=password><button>Entrar</button></form>'),
   '/cambios': html('Cambios', '<input id=i autofocus style="margin:20px"><script>addEventListener("beforeunload", e => { if (i.value) e.preventDefault() })</script>'),
   '/colgada': html('Colgada', '<script>addEventListener("beforeunload", () => { const f = Date.now() + 4000; while (Date.now() < f); })</script><input id=i>'),
+  '/bloquea': html('Bloquea', '<body style="margin:0"><button id=b style="display:block;width:300px;height:200px">b</button>'),
   '/reportes': html('Reportes', '<form id=f method=post action=/post target=_blank><input name=x value=42></form>'),
   '/baja': html('Baja', '<a id=x href=/baja/ventas.xlsx>x</a><a id=b target=_blank href=/baja/ventas.xlsx>b</a><a id=s href=/baja/programa>s</a><a id=l target=_blank href=/baja/lenta>l</a><a id=r href=/baja/rota>r</a><a id=g href=/reporte.pdf>g</a>' +
     '<form id=f method=post action=/baja/post target=_blank><input name=x value=1></form>'),
@@ -1449,6 +1450,72 @@ web.on('listening', () => tls.on('listening', () => {
       }
       shift('A'); await until(() => win.isAlwaysOnTop(), 'encima'); await has('encima')
       shift('A'); await until(() => !win.isAlwaysOnTop(), 'ya no'); await hasnt('encima')
+    })
+    await check('la página no responde: avisa, se recupera sola, «Recargar» la termina y la vuelve a abrir; un alert no cuenta', async () => {
+      const C = require('./src/colgada').T, { dialog } = require('electron'), antes = { ...C }, caja = dialog.showMessageBox
+      const boton = n => js(view('toast').webContents, `[...w.querySelectorAll('.c.on button')].find(b => b.textContent === '${n}').click(), 1`)
+      // hasta que la página pinta, Chromium descarta los clics: se repite hasta que llegue
+      const clic = async hacer => { await js(wc(), `window.n = 0; b.onclick = () => { if (n++) return; document.title = 'Clic'; setTimeout(() => { ${hacer} }, 60) }; 1`)
+        await until(() => { if (wc().getTitle() === 'Clic') return true; for (const type of ['mouseDown', 'mouseUp']) wc().sendInputEvent({ type, x: 50, y: 50, button: 'left', clickCount: 1 }) }, 'clic en la página'); await wait(300) } // ya bloqueada (o con el alert abierto)
+      try {
+        Object.assign(C, { ESPERA: 500, OTRA: 600 })
+        await go(`${L}/bloquea`, 'Bloquea'); await clic('const f = Date.now() + 4000; while (Date.now() < f);'); key(wc(), 'a')
+        await until(async () => /no responde/.test(await avisos()), 'aviso'); await boton('Esperar')
+        await until(async () => !/no responde/.test(await avisos()), 'se fue el aviso'); await until(async () => /no responde/.test(await avisos()), 'vuelve a avisar')
+        await until(async () => /volvió a responder/.test(await avisos()), 'se recuperó', 8000)
+        await go(`${L}/bloquea`, 'Bloquea'); await clic('while (true);'); key(wc(), 'a')
+        await until(async () => /no responde/.test(await avisos()), 'aviso de la bloqueada'); const pid = wc().getOSProcessId(); await boton('Recargar')
+        await titled('Bloquea'); if (await js(wc(), 'typeof n') !== 'undefined' || wc().getOSProcessId() === pid) throw new Error('no se recargó')
+        if (!wc().getURL().startsWith(L)) throw new Error('mostró el error: ' + wc().getURL().slice(0, 60))
+        await until(async () => !/no responde/.test(await avisos()), 'sin el aviso al recargar')
+        let abierto = 0, cerrar; dialog.showMessageBox = () => { abierto++; return new Promise(r => cerrar = () => r({ response: 0, checkboxChecked: false })) }
+        await clic('alert("hola"); document.title = "Cerrado"'); key(wc(), 'a'); await until(() => abierto, 'alert'); await wait(1500)
+        if (/no responde/.test(await avisos())) throw new Error('avisó con un alert abierto')
+        cerrar(); await titled('Cerrado')
+      } finally { Object.assign(C, antes); dialog.showMessageBox = caja }
+    })
+    await check('compartir pantalla: la tarjeta con las fuentes, cancelar, y que otra vista la tape; en Wayland, la del portal', async () => {
+      const { T } = require('./src/compartir'), real = { ...T }, vacia = require('electron').nativeImage.createFromBuffer(FOTO)
+      const lista = [{ id: 'screen:1:0', name: 'Pantalla 1', thumbnail: vacia }, { id: 'window:2:0', name: 'Un editor', thumbnail: vacia, appIcon: vacia }]
+      let elegida = null; const ev = c => js(view('compartir').webContents, c)
+      const pide = () => js(wc(), 'navigator.mediaDevices.getDisplayMedia({ video: true }).then(s => { const r = s.getVideoTracks()[0].readyState; s.getTracks().forEach(t => t.stop()); return r }, e => e.name)')
+      const tarjeta = () => until(async () => view('compartir')?.getVisible() && await ev('document.querySelectorAll(".f").length') === 2, 'tarjeta de compartir')
+      try {
+        Object.assign(T, { portal: false, fuentes: async () => lista, video: s => { elegida = s.id; return wc().mainFrame } }) // se captura la propia página
+        await go(`${L}/dos`, 'Dos'); let p = pide(); await tarjeta()
+        if (!/localhost/.test(await ev('h.textContent')) || !await ev('si.disabled')) throw new Error(await ev('c.textContent'))
+        await ev('[...document.querySelectorAll(".f")].find(f => f.textContent.includes("Un editor")).click(), si.click(), 1')
+        if (await p !== 'live' || elegida !== 'window:2:0') throw new Error(`${await p} ${elegida}`)
+        await until(() => !view('compartir').getVisible(), 'se cierra al compartir')
+        p = pide(); await tarjeta(); await ev('no.click(), 1'); if (await p === 'live') throw new Error('compartió al cancelar')
+        p = pide(); await tarjeta(); key(view('compartir').webContents, 'Escape'); if (await p === 'live') throw new Error('compartió con Esc')
+        p = pide(); await tarjeta(); key(wc(), 'P', ['control']); if (await p === 'live') throw new Error('compartió al abrir otra vista') // la tapa: se cancela
+        await until(() => view('imprimir')?.getVisible(), 'imprimir'); key(view('imprimir').webContents, 'Escape')
+        T.portal = true; p = pide(); if (await p !== 'live' || elegida !== 'screen:1:0' || view('compartir').getVisible()) throw new Error('portal')
+        T.fuentes = async () => []; if (await pide() === 'live') throw new Error('compartió con el portal cancelado')
+      } finally { Object.assign(T, real); await go(`${L}/`, 'Inicio') }
+    })
+    await check('ruta lenta: la petición va al servidor de verdad, después del retraso (a mano y desde Ajustes › Mocks)', async () => {
+      const f = path.join(dir, 'argonauta', 'mocks.json'), ev = c => js(view('mocks').webContents, c)
+      const pide = u => js(wc(), `(async () => { const t = performance.now(), r = await fetch('${u}', { method: 'POST', headers: { 'X-Va': 'si' } }), c = await r.text(); return [performance.now() - t, r.status, c] })()`)
+      try {
+        fs.writeFileSync(f, JSON.stringify({ [`localhost:${P}`]: [{ ruta: '/eco', real: true, retraso: 600 }] }))
+        await go(`${L}/dos`, 'Dos'); await has('Rutas lentas: 1'); await hasnt('Mocks:')
+        const [ms, st, c] = await pide('/eco'); if (ms < 590 || st !== 200 || JSON.parse(c)['x-va'] !== 'si') throw new Error(`${ms} ${st} ${c}`)
+        if ((await pide('/api/falla'))[0] > 500) throw new Error('retrasó otra ruta')
+        await has('1 petición')
+        fs.rmSync(f); await go(`${L}/`, 'Inicio'); await hasnt('Rutas lentas');
+        [...require('./src/comun').wins].find(w => w.win === win).ajustes('mocks'); await until(() => view('mocks')?.getVisible(), 'Ajustes › Mocks'); await until(() => ev('document.querySelectorAll(".add").length >= 2'), 'botones')
+        await ev('[...document.querySelectorAll(".add")].find(b => /lenta/.test(b.textContent)).click(), 1')
+        await ev('{ const e = document.querySelector(".ruta"); e.value = "/eco"; e.dispatchEvent(new Event("input")) } 1')
+        const regla = () => JSON.parse(fs.readFileSync(f, 'utf8'))[`localhost:${P}`][0]
+        await until(() => JSON.stringify(regla()) === '{"ruta":"/eco","real":true,"retraso":2000}', 'regla guardada'); await has('Rutas lentas: 1')
+        if (!await ev('document.querySelectorAll(".r:not(.hd) input")[1].disabled')) throw new Error('el estado se puede cambiar')
+        // de vuelta a una respuesta falsa, desde el detalle
+        await ev('document.querySelector(".r:not(.hd) button[title^=Cuerpo]").click(); { const s = document.querySelector(".det select"); s.value = "json"; s.onchange() } 1')
+        await until(() => !regla().real && JSON.stringify(regla().json) === '{}', 'vuelve a ser un mock'); await has('Mocks: 1 regla')
+        await ev('document.querySelector("nav [data-s=general]").click()'); await until(() => view('general')?.getVisible(), 'General'); key(view('general').webContents, 'Escape')
+      } finally { fs.rmSync(f, { force: true }); await go(`${L}/`, 'Inicio') }
     })
     await check('mocks.json responde las peticiones que coinciden (con CORS y retraso)', async () => {
       fs.writeFileSync(path.join(dir, 'argonauta', 'mocks.json'), JSON.stringify({ [`localhost:${P}`]: [

@@ -61,7 +61,8 @@ const claim = (d, onUrl) => { // se adueña del perfil si nadie lo tiene (un loc
 
 // Permisos: Electron aprueba todo por defecto. Localhost recibe todos (cámara, micrófono, ubicación, notificaciones…);
 // los sitios externos, solo los inofensivos. Certificados: en localhost se aceptan los propios (mkcert, vite --https).
-const SAFE = new Set(['fullscreen', 'clipboard-sanitized-write', 'pointerLock'])
+// display-capture: qué pantalla se comparte lo elige el usuario cada vez (compartir.js)
+const SAFE = new Set(['fullscreen', 'clipboard-sanitized-write', 'pointerLock', 'display-capture'])
 const guarded = new WeakSet()
 // El certificado con el que respondió cada host, por sesión (para el candado y el panel ⓘ): solo se anota, decide Chromium
 const certs = new WeakMap()
@@ -71,6 +72,7 @@ const guard = s => { // permisos y extensiones, una vez por sesión
   guarded.add(s)
   s.setPermissionCheckHandler((w, p, origin) => SAFE.has(p) || local(origin + '/'))
   s.setPermissionRequestHandler((w, p, cb, d) => cb(SAFE.has(p) || local(d.requestingUrl || '')))
+  s.setDisplayMediaRequestHandler((q, cb) => require('./compartir').pedir(q, cb))
   const m = new Map(); certs.set(s, m)
   s.setCertificateVerifyProc((r, cb) => {
     const c = r.certificate, cadena = []; for (let k = c; k && cadena.length < 8 && !cadena.includes(k.subjectName); k = k.issuerCert) cadena.push(k.subjectName)

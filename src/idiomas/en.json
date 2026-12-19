@@ -1483,5 +1483,19 @@
   "Personalizar la barra": "Customize the bar",
   "<b>Pregunta antes de perder algo</b>: cambios sin guardar, descargas a medias o Claude Code trabajando. Cada pregunta se puede apagar.": "<b>Asks before you lose something</b>: unsaved changes, unfinished downloads or Claude Code working. Each question can be turned off.",
   "<b>Historial de todas las páginas</b> (<b>Ctrl+H</b>), uno para cada perfil, y las ventanas cerradas vuelven siempre al suyo.": "<b>History of every page</b> (<b>Ctrl+H</b>), one for each profile, and closed windows always go back to theirs.",
-  "Administrar el historial": "Manage the history"
+  "Administrar el historial": "Manage the history",
+  "+ Hacer lenta una ruta": "+ Slow down a path",
+  "real": "real",
+  "La respuesta es la del servidor": "The response is the server’s",
+  "La petición va al servidor de siempre, pero sale después del retraso: para ver cómo se porta la página cuando esa ruta tarda.": "The request goes to the usual server, but only after the delay: to see how the page behaves when that path is slow.",
+  "Compartir también el audio del equipo": "Also share the computer’s audio",
+  "{h} quiere ver tu pantalla": "{h} wants to see your screen",
+  "Pantallas": "Screens",
+  "Rutas lentas: {n}": "Slow paths: {n}",
+  "Van al servidor de verdad, pero más tarde; clic abre los ajustes": "They go to the real server, only later; click opens the settings",
+  "La página no responde": "The page isn’t responding",
+  "Esperar": "Wait",
+  "La página volvió a responder": "The page is responding again",
+  "No hay pantallas ni ventanas para compartir": "There are no screens or windows to share",
+  "No se pudo compartir la pantalla: {e}": "Couldn’t share the screen: {e}"
 }

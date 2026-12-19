@@ -6,20 +6,21 @@ const { t } = require('./idioma')
 const fs = require('fs'), path = require('path'), net = require('net')
 const { persist, home, fix, local, lanIp, wins, abrir } = require('./comun')
 const ajustes = require('./ajustes'), { MODES } = ajustes, apariencia = require('./apariencia')
-const { TITLE, HELP, BAR, FIND, TOAST, AUTH, PALETTE, MARKS, WELCOME, errorPage, why } = require('./vistas')
-const { certDe, LOCAL, holder, PERFILES, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, lista: perfilesLista, crear: crearPerfil, abrirEn } = require('./perfiles')
+const { TITLE, HELP, BAR, FIND, TOAST, AUTH, PALETTE, MARKS, errorPage, why } = require('./vistas')
+const { certDe, LOCAL, holder, PERFILES, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, abrirEn } = require('./perfiles')
 const historialM = require('./historial'), barraM = require('./barra'), buscador = require('./buscador')
-const { ready, extList, extOp } = require('./extensiones')
-const guardar = require('./guardar'), camposM = require('./campos')
+const { ready } = require('./extensiones')
+const camposM = require('./campos')
 const mocksM = require('./mocks'), { mockHit, fulfill } = mocksM, usuariosM = require('./usuarios')
 const { picker, pickerT } = require('./selector')
 const bloqueosM = require('./bloqueos'), paramsM = require('./params')
-const { desktopInstalled, installDesktop } = require('./comandos')
 const { NETS, SIZES, CPUS, REGIONS, active, emulate: cdp, fullShot, responsive } = require('./emulacion')
 const { contextMenu, reloadMenu, chatMenu } = require('./menu')
 const sesionesM = require('./sesiones'), ventanas = require('./ventanas'), marcadoresM = require('./marcadores')
 const red = require('./red'), qr = require('./qr')
 const chatIA = require('./ia'), descargas = require('./descargas'), salirDe = require('./salir')
+const paletaDe = require('./paleta'), listasDe = require('./listas'), bienvenida = require('./bienvenida'), login = require('./login')
+const colgada = require('./colgada'), compartir = require('./compartir')
 const problemas = require('./problemas'), devtools = require('./devtools'), ajustesPanel = require('./panel'), almacen = require('./almacen'), cambiar = require('./cambiar'), inspector = require('./inspector'), marcar = require('./marcar'), herramientas = require('./herramientas'), utilidades = require('./utilidades'), imprimir = require('./imprimir')
 
 const G = 32, G2 = 26 // alto de la barra de título y de su segunda fila (los estados, si hay)
@@ -64,16 +65,17 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const OVER = []
   const over = after => { // dónde insertar: debajo de la siguiente superpuesta que exista, o de la bienvenida o el toast
     const c = win.contentView.children
-    for (const v of [...OVER.slice(OVER.indexOf(after) + 1).map(o => o.made), wel, tst]) { const i = v ? c.indexOf(v) : -1; if (i >= 0) return i }
+    for (const v of [...OVER.slice(OVER.indexOf(after) + 1).map(o => o.made), bien.view, tst]) { const i = v ? c.indexOf(v) : -1; if (i >= 0) return i }
     return c.length
   }
   // Al mostrar una de las vistas de herramientas (el menú de la llave, ⓘ, Problemas, inspector, almacenamiento, marcar, una
   // sección de los ajustes) se cierran las otras, para que no se acumulen una encima de otra, y la nueva sube encima de
   // las de su nivel (si no, la que se creó después tapaba a la que se abría). Las secciones de los ajustes se cambian solas
+  const deHerramienta = () => [dv, alm, ins, mk, her, uti, des, imp, com].flatMap(m => m.views()) // un módulo nuevo con una vista va aquí
   const front = v => {
     const mine = panel.views().includes(v)
     if (!mine) panel.hide()
-    for (const o of [...dv.views(), ...alm.views(), ...ins.views(), ...mk.views(), ...her.views(), ...uti.views(), ...des.views(), ...imp.views()]) if (o && o !== v && o.getVisible()) o.setVisible(false)
+    for (const o of [...deHerramienta()]) if (o && o !== v && o.getVisible()) o.setVisible(false)
     const c = win.contentView; if (!c.children.includes(v)) return; c.removeChildView(v); c.addChildView(v, over(null))
   }
   const lazy = (u, setup) => {
@@ -97,7 +99,6 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const [help, find, auth, bar, pal, mkv] = [HELP, FIND, AUTH, BAR, PALETTE, MARKS].map(u => lazy(u, v => setups.get(u)(v)))
   // la página se agrega después, en el índice 1 (mount); las secciones de los ajustes, al abrirlas (panel.js)
 
-  let wel = null // la bienvenida (showWelcome)
   let tst = null, tstSize = null // el toast (toast()): se crea la primera vez; tstSize, lo que mide la tarjeta
   let border = false, helping = false, page, wc, ses, failed = null // failed: URL que no cargó (se muestra la página de error)
   let f11 = false, htmlFull = false, full = false // pantalla completa (F11 o un video): sin barra de título ni borde
@@ -112,10 +113,12 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     isLocal: () => isLocalSes(ses), blank: () => blank(), chips: () => chips(), note: (s, o) => note(s, o), paintSoon: () => paintSoon(),
     paintTitle: () => paintTitle(), paintAll: () => paintAll(), layout: () => layout(), rest: () => rest(), onEsc: (v, f) => onEsc(v, f),
     msg: (v, f) => msg(v, f), wipe: () => wipe(), cors: () => cors(), users: show => users(show), rules: u => rules(u), twin: u => twin(u),
-    nav: u => nav(u), useSession: n => { sesUrl = failed || wc.getURL(); loadSession(n) }, reload: () => reload(), storage: () => alm.toggle(), inspector: () => ins.toggle(), otro: () => showOtro(), params: () => params, marcadores: () => marcadores, marksChanged: () => marksChanged(), tools: () => TOOLS,
+    nav: u => nav(u), useSession: n => paleta.usarSesion(n), reload: () => reload(), storage: () => alm.toggle(), inspector: () => ins.toggle(), otro: () => paleta.otro(), params: () => params, marcadores: () => marcadores, marksChanged: () => listas.marksChanged(), tools: () => TOOLS,
     get htmlFull() { return htmlFull }, keys: (e, i) => keys(e, i), contexto: () => dv.contexto(), verChat: () => ia.ver('agente'),
-    get me() { return me }, snap: () => snap() }
-  const dv = problemas(ctx), dt = devtools(ctx), panel = ajustesPanel(ctx), alm = almacen(ctx), sw = cambiar(ctx), ins = inspector(ctx), mk = marcar(ctx), her = herramientas(ctx), uti = utilidades(ctx), ia = chatIA(ctx), des = descargas({ win, mem, P, bar, pal, mkv, front: ctx.front, over: ctx.over, note: ctx.note, layout: ctx.layout, rest: ctx.rest, onEsc: ctx.onEsc, msg: ctx.msg, ajustes: () => panel.open('descargas'), get ses() { return ses }, get me() { return me } }), imp = imprimir(Object.assign(Object.create(ctx), { des }))
+    get me() { return me }, snap: () => snap(), setups, sesiones, prefsP, visits, forget, world: c => world(c), portName: u => portName(u),
+    get CMDS() { return CMDS }, get panel() { return panel }, get dv() { return dv }, get uti() { return uti }, get ia() { return ia }, get mk() { return mk } }
+  const dv = problemas(ctx), dt = devtools(ctx), panel = ajustesPanel(ctx), alm = almacen(ctx), sw = cambiar(ctx), ins = inspector(ctx), mk = marcar(ctx), her = herramientas(ctx), uti = utilidades(ctx), ia = chatIA(ctx), des = descargas({ win, mem, P, bar, pal, mkv, front: ctx.front, over: ctx.over, note: ctx.note, layout: ctx.layout, rest: ctx.rest, onEsc: ctx.onEsc, msg: ctx.msg, ajustes: () => panel.open('descargas'), get ses() { return ses }, get me() { return me } }), imp = imprimir(Object.assign(Object.create(ctx), { des })), com = compartir(ctx), col = colgada(Object.assign(Object.create(ctx), { ours: () => dv.ours(), quitar: id => quitarToast(id) }))
+  const paleta = paletaDe(ctx), listas = listasDe(ctx), bien = bienvenida(ctx), log = login(ctx)
   const layout = () => {
     if (win.isDestroyed()) return // p. ej. la imagen de un toast que termina de cargar con la ventana ya cerrada
     const { width: w, height: h } = win.getContentBounds(), b = border && !full ? 1 : 0, top = full ? 0 : G + (two ? G2 : 0)
@@ -124,7 +127,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const r = area = { x: b, y: b + top, width: w - 2 * b - iw, height: h - 2 * b - top }, pr = dt.pageRect(r)
     ia.bounds({ x: r.x + r.width, y: r.y, width: iw, height: r.height })
     dt.view?.setBounds(r); page?.setBounds(pr) // page: aún no, al abrir
-    for (const v of [help, auth, bar, pal, mkv, wel, ...dv.views(), ...alm.views(), ...ins.views(), ...mk.views(), ...her.views(), ...uti.views(), ...des.views(), ...imp.views(), ...panel.views()]) v?.setBounds(r)
+    for (const v of [help, auth, bar, pal, mkv, bien.view, ...deHerramienta(), ...panel.views()]) v?.setBounds(r)
     sw.views()[0]?.setBounds({ x: 0, y: 0, width: w, height: h }) // el visor de ventanas, sobre toda la ventana
     find.setBounds({ x: pr.x + Math.max(0, pr.width - 380), y: pr.y, width: Math.min(380, pr.width), height: 58 }) // solo el rincón
     if (tstSize) { const w = Math.min(tstSize.w, pr.width), h = Math.min(tstSize.h, pr.height) // el toast: abajo a la derecha de la página
@@ -140,9 +143,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
 
   // Barra de título: título, URL y chips de estado
   let pageTitle = '', shownUrl = '' // pageTitle: el <title> de la página; sin él, vacío (no «argonauta»)
-  let asking = null, askT = null, pend = null, pendT = null // guardar el login: la pregunta en la barra; lo enviado, mientras se ve si funcionó
   let soon = null, netI = 0, device = '', status = 0, statusText = '' // device: '', 'móvil' o 'tablet'
-  let mocks = [], mockBase = '', mockN = 0, noCors = false // reglas de mocks.json para esta página, respuestas falsas dadas; CORS desactivado
+  let mocks = [], mockBase = '', mockN = 0, slowN = 0, noCors = false // reglas de mocks.json para esta página, respuestas falsas dadas; CORS desactivado
   let cpuI = 0, regionI = 0, blocked = [], blockN = 0 // CPU lenta, región; patrones de bloqueos.json para esta página, peticiones bloqueadas
   let dev = false // página de desarrollo: el debugger queda conectado para escuchar la red
   const sim = () => ({ net: netI, cpu: cpuI, region: regionI, device, mocks, blocked, dev })
@@ -153,8 +155,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const c = [], z = Math.round(wc.getZoomFactor() * 100), th = nativeTheme.themeSource
     if (status >= 400) c.push([String(status), 'err', '', t('El servidor respondió {s}', { s: `${status} ${statusText}`.trim() }), 't'])
     const { errors, hdrN } = dv; if (errors) c.push([`● ${errors}`, 'err', 'errs', t(errors > 1 ? '{n} errores en la consola; clic muestra la lista, con su stack' : '1 error en la consola; clic muestra la lista, con su stack', { n: errors }) + '\n' + dv.lastErr, 't'])
-    if (asking) { // ¿guardar el inicio de sesión? (guardar.js): la pregunta y sus botones
-      const a = asking
+    if (log.pregunta) { // ¿guardar el inicio de sesión? (guardar.js): la pregunta y sus botones
+      const a = log.pregunta
       c.push([a.u ? t('¿Guardar el usuario y la clave de «{u}»?', { u: a.u }) : t('¿Guardar la clave?'), 'ask', '', t('En {h}', { h: a.host })])
       c.push([t('Guardar'), 'btn', 'gcred', t('En Credenciales (usuarios.json): el desplegable del login lo ofrecerá (Ctrl+U)')], [t('No'), 'btn', 'gno', t('Esta vez no')], [t('Nunca en este sitio'), 'btn', 'gnunca', t('No volver a preguntar en {h} (ajustes.json → noGuardar)', { h: a.host })])
     }
@@ -165,9 +167,11 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     }
     if (iso) c.push([t('Ventana aislada'), 'iso', '', t('Su propia sesión, que se borra al cerrarla (Ctrl+Shift+N)')])
     if (noCors) c.push([t('CORS desactivado') + ' ✕', 'err', 'cors', t('Política del mismo origen desactivada en esta ventana: clic para activarla (Ctrl+Shift+X)')])
-    if (mocks.length) c.push(['Mocks: ' + t(mocks.length === 1 ? '1 regla' : '{n} reglas', { n: mocks.length }) + ' · ' + t(mockN === 1 ? '1 respuesta' : '{n} respuestas', { n: mockN }), 'warn', 'mocks',
-      t('Respuestas falsas en esta página; clic abre los ajustes') + '\n' +
-      mocks.map(r => `${r.metodo ? String(r.metodo).toUpperCase() : '*'} ${r.ruta} → ${r.estado || 200}${r.retraso ? ` (${r.retraso} ms)` : ''}`).join('\n')])
+    const regla = r => `${r.metodo ? String(r.metodo).toUpperCase() : '*'} ${r.ruta}`, lentas = mocks.filter(r => r.real), falsas = mocks.filter(r => !r.real)
+    if (falsas.length) c.push(['Mocks: ' + t(falsas.length === 1 ? '1 regla' : '{n} reglas', { n: falsas.length }) + ' · ' + t(mockN === 1 ? '1 respuesta' : '{n} respuestas', { n: mockN }), 'warn', 'mocks',
+      t('Respuestas falsas en esta página; clic abre los ajustes') + '\n' + falsas.map(r => `${regla(r)} → ${r.estado || 200}${r.retraso ? ` (${r.retraso} ms)` : ''}`).join('\n')])
+    if (lentas.length) c.push([t('Rutas lentas: {n}', { n: lentas.length }) + ' · ' + t(slowN === 1 ? '1 petición' : '{n} peticiones', { n: slowN }), 'warn', 'mocks',
+      t('Van al servidor de verdad, pero más tarde; clic abre los ajustes') + '\n' + lentas.map(r => `${regla(r)} (+${r.retraso || 0} ms)`).join('\n')])
     if (blocked.length) c.push([t('Bloqueadas: {n}', { n: blockN }), 'warn', 'blocks', t(blockN === 1 ? '1 petición bloqueada en esta página; clic abre los ajustes' : '{n} peticiones bloqueadas en esta página; clic abre los ajustes', { n: blockN }) +
       '\n' + blocked.join('\n')])
     if (hdrN) c.push([t('Encabezados: {n}', { n: hdrN }), 'warn', 'headers', t(hdrN === 1 ? '1 petición de esta página con encabezados extra; clic abre los ajustes' : '{n} peticiones de esta página con encabezados extra; clic abre los ajustes', { n: hdrN }) + '\n' +
@@ -222,6 +226,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const run = () => tst.webContents.isDestroyed() || tst.webContents.executeJavaScript(`show(${JSON.stringify(x)})`).catch(() => {})
     tst.webContents.isLoading() ? tst.webContents.once('did-finish-load', run) : run()
   }
+  const quitarToast = id => { if (tst && !tst.webContents.isDestroyed()) tst.webContents.executeJavaScript(`quitar(${JSON.stringify(id)})`).catch(() => {}) }
   const note = (s, o = {}) => toast(s, typeof o === 'string' ? { tono: o } : o) // o: el tono, o las opciones de toast()
   const paintAll = () => { for (const w of wins) w.paint() }
   // Número de la ventana (en este proceso): el más bajo libre, así quedan chicos y cada una conserva el suyo. Se muestra
@@ -239,7 +244,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (win.isDestroyed() || cargo || w !== wc || !vacia || !(adopt && wins.size > 1)) { cerrando = false; if (!win.isDestroyed() && !cargo && vacia && idle() && !bar.getVisible()) showBar(); return }
     win.close()
   }
-  const me = { ia, P, win, campos: () => campos(), descargas: des, tiene: w => !!w && w === wc, descargo, cerrandose: () => cerrando, n: num, used: Date.now(), thumb: null, perfil: () => P && (a => ({ n: a.n, c: a.color, svg: a.svg }))(apariencia.de(P)), label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (s, o) => note(s, o), ajustes: s => panel.open(s), focused: () => !win.isDestroyed() && win.isFocused(),
+  const me = { ia, P, win, compartir: com, campos: () => campos(), descargas: des, tiene: w => !!w && w === wc, descargo, cerrandose: () => cerrando, n: num, used: Date.now(), thumb: null, perfil: () => P && (a => ({ n: a.n, c: a.color, svg: a.svg }))(apariencia.de(P)), label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (s, o) => note(s, o), ajustes: s => panel.open(s), focused: () => !win.isDestroyed() && win.isFocused(),
     state: () => { // para reabrirla: URL, perfil e historial (no las aisladas: su sesión se borra; ni las en blanco)
       if (iso || !wc || wc.isDestroyed() || (blank() && !failed)) return null
       const h = wc.navigationHistory
@@ -278,7 +283,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     while (failed && h.getEntryAtIndex(j)?.url === failed) j += d
     if (j >= 0 && j < h.length()) h.goToIndex(j)
   }
-  const reload = () => settled(() => { if (failed) return nav(failed); dv.ours(); wc.reload() })
+  const reload = () => { col.mirar(); settled(() => { if (failed) return nav(failed); dv.ours(); wc.reload() }) }
   const hard = () => settled(() => hard1())
   const hard1 = () => { if (failed) return nav(failed); dv.ours(); wc.reloadIgnoringCache(); toast(t('Recargada sin caché'), { icono: 'recargar', id: 'recarga', tipo: 'sincache' }) } // la normal no avisa
   const errs = new Map() // página de error (data:) -> URL que falló, para volver a ella con atrás/adelante
@@ -292,7 +297,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   // Al cerrar una vista: a la que siga abierta (cerrar el panel del chat no cierra las otras), a la barra si la ventana está
   // en blanco, o a la página. Sin mirar las abiertas, la barra se ponía encima de ellas
   const rest = ({ abrir = true } = {}) => {
-    const v = [wel, pal, mkv, help, ...panel.views(), ...dv.views(), ...alm.views(), ...ins.views(), ...mk.views(), ...her.views(), ...uti.views(), ...des.views(), ...imp.views()].find(v => v?.getVisible())
+    const v = [bien.view, pal, mkv, help, ...panel.views(), ...deHerramienta()].find(v => v?.getVisible())
     v ? v.webContents.focus() : !idle() ? wc.focus() : bar.getVisible() ? bar.webContents.focus() : abrir ? showBar() : wc.focus() // ya a la vista: sin borrar lo escrito
   }
   const hideBar = force => {
@@ -372,7 +377,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       { tono: 'ok', id: 'responsive', boton: t('Abrir carpeta'), accion: () => shell.showItemInFolder(files[0]) })
   }
   const rules = u => { // al empezar cada navegación: las reglas de mocks.json y bloqueos.json para esa URL (y encabezados.json)
-    const l = mocksFor(u), b = blocksFor(u), d = dv.devUrl(u); mockN = blockN = 0; dv.rulesChanged(); if (/^https?:/.test(u)) mockBase = new URL(u).origin
+    const l = mocksFor(u), b = blocksFor(u), d = dv.devUrl(u); mockN = slowN = blockN = 0; dv.rulesChanged(); if (/^https?:/.test(u)) mockBase = new URL(u).origin
     red.load(P)
     if (JSON.stringify([l, b, d]) !== JSON.stringify([mocks, blocked, dev])) { mocks = l; blocked = b; dev = d; emulate() }
     paintTitle()
@@ -381,6 +386,10 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const q = p.request, r = mocks.find(x => mockHit(x, q.url, q.method))
     const send = (c, a) => w.debugger.sendCommand(c, { requestId: p.requestId, ...a }).catch(() => {})
     if (!r) return send('Fetch.continueRequest')
+    if (r.real) { // una ruta lenta: va al servidor de verdad, después del retraso (el preflight de CORS, enseguida)
+      if (q.method === 'OPTIONS') return send('Fetch.continueRequest')
+      slowN++; paintSoon(); return setTimeout(() => send('Fetch.continueRequest'), +r.retraso || 0)
+    }
     const { delay, params } = fulfill(r, q, mockBase)
     setTimeout(() => send('Fetch.fulfillRequest', params), delay)
     if (q.method !== 'OPTIONS') mockN++, paintSoon()
@@ -442,15 +451,15 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (inPage && c && k === pass) { pass = ''; return }
     if (i.key === 'F12' || (c && i.shift && k === 'i')) dt.toggle(i.alt)
     else if (c && i.alt && k === 'n') dup()
-    else if (c && i.alt && k === 'u') showSessions()
-    else if (c && i.alt && !i.shift && k === 'p') showPerfiles()
+    else if (c && i.alt && k === 'u') paleta.sesiones()
+    else if (c && i.alt && !i.shift && k === 'p') paleta.perfiles()
     else if (c && i.alt && k === 'i') dv.toggleInfo()
     else if (c && i.alt && k === 'r') dv.report()
     else if (c && i.alt && !i.shift && k === 's') alm.toggle()
     else if (c && i.alt && !i.shift && k === 'l') ins.toggle()
     else if (c && i.alt && !i.shift && k === 'q') dv.showRequests()
-    else if (c && i.alt && !i.shift && k === 'o') showOtro()
-    else if (c && i.alt && !i.shift && k === 'k') showParams()
+    else if (c && i.alt && !i.shift && k === 'o') paleta.otro()
+    else if (c && i.alt && !i.shift && k === 'k') paleta.params()
     else if (c && i.alt && !i.shift && k === 'm') shots()
     else if (c && i.alt && !i.shift && k === 'j') uti.toggle()
     else if (c && i.alt && !i.shift && k === 'a') ia.toggle()
@@ -458,7 +467,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     else if (c && !i.alt && !i.shift && k === 'p') imp.toggle()
     else if (c && i.key === 'Tab') sw.step(i.shift ? -1 : 1, i.isAutoRepeat)
     else if (c && !i.shift && !i.alt && /^Digit[1-9]$/.test(i.code)) jump(+i.code[5]) // por la tecla, no el carácter
-    else if (c && i.shift && k === 'p') pal.getVisible() ? hidePalette() : showPalette()
+    else if (c && i.shift && k === 'p') paleta.toggle()
     else if (c && i.shift && k === 'n') blank() && !failed ? open('about:blank', true, { iso: true }) : open(failed || wc.getURL(), false, { iso: true })
     else if (c && i.shift && i.key === 'Delete') wipe()
     else if (c && i.shift && k === 'd') theme()
@@ -472,10 +481,10 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     else if (c && i.shift && k === 'e') lan()
     else if (c && i.shift && k === 'x') cors()
     else if (c && i.shift && k === 'k') panel.toggle('extensiones')
-    else if (c && i.shift && k === 'b') toggleList('marcadores')
-    else if (c && !i.shift && k === 'd') showMark()
+    else if (c && i.shift && k === 'b') listas.toggle('marcadores')
+    else if (c && !i.shift && k === 'd') listas.marcar()
     else if (c && k === ',') panel.toggle()
-    else if (c && !i.shift && k === 'h') toggleList('historial')
+    else if (c && !i.shift && k === 'h') listas.toggle('historial')
     else if (i.alt && !c && (i.key === 'ArrowLeft' || i.key === 'ArrowRight')) hist(i.key === 'ArrowLeft' ? -1 : 1)
     else if (c && k === 'r') i.shift ? hard() : reload()
     else if (c && !i.shift && (k === 'b' || k === 'u')) { // en un editor (contenteditable o iframe) son negrita y subrayado
@@ -514,35 +523,6 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     try { camposM.de(P).aplicar(r.host, r.q) } catch (e) { return console.error(`argonauta: ${e.message}`) }
     for (const w of wins) if (w !== me) w.campos?.() // las demás ventanas, al día
   }
-  const canAsk = u => /^https?:/.test(u) && (local(u) || !!own) && !guardar.never(new URL(u).host, P)
-  const watch = () => canAsk(wc.getURL()) && world(`(${guardar.watcher})()`)
-  const sent = async () => { // la página envió un login: se lee lo capturado y se espera a ver si el formulario se va
-    const u = wc.getURL(); if (!canAsk(u)) return
-    let c; try { c = JSON.parse(await world('JSON.stringify(window.__argG?.cap || null)')) } catch {}
-    if (!c?.p) return
-    pend = { host: new URL(u).host, u: String(c.u || ''), p: String(c.p) }; settle(0)
-  }
-  const settle = n => { clearTimeout(pendT); pendT = setTimeout(async () => { // cada segundo, hasta 6: ¿sigue el formulario?
-    if (!pend || wc.isDestroyed()) return
-    const still = await world(guardar.STILL)
-    if (!still) offer(); else if (n < 5) settle(n + 1); else pend = null // sigue ahí: el login falló
-  }, 1000) }
-  const offer = () => {
-    const { host, u, p } = pend; pend = null
-    const here = failed || wc.getURL(); if (!/^https?:/.test(here) || new URL(here).host !== host) return
-    if (guardar.hasCred(host, u, p, P)) return // ya estaba guardado
-    asking = { host, u, p }; clearTimeout(askT); askT = setTimeout(() => { asking = null; paintTitle() }, 120000); paintTitle()
-  }
-  const answer = k => { // los botones de la pregunta
-    const a = asking; if (!a) return
-    if (k === 'gcred') {
-      try { note(guardar.saveCred(a.host, a.u, a.p, P) ? t('Clave de «{u}» actualizada en Credenciales', { u: a.u }) : t('«{u}» guardado en Credenciales · Ctrl+U lo ofrece en el login', { u: a.u || t('usuario') }), 'ok'); users(false) }
-      catch (e) { note(t('No se pudo guardar: {e}', { e: e.message }), 'err') }
-    } else if (k === 'gnunca') { guardar.neverAgain(a.host, P); note(t('No se preguntará más en {h}', { h: a.host })) }
-    asking = null; clearTimeout(askT)
-    paintTitle()
-  }
-
   // La página: se vuelve a crear al cambiar de perfil (ventana en blanco -> localhost) o al activar/desactivar CORS
   const mount = (u, adopted) => {
     const had = dt.inside(); if (had) dt.close() // las DevTools de la página vieja: se vuelven a abrir en la nueva
@@ -553,7 +533,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     descargas.vigilar(ses, P); red.watch(ses, wid, (k, d) => w === wc && dv.netEvent(k, d), P); w.once('destroyed', () => red.unwatch(wid))
     w.on('destroyed', () => { if (w !== wc || win.isDestroyed()) return; muerta = true; if (saliendo) salir = true; win.close() }) // window.close() desde la página
     win.contentView.addChildView(page, 1); page.setBackgroundColor(u === 'about:blank' ? '#161618' : '#fff')
-    wc.on('before-input-event', (e, i) => keys(e, i, true)); if (active(sim())) emulate()
+    col.vigilar(w); wc.on('before-input-event', (e, i) => keys(e, i, true)); if (active(sim())) emulate()
     wc.debugger.on('message', (e, method, p) => {
       if (method === 'Fetch.requestPaused') mock(w, p)
       else if (method === 'Network.loadingFailed' && p.blockedReason === 'inspector') blockN++, paintSoon() // bloqueada por bloqueos.json
@@ -578,7 +558,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       const data = u.startsWith('data:'); if (u !== 'about:blank') cargo = true; failed = data ? errs.get(u) ?? failed : null; dv.navigated(u, data)
       pageTitle = '' // si la página nueva tiene <title>, llega después (page-title-updated)
       status = data ? 0 : code; statusText = text || ''; keep(u); ia.navego()
-      if (asking && !data && (!/^https?:/.test(u) || new URL(u).host !== asking.host)) asking = null // se fue del sitio: ya no pregunta
+      if (!data) log.fuera(u)
       paintTitle()
     })
     wc.on('did-navigate-in-page', (e, u, main) => main && (keep(u), paintTitle())) // rutas de SPA (pushState) y #hash
@@ -587,7 +567,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       if (main && code !== -3 && !u.startsWith('data:')) showError(u, t('No se pudo abrir la página'), why(code), `${desc} (${code})`)
     })
     wc.on('render-process-gone', (e, d) => { // sin esto la ventana queda en blanco
-      if (w !== wc || d.reason === 'clean-exit' || win.isDestroyed()) return
+      if (w !== wc || d.reason === 'clean-exit' || win.isDestroyed() || col.caida(w)) return
       showError(failed || w.getURL(), t('La página se cayó'), d.reason === 'oom' ? t('El proceso de la página se quedó sin memoria.')
         : t('El proceso de la página terminó de golpe.'), `render-process-gone: ${d.reason} (${d.exitCode})`)
     })
@@ -601,11 +581,12 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       const w = wc, u = w.getURL(); if (pageTitle || failed) return
       w.executeJavaScriptInIsolatedWorld(1001, [{ code: 'document.title' }]).then(ti => { if (ti && w === wc && !pageTitle && u === w.getURL()) { pageTitle = ti; keep(u); paintTitle() } }).catch(() => {})
     })
-    wc.on('dom-ready', () => { users(false); watch(); campos(); imp.preparar() })
+    wc.on('dom-ready', () => { users(false); log.watch(); campos(); imp.preparar() })
     wc.on('console-message', (e, ...a) => { // arg:login:<i>[:s] = el usuario eligió (y :s, enviar el formulario)
       const text = String(e.message ?? a[1]), src = (e.sourceId ?? a[3]) ? `${e.sourceId ?? a[3]}:${e.lineNumber ?? a[2]}` : ''
       if (dv.consoleMsg(text, (e.level ?? a[0]) === 'error' || a[0] === 3, src, dev)) return // los errores se cuentan; los de CORS avisan
-      if (text === 'arg:enviado') return sent() // un login enviado (guardar.js)
+      if (text === 'arg:enviado') return log.sent() // un login enviado (guardar.js)
+      if (text === 'arg:imprimiendo') return col.imprimiendo() // window.print() del sistema: detiene a la página
       if (text === 'arg:imprimir') return imp.show() // window.print() sin impresoras (imprimir.js)
       if (text === 'arg:campos') return camposCola() // campos.js
       const m = /^arg:login:(\d+)(:s)?$/.exec(text), x = m && usersFor(wc.getURL())[m[1]]
@@ -637,7 +618,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     u = fix(u); failed = null
     if (noCors && !local(u)) { noCors = false; mount(u); note(t('CORS activado de nuevo: la página salió de localhost'), 'warn') }
     else if (!iso && !own && blank() && sessionFor(u) !== ses) mount(u)
-    const w = wc; page.setBackgroundColor('#fff')
+    const w = wc; page.setBackgroundColor('#fff'); col.mirar()
     if (bar.getVisible()) { bar.setVisible(false); wc.focus() } // la barra fija de la ventana en blanco
     ready(ses).then(() => w.isDestroyed() || w.loadURL(u).catch(() => {})) // espera a las extensiones; un fallo de carga no es fatal
   }
@@ -662,7 +643,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       else return keys(e, i)
     })
     // Los botones del inicio (barra.html)
-    const cmd = { paleta: () => showPalette(), marcadores: () => showMarks(), historial: () => showHist(), perfil: () => showPerfiles(), ajustes: () => panel.open('general') }
+    const cmd = { paleta: () => paleta.show(), marcadores: () => listas.marcadores(), historial: () => listas.historial(), perfil: () => paleta.perfiles(), ajustes: () => panel.open('general') }
     msg(v, m => m === 'arg:bar' ? idle() || hideBar() : m === 'arg:go' ? go() : m === 'arg:restaurar' ? restoreLast()
       : m.startsWith('arg:cmd:') ? cmd[m.slice(8)]?.()
       : m.startsWith('arg:nueva:') ? twin(fix(JSON.parse(m.slice(10))))
@@ -672,12 +653,6 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
 
   // Paleta de comandos (Ctrl+Shift+P): [nombre, atajo, acción, otras palabras para encontrarla]. Lo último usado, primero
   // Otras ventanas de argonauta (de este proceso): Ctrl+Tab / Ctrl+Shift+Tab, o «Ir a» en la paleta
-  const tree = () => { // [ventana, profundidad]: cada una seguida de las que abrió su página (si la madre se cerró, va suelta)
-    const l = [...wins], out = []
-    const add = (w, d) => { out.push([w, d]); for (const c of l) if (c.parent === w) add(c, d + 1) }
-    for (const w of l) if (!w.parent || !wins.has(w.parent)) add(w, 0)
-    return out
-  }
   const jump = n => { const w = [...wins].find(x => x.n === n); if (!w) return note(t('No hay ventana {n}', { n })); if (w !== me) w.focus() }
   const isoWin = () => blank() && !failed ? open('about:blank', true, { iso: true }) : open(failed || wc.getURL(), false, { iso: true })
   // Paleta de comandos: [nombre, atajo, acción, otras palabras, categoría]. Sin buscar se ven por categoría, en este orden
@@ -689,13 +664,13 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       [t('Recargar'), 'Ctrl+R', reload, 'refrescar'],
       [t('Recargar sin caché'), 'Ctrl+Shift+R', hard, 'refrescar forzar'],
       [t('Buscar en la página'), 'Ctrl+F', showFind, 'texto encontrar'],
-      [t('Abrir esta ruta en otro host o puerto'), 'Ctrl+Alt+O', () => showOtro(), 'ruta path host puerto port staging produccion entorno cambiar'],
-      [t('Parámetros guardados de este host: prenderlos o apagarlos en la URL'), 'Ctrl+Alt+K', () => showParams(), 'params query debug lang parametros guardados interruptor'],
+      [t('Abrir esta ruta en otro host o puerto'), 'Ctrl+Alt+O', () => paleta.otro(), 'ruta path host puerto port staging produccion entorno cambiar'],
+      [t('Parámetros guardados de este host: prenderlos o apagarlos en la URL'), 'Ctrl+Alt+K', () => paleta.params(), 'params query debug lang parametros guardados interruptor'],
       [t('Descargas: abrir, mostrar en la carpeta o volver a descargar'), 'Ctrl+J', () => des.toggle(), 'bajar archivos reportes download pdf excel'],
       [t('Imprimir o guardar como PDF'), 'Ctrl+P', () => imp.show(), 'impresora print exportar reporte papel'],
-      [t('Historial: buscar y abrir'), 'Ctrl+H', () => showHist(), 'visitas historial'],
-      [t('Buscar en marcadores'), 'Ctrl+Shift+B', () => showMarks(), 'favoritos bookmarks abrir'],
-      [t('Guardar en marcadores o editarlo: nombre, URL y carpeta'), 'Ctrl+D', () => showMark(), 'marcador favorito bookmark carpeta estrella editar renombrar'],
+      [t('Historial: buscar y abrir'), 'Ctrl+H', () => listas.historial(), 'visitas historial'],
+      [t('Buscar en marcadores'), 'Ctrl+Shift+B', () => listas.marcadores(), 'favoritos bookmarks abrir'],
+      [t('Guardar en marcadores o editarlo: nombre, URL y carpeta'), 'Ctrl+D', () => listas.marcar(), 'marcador favorito bookmark carpeta estrella editar renombrar'],
     ],
     [t('Ventanas')]: [
       [t('Ventana nueva en blanco (en este perfil)'), 'Ctrl+N', () => fresh(), ''],
@@ -709,8 +684,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       [t('Siempre encima'), 'Ctrl+Shift+A', top, 'fijar'],
     ],
     [t('Perfiles y sesiones')]: [
-      [t('Ventana nueva en otro perfil (o crear uno)'), 'Ctrl+Alt+P', () => showPerfiles(), 'perfil profile trabajo cliente proyecto cuenta'],
-      [t('Sesiones guardadas de este sitio: cambiar de usuario o guardar la actual'), 'Ctrl+Alt+U', () => showSessions(), 'usuario login cuenta cookies rol perfil'],
+      [t('Ventana nueva en otro perfil (o crear uno)'), 'Ctrl+Alt+P', () => paleta.perfiles(), 'perfil profile trabajo cliente proyecto cuenta'],
+      [t('Sesiones guardadas de este sitio: cambiar de usuario o guardar la actual'), 'Ctrl+Alt+U', () => paleta.sesiones(), 'usuario login cuenta cookies rol perfil'],
       [t('Usuarios de prueba del login'), 'Ctrl+U', () => users(true), 'credenciales rellenar entrar'],
       [t('Borrar los datos de este sitio'), 'Ctrl+Shift+Supr', wipe, 'cookies storage cache limpiar'],
     ],
@@ -729,7 +704,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       [t('Almacenamiento: ver y editar localStorage, sessionStorage y cookies'), 'Ctrl+Alt+S', () => alm.toggle(), 'storage cookies localstorage sessionstorage editar valores token'],
       [t('Reporte de error: captura, información, errores y peticiones en Markdown'), 'Ctrl+Alt+R', () => dv.report(), 'bug ticket issue copiar compartir'],
       [t('Copiar la URL de red'), 'Ctrl+Shift+E', lan, 'ip celular otro dispositivo'],
-      [t('Nombre de este puerto de localhost (en la marca verde)'), '', () => nameIt(), 'alias proyecto etiqueta renombrar'],
+      [t('Nombre de este puerto de localhost (en la marca verde)'), '', () => paleta.nombre(), 'alias proyecto etiqueta renombrar'],
     ],
     [t('Simular')]: [
       [t('Tamaño: móvil, tablet o escritorio'), 'Ctrl+Shift+M', nextSize, 'movil celular responsive dispositivo'],
@@ -764,7 +739,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       [t('Ajustes › Autocompletado: ver y borrar lo guardado en los campos'), '', () => panel.open('campos'), 'formularios sugerencias olvidar valores autocompletar'],
       [t('Ajustes › Sesiones guardadas: renombrar o borrar'), '', () => panel.open('sesiones'), 'usuarios cookies login administrar'],
       [t('Ajustes › Extensiones'), 'Ctrl+Shift+K', () => panel.open('extensiones'), 'react vue redux devtools'],
-      [t('Ajustes › Mocks de API'), '', () => panel.open('mocks'), 'respuestas falsas fetch'],
+      [t('Ajustes › Mocks de API'), '', () => panel.open('mocks'), 'respuestas falsas fetch lenta retraso'],
       [t('Ajustes › URLs bloqueadas'), '', () => panel.open('bloqueos'), 'bloquear peticiones'],
       [t('Ajustes › Descargas: preguntar o guardar directo, carpeta por sitio y PDF'), '', () => panel.open('descargas'), 'download carpeta guardar bajar reportes'],
       [t('Ajustes › IA: agente, chat web y su botón'), '', () => panel.open('chatia'), 'ai ia inteligencia artificial claude code chatgpt copilot gemini apagar ocultar boton'],
@@ -773,8 +748,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     ],
     [t('Ayuda')]: [
       [t('Ayuda: los atajos'), 'F1', toggleHelp, 'teclas'],
-      [t('Bienvenida: el recorrido inicial y la configuración'), '', () => showWelcome(), 'tour inicio primeros pasos ayuda'],
-      [t('Novedades de esta versión'), '', () => showWelcome(true), 'nuevo cambios version perfiles sync'],
+      [t('Bienvenida: el recorrido inicial y la configuración'), '', () => bien.show(), 'tour inicio primeros pasos ayuda'],
+      [t('Novedades de esta versión'), '', () => bien.show(true), 'nuevo cambios version perfiles sync'],
     ],
   }).flatMap(([c, l]) => l.map(x => [...x, c]))
 
@@ -790,12 +765,12 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     ]],
     [t('URL'), [
       ['url', t('Inspector de la URL'), t('Partes, parámetros, JWT; copiar como curl o fetch'), 'Ctrl+Alt+L', () => ins.toggle()],
-      ['params', t('Parámetros guardados'), t('Prender o apagar ?debug=true y otros de este host'), 'Ctrl+Alt+K', () => showParams()],
-      ['otro', t('Abrir en otro host o puerto'), t('La misma ruta en staging, otro puerto…'), 'Ctrl+Alt+O', () => showOtro()],
+      ['params', t('Parámetros guardados'), t('Prender o apagar ?debug=true y otros de este host'), 'Ctrl+Alt+K', () => paleta.params()],
+      ['otro', t('Abrir en otro host o puerto'), t('La misma ruta en staging, otro puerto…'), 'Ctrl+Alt+O', () => paleta.otro()],
       ['red', t('Copiar la URL de red'), t('Para abrirla desde el celular u otro equipo'), 'Ctrl+Shift+E', lan],
     ]],
     [t('Sitio'), [
-      ['sesiones', t('Sesiones guardadas'), t('Cambiar de usuario o guardar la sesión actual'), 'Ctrl+Alt+U', () => showSessions()],
+      ['sesiones', t('Sesiones guardadas'), t('Cambiar de usuario o guardar la sesión actual'), 'Ctrl+Alt+U', () => paleta.sesiones()],
       ['borrar', t('Borrar los datos de este sitio'), t('Cookies, storage y caché; recarga'), 'Ctrl+Shift+Supr', wipe],
     ]],
     [t('Compartir'), [
@@ -804,51 +779,6 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     ]],
   ]
 
-  const used = [] // índices de CMDS, lo último usado primero (mientras dure la ventana)
-  let others = [] // las ventanas que se ofrecen en la paleta, en el orden en que se mostraron
-  let palMode = '', sesList = [], sesUrl = '' // palMode 'ses': la paleta muestra las sesiones guardadas del sitio; 'perfil', los perfiles
-  const showPalette = () => {
-    palMode = ''; bar.setVisible(false); mkv.setVisible(false); panel.hide()
-    const recent = used.slice(0, 5), order = [...recent, ...CMDS.keys()].filter((x, j, l) => l.indexOf(x) === j) // los 5 últimos usados, en «Recientes»
-    const tr = tree().filter(([w]) => w !== me); others = tr.map(([w]) => w) // primero, para saltar rápido; en árbol
-    const go = tr.map(([w, d], j) => ({ i: 'w' + j, n: t('Ir a: {n} · {t}', { n: w.n, t: w.title() || t('ventana en blanco') }), k: w.n <= 9 ? `Ctrl+${w.n}` : '', a: `ventana window ${w.url()}`, d, g: t('Ventanas abiertas') }))
-    mkv.setVisible(false); pal.setVisible(true); pal.webContents.focus()
-    pal.webContents.executeJavaScript(`open(${JSON.stringify([...go, ...order.map(j => ({ i: 'c' + j, n: CMDS[j][0], k: CMDS[j][1], a: CMDS[j][3], g: CMDS[j][4], r: recent.includes(j) }))])})`).catch(() => {})
-  }
-  const hidePalette = () => { pal.setVisible(false); rest() }
-  // Sesiones guardadas (Ctrl+Alt+U), en la paleta: elegir una la carga y recarga; escribir un nombre guarda la actual
-  const showSessions = () => {
-    const u = failed || blank() ? '' : wc.getURL()
-    if (!/^https?:/.test(u)) return note(t('Las sesiones son de un sitio: abre primero la página'), 'warn')
-    palMode = 'ses'; sesUrl = u; sesList = sesiones.listFor(u)
-    bar.setVisible(false); mkv.setVisible(false); panel.hide()
-    const host = new URL(u).host, items = sesList.map((n, j) => ({ i: 'z' + j, n: t('Cambiar a «{n}»', { n }), nombre: n, k: '', a: n, del: true }))
-    pal.setVisible(true); pal.webContents.focus()
-    pal.webContents.executeJavaScript(`open(${JSON.stringify(items)}, ${JSON.stringify({
-      ph: t('Sesiones de {h}: elige una, o escribe un nombre para guardar la actual', { h: host }),
-      nuevo: t('Guardar la sesión actual como «%»'), reemplazar: t('Reemplazar «%» con la sesión actual'),
-      vacio: t('Escribe un nombre (p. ej. admin) para guardar la sesión actual'),
-      pie: t('Enter usa o guarda · Shift+Supr borra · Ajustes › Sesiones para renombrar'),
-    })})`).catch(() => {})
-  }
-  // Ventana en otro perfil (Ctrl+Alt+P), en la paleta: elegir uno abre una ventana en blanco en él; escribir un nombre nuevo lo crea
-  let pfList = []
-  const showPerfiles = () => {
-    palMode = 'perfil'; pfList = perfilesLista()
-    bar.setVisible(false); mkv.setVisible(false); panel.hide()
-    const items = pfList.map((p, j) => ({ i: 'p' + j, n: p.n || t('principal'), nombre: p.n || 'principal', k: p.n === P ? t('esta ventana') : '', a: p.n ? '' : 'localhost' }))
-    pal.setVisible(true); pal.webContents.focus()
-    pal.webContents.executeJavaScript(`open(${JSON.stringify(items)}, ${JSON.stringify({
-      ph: t('Ventana nueva en el perfil… (o escribe un nombre para crear uno)'), nuevo: t('Crear el perfil «%» y abrir una ventana'), reemplazar: '',
-      vacio: t('Escribe un nombre (p. ej. trabajo) para crear un perfil'), pie: t('Enter abre una ventana · Ajustes › Perfiles para renombrar, borrar y sincronizar'),
-    })})`).catch(() => {})
-  }
-  const saveSession = name => sesiones.save(wc, ses, sesUrl, name)
-    .then(n => note(t(n === 1 ? 'Sesión «{s}» guardada: 1 cookie y el storage · Ctrl+Alt+U para volver a ella' : 'Sesión «{s}» guardada: {n} cookies y el storage · Ctrl+Alt+U para volver a ella', { s: name, n }), 'ok'))
-    .catch(e => note(t('No se pudo guardar la sesión: {e}', { e: e.message }), 'err'))
-  const loadSession = name => { const w = wc
-    sesiones.load(w, ses, sesUrl, name).then(() => { if (!w.isDestroyed()) dv.ours(), w.reload(); note(t('Sesión «{s}»', { s: name }), 'ok') })
-      .catch(e => note(t('No se pudo cambiar de sesión: {e}', { e: e.message }), 'err')) }
   // Una ventana guardada vuelve a su perfil: si lo tiene otro argonauta, la abre él (sin su historial de atrás y adelante);
   // si ya no existe, se dice. Nunca en otro perfil
   const devolver = r => {
@@ -874,178 +804,9 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const r = closedWins.pop(); if (!r) return note(t('No hay ventanas cerradas para reabrir'))
     devolver(r)
   }
-  // «Abrir esta ruta en…» (Ctrl+Alt+O, la paleta o el inspector), en la paleta: los orígenes conocidos (historial de
-  // localhost, ventanas abiertas, marcadores, nombres de puertos), lo más reciente primero; escribir un host, un
-  // host:puerto o solo un puerto también vale. Navega a ese origen con la misma ruta, query y hash
-  let otroUrl = '', otroList = []
-  const origenDe = s => { // lo escrito: «8080», «localhost:8080», «staging.x.com» o una URL entera
-    const cur = new URL(otroUrl); s = s.trim().replace(/\/+$/, ''); if (!s) return ''
-    if (/^\d{1,5}$/.test(s)) return `${cur.protocol}//${cur.hostname}:${s}`
-    if (!/^[a-z][\w+.-]*:\/\//i.test(s)) s = (local('http://' + s) || /^[\d.]+(:\d+)?$/.test(s) ? 'http://' : cur.protocol + '//') + s
-    try { const o = new URL(s).origin; return o === 'null' ? '' : o } catch { return '' }
-  }
-  const showOtro = () => {
-    const u = failed || (blank() ? '' : wc.getURL())
-    if (!/^https?:/.test(u)) return note(t('Abre primero una página: se abre su ruta en otro host'), 'warn')
-    otroUrl = u; palMode = 'otro'
-    const cur = new URL(u).origin, seen = new Set([cur]), add = x => { try { const o = new URL(x).origin; if (/^https?:/.test(o) && !seen.has(o)) seen.add(o), otroList.push(o) } catch {} }
-    otroList = []
-    for (const w of wins) w !== me && add(w.url())
-    for (const x of visits()) if (P || local(x.u)) add(x.u) // en el principal, los externos serían ruido
-    for (const h of Object.keys(prefsP.prefs.nombres || {})) add('http://' + h)
-    for (const x of marcadores.flat()) add(x.u)
-    const ruta = u.slice(cur.length) || '/'
-    const items = otroList.map((o, j) => { const nm = local(o) && portName(o); return { i: 'o' + j, n: o.replace(/^https?:\/\//, '') + ruta, k: nm || '', a: o + ' ' + (nm || '') } })
-    bar.setVisible(false); mkv.setVisible(false); panel.hide()
-    pal.setVisible(true); pal.webContents.focus()
-    pal.webContents.executeJavaScript(`open(${JSON.stringify(items)}, ${JSON.stringify({
-      ph: t('Abrir {r} en… (elige un host o escribe uno: 8080, localhost:3000, staging.ejemplo.com)', { r: ruta.length > 40 ? ruta.slice(0, 40) + '…' : ruta }),
-      nuevo: t('Abrir la ruta en «%»'), reemplazar: t('Abrir la ruta en «%»'),
-      vacio: t('No hay otros hosts conocidos: escribe uno (8080, localhost:3000, staging.ejemplo.com)'), pie: t('Enter abre aquí · la misma ruta, query y hash'),
-    })})`).catch(() => {})
-  }
-  const goOtro = o => {
-    if (!o) return note(t('No es un host válido'), 'warn')
-    const cur = new URL(otroUrl).origin; nav(o + otroUrl.slice(cur.length))
-  }
-  // Parámetros guardados del host (Ctrl+Alt+K, la paleta; también en el inspector), en la paleta: elegir uno lo prende
-  // o lo apaga en la URL y navega; escribir «clave=valor» lo guarda y lo agrega. Shift+Supr lo olvida (params.json)
-  let parUrl = '', parList = []
-  const showParams = () => {
-    const u = failed || (blank() ? '' : wc.getURL())
-    if (!/^https?:/.test(u)) return note(t('Los parámetros guardados son de un sitio: abre primero la página'), 'warn')
-    parUrl = u; parList = params.paramsFor(u); palMode = 'params'
-    const h = new URL(u).host, items = parList.map((p, j) => { const on = paramsM.tiene(u, p.k, p.v), s = p.v === '' ? p.k : `${p.k}=${p.v}`
-      return { i: 'k' + j, n: (on ? '✓ ' : '') + s, nombre: s, k: on ? t('en la URL: quitarlo') : t('agregarlo'), a: s, del: true } })
-    bar.setVisible(false); mkv.setVisible(false); panel.hide()
-    pal.setVisible(true); pal.webContents.focus()
-    pal.webContents.executeJavaScript(`open(${JSON.stringify(items)}, ${JSON.stringify({
-      ph: t('Parámetros de {h}: elige uno para prenderlo o apagarlo, o escribe clave=valor', { h }), nuevo: t('Guardar «%» y agregarlo a la URL'), reemplazar: '',
-      vacio: t('Escribe un parámetro para guardarlo (p. ej. debug=true o lang=en)'), pie: t('Enter lo prende o lo apaga · Shift+Supr lo olvida · se guardan por host (params.json)'),
-    })})`).catch(() => {})
-  }
-  const toggleParam = (k, v) => nav(paramsM.alternar(parUrl, k, v))
-  const newParam = s => {
-    const i = s.indexOf('='), k = (i < 0 ? s : s.slice(0, i)).trim(), v = i < 0 ? '' : s.slice(i + 1).trim()
-    if (!k) return note(t('Escribe clave=valor (p. ej. debug=true)'), 'warn')
-    params.add(parUrl, k, v); if (!paramsM.tiene(parUrl, k, v)) toggleParam(k, v)
-    note(t('«{p}» guardado para {h}', { p: v === '' ? k : `${k}=${v}`, h: new URL(parUrl).host }), 'ok')
-  }
-  // Nombre del puerto (clic en la marca verde, o la paleta): «Panel» → la marca dice «Panel · 5173». En ajustes.json
-  let nameHost = ''
-  const nameIt = () => {
-    const u = failed || (blank() ? '' : wc.getURL())
-    if (!local(u)) return note(t('El nombre es para los puertos de localhost'), 'warn')
-    nameHost = new URL(u).host; palMode = 'nombre'; const now = portName(u)
-    bar.setVisible(false); mkv.setVisible(false); panel.hide()
-    pal.setVisible(true); pal.webContents.focus()
-    pal.webContents.executeJavaScript(`open(${JSON.stringify(now ? [{ i: 'q', n: t('Quitar el nombre «{n}»', { n: now }), k: '', a: 'borrar' }] : [])}, ${JSON.stringify({
-      ph: t('Nombre para {h} (p. ej. Panel, API, Facturación)', { h: nameHost }), nuevo: t('Llamar «%» a {h}', { h: nameHost }), reemplazar: t('Llamar «%» a {h}', { h: nameHost }),
-      vacio: t('Escribe un nombre corto: se ve en la marca verde de la barra'), pie: t('Se guarda en ajustes.json · vale para todas las ventanas de ese puerto'),
-    })})`).catch(() => {})
-  }
-  const setName = name => {
-    const all = { ...prefsP.prefs.nombres }; if (name) all[nameHost] = name.slice(0, 30); else delete all[nameHost]
-    prefsP.save({ nombres: all }); paintAll(); note(name ? t('{h} se llama «{n}»', { h: nameHost, n: name.slice(0, 30) }) : t('{h} ya no tiene nombre', { h: nameHost }), 'ok')
-  }
-  // Marcadores (Ctrl+D, la estrella o ✎ en el buscador): el formulario de marcar.js (nombre, URL y carpeta)
-  const showMark = (u, nombre) => mk.show(u, nombre)
-  const marksChanged = () => { if (panel.shown === 'marcadores') panel.fill('marcadores'); if (mkv.getVisible() && mkMode === 'marcadores') showMarks() }
-  // Buscador de marcadores (Ctrl+Shift+B): solo marcadores, por carpeta; Enter abre aquí y Ctrl+Enter en otra ventana
-  let mkMode = '' // 'marcadores' o 'historial': la misma vista (marcadores-buscar.html) sirve a los dos
-  const showList = (modo, list) => {
-    mkMode = modo; bar.setVisible(false); pal.setVisible(false); panel.hide()
-    mkv.setVisible(true); mkv.webContents.focus()
-    mkv.webContents.executeJavaScript(`open(${JSON.stringify(list)}, ${JSON.stringify(failed || (blank() ? '' : wc.getURL()))}, ${JSON.stringify(modo)})`).catch(() => {})
-  }
-  const showMarks = () => {
-    const { err } = marcadores.read(); if (err) return panel.open('marcadores') // ahí se ve el error
-    showList('marcadores', marcadores.flat())
-  }
-  // Historial (Ctrl+H): buscar y abrir; administrarlo (borrar todo) sigue en Ajustes › Historial
-  const showHist = () => showList('historial', visits().map(x => ({ n: x.t, u: x.u, f: '' })))
-  const toggleList = modo => mkv.getVisible() && mkMode === modo ? hideMarks() : modo === 'historial' ? showHist() : showMarks()
-  const hideMarks = () => { mkv.setVisible(false); rest() }
-  setups.set(MARKS, v => { onEsc(v, hideMarks); msg(v, m => {
-    if (m === 'arg:mk-close') return hideMarks()
-    if (!m.startsWith('arg:mk:')) return
-    let o; try { o = JSON.parse(m.slice(7)) } catch { return }
-    if (o.op === 'org') return panel.open(mkMode === 'historial' ? 'historial' : 'marcadores')
-    if (o.op === 'editar' && typeof o.u === 'string') { mkv.setVisible(false); return showMark(o.u) }
-    if (o.op === 'forget' && mkMode === 'historial' && typeof o.u === 'string') return forget(o.u)
-    if (o.op !== 'go' || typeof o.u !== 'string') return
-    if (o.nueva) { hideMarks(); twin(fix(o.u)) } else { mkv.setVisible(false); nav(o.u); wc.focus() }
-  }) })
-  // Bienvenida (la primera vez, o desde la paleta): una vista encima de todo, creada al abrirla (wel)
-  let welNov = false // novedades: una sola tarjeta con lo nuevo
-  const showWelcome = (nov = false) => {
-    welNov = nov
-    if (!wel) {
-      wel = new WebContentsView({ webPreferences: mem }); wel.setBackgroundColor('#0000'); win.contentView.addChildView(wel)
-      wel.webContents.loadURL(WELCOME); onEsc(wel, hideWelcome); msg(wel, welcomeMsg); layout()
-      wel.webContents.once('did-finish-load', () => welLoad())
-    } else welLoad()
-    bar.setVisible(false); pal.setVisible(false); mkv.setVisible(false); wel.setVisible(true); wel.webContents.focus()
-  }
-  const welLoad = () => wel.webContents.executeJavaScript(`load(${JSON.stringify({ version: require('../package.json').version, novedades: welNov, ias: chatIA.lista(), ia: [chatIA.pref().agente, chatIA.pref().web], desk: desktopInstalled(),
-    url: ajustes.urlMode, exts: extList().map(x => x.dir), repos: require('./sincronizar').S.repos() })})`).catch(() => {})
-  const hideWelcome = () => { if (!wel?.getVisible()) return; wel.setVisible(false); ajustes.save({ bienvenida: ajustes.vista(require('../package.json').version) }); rest() }
-  const welDone = (k, m, ok) => wel.webContents.executeJavaScript(`done(${JSON.stringify(k)}, ${JSON.stringify(m)}, ${ok})`).catch(() => {})
-  const welcomeMsg = async m => {
-    if (!m.startsWith('arg:bienvenida:')) return
-    let o; try { o = JSON.parse(m.slice(15)) } catch { return }
-    if (o.op === 'fin') return hideWelcome()
-    if (o.op === 'url' && MODES.includes(o.v)) return ajustes.setUrlMode(o.v)
-    if (o.op === 'ir' && o.s === 'utilidades') { hideWelcome(); return uti.toggle() }
-    if (o.op === 'ir' && o.s === 'ia') { hideWelcome(); return ia.estado() === 'abierto' || ia.toggle() }
-    if (o.op === 'ia' && chatIA.elegir(o.k)) return welDone('ia', t('{n} encendido: Ctrl+Alt+A lo abre', { n: chatIA.SERVICIOS[o.k][0] }), true)
-    if (o.op === 'ir' && ['perfiles', 'sync', 'general', 'marcadores', 'descargas', 'campos', 'busqueda', 'historial'].includes(o.s)) { hideWelcome(); return panel.open(o.s) }
-    try {
-      if (o.op === 'sync' && typeof o.remoto === 'string') { // conecta el principal (o trae los perfiles que ya tenga el repo)
-        const sx = require('./sincronizar'), r = await sx.S.conectar(o.remoto.trim(), 'personal', null, typeof o.frase === 'string' ? o.frase : '')
-        sx.tras({ personal: r })
-        const q = r.traidos.length ? t('se trajo lo del repo') : r.subidos.length ? t('se subió lo de aquí') : t('al día')
-        return welDone('sync', t('Conectado: {p}', { p: q }) + (r.cifrado === 'falta' ? ' ' + t('(las credenciales necesitan la frase del repo)') : ''), true)
-      }
-      if (o.op === 'escritorio') { const d = installDesktop(app.isPackaged); welDone('escritorio', d[0].toUpperCase() + d.slice(1), desktopInstalled() !== false) }
-      else if (o.op === 'ext' && ['react', 'vue', 'redux'].includes(o.dir)) welDone(o.dir, await extOp({ op: 'install', dir: o.dir }), true)
-    } catch (e) { welDone(o.op === 'ext' ? o.dir : o.op, t('No se pudo: {e}', { e: e.message }), false) }
-  }
-  const runCmd = id => {
-    if (palMode === 'params') { hidePalette(); if (id.startsWith('n:')) return newParam(id.slice(2)); const p = parList[+id.slice(1)]; return p && toggleParam(p.k, p.v) }
-    if (palMode === 'otro') { hidePalette(); return goOtro(id.startsWith('n:') ? origenDe(id.slice(2)) : otroList[+id.slice(1)]) }
-    if (palMode === 'nombre') { hidePalette(); return id.startsWith('n:') ? setName(id.slice(2).trim()) : id === 'q' && setName('') }
-    if (palMode === 'perfil') {
-      hidePalette()
-      if (!id.startsWith('n:')) return pfList[+id.slice(1)] && abrirEn(pfList[+id.slice(1)].n)
-      const n = id.slice(2).trim()
-      try { crearPerfil(n); abrirEn(n); note(t('Perfil «{n}» creado', { n }), 'ok') } catch (e) { note(e.message[0].toUpperCase() + e.message.slice(1), 'err') }
-      return
-    }
-    if (palMode === 'ses') {
-      hidePalette()
-      if (id.startsWith('n:')) return saveSession(id.slice(2))
-      const n = sesList[+id.slice(1)]; return n && loadSession(n)
-    }
-    const j = +id.slice(1)
-    if (id[0] === 'w') { const w = others[j]; pal.setVisible(false); rest(); return w && wins.has(w) && w.focus() }
-    if (!CMDS[j]) return; hidePalette(); used.splice(0, used.length, j, ...used.filter(x => x !== j)); CMDS[j][2]()
-  }
-  setups.set(PALETTE, v => { v.webContents.on('before-input-event', (e, i) => {
-    if (i.type !== 'keyDown') return
-    if (i.key === 'Escape') { hidePalette(); e.preventDefault() } else keys(e, i)
-  }); msg(v, m => {
-    if (m === 'arg:paleta') hidePalette()
-    else if (m.startsWith('arg:cmd:')) runCmd(m.slice(8))
-    else if (m.startsWith('arg:del:') && palMode === 'ses') { // Shift+Supr: borrar una sesión guardada
-      const n = sesList[+m.slice(9)]; if (n) { try { sesiones.remove(sesiones.key(sesUrl), n); note(t('Sesión «{n}» borrada', { n }), 'ok') } catch (e) { note(e.message, 'err') } showSessions() }
-    } else if (m.startsWith('arg:del:') && palMode === 'params') { // Shift+Supr: olvidar un parámetro guardado
-      const p = parList[+m.slice(9)]; if (p) { params.remove(parUrl, p.k, p.v); note(t('«{p}» olvidado', { p: p.v === '' ? p.k : `${p.k}=${p.v}` }), 'ok'); showParams() }
-    }
-  }) })
-  const ctl = { perfil: () => panel.open('perfiles'), marcar: () => showMark(), nombre: () => nameIt(), back: () => hist(-1), fwd: () => hist(1), reload: () => reload(), hard, barramenu: () => barraM.menu(win, () => panel.open('general')), recmenu: () => (!blank() || failed) && reloadMenu(win, { reload, hard }), stop: () => wc.stop(), bar: () => showBar(), inspector: () => ins.toggle(), ajustes: () => panel.toggle(), min: () => win.minimize(),
+  const ctl = { perfil: () => panel.open('perfiles'), marcar: () => listas.marcar(), nombre: () => paleta.nombre(), back: () => hist(-1), fwd: () => hist(1), reload: () => reload(), hard, barramenu: () => barraM.menu(win, () => panel.open('general')), recmenu: () => (!blank() || failed) && reloadMenu(win, { reload, hard }), stop: () => wc.stop(), bar: () => showBar(), inspector: () => ins.toggle(), ajustes: () => panel.toggle(), min: () => win.minimize(),
     max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
-  const chip = { gcred: () => answer('gcred'), gno: () => answer('gno'), gnunca: () => answer('gnunca'), opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => panel.open('mocks'), device: () => setDevice(''), errs: () => dv.showErrors(),
+  const chip = { gcred: () => log.answer('gcred'), gno: () => log.answer('gno'), gnunca: () => log.answer('gnunca'), opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => panel.open('mocks'), device: () => setDevice(''), errs: () => dv.showErrors(),
     zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => panel.open('bloqueos'), headers: () => panel.open('encabezados'), theme: () => theme('system'), top }
   msg(title, m => { if (m === 'arg:uti') return uti.toggle(); if (m === 'arg:des') return des.toggle(); if (m === 'arg:ia') return ia.toggle()
     if (m === 'arg:iamenu') return chatMenu(win, { barra: () => panel.open('general'), ajustes: () => panel.open('chatia'), ocultar: () => { chatIA.ponerBoton(false)
@@ -1090,7 +851,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   win.on('closed', () => { // BaseWindow no cierra sus vistas solo
     wins.delete(me); authCb?.(); authCb = null
     for (const w of wins) w.paint() // su chip «↖» pasa a «cerrada»; con una sola ventana, sin número
-    for (const v of [title, page, ...OVER.map(o => o.made), wel, tst, ...dv.views(), ...alm.views(), ...ins.views(), ...mk.views(), ...her.views(), ...uti.views(), ...des.views(), ...imp.views(), ...ia.views(), dt.view, ...panel.views(), ...sw.views()])
+    for (const v of [title, page, ...OVER.map(o => o.made), bien.view, tst, ...deHerramienta(), ...ia.views(), dt.view, ...panel.views(), ...sw.views()])
       if (v?.webContents && !v.webContents.isDestroyed()) v.webContents.close() // la página puede haberse cerrado sola (window.close)
   })
   if (adopt) mount('', adopt) // ya viene navegando
@@ -1101,7 +862,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   else mount(url), url === 'about:blank' ? wc.loadURL(url) : nav(url) // about:blank se carga igual: sin documento no llegan las teclas
   if (v?.maximized) win.maximize() // después de mount: en Windows maximizar emite resize en el acto, y layout() necesita la página
   ask ? showBar() : wc.focus()
-  if (!welcomed && (ajustes.firstRun || ajustes.novedades())) { welcomed = true; showWelcome(!ajustes.firstRun) } // la primera vez, o con novedades
+  if (!welcomed && (ajustes.firstRun || ajustes.novedades())) { welcomed = true; bien.show(!ajustes.firstRun) } // la primera vez, o con novedades
 }
 abrir.open = open
 

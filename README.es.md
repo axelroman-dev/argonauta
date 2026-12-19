@@ -176,6 +176,10 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
   También pregunta al cerrar una ventana donde Claude Code está trabajando, o la última con algo bajando. Cada pregunta se puede
   apagar con «…y no volver a preguntar», y se enciende otra vez en Ajustes › General.
 - Si el proceso de la página se cae (por ejemplo, sin memoria), se muestra una página de error; `Ctrl+R` la recarga.
+- **La página no responde:** si tras un clic o una tecla no contesta en unos 6 segundos, un aviso ofrece «Recargar» (termina su
+  proceso y la vuelve a abrir) o «Esperar». No avisa con las DevTools abiertas ni con un `alert` en pantalla.
+- **Compartir pantalla** (`getDisplayMedia`): siempre eliges qué se comparte, en cualquier sitio: en Wayland, con el diálogo del
+  escritorio; en X11 y Windows, en una tarjeta con las pantallas y las ventanas (en Windows, también el audio del equipo).
 
 ## Ajustes
 
@@ -430,6 +434,8 @@ Para simular respuestas sin tocar el backend, crea reglas en Ajustes › Mocks d
 - `ruta`: relativa al origen de la página o una URL completa (otra API); `*` vale cualquier cosa y la query se
   ignora salvo que la ruta lleve `?`. `metodo` es opcional (por defecto, cualquiera).
 - `estado` (200 por defecto), `json` o `texto`, `encabezados`, `retraso` en ms, `activo: false` para apagarla.
+- `"real": true` hace **lenta una ruta**: la petición va al servidor de verdad, `retraso` ms más tarde («+ Hacer lenta una ruta» en
+  Ajustes). Se ve como `Rutas lentas: N`. Ejemplo: `{ "ruta": "/api/pedidos", "real": true, "retraso": 2000 }`.
 - Las respuestas falsas llevan los encabezados de CORS y responden el *preflight*, así que funcionan también contra
   otro origen. Las demás peticiones van al servidor como siempre.
 - Se relee en cada navegación. La barra de título muestra `mocks N` (las reglas activas); el tooltip las lista

@@ -48,6 +48,7 @@
     setTimeout(() => { c.remove(); console.log('arg:toast-off:' + c.dataset.n); size() }, 200)
   }
   const arm = c => { clearTimeout(c.tm); c.tm = setTimeout(() => c.matches(':hover') ? arm(c) : bye(c), c.ms) }
+  const quitar = id => { const c = w.querySelector(`[data-id="${CSS.escape(id)}"]`); if (c) bye(c) }
   function show(o) {
     let c = o.id && w.querySelector(`[data-id="${CSS.escape(o.id)}"]`)
     if (c) console.log('arg:toast-off:' + c.dataset.n) // el anterior con ese id: su acción ya no vale

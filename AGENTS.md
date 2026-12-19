@@ -85,6 +85,16 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   (app_id `argonauta`), no de la opción `icon` de la ventana, que solo usa X11.
 - **Mocks y CORS:** `mocks.json` por host (como `usuarios.json`), respondido por CDP (`Fetch`) solo en las URLs que
   coinciden. `Ctrl+Shift+X` vuelve a crear la vista con `webSecurity: false`, solo en localhost, y se reactiva al salir.
+  **Ruta lenta** (18 de diciembre de 2026): una regla de mocks con `real: true`, no un archivo ni una sección aparte: la petición va
+  al servidor (`Fetch.continueRequest`) `retraso` ms más tarde, y el preflight enseguida. Con su propio chip.
+- **La página no responde** (mismo día, `colgada.js`): un vigilante propio, porque el evento `unresponsive` de Electron no llegó
+  con una página bloqueada 14 s (probado). Tras un clic, una tecla, recargar o navegar, la página tiene 6 s para contestar a
+  `mainFrame.executeJavaScript` (`webContents` esperaría a que termine de cargar). «Recargar» usa `forcefullyCrashRenderer` y recarga
+  en `render-process-gone`: una recarga normal se queda esperando. No avisa con un diálogo abierto (`-run-dialog`, interno de
+  Electron), al imprimir ni con las DevTools abiertas (un breakpoint).
+- **Compartir pantalla** (mismo día, `compartir.js`): `setDisplayMediaRequestHandler` en `guard()`. En Wayland, `getSources` abre el
+  portal, que ya es el selector; en X11 y Windows, tarjeta propia. Permitido también en sitios externos (elige el usuario cada vez);
+  la cámara y el micrófono siguen solo en localhost. Las pruebas reemplazan las fuentes: el portal y la captura reales, a mano.
 - **Sin extensión de KeePassXC:** Electron no implementa *native messaging*. La alternativa es Auto-Type con
   `--ozone-platform=x11`.
 - **Separado de la terminal:** `argo` se separa por defecto; `--fg` lo deja en primer plano con los mensajes.
@@ -357,6 +367,9 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
     para lo que cambia (`wc` y `ses` cambian con `mount()`) y funciones envueltas (se declaran más abajo). Sin efectos:
     `info.js` (lo que se mide en la página y las secciones del panel ⓘ) y `reporte.js` (curl, `redact`, el Markdown).
     Lo nuevo de una ventana va en su módulo si es una función entera (una vista con su estado), no en `ventana.js`.
+    El 18 de diciembre de 2026 había vuelto a pasar de 1100: salieron `paleta.js` (la paleta y sus modos), `listas.js` (los
+    buscadores de marcadores e historial), `bienvenida.js` y `login.js` (la pregunta tras un login); quedó en ~870. Los
+    módulos con una vista de herramienta van en `deHerramienta()`, la única lista (antes eran cuatro copias).
   - Datos: `perfiles.js` (dueño único, socket, sesiones, permisos), `extensiones.js`, `mocks.js`, `usuarios.js`,
     `historial.js`, `ajustes.js` (se lee `ajustes.prefs`: `save()` lo reemplaza), `sync.js` (sin Electron, también la CLI) y `sincronizar.js` (el sync en el navegador), `red.js` (`webRequest` por sesión,
     encabezados extra), `version.js`, `qr.js`. `emulacion.js` (CDP), `menu.js`,
@@ -490,7 +503,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
      como los mocks, con el sync.
   5. **«Abrir esta ruta en…»** otro host conocido (historial, nombres de puertos), con la misma ruta y params: es
      navegar, no la redirección de peticiones que se descartó.
-- **Sacar una versión** (la última, 0.12.0, el 18 de diciembre de 2026: el buscador, imprimir y PDF, la barra (candado, dominio resaltado, sin título, personalizable), preguntar antes de cerrar, historial de todas las páginas por perfil, guardar imagen y enlace, y las ventanas de la última vez en su perfil; la 0.11.2, el mismo día: `Ctrl+Tab` presionado deja abierto el grid y las flechas cambian de fila, el número encendido en la ventana con el foco, Ajustes › Autocompletado y el engranaje; la 0.11.1, el mismo día: tras el login pregunta solo por el usuario y la clave, y en un login con credenciales se puede pasar a lo ya escrito; la 0.11.0, el mismo día: autocompletar los campos con lo ya escrito, con una ✕ para quitarlo; la 0.10.0, el mismo día: las descargas (`Ctrl+J`), con su lista, preguntar o guardar directo y carpeta por sitio; la 0.9.1, el mismo día: tras `Ctrl+Tab` el teclado queda en la página; la 0.9.0, el mismo día: el panel de IA (`Ctrl+Alt+A`), con Claude Code programando en la carpeta del proyecto y los chats web en pestañas separadas, y Ajustes › IA; la 0.8.1, el mismo día: comparar textos marca las palabras que cambian, no la línea entera, y puede ignorar mayúsculas; la 0.8.0, el mismo día: las utilidades (`{ }`, `Ctrl+Alt+J`), la llave con una entrada por ventana y Electron 45.8.2; la 0.7.2, el 17 de diciembre: una sola vista de herramientas a la vez, «Buscar actualizaciones» en Acerca de y el aviso de versión cada 6 horas; la 0.7.1, el mismo día: el menú de herramientas de desarrollo (la llave), las vistas superpuestas que se abren quedan encima y arreglos de DevTools y extensiones en Windows; la 0.7.0, el 16 de diciembre: las herramientas de URL (inspector,
+- **Sacar una versión** (la última, 0.13.0, el 18 de diciembre de 2026: el aviso de «la página no responde», compartir pantalla, rutas lentas en los mocks y `ventana.js` dividido; la 0.12.0, el mismo día: el buscador, imprimir y PDF, la barra (candado, dominio resaltado, sin título, personalizable), preguntar antes de cerrar, historial de todas las páginas por perfil, guardar imagen y enlace, y las ventanas de la última vez en su perfil; la 0.11.2, el mismo día: `Ctrl+Tab` presionado deja abierto el grid y las flechas cambian de fila, el número encendido en la ventana con el foco, Ajustes › Autocompletado y el engranaje; la 0.11.1, el mismo día: tras el login pregunta solo por el usuario y la clave, y en un login con credenciales se puede pasar a lo ya escrito; la 0.11.0, el mismo día: autocompletar los campos con lo ya escrito, con una ✕ para quitarlo; la 0.10.0, el mismo día: las descargas (`Ctrl+J`), con su lista, preguntar o guardar directo y carpeta por sitio; la 0.9.1, el mismo día: tras `Ctrl+Tab` el teclado queda en la página; la 0.9.0, el mismo día: el panel de IA (`Ctrl+Alt+A`), con Claude Code programando en la carpeta del proyecto y los chats web en pestañas separadas, y Ajustes › IA; la 0.8.1, el mismo día: comparar textos marca las palabras que cambian, no la línea entera, y puede ignorar mayúsculas; la 0.8.0, el mismo día: las utilidades (`{ }`, `Ctrl+Alt+J`), la llave con una entrada por ventana y Electron 45.8.2; la 0.7.2, el 17 de diciembre: una sola vista de herramientas a la vez, «Buscar actualizaciones» en Acerca de y el aviso de versión cada 6 horas; la 0.7.1, el mismo día: el menú de herramientas de desarrollo (la llave), las vistas superpuestas que se abren quedan encima y arreglos de DevTools y extensiones en Windows; la 0.7.0, el 16 de diciembre: las herramientas de URL (inspector,
   peticiones, otro host, parámetros guardados) y el formulario de marcadores; la 0.6.0, el mismo día: la interfaz, la ayuda, el README y la web en inglés
   y en español, con el inglés por defecto; la 0.5.1, el mismo día: inicio con el perfil y los comandos, historial
   en su vista con Ctrl+H, paleta por categorías, Ctrl+N en el mismo perfil y el RPM con `bun run instalar`; la 0.5.0, el 15 de diciembre de 2026: perfiles como en Firefox con color e ícono,
@@ -506,12 +519,6 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   menú de lado de las DevTools, restaurar las ventanas al volver a abrir argo y los toasts. Sin probar a mano: los
   detalles de las peticiones, el aviso del HMR con Vite de verdad y los encabezados extra.
 - **Descartada** (diciembre de 2026): redirigir peticiones de un host a otro (staging → `localhost:8080`).
-- **Por hacer** (18 de diciembre de 2026, el usuario pidió anotarlo todo; en este orden, después de los arreglos de cierre):
-  1. **Compartir pantalla**: `getDisplayMedia` falla con `NotSupportedError`, también en localhost (falta
-     `setDisplayMediaRequestHandler` en la sesión).
-  2. **«La página no responde»** (`unresponsive`): un aviso con esperar o recargar. Hoy solo se maneja cuando se cae.
-  3. **Hacer lenta una sola ruta**: retraso por patrón contra el backend real, sin mockear (antes no la había elegido).
-  4. **`ventana.js` pasó otra vez de 1000 líneas** (había quedado en ~800): sacar funciones enteras a su módulo.
 - **Frecuencia de las versiones**: varias el mismo día está bien; en el trabajo del usuario actualizan en cuanto avisa.
 - `/tmp/argonauta-<pid>` sobrevive al cierre: Chromium escribe `Local State`/`Preferences` después del `exit` de Node (se limpia al arrancar).
 
