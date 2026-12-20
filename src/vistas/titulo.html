@@ -5,7 +5,7 @@
   arg:max, arg:close. main la pinta con state({ title, url, local, name (del puerto), mode, changed, chips, back, fwd, loading, page, mark });
   oculto: los botones que el usuario ocultó (barra.js); clic derecho en uno avisa arg:barramenu.
   loading: la página está cargando (barra animada abajo y el botón de recargar pasa a detener); page: hay página (si no, el botón se apaga);
-  mark: null sin página, '' si no está en marcadores, o su carpeta; pf: el perfil con nombre ({ n, c: color, svg }) o null (el principal no se marca); chips: [texto, clase, acción, ayuda, fila ('t': arriba)]. Los avisos van en toasts (toast.html).
+  mark: null sin página, '' si no está en marcadores, o su carpeta; pf: el perfil con nombre ({ n, c: color, svg }), la ventana aislada ({ …, iso: true }: avisa arg:iso:<x>) o null (el principal no se marca); chips: [texto, clase, acción, ayuda, fila ('t': arriba)]. Los avisos van en toasts (toast.html).
 -->
 <style>
   body {
@@ -35,6 +35,9 @@
   #pf span { overflow: hidden; text-overflow: ellipsis } #pf svg { flex: none }
   #pf:hover { filter: brightness(1.25) }
   #pl { position: fixed; left: 0; right: 0; bottom: 0; height: 2px; pointer-events: none }
+  #pf.iso { border: 1px dashed currentColor; padding: 2px 9px 2px 7px } /* la ventana aislada: borde punteado y línea a rayas */
+  #pf.iso i { font-style: normal; opacity: .7; font-size: 11px }
+  #pl.iso { height: 3px; background: repeating-linear-gradient(-45deg, var(--c) 0 6px, transparent 6px 12px) !important }
   #nu { /* número de la ventana (si hay más de una): Ctrl+1…9 */
     flex: none; margin-right: 8px; padding: 3px 7px; border-radius: 7px; font: 11px ui-monospace, monospace; color: #aaa; background: #2a2a2e
   }
@@ -109,7 +112,7 @@
   <span class=nv id=uti title="{{Utilidades: JSON, Base64, hash, UUID… (Ctrl+Alt+J)}}" onclick="console.log('arg:uti')"><svg width=14 height=13 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round stroke-linejoin=round><path d="M5.5 2C3.8 2 3.5 3 3.5 4v2c0 1.2-.6 2-2 2 1.4 0 2 .8 2 2v2c0 1 .3 2 2 2M10.5 2c1.7 0 2 1 2 2v2c0 1.2.6 2 2 2-1.4 0-2 .8-2 2v2c0 1-.3 2-2 2"/></svg></span>
   <span class=nv id=ia hidden title="{{Chat con IA (Ctrl+Alt+A) · clic derecho, ocultarlo}}" onclick="console.log('arg:ia')" oncontextmenu="event.preventDefault(); console.log('arg:iamenu')"><svg width=14 height=13 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.3 stroke-linejoin=round><path d="M2 3.5h12v8H7.5L4.5 14v-2.5H2z"/></svg></span>
 </span>
-<div id=t><span id=pf hidden onclick="console.log('arg:perfil')"></span><span id=nu hidden></span><span id=lo hidden onclick="console.log('arg:nombre')"></span><span id=ti>argonauta</span><span id=s hidden>|</span><span id=ca hidden onclick="console.log('arg:cand:' + Math.round(ca.getBoundingClientRect().left))"></span><span id=u hidden title="{{Clic para editar (Ctrl+L) · clic derecho, inspeccionar (Ctrl+Alt+L)}}"></span></div>
+<div id=t><span id=pf hidden onclick="console.log(pf.classList.contains('iso') ? 'arg:iso:' + Math.round(pf.getBoundingClientRect().left) : 'arg:perfil')"></span><span id=nu hidden></span><span id=lo hidden onclick="console.log('arg:nombre')"></span><span id=ti>argonauta</span><span id=s hidden>|</span><span id=ca hidden onclick="console.log('arg:cand:' + Math.round(ca.getBoundingClientRect().left))"></span><span id=u hidden title="{{Clic para editar (Ctrl+L) · clic derecho, inspeccionar (Ctrl+Alt+L)}}"></span></div>
 <span id=k></span>
 <span class=nv id=mk hidden onclick="console.log('arg:marcar')"><svg width=13 height=13 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.3 stroke-linejoin=round><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg></span>
 <span class=nv id=des onclick="console.log('arg:des')"><svg width=13 height=13 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round stroke-linejoin=round><path d="M8 1.5v8M4.5 6.5L8 10l3.5-3.5M2.5 13h11"/></svg><i hidden></i></span>
@@ -160,8 +163,11 @@
     }
     lo.hidden = !o.local
     pf.hidden = pl.hidden = !o.pf
-    if (o.pf) { pf.innerHTML = o.pf.svg + '<span></span>'; pf.lastChild.textContent = o.pf.n; pf.style.color = o.pf.c; pf.style.background = o.pf.c + '26'
-      pf.title = $t('{{Perfil «{n}»: sus cookies, marcadores, mocks y credenciales · clic: Ajustes › Perfiles · Ctrl+Alt+P: otro perfil}}', { n: o.pf.n }); pl.style.background = o.pf.c }
+    pf.classList.toggle('iso', !!o.pf?.iso); pl.classList.toggle('iso', !!o.pf?.iso)
+    if (o.pf) { pf.innerHTML = o.pf.svg + '<span></span>' + (o.pf.iso ? '<i>ⓘ</i>' : ''); pf.children[1].textContent = o.pf.n; pf.style.color = o.pf.c; pf.style.background = o.pf.c + '26'
+      pf.title = o.pf.iso ? '{{Ventana aislada, como incógnito: no guarda nada y se borra al cerrarla · clic: qué es}}'
+        : $t('{{Perfil «{n}»: sus cookies, marcadores, mocks y credenciales · clic: Ajustes › Perfiles · Ctrl+Alt+P: otro perfil}}', { n: o.pf.n })
+      pl.style.background = o.pf.c; pl.style.setProperty('--c', o.pf.c) }
     nu.hidden = !o.num; nu.textContent = o.num || ''; nu.title = $t('{{Ventana {n}: Ctrl+{n} vuelve a ella}}', { n: o.num })
     mk.hidden = o.mark == null || no('mk'); mk.classList.toggle('on', !!o.mark)
     mk.title = o.mark ? $t('{{En marcadores ({c}): clic para moverla o quitarla (Ctrl+D)}}', { c: o.mark }) : '{{Guardar en marcadores (Ctrl+D)}}'

@@ -207,7 +207,7 @@ module.exports = x => {
       nFail: failList.filter(r => r.page === u).length, errors, lastErr, zoom: Math.round(w.getZoomFactor() * 100), device: x.device, prof,
       mocks: x.mocks.length, mockN: x.mockN, hdrN, hdrHosts: [...hdrHosts], noCors: x.noCors })
   }
-  let solo = false // la tarjeta abierta es la del candado
+  let solo = false // la tarjeta abierta: false (ⓘ), 'cand' (el candado) o 'iso' (qué es una ventana aislada)
   const showInfo = async (pos, cand = false) => {
     solo = cand
     if (!inf) { inf = overlay(INFO, hideInfo, m => {
@@ -223,12 +223,12 @@ module.exports = x => {
       if (a === 'copiar') return pageInfo().then(o => clipboard.writeText(info.texto(o)).then(() => note(t('Información copiada'), 'ok'))).catch(() => {})
     }); x.layout() }
     if (pos == null) pos = await x.title.webContents.executeJavaScript('Math.round(inf.getBoundingClientRect().left)').catch(() => 8)
-    infX = pos; const u = x.failed || x.wc.getURL(), o = cand ? info.candado({ u, failed: x.failed, cert: certDe(x.ses, u) }) : await pageInfo().catch(e => ({ url: x.wc.getURL(), secs: [{ t: 'Error', filas: [[t('No se pudo leer'), e.message, 'err']] }], acc: [] }))
+    infX = pos; const u = x.failed || x.wc.getURL(), o = cand === 'iso' ? info.aislada() : cand ? info.candado({ u, failed: x.failed, cert: certDe(x.ses, u) }) : await pageInfo().catch(e => ({ url: x.wc.getURL(), secs: [{ t: 'Error', filas: [[t('No se pudo leer'), e.message, 'err']] }], acc: [] }))
     if (!inf.getVisible()) raise(inf)
     whenLoaded(inf, () => inf.webContents.executeJavaScript(`open(${JSON.stringify({ ...o, x: Math.max(0, pos - 8) })})`).catch(() => {}))
   }
   const hideInfo = () => { if (inf?.getVisible()) { inf.setVisible(false); x.rest() } }
-  const toggleInfo = (pos, cand = false) => inf?.getVisible() && solo === cand ? hideInfo() : (!x.blank() || x.failed) && showInfo(pos, cand)
+  const toggleInfo = (pos, cand = false) => inf?.getVisible() && solo === cand ? hideInfo() : (cand === 'iso' || !x.blank() || x.failed) && showInfo(pos, cand)
 
   // Reporte de error (Ctrl+Alt+R, la paleta o la llave): captura, información de la página, errores con su stack y
   // peticiones que fallaron (como curl, sin secretos), en Markdown al portapapeles y en un .md junto a la captura

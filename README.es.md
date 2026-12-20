@@ -56,7 +56,7 @@ En la barra de URL, lo que no es una dirección se busca: `clima mañana`, `node
 | Tecla            | Acción                              |
 | ---------------- | ----------------------------------- |
 | `Ctrl+N`         | Ventana nueva en blanco, en el mismo perfil, con la barra lista (en una ventana sin página, la barra no se cierra: `Esc` la vacía) |
-| `Ctrl+Shift+N`   | Ventana aislada con esta página (sesión propia en memoria) |
+| `Ctrl+Shift+N`   | Ventana aislada (como incógnito) con esta página |
 | `Ctrl+Alt+N`     | Otra ventana con esta página, con el mismo perfil (o la misma sesión aislada) |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Visor de ventanas: un grid con miniatura, número, título y host, por uso reciente. Un toque rápido vuelve a la ventana anterior sin mostrarlo; si lo dejas presionado, aparece y se queda abierto: las flechas o `Tab` eligen, `Enter` o un número van a esa ventana, y otro `Ctrl+Tab` o `Esc` lo cierran. En la paleta, «Ir a: …» las lista en árbol (cada una seguida de las que abrió su página), con sangría |
 | `Ctrl+1` … `Ctrl+9` | Ir a la ventana con ese número. Con más de una ventana, cada una lleva su número en la barra y en el título del sistema (barra de tareas, Alt+Tab); al cerrar una, su número queda libre para la próxima |
@@ -341,8 +341,10 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   Los que llegan solos (los de arriba, la recarga sin caché y el tamaño de la página al redimensionar) se apagan por
   tipo en Ajustes › General › Avisos (`avisos` en `ajustes.json`). Los que responden a algo que hiciste se ven siempre.
   Salen solo en localhost: para un staging en un perfil con nombre, enciende ahí «Avisar también en otros sitios».
-- **Ventana aislada** (`Ctrl+Shift+N`): la misma página en una sesión propia y en memoria (cookies y storage
-  aparte), para tener dos usuarios logueados a la vez. Cada ventana aislada tiene la suya; se olvida al cerrarla.
+- **Ventana aislada** (`Ctrl+Shift+N`, el modo incógnito de argonauta): la misma página en una sesión propia (cookies
+  y storage aparte), para tener dos usuarios logueados a la vez. Cada ventana aislada tiene la suya; se borra al
+  cerrarla. No guarda historial, claves, autocompletado ni favicons, y no se puede reabrir. `--temp` hace lo mismo con
+  todo el proceso.
 - **Borrar datos del sitio** (`Ctrl+Shift+Supr`): localStorage, IndexedDB, service workers y caché de ese origen
   (`localhost:3000`), y la caché HTTP de la sesión; después recarga. Las cookies son por host: se van las de todos
   los puertos de ese host.

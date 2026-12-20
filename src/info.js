@@ -152,4 +152,14 @@ const candado = d => {
   return { titulo: t('Conexión'), url: d.u, secs: [{ t: '', filas: conexion(d).slice(0, 1) }, ...(d.cert ? [{ t: t('Certificado'), filas: conexion(d).slice(1) }] : [])],
     mas, acc: mas.length ? [['mas', t('Más detalles')], ['pem', t('Copiar el certificado (PEM)')]] : [] }
 }
-module.exports = { PERF, FRAMEWORK, secciones, candado, texto }
+// La tarjeta de la pastilla «Aislada»: qué es una ventana aislada (el incógnito de argonauta)
+const aislada = () => ({ titulo: t('Ventana aislada'), url: t('Como el modo incógnito, pero cada ventana aislada tiene su propia sesión'), secs: [
+  { t: '', filas: [
+    [t('Sesión'), t('Propia: cookies, storage y caché aparte de las demás ventanas')],
+    [t('Al cerrarla'), t('Se borra todo; no se puede reabrir con Ctrl+Shift+T'), 'ok'],
+    [t('No guarda'), t('Historial, claves, autocompletado ni favicons'), 'ok'],
+    [t('Sí quedan'), t('Los marcadores y los archivos que descargues')],
+    [t('Comparten su sesión'), t('Las ventanas que abre (enlaces, Ctrl+Alt+N)')],
+    [t('Extensiones'), t('Cargadas, como React DevTools')]] }],
+  acc: [] })
+module.exports = { PERF, FRAMEWORK, secciones, candado, aislada, texto }

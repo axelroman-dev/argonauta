@@ -34,7 +34,7 @@ module.exports = porPerfil((dir, perfil) => {
   return { ICONOS, mapa, poner, marcado: h => !!h && marcados().has(h) }
 })
 
-// Los de una ventana. x: iconos (los de su perfil), ses, reducir (corre código en la barra de título)
+// Los de una ventana. x: iconos (los de su perfil), ses, reducir (corre código en la barra de título), privada
 module.exports.deVentana = x => {
   let h = '', l = [] // la página de ahora: su host y los favicons que anunció
   const bajar = async u => {
@@ -47,7 +47,7 @@ module.exports.deVentana = x => {
   }
   // Al anunciarlos la página, y al guardarla en marcadores
   const tomar = async () => {
-    const de = h; if (!l.length || !x.iconos.marcado(de)) return
+    const de = h; if (!l.length || x.privada?.() || !x.iconos.marcado(de)) return // las aisladas y --temp no guardan nada
     const datos = (await Promise.all(l.slice(0, 5).map(u => bajar(u).catch(() => '')))).filter(Boolean)
     if (datos.length) x.iconos.poner(de, await x.reducir(`(${reducir})(${JSON.stringify(datos)})`))
   }

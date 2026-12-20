@@ -56,7 +56,7 @@ In the URL bar, what isn't an address is searched: `weather tomorrow`, `node.js`
 | Key              | Action                              |
 | ---------------- | ----------------------------------- |
 | `Ctrl+N`         | New blank window, in the same profile, with the bar ready (in a window without a page, the bar doesn't close: `Esc` clears it) |
-| `Ctrl+Shift+N`   | Isolated window with this page (its own in-memory session) |
+| `Ctrl+Shift+N`   | Isolated window (like incognito) with this page |
 | `Ctrl+Alt+N`     | Another window with this page, in the same profile (or the same isolated session) |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Window switcher: a grid with thumbnail, number, title and host, by recent use. A quick tap goes back to the previous window without showing it; keep it pressed and it appears and stays open: the arrows or `Tab` pick one, `Enter` or a number go to that window, and `Ctrl+Tab` again or `Esc` close it. In the palette, "Go to: …" lists them as a tree (each followed by the ones its page opened), indented |
 | `Ctrl+1` … `Ctrl+9` | Go to the window with that number. With more than one window, each shows its number in the bar and in the system title (taskbar, Alt+Tab); when one closes, its number is free for the next |
@@ -339,8 +339,9 @@ format, and the same in every language.
   turned off by type in Settings › General › Notifications (`avisos` in `ajustes.json`). The ones that answer
   something you did always show. They only appear on localhost: for a staging site in a named profile, turn on "Notify on
   other sites too" there.
-- **Isolated window** (`Ctrl+Shift+N`): the same page in its own in-memory session (separate cookies and storage), to
-  have two users logged in at once. Each isolated window has its own; it's forgotten when it closes.
+- **Isolated window** (`Ctrl+Shift+N`, argonauta's incognito mode): the same page in its own session (separate cookies
+  and storage), to have two users logged in at once. Each isolated window has its own; it's deleted when it closes. It
+  saves no history, passwords, autofill or favicons, and can't be reopened. `--temp` does the same for the whole process.
 - **Clear site data** (`Ctrl+Shift+Del`): localStorage, IndexedDB, service workers and cache of that origin
   (`localhost:3000`), and the session's HTTP cache; then it reloads. Cookies are per host: those of every port of
   that host go away.

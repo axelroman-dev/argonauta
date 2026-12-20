@@ -1259,7 +1259,20 @@ web.on('listening', () => tls.on('listening', () => {
       if (await wc2.executeJavaScript('localStorage.x ?? "vacío"') !== 'vacío') throw new Error('comparte el storage')
       const e = await wc2.executeJavaScript('document.documentElement.dataset.din') // sesión temporal: también con extensiones
       if (e !== 'dinamico') throw new Error(`sin la extensión en la sesión temporal: ${e}`)
-      await has('aislada', w2); key(wc2, 'W', ['control']); await until(() => w2.isDestroyed(), 'ventana cerrada')
+      // sin chip en la segunda fila: la pastilla «Aislada» con la línea a rayas, y su clic abre la tarjeta que explica qué es
+      const tb = w2.contentView.children[0].webContents
+      await until(async () => await tb.executeJavaScript('!pf.hidden && pf.classList.contains("iso") && pl.classList.contains("iso") && pf.innerText.includes("Aislada")'), 'pastilla de la aislada')
+      if ((await chips(w2)).includes('aislada')) throw new Error('sigue el chip de la segunda fila')
+      await tb.executeJavaScript('pf.click(), 1')
+      await until(async () => { const v = view('info', w2); return v?.getVisible() && /Ventana aislada[\s\S]*No guarda/.test(await js(v.webContents, 'document.body.innerText')) }, 'tarjeta de la aislada')
+      key(wc2, 'Escape')
+      // como incógnito: un login que funciona no pregunta si guardar la clave, y la sesión se borra al cerrar la ventana
+      await wc2.loadURL(`${L}/acceso`); await titled('Acceso', wc2)
+      await wc2.executeJavaScript('u.value = "ana@x.com"; p.value = "s3cr3t"; document.querySelector("button").click(), 1'); await titled('Dentro', wc2)
+      await wait(2500); if ((await tarjeta(w2)).includes('¿Guardar')) throw new Error('la aislada preguntó si guardar la clave')
+      const s2 = wc2.session; await s2.cookies.set({ url: L, name: 'iso', value: '1' })
+      key(wc2, 'W', ['control']); await until(() => w2.isDestroyed(), 'ventana cerrada')
+      await until(async () => !(await s2.cookies.get({ name: 'iso' })).length, 'la sesión aislada se borra al cerrar')
     })
     await check('otra ventana con el mismo perfil: clic con la rueda en un enlace y Ctrl+Alt+N', async () => {
       await go(`${L}/dos`, 'Dos'); await js(wc(), 'localStorage.y = "2"')

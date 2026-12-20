@@ -4,7 +4,7 @@ const KEYS = [
   ['Ctrl+L', t('Barra de URL (Enter confirma, Esc cierra)')],
   ['Alt+← / Alt+→', t('Atrás / adelante (también el ratón)')],
   ['Ctrl+N', t('Ventana nueva en blanco, en el mismo perfil')],
-  ['Ctrl+Shift+N', t('Ventana aislada (sesión propia en memoria) con esta página')],
+  ['Ctrl+Shift+N', t('Ventana aislada (como incógnito: sesión propia, no guarda nada) con esta página')],
   ['Ctrl+Alt+N', t('Otra ventana con esta página (mismo perfil)')],
   ['Ctrl+Tab / Ctrl+Shift+Tab', t('Un toque vuelve a la ventana anterior; si lo dejas presionado, el visor: las flechas eligen, Enter va, Esc lo cierra')],
   ['Ctrl+1 … Ctrl+9', t('Ir a la ventana con ese número (se ve en la barra si hay más de una)')],

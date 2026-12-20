@@ -7,7 +7,7 @@ const { t } = require('./idioma'), { local } = require('./comun'), guardar = req
 module.exports = x => {
   const { P, world, note, paintTitle } = x
   let asking = null, askT = null, pend = null, pendT = null // la pregunta en la barra; lo enviado, mientras se ve si funcionó
-  const canAsk = u => /^https?:/.test(u) && (local(u) || !!x.own) && !guardar.never(new URL(u).host, P)
+  const canAsk = u => /^https?:/.test(u) && !x.iso && !process.argv.includes('--temp') && (local(u) || !!x.own) && !guardar.never(new URL(u).host, P) // las aisladas y --temp no guardan nada
   const watch = () => canAsk(x.wc.getURL()) && world(`(${guardar.watcher})()`)
   const sent = async () => { // la página envió un login: se lee lo capturado y se espera a ver si el formulario se va
     const u = x.wc.getURL(); if (!canAsk(u)) return

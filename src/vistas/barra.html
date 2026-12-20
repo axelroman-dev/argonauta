@@ -118,9 +118,9 @@
   }))
   function profile(p) { // { n, c: color, svg, principal, iso }
     pf.classList.toggle('si', !!p); if (!p) return
-    pf.style.setProperty('--c', p.iso ? '#8b8b96' : p.c)
-    pf.innerHTML = p.iso ? '' : p.svg; pf.append(el('b', '', p.iso ? '{{Ventana aislada}}' : p.principal ? '{{Perfil principal}}' : p.n),
-      el('small', '', p.iso ? '{{sesión nueva, se borra al cerrar}}' : '{{cambiar · Ctrl+Alt+P}}'))
+    pf.style.setProperty('--c', p.c)
+    pf.innerHTML = p.svg; pf.append(el('b', '', p.iso ? '{{Ventana aislada}}' : p.principal ? '{{Perfil principal}}' : p.n),
+      el('small', '', p.iso ? '{{como incógnito: no guarda nada}}' : '{{cambiar · Ctrl+Alt+P}}'))
   }
 
   let all = [], marks = [], shown = [], sel = -1, typed = false, start = false, home = false, hist = false

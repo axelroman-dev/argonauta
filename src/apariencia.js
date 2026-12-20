@@ -49,4 +49,9 @@ const guardar = (p, { color, icono } = {}) => {
   ajustes.perfil(p).save({ apariencia: a })
 }
 
-module.exports = { ICONOS, COLORES, svg, de, guardar, porDefecto }
+// La ventana aislada (el incógnito de argonauta): sombrero y anteojos, morado, con la línea de la barra a rayas. No está en
+// ICONOS para que ningún perfil la tome
+const ISO = 'M2 7.5h12M4 7.5l1.2-4.1a1 1 0 0 1 1.3-.7L8 3.3l1.5-.6a1 1 0 0 1 1.3.7L12 7.5M3 11a2 2 0 1 0 4 0 2 2 0 1 0-4 0M9 11a2 2 0 1 0 4 0 2 2 0 1 0-4 0M7 11h2'
+const iso = (size = 14) => ({ n: t('Aislada'), c: COLORES.morado, svg: `<svg width=${size} height=${size} viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4 stroke-linejoin=round stroke-linecap=round><path d="${ISO}"/></svg>`, iso: true })
+
+module.exports = { ICONOS, COLORES, svg, de, guardar, porDefecto, iso }
