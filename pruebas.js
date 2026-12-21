@@ -80,6 +80,10 @@ const handler = (q, r) => {
   if (q.url === '/baja/programa') return adj('programa.sh').end('#!/bin/sh')
   if (q.url === '/baja/lenta') { adj('lenta.zip', undefined, { 'Content-Length': 300000 }).write('y'.repeat(100000)); return lentas.push(r) }
   if (q.url === '/baja/rota') { adj('rota.zip', undefined, { 'Content-Length': 300000 }).write('y'.repeat(1000)); return setTimeout(() => r.destroy(), 200) }
+  if (q.url.startsWith('/rest')) { let b = ''; return q.on('data', d => b += d).on('end', () => { // lo que llegó, de vuelta
+    if (q.url === '/rest/binario') return r.writeHead(200, { 'Content-Type': 'image/png' }).end(FOTO)
+    if (q.url === '/rest/lenta') return setTimeout(() => r.writeHead(200).end('tarde'), 4000)
+    r.writeHead(q.method === 'DELETE' ? 409 : 201, { 'Content-Type': 'application/json' }).end(JSON.stringify({ metodo: q.method, url: q.url, tipo: q.headers['content-type'], cookie: q.headers.cookie, x: q.headers['x-prueba'], cuerpo: b })) }) }
   if (q.url === '/eco') return r.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }).end(JSON.stringify(q.headers))
   if (q.url.startsWith('/foto.png')) { fotos.push(q.headers.referer); return r.writeHead(200, { 'Content-Type': 'image/png' }).end(FOTO) }
   if (q.url === '/icono.svg') return r.writeHead(200, { 'Content-Type': 'image/svg+xml' }).end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path fill="#e02020" d="M0 0h10v10H0z"/></svg>')
@@ -88,7 +92,8 @@ const handler = (q, r) => {
     const [tipo, cuerpo] = { json: ['application/json', '{"id":12345678901234567890,"precio":1.0,"items":[{"nombre":"Ana <img src=x onerror=alert(1)>","web":"https://x.test/a"},{"nombre":"Beto"}],"con espacio":{"hondo":{"mas":{"clave":"tesoro"}}},"nada":null}'],
       largo: ['application/problem+json', JSON.stringify(Array.from({ length: 60000 }, (x, i) => ({ i, n: 'fila ' + i })))], mal: ['application/json', '{"a":1,}'],
       xml: ['application/xml; charset=utf-8', '<?xml version="1.0"?><!-- nota --><pedidos xmlns:a="urn:a"><pedido id="1"><a:cliente>Ana</a:cliente></pedido><pedido id="2"><a:cliente>Beto</a:cliente><![CDATA[x < y]]></pedido></pedidos>'],
-      rss: ['application/rss+xml', '<rss version="2.0"><channel><title>Noticias</title><item/></channel></rss>'], texto: ['text/plain', 'hola [1]'] }[q.url.slice(7)]
+      rss: ['application/rss+xml', '<rss version="2.0"><channel><title>Noticias</title><item/></channel></rss>'], texto: ['text/plain', 'hola [1]'],
+      soap: ['application/soap+xml; charset=utf-8; action="urn:x"', '<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope"><s:Body><saldo>42</saldo></s:Body></s:Envelope>'] }[q.url.slice(7)]
     return r.writeHead(200, { 'Content-Type': tipo, 'Content-Security-Policy': "default-src 'none'" }).end(cuerpo)
   }
   const vacia = /^\/vacia\/(\d+)/.exec(q.url) // una API que responde sin cuerpo, con la CSP que suelen traer
@@ -250,7 +255,7 @@ web.on('listening', () => tls.on('listening', () => {
       const d = () => view('detalle').webContents
       await until(async () => (await js(d(), 'document.querySelectorAll("#l .p").length')) >= 4, 'las peticiones en la lista')
       await js(d(), '[...document.querySelectorAll("#l .p")].find(p => p.textContent.includes("/api/falla")).click(), 1')
-      const body = await js(d(), 'b.textContent'); if (!body.includes('"error": "boom"') || !/content-type/i.test(body)) throw new Error(body.slice(0, 200))
+      const body = await js(d(), 'document.querySelector("argonauta-visor").shadowRoot.querySelector("#a").innerText + b.textContent'); if (!body.includes('"error": "boom"') || !/content-type/i.test(body)) throw new Error(body.slice(0, 200))
       await js(d(), '[...document.querySelectorAll("button")].find(b => b.textContent === "Copiar como curl").click(), 1')
       await until(async () => (await clipboard.readText()).startsWith(`curl 'http://localhost:${P}/api/falla'`), 'curl en el portapapeles')
       await js(d(), '[...document.querySelectorAll("button")].find(b => /DevTools/.test(b.textContent)).click(), 1')
@@ -525,6 +530,11 @@ web.on('listening', () => tls.on('listening', () => {
       await go(`${L}/500`, 'Falla'); await wait(200); if (await lee()) throw new Error('tapó una página con contenido')
       wc().loadURL(`${L}/vacia/204`).catch(() => {}); await until(async () => /respondió 204/.test(await avisos()), 'aviso del 204')
       if (wc().getURL() !== `${L}/500`) throw new Error('el 204 cambió la página')
+      // en una ventana en blanco, el 204 vuelve al inicio en lugar de dejarla vacía
+      const antes = new Set(BaseWindow.getAllWindows()); key(wc(), 'N', ['control']); const w2 = await until(() => BaseWindow.getAllWindows().find(w => !antes.has(w)), 'ventana en blanco')
+      const b2 = await until(() => view('barra', w2)?.getVisible() && view('barra', w2), 'inicio'); await until(() => js(b2.webContents, 'typeof ir === "function"'), 'barra lista')
+      await js(b2.webContents, `i.value = "${L}/vacia/204", 1`); key(b2.webContents, 'Return')
+      await until(async () => /respondió 204/.test(await avisos(w2)), 'aviso del 204 en blanco'); await until(() => b2.getVisible(), 'de vuelta al inicio'); w2.close(); await until(() => w2.isDestroyed(), 'cerrada')
     })
     await check('visor de JSON y XML: árbol, plegar, buscar en lo plegado, copiar, original, inválido, grande y apagarlo', async () => {
       const S = 'document.querySelector("argonauta-visor")?.shadowRoot', abrir = async n => { const u = `${L}/visor/${n}`; wc().loadURL(u).catch(() => {}); await until(() => wc().getURL() === u && !wc().isLoading(), 'carga de ' + n) }
@@ -548,6 +558,7 @@ web.on('listening', () => tls.on('listening', () => {
       await abrir('xml'); await ve(/<!-- nota -->[\s\S]*<pedidos xmlns:a="urn:a">[\s\S]*<a:cliente>Ana<\/a:cliente>[\s\S]*<!\[CDATA\[x < y\]\]>[\s\S]*<\/pedidos>/); await foto('xml')
       await encima('Beto'); await toca('Copiar ruta'); await copiado(/^\/pedidos\/pedido\[2\]\/a:cliente$/, 'ruta XML'); await busca('beto', '1/1')
       await abrir('rss'); await ve(/<title>Noticias<\/title>/)
+      await abrir('soap'); await ve(/<s:Envelope[\s\S]*<saldo>42<\/saldo>/) // Electron lo descargaba
       await abrir('largo'); await ve(/0 … 99/); const t0 = Date.now(); await busca('fila 59999', '1/1'); if (!await ve2('fila 59999')) throw new Error('no llegó al último'); if (Date.now() - t0 > 4000) throw new Error(`buscar tardó ${Date.now() - t0} ms`)
       await toca('Expandir todo'); await until(async () => /una parte/.test(await js(wc(), `${S}.querySelector("#c").textContent`)), 'expandir tiene un tope')
       await abrir('mal'); await until(async () => /JSON no válido/.test(await js(wc(), `${S}?.querySelector("#mal").textContent || ""`)), 'aviso de JSON no válido'); await foto('mal')
@@ -874,7 +885,7 @@ web.on('listening', () => tls.on('listening', () => {
       const bj = c => bar.webContents.executeJavaScript(c)
       // Al abrirla: el perfil arriba y los comandos, sin el historial; sale con un clic en la barra (o ↓)
       await until(async () => await bj('pf.classList.contains("si") && pf.textContent') === 'Perfil principalcambiar · Ctrl+Alt+P', 'el perfil arriba')
-      if (await bj('ay.textContent') !== 'ComandosCtrl+Shift+PMarcadoresCtrl+Shift+BHistorialCtrl+HAjustesCtrl+,') throw new Error(await bj('ay.textContent'))
+      if (await bj('ay.textContent') !== 'ComandosCtrl+Shift+PMarcadoresCtrl+Shift+BHistorialCtrl+HAjustesCtrl+,Documentación') throw new Error(await bj('ay.textContent'))
       await wait(200); if ((await bj('shown.length')) !== 0) throw new Error('el historial sale al abrirla')
       await bj('i.onmousedown(), 1')
       await until(async () => (await bj('shown.map(x => x.u)'))[0] === `${L}/dos`, 'historial con un clic en la barra')
@@ -1257,7 +1268,7 @@ web.on('listening', () => tls.on('listening', () => {
       const d = view('detalle').webContents, txt = () => js(d, 'document.getElementById("c").innerText')
       await until(async () => /200\s*\d+ ms\s*POST \/eco/.test(await txt()), 'la petición en la lista')
       if ((await js(d, 'document.querySelector("#tabs .on").dataset.tab')) !== 'todas') throw new Error('otra pestaña')
-      const t1 = await txt()
+      const t1 = await js(d, 'document.querySelector("argonauta-visor").shadowRoot.querySelector("#a").innerText') + await txt()
       if (!/"authorization": "Bearer/i.test(t1) || !/JWT decodificado/i.test(t1) || !/Vence dentro de 1 hora/.test(t1)) throw new Error("respuesta o JWT: " + JSON.stringify(t1.slice(t1.indexOf("Encabezados de la petición"))))
       const before = await clipboard.readText()
       await js(d, '[...document.querySelectorAll("button")].find(b => b.textContent === "Copiar como fetch").click(), 1')
@@ -1269,6 +1280,46 @@ web.on('listening', () => tls.on('listening', () => {
       await until(async () => /Repetida: POST \/eco → 200/.test(await avisos()), 'aviso de repetida')
       await until(async () => (await js(d, 'data.todas.length')) === n + 1, 'la repetida en la lista')
       key(d, 'Escape'); await until(() => !view('detalle').getVisible(), 'cerrado')
+    })
+    await check('probar una API (Ctrl+Alt+H): POST con cookies y encabezados, curl pegado, errores, binario, cancelar, editar desde Peticiones y guardar como mock', async () => {
+      const { deCurl, encabezados } = require('./src/api'), igual = (a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(JSON.stringify(a)) }
+      igual(deCurl(`curl -sS 'http://a.test/x?b=1&c=2' \\\n  -H 'X-A: it'\\''s' -H "B: \\"q\\"" --data-raw $'{"n":"\\u00e1\\n"}'`), { method: 'POST', url: 'http://a.test/x?b=1&c=2', headers: 'X-A: it\'s\nB: "q"\nContent-Type: application/x-www-form-urlencoded', body: '{"n":"á\n"}' })
+      igual(deCurl('curl -XDELETE -u ana:1 -o /dev/null --url=http://a.test'), { method: 'DELETE', url: 'http://a.test', headers: 'Authorization: Basic YW5hOjE=', body: '' })
+      igual(deCurl('curl -G -d a=1 -d b=2 http://a.test/'), { method: 'GET', url: 'http://a.test/?a=1&b=2', headers: '', body: '' }); igual(deCurl("curl 'sin cerrar"), null)
+      igual(encabezados('A: 1\n# B: 2\n\na: 3'), { A: '1, 3' })
+      const mk = require('./src/mocks'), f = mk.MOCKS, previo = fs.existsSync(f) ? fs.readFileSync(f) : null
+      try {
+        await go(`${L}/entrar?u=ana`, 'Entró'); await go(`${L}/dos`, 'Dos')
+        key(wc(), 'H', ['control', 'alt']); const a = await until(() => view('api')?.getVisible() && view('api'), 'la vista'), ev = c => js(a.webContents, c)
+        await until(() => ev(`url.value === "${L}/dos"`), 'la URL de la página')
+        const manda = o => ev(`pon(${JSON.stringify({ headers: '', body: '', ...o })}), enviar(), 1`), lista = re => until(async () => re.test(await ev('res.innerText')), `respuesta con ${re}`)
+        const arbol = () => ev('document.querySelector("argonauta-visor")?.shadowRoot.querySelector("#a").innerText || ""')
+        await manda({ method: 'POST', url: `localhost:${P}/rest/x`, headers: 'X-Prueba: hola', body: '{"a":1}' }); await lista(/201 Created/)
+        const t1 = await arbol(); for (const re of [/"metodo": "POST"/, /"tipo": "application\/json"/, /"cookie": ".*u=ana/, /"x": "hola"/, /"cuerpo": "\{\\"a\\":1\}"/]) if (!re.test(t1)) throw new Error(re + ' en ' + t1)
+        if (process.env.FOTOS) fs.writeFileSync(path.join(process.env.FOTOS, 'api.png'), (await a.webContents.capturePage()).toPNG())
+        await manda({ method: 'DELETE', url: `${L}/rest/x` }); await lista(/409 Conflict/)
+        await manda({ method: 'GET', url: 'http://localhost:1/' }); await lista(/Sin respuesta[\s\S]*(conexión rechazada|ERR_)/)
+        await manda({ method: 'GET', url: `${L}/rest/binario` }); await lista(/es binaria/)
+        await manda({ method: 'GET', url: `${L}/dos`, headers: 'mal escrito' }); await lista(/no es «Nombre: valor»/)
+        await manda({ method: 'GET', url: `${L}/visor/soap` }); await lista(/200/); if (!/<saldo>42/.test(await arbol())) throw new Error('SOAP sin árbol')
+        await manda({ method: 'GET', url: `${L}/rest/lenta` }); await until(() => ev('ir.textContent === "Cancelar"'), 'se puede cancelar'); await ev('ir.click(), 1'); await lista(/Cancelada/)
+        await ev(`url.value = "curl -X PUT ${L}/rest/pegado -d a=1", ir.click(), 1`); await until(() => ev(`met.value === "PUT" && url.value === "${L}/rest/pegado" && cu.value === "a=1"`), 'el curl pegado')
+        key(a.webContents, 'Escape'); await until(() => !a.getVisible(), 'cerrada')
+        // desde Peticiones: editarla, y guardar su respuesta como mock (la página la recibe aunque el servidor responda otra cosa)
+        await js(wc(), 'fetch("/rest/lista?p=1", { headers: { "X-Prueba": "uno" } }).then(r => r.status)'); key(wc(), 'Q', ['control', 'alt']); const d = await until(() => view('detalle')?.getVisible() && view('detalle').webContents, 'Peticiones')
+        const boton = n => js(d, `[...document.querySelectorAll("button")].find(b => b.textContent === ${JSON.stringify(n)}).click(), 1`); await until(() => js(d, '/rest\\/lista/.test(h.innerText) && !!document.querySelector("argonauta-visor")'), 'el árbol en Peticiones')
+        if (process.env.FOTOS) fs.writeFileSync(path.join(process.env.FOTOS, 'peticiones.png'), (await d.capturePage()).toPNG())
+        await js(d, `[...document.querySelector("argonauta-visor").shadowRoot.querySelectorAll("button")].find(b => b.textContent === "Copiar todo").click(), 1`); await until(async () => /^\{\n {2}"metodo": "GET"/.test(await clipboard.readText()), 'copiar desde el árbol')
+        await boton('Guardar como mock'); await until(async () => /Mock guardado para/.test(await avisos()), 'aviso del mock')
+        const [regla] = JSON.parse(fs.readFileSync(f, 'utf8'))[`localhost:${P}`]; if (regla.ruta !== '/rest/lista?p=1' || regla.metodo !== 'GET' || regla.estado !== 201 || regla.json?.x !== 'uno') throw new Error(JSON.stringify(regla))
+        await has('Mocks: 1 regla'); const pide = u => js(wc(), `fetch(${JSON.stringify(u)}).then(r => r.json()).then(j => j.x || "")`)
+        await until(async () => await pide('/rest/lista?p=1') === 'uno', 'responde el mock'); if (await pide('/rest/lista?p=2') !== '') throw new Error('tapó otra query')
+        await boton('Editar y enviar'); await until(() => a.getVisible() && !view('detalle').getVisible(), 'abre el cliente'); await until(() => ev('/rest\\/lista/.test(url.value)'), 'con la petición')
+        const grande = mk.deRespuesta({ url: 'http://otro.test/n', method: 'get', status: 200, mime: 'application/json', body: '{"id":12345678901234567890}', resHeaders: { 'content-type': 'application/json' } }, L)
+        if (grande.ruta !== 'http://otro.test/n' || grande.texto !== '{"id":12345678901234567890}' || !/json/.test(grande.encabezados['Content-Type'])) throw new Error(JSON.stringify(grande))
+        key(a.webContents, 'Escape'); await until(() => !a.getVisible(), 'cerrada')
+      } finally { previo ? fs.writeFileSync(f, previo) : fs.rmSync(f, { force: true }) }
+      await go(`${L}/dos`, 'Dos'); await hasnt('Mocks:')
     })
     await check('Ctrl+Alt+O: abrir la misma ruta en otro host (escrito o conocido), también desde el inspector', async () => {
       await go(`https://localhost:${S}/seguro`, "Seguro") // queda en el historial: un host conocido
@@ -2128,7 +2179,7 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('bienvenida: cinco pasos (Tus máquinas conecta un repo), desde la paleta; Esc la cierra y queda anotada; las novedades', async () => {
       const ajustes = require('./src/ajustes')
-      if (!ajustes.novedades('0.7.2') || !ajustes.novedades('0.11.2') || !ajustes.novedades('0.18.0') || ajustes.novedades('0.19.0') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.19.0' || ajustes.vista('0.19.1') !== '0.19.1') throw new Error('novedades()')
+      if (!ajustes.novedades('0.7.2') || !ajustes.novedades('0.11.2') || !ajustes.novedades('0.19.0') || ajustes.novedades('0.20.0') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.20.0' || ajustes.vista('0.20.1') !== '0.20.1') throw new Error('novedades()')
       if (require('./src/ajustes').firstRun) throw new Error('con ajustes.json no es la primera vez')
       shift('P'); const pal = await until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta')
       await js(pal.webContents, 'i.value = "bienvenida"; i.oninput(), 1'); key(pal.webContents, 'Return')
@@ -2165,6 +2216,34 @@ web.on('listening', () => tls.on('listening', () => {
       const gen = await until(() => view('atajos')?.getVisible() && view('atajos'), 'Atajos')
       if (w.getVisible()) throw new Error('las novedades siguen abiertas')
       key(gen.webContents, 'Escape'); await until(() => !gen.getVisible(), 'ajustes cerrados')
+    })
+    await check('documentación: las dos páginas iguales y al día (atajos y utilidades), su buscador, y se abre desde el inicio, la paleta y Acerca de', async () => {
+      const lee = f => fs.readFileSync(path.join(__dirname, 'docs', f), 'utf8'), en = lee('docs/index.html'), es = lee('es/docs/index.html')
+      const igual = re => [en, es].map(h => [...h.matchAll(re)].map(m => m[1]).join()); for (const re of [/<section id="(\w+)"/g, /<li><a href="#(\w+)"/g]) { const [a, b] = igual(re); if (!a || a !== b) throw new Error(`secciones distintas: ${a} | ${b}`) }
+      if (igual(/(<tr>)/g)[0] !== igual(/(<tr>)/g)[1]) throw new Error('tablas distintas')
+      const plano = h => h.replace(/<\/?kbd>/g, '').replace(/&amp;/g, '&')
+      const { KEYS } = require('./src/teclas'), falta = KEYS.map(k => k[0]).filter(k => !plano(es).includes(`<td>${k}</td>`)); if (falta.length) throw new Error('atajos sin documentar: ' + falta)
+      const uts = [...fs.readFileSync(path.join(__dirname, 'src/vistas/utilidades.html'), 'utf8').matchAll(/^      \['[a-z0-9-]+', '([^']*)', '/gm)].map(m => m[1].replace(/^{{|}}$/g, '')).filter(u => !es.includes(`<strong>${u}</strong>`)); if (uts.length) throw new Error('utilidades sin documentar: ' + uts)
+      for (const h of [en, es]) for (const [, id] of h.matchAll(/href="#(\w+)"/g)) if (!h.includes(`id="${id}"`)) throw new Error('enlace roto: #' + id)
+      const url = 'file://' + path.join(__dirname, 'docs/es/docs/index.html'); process.env.ARGONAUTA_DOCS = url
+      try {
+        const abre = async f => { const antes = new Set(BaseWindow.getAllWindows()); await f(); const w = await until(() => BaseWindow.getAllWindows().find(w => !antes.has(w)), 'otra ventana'); await until(() => w.contentView.children.some(v => v.webContents.getURL() === url), 'la documentación'); return w }
+        await go(`${L}/dos`, 'Dos'); const w = await abre(async () => {
+          key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => v.getVisible() && /#(general|atajos|perfiles|sync|busqueda|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|descargas|campos|chatia|acerca)$/.test(v.webContents.getURL())), 'ajustes')
+          await js(any.webContents, 'document.querySelector("nav [data-s=acerca]")?.click(), 1'); const s = await until(() => view('acerca')?.getVisible() && view('acerca'), 'Acerca de')
+          await until(() => js(s.webContents, '!!docs.onclick && !!docs.textContent'), 'el enlace'); await js(s.webContents, 'docs.click(), 1') })
+        const p = w.contentView.children.find(v => v.webContents.getURL() === url).webContents, ev = c => js(p, c); await until(() => ev('typeof buscar === "function"'), 'lista')
+        const foto = async n => { if (process.env.FOTOS) { await wait(300); fs.writeFileSync(path.join(process.env.FOTOS, n), (await p.capturePage()).toPNG()) } }; await foto('docs1.png')
+        if (await ev('[...document.images].some(i => { i.loading = "eager"; return !i.getAttribute("src") })')) throw new Error('imagen sin src'); await until(() => ev('[...document.images].every(i => i.complete && i.naturalWidth)'), 'las capturas')
+        await ev('q.value = "graficos", q.oninput(), 1'); if (!await ev('!nada.hidden')) throw new Error('no dice que nada coincide')
+        await ev('q.value = "SCRYPT contrasenas", q.oninput(), 1'); if (await ev('secs.filter(s => !s.hidden).map(s => s.id).join()') !== 'utilidades') throw new Error('buscador')
+        await ev('q.value = "", q.oninput(), document.getElementById("utilidades").scrollIntoView(), 1'); await until(() => ev('document.querySelector("[aria-current]")?.hash === "#utilidades"'), 'marca la sección'); await foto('docs2.png')
+        w.setSize(420, 800); await until(() => ev('innerWidth < 500'), 'angosta'); if (await ev('document.documentElement.scrollWidth > innerWidth')) throw new Error('se sale de lado en una ventana angosta'); await foto('docs3.png'); w.close(); await until(() => w.isDestroyed(), 'cerrada')
+        // desde el inicio, en esa misma ventana
+        const antes = new Set(BaseWindow.getAllWindows()); key(wc(), 'N', ['control']); const w2 = await until(() => BaseWindow.getAllWindows().find(x => !antes.has(x)), 'en blanco')
+        const b2 = await until(() => view('barra', w2)?.getVisible() && view('barra', w2), 'inicio'); await until(() => js(b2.webContents, '!!ay.lastElementChild'), 'los botones'); if (process.env.FOTOS) { await wait(300); fs.writeFileSync(path.join(process.env.FOTOS, 'inicio.png'), (await b2.webContents.capturePage()).toPNG()) }
+        await js(b2.webContents, 'ay.lastElementChild.onmousedown(new MouseEvent("mousedown")), 1'); await until(() => w2.contentView.children.some(v => v.webContents.getURL() === url), 'en la misma ventana'); w2.close(); await until(() => w2.isDestroyed(), 'cerrada')
+      } finally { delete process.env.ARGONAUTA_DOCS }
     })
     await check('Ajustes › Acerca de: versión, autor y repositorio (el enlace se abre fuera)', async () => {
       const { shell } = require('electron'), opened = [], real = shell.openExternal; shell.openExternal = async u => { opened.push(u) }

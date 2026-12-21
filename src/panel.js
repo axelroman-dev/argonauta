@@ -65,7 +65,7 @@ module.exports = x => {
     encabezados: () => fileLoad(name, readJson(HEADERS), HEADERS),
     historial: () => run(name, `load(${JSON.stringify({ list: vistas(), file: home(HIST), max: historialM.MAX })})`),
     acerca: () => { const p = require('../package.json')
-      return run(name, `load(${JSON.stringify({ version: p.version, autor: p.author, repo: p.homepage, electron: process.versions.electron,
+      return run(name, `load(${JSON.stringify({ version: p.version, autor: p.author, repo: p.homepage, docs: comun.urlDocs(), electron: process.versions.electron,
         chrome: process.versions.chrome, plataforma: `${os.type()} ${os.release()} (${process.arch})` })})`) },
     marcadores: () => { const { list, err } = marcadores.read(), f = home(marcadores.MARCADORES)
       return run(name, `load(${JSON.stringify({ list, iconos: iconosM.de(x.P).mapa(), file: f, err: notFixed(err, marcadores.MARCADORES, f), msg: text, bad })})`) },
@@ -296,6 +296,7 @@ module.exports = x => {
     }
     else if (name === 'acerca' && j[1] === 'acerca') { // solo los enlaces del autor y el repositorio, en el navegador del sistema
       if (o.op === 'link' && (repoLink(o.u) || o.u === `https://github.com/${pkg.author}`)) shell.openExternal(o.u).catch(() => {})
+      else if (o.op === 'docs') { close(); x.docs() }
       else if (o.op === 'buscar') require('./version').buscar().then(r => run('acerca', `buscado(${JSON.stringify(r)})`))
       else if (o.op === 'instalar') require('./version').instalar().finally(() => run('acerca', 'libre()'))
     }

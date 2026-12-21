@@ -153,7 +153,7 @@ const avisar = (d, v) => {
   else v.note(t('No se pudo descargar `{n}`: {e}', { n: d.n, e: d.err }), { tono: 'err', id: 'des-' + d.id, boton: t('Ver'), accion: () => v.descargas?.mostrar(), ms: 8000 })
 }
 
-const vistas = new WeakSet()
+const vistas = new WeakSet(), XML = /^application\/(soap|problem|hal|wsdl)\+xml\b/i
 const vigilar = (ses, p) => { // una vez por sesión
   if (vistas.has(ses)) return; vistas.add(ses)
   ses.on('will-download', (e, item, w) => empezar(ses, p, e, item, w))
@@ -161,6 +161,11 @@ const vigilar = (ses, p) => { // una vez por sesión
   ses.webRequest.onHeadersReceived({ urls: ['<all_urls>'], types: ['mainFrame', 'subFrame'] }, (d, cb) => {
     posts.delete(d.url); if (d.method === 'POST') { posts.add(d.url); if (posts.size > 50) posts.delete(posts.values().next().value) }
     const hs = d.responseHeaders || {}, k = n => Object.keys(hs).find(x => x.toLowerCase() === n), de = n => String(hs[k(n)]?.[0] ?? '')
+    // SOAP y parecidos: Chromium no los conoce y los descarga; como XML a secas se ven (con el visor, visor.js)
+    if (d.resourceType === 'mainFrame' && XML.test(de('content-type')) && !/^\s*attachment/i.test(de('content-disposition'))) {
+      const out = { ...hs }, cs = /charset\s*=\s*"?([\w-]+)/i.exec(de('content-type'))?.[1]; delete out[k('content-type')]
+      return cb({ responseHeaders: { ...out, 'Content-Type': ['application/xml' + (cs ? '; charset=' + cs : '')] } })
+    }
     if (cfg().pdf !== 'descargar' || d.resourceType !== 'mainFrame' || !/^application\/pdf\b/i.test(de('content-type')) || /^\s*attachment/i.test(de('content-disposition'))) return cb({})
     const nombre = /filename\*?\s*=.*$/i.exec(de('content-disposition'))?.[0], out = { ...hs }; delete out[k('content-disposition')]
     cb({ responseHeaders: { ...out, 'Content-Disposition': ['attachment' + (nombre ? '; ' + nombre : '')] } })

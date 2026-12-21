@@ -5,6 +5,8 @@
 A minimal browser for Linux and Windows, built with Electron. Like argon: inert, no extras.
 A frameless window with a minimal title bar (the page title, minimize, maximize, close) and the page. No tabs (Ctrl+N opens another window), no menus (except a minimal context menu) and no telemetry; extensions, only the ones you install.
 
+**Documentation:** [argonauta.axelroman.dev/docs](https://argonauta.axelroman.dev/docs/), also from the home page, the palette and Settings › About.
+
 The interface is in English and Spanish: Settings › General › Language (Automatic follows the system; it applies after
 a restart). Another language? Copy `src/idiomas/en.json`, translate it and open a PR.
 
@@ -82,6 +84,7 @@ In the URL bar, what isn't an address is searched: `weather tomorrow`, `node.js`
 | `Ctrl+Alt+L`     | URL inspector: parts, parameters, decoded JWTs and copy as curl or fetch |
 | `Ctrl+Alt+K`     | Saved parameters of this host (`?debug=true`, `?lang=en`): turn them on or off in the URL |
 | `Ctrl+Alt+O`     | Open this path on another host or port (same path, query and hash) |
+| `Ctrl+Alt+H`     | Try an API: send a request with its method, headers and body, or paste a curl command |
 | `Ctrl+Alt+Q`     | Requests: the latest fetch and XHR, to copy as curl or fetch or repeat them |
 | `Ctrl+Alt+J`     | Utilities: JSON, Base64, JWT, hash, UUID, dates, colors, regex, compare texts… |
 | `Ctrl+Alt+A`     | AI chat next to the page: Claude Code in your project, or Claude, ChatGPT, Copilot or Gemini (off until you choose one) |
@@ -323,13 +326,18 @@ format, and the same in every language.
     (`GET /api/users → connection refused: is it running?`). The ones from the same moment go together ("3 requests
     failed · the last one: …"). Images and scripts don't notify (`● 3` counts those), nor do cancelled or blocked
     ones or those of the simulated offline network. **"Details"** opens the latest ones that failed in that window
-    (also from the palette): the response (formatted JSON, or the backend's stack), the request body and both sets of
+    (also from the palette): the response (JSON and XML as a tree, or the backend's stack), the request body and both sets of
     headers, with "Copy as curl" (with the cookies), "Copy response" and "Open DevTools (Network)". The DevTools don't
     need to be open when they fail. It's the same window as the error list (Problems), in another tab.
   - **Requests** (`Ctrl+Alt+Q` or the palette): the first tab of that window has the page's latest fetch and XHR
     calls, the ones that worked too, with their status, time and response. Each one can be copied as curl or as
     `fetch()` (for the DevTools console, without the headers the browser sets itself) or repeated from the page, with
-    its cookies. A JWT in `Authorization` is shown decoded below.
+    its cookies. A JWT in `Authorization` is shown decoded below. **"Edit and send"** takes it to "Try an API", and
+    **"Save as mock"** turns its response into a mock rule for the page's host, so you can keep working with the API down.
+  - **Try an API** (`Ctrl+Alt+H`, the palette or the wrench): send a GET, POST, PUT, PATCH, DELETE… with its headers (one
+    per line; `#` turns one off) and its body, and see the response as a tree, with its status, time and headers. Pasting a
+    curl command fills everything in. It uses this window's cookies and the host's extra headers, and there is no CORS.
+    Mocks don't apply to it. What you send isn't saved to disk: the latest ones last as long as the window.
   - **CORS:** when the browser blocks a request to another origin, it says which one and why
     (`localhost:8080 does not accept requests from localhost:5173 · Access-Control-Allow-Origin is missing`, or that
     the preflight failed), once per origin and page, with "Disable CORS" (like `Ctrl+Shift+X`).

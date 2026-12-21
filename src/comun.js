@@ -92,4 +92,7 @@ const perfilDeArgs = (argv, dir = process.env.OWD || process.cwd()) => {
 // ventana en blanco. En el AppImage, el ejecutable es el .AppImage, no el binario de adentro. Las pruebas lo reemplazan
 const reiniciar = () => { require('./ventanas').reinicio(); app.relaunch(process.env.APPIMAGE ? { execPath: process.env.APPIMAGE, args: process.argv.slice(1) } : undefined); app.quit() }
 
-module.exports = { reiniciar, DIR, TMP, PRINCIPAL, datos, porPerfil, perfilDeArgs, ARCHIVO_PERFIL, alCambiar, cambio, rm, wait, home, esc, fix, local, persist, lanIp, readJson, writeJson, wins, abrir }
+// La documentación en la web, en el idioma de la interfaz (docs/docs/ y docs/es/docs/ del repo); ARGONAUTA_DOCS, en las pruebas
+const urlDocs = () => process.env.ARGONAUTA_DOCS || 'https://argonauta.axelroman.dev/' + (require('./idioma').actual === 'es' ? 'es/' : '') + 'docs/'
+
+module.exports = { urlDocs, reiniciar, DIR, TMP, PRINCIPAL, datos, porPerfil, perfilDeArgs, ARCHIVO_PERFIL, alCambiar, cambio, rm, wait, home, esc, fix, local, persist, lanIp, readJson, writeJson, wins, abrir }

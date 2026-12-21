@@ -3,15 +3,18 @@
 // ella: «Original» solo lo aparta. Todo lo de la respuesta se muestra como texto. Las filas se crean al abrirlas, y las
 // listas largas van en tramos: con una respuesta grande no se arma todo el DOM. Avisa arg:visor:copiar y main lee
 // __visor.copia (http externo no tiene navigator.clipboard, y así el texto no pasa por la consola).
+// También va dentro de las vistas internas (Peticiones, Probar una API): vistas.js pone $visor(texto, mime) donde una
+// tiene la marca «visor» en un comentario. Entonces recibe D: { texto, mime } y devuelve el elemento, o false si no es
+// JSON ni XML; sus enlaces avisan arg:visor:abrir y main lee __visor.url.
 const { t } = require('./idioma'), ajustes = require('./ajustes')
 
-function visor(T) {
-  if (window.__visor) return true
+function visor(T, D) {
+  if (!D && window.__visor) return true
   const MAX = 20e6, TRAMO = 500, PRIMERAS = 300, TODAS = 5000, HALLADOS = 1000, LARGO = 1000
   const E = (n, c = '', s = '') => { // con su espacio de nombres: en un documento XML, createElement no crea HTML
     const e = document.createElementNS('http://www.w3.org/1999/xhtml', n); if (c) e.className = c; if (s) e.textContent = s; return e
   }
-  const tipo = document.contentType, plano = tipo === 'text/plain', esJson = /^(application|text)\/([\w.-]+\+)?json$/.test(tipo)
+  const tipo = D ? String(D.mime || '').split(';')[0].trim().toLowerCase() : document.contentType, plano = tipo === 'text/plain', esJson = /^(application|text)\/([\w.-]+\+)?json$/.test(tipo)
 
   // Los nodos del árbol, iguales para los dos: p (padre), abre y cierra (trozos [clase, texto]), n (cuántos hijos),
   // hijos() (se calculan al pedirlos), seg (su parte de la ruta) y val() (lo que se copia)
@@ -61,17 +64,21 @@ function visor(T) {
     raiz = l.map(x => xml(x, null)); return true
   }
   const leer = () => {
+    if (D) return deTexto(D.texto, true)
     const f = document.getElementById('webkit-xml-viewer-source-xml')
     if (f && /xml$/.test(tipo)) return deXml([...f.childNodes].filter(x => x.nodeType !== 3))
     const pre = document.body?.firstElementChild
     if (!(esJson || plano) || pre?.localName !== 'pre' || [...document.body.children].some(x => x !== pre && x.className !== 'json-formatter-container')) return false
-    const s = pre.textContent; largo = s.length; if (largo > MAX) return false
-    if (plano && /^\s*<(\?xml|rss|feed)\b/.test(s)) { // un RSS, por ejemplo, llega como texto
+    return deTexto(pre.textContent, plano)
+  }
+  const deTexto = (s, quiza) => { // quiza: el tipo no asegura que sea JSON; si no lo es, no se toca
+    largo = s.length; if (largo > MAX) return false
+    if (quiza && (/^\s*<(\?xml|rss|feed|([\w-]+:)?Envelope)\b/.test(s) || (/[/+]xml$/.test(tipo) && !/xhtml/.test(tipo)))) { // un RSS, por ejemplo, llega como texto
       const d = new DOMParser().parseFromString(s.trim(), 'application/xml'); return !d.querySelector('parsererror') && deXml([...d.childNodes].filter(x => x.nodeType !== 10))
     }
-    if (plano && !/^\s*[[{]/.test(s)) return false
+    if (quiza && !/^\s*[[{]/.test(s)) return false
     let v; try { v = JSON.parse(s, (k, x, c) => typeof x === 'number' && c?.source && String(x) !== c.source ? JSON.rawJSON(c.source) : x) } // los números, como vinieron
-    catch (e) { if (plano || !s.trim()) return false; mal = e.message; return true }
+    catch (e) { if (quiza || !s.trim()) return false; mal = e.message; return true }
     if (v === null || typeof v !== 'object' || crudo(v)) return false
     nombre = 'JSON'; todo = () => JSON.stringify(v, null, 2); raiz = [json(v, null)]; return true
   }
@@ -80,6 +87,9 @@ function visor(T) {
   const host = E('argonauta-visor'), root = host.attachShadow({ mode: 'open' }), css = new CSSStyleSheet() // construida: a un <style> lo bloquearía la CSP
   css.replaceSync(`:host { all: initial; position: fixed; inset: 0; z-index: 2147483646; display: flex; flex-direction: column; background: #161618; color: #ccc; font: 13px system-ui; color-scheme: dark }
     :host(.o) { inset: 10px 14px auto auto; border-radius: 9px; border: 1px solid #3a3a40; box-shadow: 0 6px 20px #0006 }
+    :host(.e) { position: relative; inset: auto; z-index: 0; max-height: 460px; border: 1px solid #26262a; border-radius: 7px; overflow: hidden } :host(.e) #a, :host(.e) pre { font-size: 12px }
+    :host(.e) input { width: 130px } :host(.e) #b { gap: 5px; padding: 6px 9px } :host(.e) #b button { padding: 0 7px; font-size: 11.5px }
+    pre { flex: 1; overflow: auto; margin: 0; padding: 10px 14px; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 ui-monospace, monospace }
     @media print { :host { display: none } }
     [hidden] { display: none !important }
     #b { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 7px 12px; background: #1c1c1f; border-bottom: 1px solid #2f2f35 }
@@ -95,11 +105,11 @@ function visor(T) {
     .fl { all: unset; position: absolute; left: 0; top: 0; width: 18px; text-align: center; color: #888; cursor: pointer; user-select: none } .fl:hover { color: #fff } .fl::before { content: '▸' } .ab > .f > .fl::before { content: '▾' }
     .r { color: #777; cursor: pointer; user-select: none } .ab > .f > .r { display: none } .n:not(.ab) > .h, .n:not(.ab) > .z { display: none }
     .k { color: #8ab4f8 } .i { color: #6f6f78 } .p { color: #85858d } .s { color: #a5d6a7 } .n0 { color: #f2b26b } .b { color: #d2a8ff } .a { color: #d2a8ff } .c { color: #7d8590 } .x { color: #e6e6e6 }
-    a { color: inherit; text-decoration: underline; text-decoration-color: #ffffff40 } a:hover { text-decoration-color: currentColor }
+    a { color: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: #ffffff40 } a:hover { text-decoration-color: currentColor }
     .mas, #ac button { font: 11px system-ui; color: #ccc; background: #2f2f35; border: 0; border-radius: 5px; padding: 1px 7px; margin-left: 6px; cursor: pointer } .mas:hover, #ac button:hover { background: #45454d }
     #ac { position: absolute; right: 4px; top: 0; user-select: none }`)
   root.adoptedStyleSheets = [css]
-  const V = window.__visor = { copia: '' }, copiar = s => { V.copia = s; console.log('arg:visor:copiar') }
+  const V = D ? window.__visor ||= {} : window.__visor = { copia: '' }, copiar = s => { V.copia = s; console.log('arg:visor:copiar') }
   const boton = (s, f, c) => { const b = E('button', c, s); b.type = 'button'; b.onclick = () => { f() }; return b }
 
   const barra = E('div'), arbol = E('div'), q = E('input'), cuenta = E('span'), t = E('span'), malo = E('span', 'q', mal ? T.mal.replace('{e}', mal) : '')
@@ -107,7 +117,7 @@ function visor(T) {
 
   // Las filas
   const trozos = (f, l) => { for (const [c, s, url] of l) {
-    const e = E(url ? 'a' : 'span', c === 'n' ? 'n0' : c, s.length > LARGO ? s.slice(0, LARGO) : s); if (url) e.href = url
+    const e = E(url ? 'a' : 'span', c === 'n' ? 'n0' : c, s.length > LARGO ? s.slice(0, LARGO) : s); if (url && !D) e.href = url; else if (url) e.onclick = () => { V.url = url; console.log('arg:visor:abrir') } // una vista interna no navega
     f.append(e); if (s.length > LARGO) { const m = boton(T.mas.replace('{n}', (s.length - LARGO).toLocaleString()), () => { e.textContent = s; m.remove() }, 'mas'); f.append(m) }
   } }
   const DE = new WeakMap() // fila -> nodo
@@ -161,21 +171,24 @@ function visor(T) {
   }
   const salta = d => { if (reloj) buscar(); else if (halla.length) marca((act + d + halla.length) % halla.length) }
   q.oninput = () => { clearTimeout(reloj); reloj = setTimeout(buscar, 150) }
-  q.onkeydown = e => { if (e.key === 'Enter') salta(e.shiftKey ? -1 : 1); else if (e.key === 'Escape') { q.value = ''; buscar(); arbol.focus() } else return; e.preventDefault() }
+  q.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') salta(e.shiftKey ? -1 : 1); else if (e.key === 'Escape') { q.value = ''; buscar(); arbol.focus() } else return; e.preventDefault() }
 
+  let enOriginal = false; const entero = E('pre', '', D ? D.texto : ''); entero.hidden = true
   const modo = original => {
-    host.classList.toggle('o', original); arbol.hidden = original; alterna.textContent = original ? T.formato : T.original; alterna.hidden = !!mal
-    document.documentElement.style.overflow = original ? '' : 'hidden' // una sola barra de desplazamiento
+    enOriginal = original; if (D) entero.hidden = !original; else host.classList.toggle('o', original)
+    arbol.hidden = original; alterna.textContent = original ? T.formato : T.original; alterna.hidden = !!mal
+    if (!D) document.documentElement.style.overflow = original ? '' : 'hidden' // una sola barra de desplazamiento
   }
-  const alterna = boton('', () => modo(!host.classList.contains('o')), 'q')
-  V.buscar = () => { if (host.classList.contains('o')) return false; q.focus(); q.select(); return true } // Ctrl+F
-  const bytes = performance.getEntriesByType('navigation')[0]?.decodedBodySize || largo
+  const alterna = boton('', () => modo(!enOriginal), 'q')
+  if (!D) V.buscar = () => { if (enOriginal) return false; q.focus(); q.select(); return true } // Ctrl+F
+  const bytes = D ? new Blob([D.texto]).size : performance.getEntriesByType('navigation')[0]?.decodedBodySize || largo
   t.append(E('b', '', nombre), [raiz?.length === 1 && nombre === 'JSON' ? (raiz[0].n === 1 ? T.uno : T.varios.replace('{n}', raiz[0].n.toLocaleString())) : '',
     bytes < 1024 ? bytes + ' B' : bytes < 1048576 ? (bytes / 1024).toFixed(1) + ' KB' : (bytes / 1048576).toFixed(1) + ' MB'].filter(Boolean).join(' · '))
   const ante = boton('↑', () => salta(-1)), sig = boton('↓', () => salta(1)); ante.ariaLabel = ante.title = T.anterior; sig.ariaLabel = sig.title = T.siguiente
   barra.append(t, q, cuenta, ante, sig, boton(T.expandir, () => { if (!desplegar(TODAS)) cuenta.textContent = T.parte }), boton(T.contraer, plegar), boton(T.copiar, () => copiar(todo())), malo, alterna)
-  root.append(barra, arbol); modo(!!mal)
+  root.append(barra, arbol); if (D) { root.append(entero); host.className = 'e' } modo(!!mal)
   if (raiz) { arbol.append(...raiz.map(fila)); desplegar(PRIMERAS) }
+  if (D) return host
   document.documentElement.append(host); return true
 }
 
@@ -183,6 +196,7 @@ function visor(T) {
 const visorT = () => ({ buscar: t('Buscar en los datos'), anterior: t('Anterior'), siguiente: t('Siguiente'), expandir: t('Expandir todo'), contraer: t('Contraer todo'),
   copiar: t('Copiar todo'), original: t('Original'), formato: t('Ver con formato'), ruta: t('Copiar ruta'), valor: t('Copiar valor'), plegar: t('Abrir o cerrar'),
   mas: t('… {n} caracteres más'), uno: t('1 elemento'), varios: t('{n} elementos'), parte: t('solo una parte: es muy grande'), mal: t('JSON no válido: {e}') })
+const pieza = () => `<script>const $visor = (texto, mime) => (${visor})(${JSON.stringify(visorT())}, { texto, mime })</script>` // para las vistas internas
 const activo = () => ajustes.prefs.visor !== false
 
-module.exports = { visor, visorT, activo }
+module.exports = { visor, visorT, pieza, activo }

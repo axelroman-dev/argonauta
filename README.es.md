@@ -5,6 +5,8 @@
 Navegador minimalista para Linux y Windows hecho con Electron. Como el argón: inerte, sin extras.
 Una ventana sin marco con una barra de título mínima (título de la web, minimizar, maximizar, cerrar) y la página. Nada de pestañas (Ctrl+N abre otra ventana), menús (salvo uno contextual mínimo) ni telemetría; extensiones, solo las que instales.
 
+**Documentación:** [argonauta.axelroman.dev/es/docs](https://argonauta.axelroman.dev/es/docs/), también desde el inicio, la paleta y Ajustes › Acerca de.
+
 La interfaz está en inglés y en español: Ajustes › General › Idioma (Automático sigue al del sistema; se aplica al
 reiniciar). ¿Otro idioma? Copia `src/idiomas/en.json`, tradúcelo y abre un PR.
 
@@ -83,6 +85,7 @@ En la barra de URL, lo que no es una dirección se busca: `clima mañana`, `node
 | `Ctrl+Alt+L`     | Inspector de la URL: partes, parámetros, JWT decodificados y copiar como curl o fetch |
 | `Ctrl+Alt+K`     | Parámetros guardados de este host (`?debug=true`, `?lang=en`): prenderlos o apagarlos en la URL |
 | `Ctrl+Alt+O`     | Abrir esta ruta en otro host o puerto (la misma ruta, query y hash) |
+| `Ctrl+Alt+H`     | Probar una API: enviar una petición con su método, encabezados y cuerpo, o pegar un comando curl |
 | `Ctrl+Alt+Q`     | Peticiones: las últimas fetch y XHR, para copiarlas como curl o fetch o repetirlas |
 | `Ctrl+Alt+J`     | Utilidades: JSON, Base64, JWT, hash, UUID, fechas, colores, regex, comparar textos… |
 | `Ctrl+Alt+A`     | Chat con IA al lado de la página: Claude Code en tu proyecto, o Claude, ChatGPT, Copilot o Gemini (apagado hasta que eliges uno) |
@@ -326,14 +329,20 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
     (`GET /api/users → conexión rechazada: ¿está corriendo?`). Las de un mismo momento van juntas
     («3 peticiones fallaron · la última: …»). No avisan las imágenes ni los scripts (eso lo cuenta `● 3`), las
     canceladas, las bloqueadas ni las de la red simulada sin conexión. **«Detalles»** abre las últimas que fallaron
-    en esa ventana (también desde la paleta): la respuesta (el JSON con formato, o el stack del backend), el cuerpo
+    en esa ventana (también desde la paleta): la respuesta (JSON y XML como árbol, o el stack del backend), el cuerpo
     de la petición y los encabezados de las dos, con «Copiar como curl» (con las cookies), «Copiar respuesta» y
     «Abrir DevTools (Red)». No hace falta tener las DevTools abiertas cuando fallan. Es la misma ventana que la lista
     de errores (Problemas), en otra pestaña.
   - **Peticiones** (`Ctrl+Alt+Q` o la paleta): la primera pestaña de esa ventana tiene las últimas fetch y XHR de la
     página, también las que funcionaron, con su estado, su tiempo y su respuesta. Cada una se puede copiar como curl o
     como `fetch()` (para la consola de las DevTools, sin los encabezados que pone el navegador) o repetir desde la
-    página, con sus cookies. Un JWT en `Authorization` se ve decodificado debajo.
+    página, con sus cookies. Un JWT en `Authorization` se ve decodificado debajo. **«Editar y enviar»** la lleva a
+    «Probar una API», y **«Guardar como mock»** convierte su respuesta en una regla de mocks para el host de la página:
+    así sigues trabajando con la API apagada.
+  - **Probar una API** (`Ctrl+Alt+H`, la paleta o la llave): enviar un GET, POST, PUT, PATCH, DELETE… con sus encabezados
+    (uno por línea; `#` apaga uno) y su cuerpo, y ver la respuesta como árbol, con su estado, su tiempo y sus encabezados.
+    Pegar un comando curl rellena todo. Usa las cookies de esta ventana y los encabezados extra del host, y no hay CORS.
+    Los mocks no la afectan. Lo que envías no se guarda en disco: las últimas duran lo que la ventana.
   - **CORS:** cuando el navegador bloquea una petición a otro origen, dice cuál y por qué
     (`localhost:8080 no acepta peticiones desde localhost:5173 · falta Access-Control-Allow-Origin`, o que falló el
     preflight), una vez por origen y por página, con «Desactivar CORS» (como `Ctrl+Shift+X`).

@@ -9,7 +9,7 @@ const read = n => idioma.vista(fs.readFileSync(path.join(__dirname, 'vistas', n 
 // vista), y $lang, el idioma (para toLocaleDateString y compañía)
 const VARS = `<script>const $t = (s, v = {}) => s.replace(/\\{(\\w+)\\}/g, (x, k) => k in v ? v[k] : x), $lang = '${idioma.actual}'</script>`
 const BASE = 'data:text/html;charset=utf-8,', PASIVAS = {} // las que se pueden volver a cargar si cambia un atajo: nombre -> URL
-const GUARDAN = new Set(['utilidades', 'agente', 'ia', 'bienvenida', 'toast', 'dialogo', 'cambiar']) // no: perderían lo que tienen a medias
+const GUARDAN = new Set(['utilidades', 'agente', 'ia', 'bienvenida', 'toast', 'dialogo', 'cambiar', 'api']) // no: perderían lo que tienen a medias
 const data = (html, name) => { const u = BASE + encodeURIComponent(VARS + html) + (name ? '#' + name : ''); if (name && !GUARDAN.has(name)) PASIVAS[name] = u; return u }
 // La vista con los atajos actuales en sus textos (atajos.js): se pide al cargarla
 const viva = u => { const i = u.lastIndexOf('#'), h = decodeURIComponent(u.slice(BASE.length, i)), n = en(h); return n === h ? u : BASE + encodeURIComponent(n) + u.slice(i) }
@@ -18,8 +18,10 @@ const FAVICON = read('favicon'), conFavicon = html => html.replace('<!--favicon-
 const TITLE = data(read('titulo'), 'titulo'), BAR = data(conFavicon(read('barra')), 'barra'), FIND = data(read('buscar'), 'buscar')
 const DECODIFICAR = read('decodificar') // JWT, JSON y base64: la pieza que comparten el inspector, Almacenamiento y Problemas
 const conDecodificar = html => html.replace('<!--decodificar-->', () => DECODIFICAR)
+const VISOR = require('./visor').pieza(), conVisor = html => html.replace('<!--visor-->', () => VISOR) // el árbol de JSON y XML ($visor)
+const API = data(conVisor(read('api')), 'api')
 const IA = data(read('ia'), 'ia'), AGENTE = data(read('agente'), 'agente')
-const TOAST = data(read('toast'), 'toast'), DETAILS = data(conDecodificar(read('detalle')), 'detalle'), INFO = data(read('info'), 'info'), HERRAMIENTAS = data(read('herramientas'), 'herramientas'), DESCARGAS = data(read('descargas'), 'lista-descargas'), COMPARTIR = data(read('compartir'), 'compartir'), IMPRIMIR = data(read('imprimir'), 'imprimir'), UTILIDADES = data(conDecodificar(read('utilidades')), 'utilidades')
+const TOAST = data(read('toast'), 'toast'), DETAILS = data(conVisor(conDecodificar(read('detalle'))), 'detalle'), INFO = data(read('info'), 'info'), HERRAMIENTAS = data(read('herramientas'), 'herramientas'), DESCARGAS = data(read('descargas'), 'lista-descargas'), COMPARTIR = data(read('compartir'), 'compartir'), IMPRIMIR = data(read('imprimir'), 'imprimir'), UTILIDADES = data(conDecodificar(read('utilidades')), 'utilidades')
 const ALMACEN = data(conDecodificar(read('almacen')), 'almacen'), INSPECTOR = data(conDecodificar(read('inspector')), 'inspector'), SWITCHER = data(read('cambiar'), 'cambiar')
 const DIALOGO = data(read('dialogo'), 'dialogo')
 const ICON = fs.readFileSync(path.join(__dirname, '..', 'build', 'icon.svg'), 'utf8') // la vela, en Acerca de y en la bienvenida
@@ -51,4 +53,4 @@ const WHY = {
 }
 const why = code => WHY[code] || (code <= -200 && code > -300 ? t('El certificado del sitio no es válido.') : t('Falló la carga.'))
 
-module.exports = { IA, AGENTE, TITLE, HELP, BAR, FIND, TOAST, DETAILS, INFO, HERRAMIENTAS, DESCARGAS, COMPARTIR, IMPRIMIR, DIALOGO, UTILIDADES, ALMACEN, INSPECTOR, SWITCHER, AUTH, PALETTE, MARKS, MARCAR, WELCOME, SECTIONS, SECTION, errorPage, why, viva, PASIVAS }
+module.exports = { API, IA, AGENTE, TITLE, HELP, BAR, FIND, TOAST, DETAILS, INFO, HERRAMIENTAS, DESCARGAS, COMPARTIR, IMPRIMIR, DIALOGO, UTILIDADES, ALMACEN, INSPECTOR, SWITCHER, AUTH, PALETTE, MARKS, MARCAR, WELCOME, SECTIONS, SECTION, errorPage, why, viva, PASIVAS }

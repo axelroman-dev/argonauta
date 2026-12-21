@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Documentación de argonauta</title>
+<meta name="description" content="Cómo usar argonauta: ventanas, perfiles, herramientas de desarrollo, mocks, utilidades, atajos y sincronización.">
+<link rel="alternate" hreflang="en" href="https://argonauta.axelroman.dev/docs/">
+<link rel="alternate" hreflang="es" href="https://argonauta.axelroman.dev/es/docs/">
+<link rel="icon" href="../../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../docs.css">
+</head>
+<body>
+<!-- La misma página en inglés: docs/docs/index.html. Al cambiar una, cambiar la otra (pruebas.js compara las secciones, los atajos y las utilidades). -->
+<div class="marco">
+  <nav aria-label="Índice">
+    <a class="marca" href="../"><img src="../../icon.svg" alt="">argonauta</a>
+    <input id="q" type="search" placeholder="Buscar en la documentación (/)" aria-label="Buscar en la documentación">
+    <div class="indice">
+      <h2>Empezar</h2>
+      <ul>
+        <li><a href="#instalar">Instalar</a></li>
+        <li><a href="#uso">Primeros pasos</a></li>
+        <li><a href="#atajos">Atajos</a></li>
+      </ul>
+      <h2>Navegar</h2>
+      <ul>
+        <li><a href="#ventanas">Ventanas</a></li>
+        <li><a href="#historial">Historial y marcadores</a></li>
+        <li><a href="#descargas">Descargas, imprimir y PDF</a></li>
+        <li><a href="#perfiles">Perfiles</a></li>
+        <li><a href="#sesiones">Sesiones y usuarios de prueba</a></li>
+        <li><a href="#permisos">Permisos y seguridad</a></li>
+      </ul>
+      <h2>Desarrollar</h2>
+      <ul>
+        <li><a href="#herramientas">Herramientas de desarrollo</a></li>
+        <li><a href="#avisos">Avisos y errores</a></li>
+        <li><a href="#api">Probar una API</a></li>
+        <li><a href="#visor">JSON, XML y respuestas vacías</a></li>
+        <li><a href="#mocks">Mocks, CORS y encabezados</a></li>
+        <li><a href="#simular">Simular y capturar</a></li>
+        <li><a href="#utilidades">Utilidades</a></li>
+        <li><a href="#ia">Claude Code y chat con IA</a></li>
+        <li><a href="#extensiones">Extensiones</a></li>
+      </ul>
+      <h2>Configurar</h2>
+      <ul>
+        <li><a href="#ajustes">Ajustes</a></li>
+        <li><a href="#sync">Sincronizar equipos</a></li>
+        <li><a href="#terminal">Desde la terminal</a></li>
+        <li><a href="#ayuda">Si algo no funciona</a></li>
+      </ul>
+    </div>
+  </nav>
+  <main>
+  <h1>Documentación</h1>
+  <p class="lema">Todo lo que hace argonauta y cómo se usa. Desde el navegador se abre con «Documentación», en la página de inicio o en la paleta. <a id="idioma" href="../../docs/" lang="en">Read in English</a></p>
+  <p id="nada" hidden>Nada coincide con esa búsqueda.</p>
+
+  <section id="instalar">
+    <h2><a href="#instalar">Instalar</a></h2>
+    <ul>
+      <li><strong>Windows:</strong> descarga el <code>-setup.exe</code> de la <a href="https://github.com/axelroman-dev/argonauta/releases/latest">última versión</a> y ábrelo. Se instala para tu usuario, sin permisos de administrador. Como no está firmado, SmartScreen avisa de un «editor desconocido»: «Más información» › «Ejecutar de todas formas».</li>
+      <li><strong>Linux:</strong> descarga el <code>.AppImage</code>, dale permiso de ejecución (<code>chmod +x</code>) y ábrelo.</li>
+    </ul>
+    <p>Desde el código, con <a href="https://bun.sh">bun</a>:</p>
+<pre><code>git clone https://github.com/axelroman-dev/argonauta &amp;&amp; cd argonauta
+bun install &amp;&amp; bun link
+argo --escritorio</code></pre>
+    <p><code>bun link</code> instala los comandos <code>argonauta</code> y <code>argo</code>; <code>argo --escritorio</code> lo agrega al menú de aplicaciones.</p>
+    <h3>Actualizar</h3>
+    <p>argonauta avisa cuando hay una versión nueva. Con el instalador de Windows o el AppImage, «Actualizar y reiniciar» la descarga, comprueba que sea la publicada y pide confirmación antes de cerrar. También puedes buscarla en Ajustes › Acerca de.</p>
+  </section>
+
+  <section id="uso">
+    <h2><a href="#uso">Primeros pasos</a></h2>
+<pre><code>argo                       # la página de inicio
+argo localhost:5173        # http://localhost:5173
+argo github.com            # https://github.com
+argo dist/index.html       # un archivo de tu equipo</code></pre>
+    <p>argonauta muestra una página por ventana. No hay pestañas: <kbd>Ctrl+N</kbd> abre otra ventana y <kbd>Ctrl+Tab</kbd> cambia entre ellas.</p>
+    <ul>
+      <li><kbd>Ctrl+L</kbd> abre la barra de URL. Lo que no es una dirección se busca, con el buscador que elijas en Ajustes › Búsqueda. Nada se envía hasta pulsar Enter.</li>
+      <li><kbd>Ctrl+Shift+P</kbd> abre la paleta de comandos: busca cualquier acción por su nombre y muestra su atajo.</li>
+      <li><kbd>F1</kbd> muestra los atajos.</li>
+      <li><kbd>Ctrl+,</kbd> abre los ajustes.</li>
+    </ul>
+    <p>Con <code>?</code> delante busca siempre (<code>?github.com</code>), y con <code>/</code> al final abre un host de una sola palabra (<code>backend/</code>).</p>
+  </section>
+
+  <section id="atajos">
+    <h2><a href="#atajos">Atajos</a></h2>
+    <p>Se cambian en Ajustes › Atajos, salvo <kbd>Ctrl+Tab</kbd> y <kbd>Ctrl+1</kbd> a <kbd>Ctrl+9</kbd>. Ahí también puedes ponerle uno a un comando que no trae, o quitarlo para que la tecla le llegue a tu página.</p>
+    <div class="tabla"><table>
+      <tr><td><kbd>Ctrl+L</kbd></td><td>Barra de URL (Enter confirma, Esc cierra)</td></tr>
+      <tr><td><kbd>Alt+←</kbd> / <kbd>Alt+→</kbd></td><td>Atrás / adelante (también el ratón)</td></tr>
+      <tr><td><kbd>Alt+Inicio</kbd></td><td>Volver a la página de inicio en esta misma ventana (también la casa de la barra; Alt+← regresa)</td></tr>
+      <tr><td><kbd>Ctrl+N</kbd></td><td>Ventana nueva en blanco, en el mismo perfil</td></tr>
+      <tr><td><kbd>Ctrl+Shift+N</kbd></td><td>Ventana aislada (como incógnito: sesión propia, no guarda nada) con esta página</td></tr>
+      <tr><td><kbd>Ctrl+Alt+N</kbd></td><td>Otra ventana con esta página (mismo perfil)</td></tr>
+      <tr><td><kbd>Ctrl+Tab</kbd> / <kbd>Ctrl+Shift+Tab</kbd></td><td>Un toque vuelve a la ventana anterior; sin soltar Ctrl, el visor: las flechas o Tab eligen, soltar Ctrl va, Esc cancela</td></tr>
+      <tr><td><kbd>Ctrl+1 … Ctrl+9</kbd></td><td>Ir a la ventana con ese número (se ve en la barra si hay más de una)</td></tr>
+      <tr><td><kbd>Rueda</kbd> / <kbd>Ctrl+clic</kbd></td><td>Abrir el enlace en otra ventana (también Shift+clic y el menú contextual)</td></tr>
+      <tr><td><kbd>Ctrl+W</kbd></td><td>Cerrar la ventana</td></tr>
+      <tr><td><kbd>Ctrl+Shift+T</kbd></td><td>Reabrir la última ventana cerrada, con su historial</td></tr>
+      <tr><td><kbd>Ctrl+R</kbd> / <kbd>F5</kbd></td><td>Recargar</td></tr>
+      <tr><td><kbd>Ctrl+Shift+R</kbd> / <kbd>Ctrl+F5</kbd></td><td>Recargar sin caché</td></tr>
+      <tr><td><kbd>Ctrl+Alt+R</kbd></td><td>Reporte de error: captura, información, errores (con stack) y peticiones (como curl, sin secretos), en Markdown</td></tr>
+      <tr><td><kbd>Ctrl+Alt+L</kbd></td><td>Inspector de la URL: partes, parámetros (editar, apagar, agregar), JWT decodificados y copiar como curl o fetch</td></tr>
+      <tr><td><kbd>Ctrl+Alt+K</kbd></td><td>Parámetros guardados de este host (?debug=true, ?lang=en): prenderlos o apagarlos en la URL</td></tr>
+      <tr><td><kbd>Ctrl+Alt+O</kbd></td><td>Abrir esta ruta en otro host o puerto (la misma ruta, query y hash)</td></tr>
+      <tr><td><kbd>Ctrl+Alt+Q</kbd></td><td>Peticiones: las últimas fetch y XHR de la página, con su respuesta, para copiarlas como curl o fetch o repetirlas</td></tr>
+      <tr><td><kbd>Ctrl+Alt+H</kbd></td><td>Probar una API: enviar una petición con su método, encabezados y cuerpo, o pegar un comando curl</td></tr>
+      <tr><td><kbd>Ctrl+Alt+S</kbd></td><td>Almacenamiento: ver y editar localStorage, sessionStorage y cookies (también HttpOnly)</td></tr>
+      <tr><td><kbd>Ctrl+Alt+J</kbd></td><td>Utilidades: JSON, Base64, URL, JWT, fechas, colores, UUID, contraseñas, hash, QR, regex, comparar textos…</td></tr>
+      <tr><td><kbd>Ctrl+Alt+A</kbd></td><td>Chat con IA al lado de la página: Claude Code en la carpeta de tu proyecto, o la web de Claude, ChatGPT, Copilot o Gemini; apagado hasta que eliges uno</td></tr>
+      <tr><td><kbd>Ctrl+Alt+I</kbd></td><td>Información de la página: carga, Web Vitals, servidor, framework, almacenamiento (también el botón ⓘ)</td></tr>
+      <tr><td><kbd>Ctrl+F</kbd></td><td>Buscar en la página (Enter siguiente, Shift+Enter anterior)</td></tr>
+      <tr><td><kbd>Ctrl+=</kbd> / <kbd>Ctrl+-</kbd> / <kbd>Ctrl+0</kbd></td><td>Zoom (también Ctrl+rueda)</td></tr>
+      <tr><td><kbd>F11</kbd></td><td>Pantalla completa</td></tr>
+      <tr><td><kbd>Ctrl+B</kbd></td><td>Alternar borde fino</td></tr>
+      <tr><td><kbd>Ctrl+Shift+L</kbd></td><td>URL junto al título: siempre → al cambiar → nunca</td></tr>
+      <tr><td><kbd>Ctrl+U</kbd></td><td>Usuarios de prueba del login (ver usuarios.json)</td></tr>
+      <tr><td><kbd>Ctrl+Alt+U</kbd></td><td>Sesiones guardadas del sitio: cambiar de usuario sin iniciar sesión, o guardar la actual con un nombre</td></tr>
+      <tr><td><kbd>Ctrl+Alt+P</kbd></td><td>Ventana nueva en otro perfil (cada uno con sus cookies, marcadores, mocks…); escribir un nombre lo crea</td></tr>
+      <tr><td><kbd>Ctrl+Shift+P</kbd></td><td>Paleta de comandos: busca cualquier acción por su nombre</td></tr>
+      <tr><td><kbd>Ctrl+,</kbd></td><td>Ajustes (también el botón de la barra)</td></tr>
+      <tr><td><kbd>Ctrl+D</kbd></td><td>Guardar la página en marcadores o editar su marcador: nombre, URL y carpeta; también la estrella de la barra</td></tr>
+      <tr><td><kbd>Ctrl+H</kbd></td><td>Historial de este perfil: buscar y abrir (Shift+Supr borra; administrarlo, en Ajustes › Historial)</td></tr>
+      <tr><td><kbd>Ctrl+J</kbd></td><td>Descargas: abrir, mostrar en la carpeta, pausar, volver a descargar; dónde se guardan, en Ajustes › Descargas</td></tr>
+      <tr><td><kbd>Ctrl+P</kbd></td><td>Imprimir la página o guardarla como PDF (papel, orientación y fondos)</td></tr>
+      <tr><td><kbd>Ctrl+Shift+B</kbd></td><td>Buscar en marcadores (Enter abre, Ctrl+Enter en otra ventana); «Organizar» lleva a Ajustes › Marcadores</td></tr>
+      <tr><td><kbd>Ctrl+Shift+U</kbd></td><td>Ajustes › credenciales de prueba</td></tr>
+      <tr><td><kbd>Ctrl+Shift+Supr</kbd></td><td>Borrar los datos de este sitio (cookies, storage, service workers, caché)</td></tr>
+      <tr><td><kbd>Ctrl+Shift+D</kbd></td><td>prefers-color-scheme: sistema → oscuro → claro</td></tr>
+      <tr><td><kbd>Ctrl+Shift+M</kbd></td><td>Tamaño: móvil 375×812 → tablet 768×1024 → 1280×800 → 1440×900</td></tr>
+      <tr><td><kbd>Ctrl+Shift+S</kbd></td><td>Captura de lo visible (portapapeles y ~/Imágenes/argonauta)</td></tr>
+      <tr><td><kbd>Ctrl+Shift+Alt+S</kbd></td><td>Captura de la página entera</td></tr>
+      <tr><td><kbd>Ctrl+Alt+M</kbd></td><td>Capturas de lo visible en móvil, tablet y escritorio (~/Imágenes/argonauta)</td></tr>
+      <tr><td><kbd>Ctrl+Shift+O</kbd></td><td>Red: normal → 3G lento → sin conexión</td></tr>
+      <tr><td><kbd>Ctrl+Shift+C</kbd></td><td>CPU: normal → 4× → 6× más lenta</td></tr>
+      <tr><td><kbd>Ctrl+Shift+G</kbd></td><td>Región: idioma y zona horaria (Nueva York, Madrid, UTC, Tokio, Calcuta, El Cairo)</td></tr>
+      <tr><td><kbd>Ctrl+Shift+X</kbd></td><td>Desactivar/activar CORS en esta ventana (solo localhost)</td></tr>
+      <tr><td><kbd>Ctrl+Shift+K</kbd></td><td>Ajustes › extensiones</td></tr>
+      <tr><td><kbd>Ctrl+Shift+A</kbd></td><td>Siempre encima (en X11; en Wayland, desde el escritorio)</td></tr>
+      <tr><td><kbd>Ctrl+Shift+E</kbd></td><td>Copiar la URL de red (la IP local en lugar de localhost)</td></tr>
+      <tr><td><kbd>F12</kbd> / <kbd>Ctrl+Shift+I</kbd></td><td>DevTools dentro de la ventana (su menú ⋮ cambia el lado; se recuerda)</td></tr>
+      <tr><td><kbd>Alt+F12</kbd></td><td>DevTools: derecha → abajo → izquierda → en otra ventana</td></tr>
+      <tr><td><kbd>F1</kbd></td><td>Esta ayuda</td></tr>
+    </table></div>
+  </section>
+
+  <section id="ventanas">
+    <h2><a href="#ventanas">Ventanas</a></h2>
+    <img class="foto" src="../../capturas/es/ventanas.png" alt="El visor de ventanas, con tres ventanas como tarjetas" width="1282" height="802" loading="lazy">
+    <ul>
+      <li><strong>Cambiar de ventana:</strong> un toque de <kbd>Ctrl+Tab</kbd> vuelve a la anterior. Sin soltar Ctrl aparece el visor: elige con las flechas o Tab y suelta para ir.</li>
+      <li><strong>Números:</strong> con más de una ventana, cada una lleva su número y <kbd>Ctrl+1</kbd> a <kbd>Ctrl+9</kbd> va a ella.</li>
+      <li><strong>Otra ventana desde un enlace:</strong> clic con la rueda, Ctrl+clic o Shift+clic.</li>
+      <li><strong>Reabrir:</strong> <kbd>Ctrl+Shift+T</kbd> recupera la última que cerraste, con su historial.</li>
+      <li><strong>Ventana aislada</strong> (<kbd>Ctrl+Shift+N</kbd>): el modo incógnito. Tiene su propia sesión, no guarda nada y se borra al cerrarla. Se reconoce por su pastilla morada y la línea a rayas.</li>
+      <li><strong>Inicio</strong> (<kbd>Alt+Inicio</kbd> o la casa): vuelve a la página de inicio en la misma ventana.</li>
+    </ul>
+  </section>
+
+  <section id="historial">
+    <h2><a href="#historial">Historial y marcadores</a></h2>
+    <img class="foto" src="../../capturas/es/barra.png" alt="La barra de URL con el historial" width="1282" height="802" loading="lazy">
+    <ul>
+      <li><strong>Historial</strong> (<kbd>Ctrl+H</kbd>): las últimas 1000 páginas de cada perfil. También sale al escribir en <kbd>Ctrl+L</kbd>; Shift+Supr borra una entrada.</li>
+      <li><strong>Marcadores:</strong> <kbd>Ctrl+D</kbd> guarda la página con su nombre, URL y carpeta. <kbd>Ctrl+Shift+B</kbd> los busca, y la página de inicio los muestra por carpeta. Se ordenan en Ajustes › Marcadores.</li>
+    </ul>
+  </section>
+
+  <section id="descargas">
+    <h2><a href="#descargas">Descargas, imprimir y PDF</a></h2>
+    <ul>
+      <li><strong>Descargas</strong> (<kbd>Ctrl+J</kbd>): la lista, con su avance. Por defecto pregunta dónde guardar cada archivo; puedes guardar directo o fijar una carpeta para un sitio en Ajustes › Descargas.</li>
+      <li><strong>Imprimir</strong> (<kbd>Ctrl+P</kbd>): imprime o guarda la página como PDF, con el papel, la orientación y los fondos que elijas.</li>
+      <li><strong>Imágenes y enlaces:</strong> se guardan desde el menú del clic derecho.</li>
+    </ul>
+  </section>
+
+  <section id="perfiles">
+    <h2><a href="#perfiles">Perfiles</a></h2>
+    <p>Un perfil por proyecto o cliente. Cada uno tiene sus cookies y sesiones, y sus propios marcadores, mocks, credenciales, encabezados e historial. Así dos proyectos en el mismo puerto no se mezclan.</p>
+<pre><code>argo --perfil=staging staging.miapp.com</code></pre>
+    <ul>
+      <li><kbd>Ctrl+Alt+P</kbd> abre una ventana en otro perfil; si escribes un nombre nuevo, lo crea.</li>
+      <li>Ajustes › Perfiles los muestra como tarjetas: ahí cambias su nombre, color e ícono, los ordenas o los borras.</li>
+      <li>Un archivo <code>.argonauta-perfil</code> con el nombre, en la carpeta del proyecto, hace que <code>argo</code> lo use al correrlo desde ahí.</li>
+    </ul>
+<pre><code>echo cliente-a &gt; ~/proyectos/cliente-a/.argonauta-perfil</code></pre>
+  </section>
+
+  <section id="sesiones">
+    <h2><a href="#sesiones">Sesiones y usuarios de prueba</a></h2>
+    <ul>
+      <li><strong>Tus sesiones se quedan</strong> al cerrar argonauta, en localhost y en los demás sitios. Ajustes › General puede hacer temporales las de los sitios externos.</li>
+      <li><strong>Usuarios de prueba</strong> (<kbd>Ctrl+U</kbd>): se guardan por host y aparecen al hacer clic en el campo del login. Con Shift, además lo envía. Se editan con <kbd>Ctrl+Shift+U</kbd>.</li>
+      <li><strong>Sesiones guardadas</strong> (<kbd>Ctrl+Alt+U</kbd>): guarda la sesión actual con un nombre, por ejemplo «admin», y cambia de usuario sin volver a iniciar sesión.</li>
+      <li><strong>Autocompletar:</strong> en localhost y los perfiles con nombre, los campos ofrecen lo que ya escribiste. Nunca contraseñas, códigos ni tarjetas.</li>
+    </ul>
+    <p>Los usuarios y las sesiones se guardan en tu equipo sin cifrar: úsalos solo con datos de prueba.</p>
+  </section>
+
+  <section id="permisos">
+    <h2><a href="#permisos">Permisos y seguridad</a></h2>
+    <ul>
+      <li><strong>Localhost</strong> recibe los permisos que pida, y se aceptan sus certificados propios.</li>
+      <li><strong>En los demás sitios</strong>, la cámara, el micrófono, la ubicación, las notificaciones y leer el portapapeles se preguntan, y solo si van por https. El botón ⓘ los lista para cambiarlos.</li>
+      <li><strong>El candado</strong> junto a la URL muestra la conexión y el certificado del sitio.</li>
+      <li><strong>Compartir pantalla:</strong> siempre eliges qué se comparte.</li>
+    </ul>
+  </section>
+
+  <section id="herramientas">
+    <h2><a href="#herramientas">Herramientas de desarrollo</a></h2>
+    <p>El botón de la llave las reúne, con su atajo. Las que leen la red de la página (peticiones, avisos) funcionan en localhost y en los perfiles con nombre.</p>
+    <ul>
+      <li><strong>DevTools</strong> (<kbd>F12</kbd>): dentro de la ventana, como en Chrome. <kbd>Alt+F12</kbd> cambia el lado.</li>
+      <li><strong>Peticiones</strong> (<kbd>Ctrl+Alt+Q</kbd>): las últimas fetch y XHR con su respuesta. Cópialas como curl o fetch, repítelas, edítalas o guárdalas como mock.</li>
+      <li><strong>Probar una API</strong> (<kbd>Ctrl+Alt+H</kbd>): ver <a href="#api">su sección</a>.</li>
+      <li><strong>Almacenamiento</strong> (<kbd>Ctrl+Alt+S</kbd>): ver y editar localStorage, sessionStorage y cookies, también las HttpOnly.</li>
+      <li><strong>Inspector de la URL</strong> (<kbd>Ctrl+Alt+L</kbd>): sus partes y parámetros en una tabla, con los JWT decodificados.</li>
+      <li><strong>Parámetros guardados</strong> (<kbd>Ctrl+Alt+K</kbd>): prende o apaga <code>?debug=true</code> y otros de ese host.</li>
+      <li><strong>Abrir en otro host</strong> (<kbd>Ctrl+Alt+O</kbd>): la misma ruta en staging o en otro puerto.</li>
+      <li><strong>URL de red</strong> (<kbd>Ctrl+Shift+E</kbd>): copia la dirección con tu IP local y muestra un QR para abrirla en el celular.</li>
+      <li><strong>Información de la página</strong> (<kbd>Ctrl+Alt+I</kbd> o ⓘ): framework, tiempos de carga, Web Vitals, almacenamiento y una revisión rápida de accesibilidad.</li>
+      <li><strong>Reporte de error</strong> (<kbd>Ctrl+Alt+R</kbd>): captura, errores y peticiones que fallaron, en Markdown y sin secretos.</li>
+      <li><strong>Borrar los datos del sitio</strong> (<kbd>Ctrl+Shift+Supr</kbd>): cookies, storage y caché; después recarga.</li>
+    </ul>
+  </section>
+
+  <section id="avisos">
+    <h2><a href="#avisos">Avisos y errores</a></h2>
+    <p>Mientras desarrollas en localhost, argonauta avisa abajo a la derecha cuando:</p>
+    <ul>
+      <li>una petición falla o no llega al servidor;</li>
+      <li>CORS bloquea una petición, y por qué;</li>
+      <li>la página redirige o se recarga sola;</li>
+      <li>se corta la conexión con el servidor de desarrollo, y cuando vuelve.</li>
+    </ul>
+    <p>El contador <code>● 3</code> de la barra son los errores de la consola: un clic abre la lista, con su stack. Si el documento responde con un error, su estado (<code>500</code>) también sale en la barra. Los avisos se apagan por tipo en Ajustes › General.</p>
+  </section>
+
+  <section id="api">
+    <h2><a href="#api">Probar una API</a></h2>
+    <p><kbd>Ctrl+Alt+H</kbd> envía una petición y muestra su respuesta, sin salir del navegador.</p>
+    <ul>
+      <li>Elige el método, escribe la dirección, los encabezados (uno por línea; <code>#</code> apaga uno) y el cuerpo. Enter en la dirección, o Ctrl+Enter, la envía.</li>
+      <li>Pega un comando <code>curl</code> en la dirección y se rellena todo.</li>
+      <li>Usa las cookies de esa ventana y los encabezados extra del host, y no la limita CORS.</li>
+      <li>«Editar y enviar», en Peticiones, trae aquí cualquier petición de tu página.</li>
+    </ul>
+    <p>Lo que envías no se guarda en disco. Los mocks no se aplican: siempre llega al servidor.</p>
+  </section>
+
+  <section id="visor">
+    <h2><a href="#visor">JSON, XML y respuestas vacías</a></h2>
+    <p>Una respuesta JSON, XML, RSS o SOAP se abre como un árbol que se pliega. <kbd>Ctrl+F</kbd> busca también en lo plegado, y al pasar por una fila puedes copiar su ruta o su valor. «Original» vuelve a la vista simple. El mismo árbol sale en Peticiones y en Probar una API.</p>
+    <p>Si el servidor responde sin cuerpo, como el 404 de una API apagada, verás el estado y qué suele significar en lugar de una página en blanco. El árbol se apaga en Ajustes › General.</p>
+  </section>
+
+  <section id="mocks">
+    <h2><a href="#mocks">Mocks, CORS y encabezados</a></h2>
+    <h3>Mocks</h3>
+    <p>Respuestas falsas para seguir trabajando sin el backend. La forma más rápida es «Guardar como mock» en Peticiones; también se escriben en Ajustes › Mocks de API, o en <code>mocks.json</code>:</p>
+<pre><code>{
+  "localhost:5173": [
+    { "ruta": "/api/usuarios", "metodo": "GET", "json": [{ "id": 1, "nombre": "Ana" }] },
+    { "ruta": "/api/pagos/*", "estado": 500, "texto": "Error interno", "retraso": 1500 },
+    { "ruta": "/api/pedidos", "real": true, "retraso": 2000 }
+  ]
+}</code></pre>
+    <p><code>*</code> vale cualquier cosa y <code>retraso</code> va en milisegundos. Con <code>&quot;real&quot;: true</code> la petición va al servidor de verdad, pero más tarde: sirve para probar una ruta lenta.</p>
+    <h3>CORS</h3>
+    <p><kbd>Ctrl+Shift+X</kbd> lo desactiva en esa ventana, solo en localhost.</p>
+    <h3>Encabezados extra</h3>
+    <p>Ajustes › Encabezados agrega, por ejemplo, un <code>Authorization</code> a todas las peticiones a un host. El host es el de la petición, no el de la página.</p>
+    <h3>URLs bloqueadas</h3>
+    <p>Ajustes › URLs bloqueadas prueba tu página sin analytics o con un servicio caído. Los patrones admiten <code>*</code>.</p>
+  </section>
+
+  <section id="simular">
+    <h2><a href="#simular">Simular y capturar</a></h2>
+    <ul>
+      <li><strong>Móvil y tablet</strong> (<kbd>Ctrl+Shift+M</kbd>): el tamaño, el toque y el user-agent, que la página ve al recargar.</li>
+      <li><strong>Red</strong> (<kbd>Ctrl+Shift+O</kbd>): 3G lento o sin conexión. <strong>CPU</strong> (<kbd>Ctrl+Shift+C</kbd>): 4 o 6 veces más lenta.</li>
+      <li><strong>Región</strong> (<kbd>Ctrl+Shift+G</kbd>): idioma y zona horaria. <strong>Esquema de color</strong> (<kbd>Ctrl+Shift+D</kbd>): claro u oscuro.</li>
+      <li><strong>Capturas:</strong> lo visible (<kbd>Ctrl+Shift+S</kbd>), la página entera (<kbd>Ctrl+Shift+Alt+S</kbd>), o móvil, tablet y escritorio de una vez (<kbd>Ctrl+Alt+M</kbd>). Quedan en la carpeta <code>argonauta</code> de tus imágenes.</li>
+    </ul>
+    <p>Lo que está activo se ve en una segunda fila bajo la barra; un clic en su ✕ lo quita.</p>
+  </section>
+
+  <section id="utilidades">
+    <h2><a href="#utilidades">Utilidades</a></h2>
+    <p>El botón <code>{ }</code> o <kbd>Ctrl+Alt+J</kbd>. Se calculan en tu equipo: nada sale a la red ni se guarda. Funcionan también en una ventana en blanco.</p>
+    <div class="tabla"><table>
+      <tr><td><strong>JSON</strong></td><td>Formatear, minificar, ordenar claves; pasarlo a texto escapado y al revés</td></tr>
+      <tr><td><strong>JSON a TypeScript</strong></td><td>Las interfaces de una respuesta; lo que falta en algún elemento, opcional</td></tr>
+      <tr><td><strong>JSON ↔ CSV</strong></td><td>Una lista de objetos a tabla y al revés (detecta coma, punto y coma o tabulador)</td></tr>
+      <tr><td><strong>Base64</strong></td><td>Texto UTF-8 a Base64 y al revés</td></tr>
+      <tr><td><strong>URL</strong></td><td>Codificar y decodificar (%20), o ver los parámetros como JSON</td></tr>
+      <tr><td><strong>Entidades HTML</strong></td><td>Escapar texto para HTML y al revés</td></tr>
+      <tr><td><strong>JWT</strong></td><td>El contenido de un token, si ya venció y, con la clave, si su firma es válida</td></tr>
+      <tr><td><strong>Fecha y timestamp</strong></td><td>Unix (s, ms, µs o ns) o una fecha, en los demás formatos</td></tr>
+      <tr><td><strong>Cron</strong></td><td>Qué significa una expresión y cuándo corre</td></tr>
+      <tr><td><strong>Bases numéricas</strong></td><td>Decimal, hexadecimal, binario y octal</td></tr>
+      <tr><td><strong>Color</strong></td><td>Cualquier color de CSS en HEX, RGB y HSL, con su contraste</td></tr>
+      <tr><td><strong>UUID</strong></td><td>v4 (al azar) o v7 (ordenados por fecha)</td></tr>
+      <tr><td><strong>Contraseña o token</strong></td><td>Al azar, con el largo y los caracteres que elijas</td></tr>
+      <tr><td><strong>Crear un JWT</strong></td><td>Firmado con tu clave, para probar roles o sesiones vencidas</td></tr>
+      <tr><td><strong>Hash de contraseñas</strong></td><td>Con scrypt: lento a propósito y con sal; y comprobar uno</td></tr>
+      <tr><td><strong>Hash y HMAC</strong></td><td>MD5, SHA-1, SHA-256 y SHA-512 de un texto</td></tr>
+      <tr><td><strong>Código QR</strong></td><td>De un texto o una URL, para escanearlo con el celular</td></tr>
+      <tr><td><strong>Datos falsos</strong></td><td>Personas inventadas, en JSON o CSV, para probar</td></tr>
+      <tr><td><strong>Lorem ipsum</strong></td><td>Texto de relleno</td></tr>
+      <tr><td><strong>Expresiones regulares</strong></td><td>Probar una de JavaScript: coincidencias y grupos</td></tr>
+      <tr><td><strong>Comparar textos</strong></td><td>Qué se quitó y qué se agregó entre dos textos, consultas SQL o JSON</td></tr>
+      <tr><td><strong>Nombres y conteo</strong></td><td>camelCase, snake_case, kebab-case…; caracteres, palabras y líneas</td></tr>
+    </table></div>
+  </section>
+
+  <section id="ia">
+    <h2><a href="#ia">Claude Code y chat con IA</a></h2>
+    <img class="foto" src="../../capturas/es/ia.png" alt="El panel de IA junto a la página, con un cambio de Claude Code por aprobar" width="1282" height="802" loading="lazy">
+    <p><kbd>Ctrl+Alt+A</kbd> abre un panel junto a la página. Está apagado hasta que eliges un servicio.</p>
+    <ul>
+      <li><strong>Agente:</strong> Claude Code trabaja en la carpeta de tu proyecto, con el comando <code>claude</code> que ya tienes. Muestra cada cambio o comando y pregunta antes, salvo lo que tu configuración ya permita.</li>
+      <li><strong>Chat web:</strong> Claude, ChatGPT, Copilot o Gemini, con tu cuenta. No ven tu página: solo lo que les pegues.</li>
+    </ul>
+  </section>
+
+  <section id="extensiones">
+    <h2><a href="#extensiones">Extensiones</a></h2>
+    <p>React, Vue y Redux DevTools se instalan en Ajustes › Extensiones (<kbd>Ctrl+Shift+K</kbd>) o desde la terminal:</p>
+<pre><code>argo --instalar react vue redux</code></pre>
+    <p>Aparecen como paneles en las DevTools. Otras de la Chrome Web Store se instalan por su id, pero Electron admite solo una parte de las extensiones y puede que no funcionen.</p>
+  </section>
+
+  <section id="ajustes">
+    <h2><a href="#ajustes">Ajustes</a></h2>
+    <img class="foto" src="../../capturas/es/ajustes.png" alt="El panel de ajustes" width="1282" height="802" loading="lazy">
+    <p><kbd>Ctrl+,</kbd> los abre. Todo se guarda solo, en archivos JSON que también puedes editar a mano: en <code>~/.config/argonauta</code> o, en Windows, <code>%APPDATA%\argonauta</code>.</p>
+    <ul>
+      <li><strong>La barra:</strong> en General eliges qué botones se ven y los ordenas arrastrándolos. También con clic derecho en cualquiera.</li>
+      <li><strong>El botón de inicio</strong> puede ir al inicio, abrir una página tuya o una ventana nueva.</li>
+      <li><strong>El idioma</strong> está en General: español o inglés. Se aplica al reiniciar.</li>
+    </ul>
+  </section>
+
+  <section id="sync">
+    <h2><a href="#sync">Sincronizar equipos</a></h2>
+    <p>Ajustes › Sincronización lleva tus marcadores, mocks y ajustes a tus otros equipos. No van el historial, las sesiones ni las ventanas. Hay dos formas:</p>
+    <ul>
+      <li><strong>Un repo git tuyo</strong>, vacío. Las credenciales y los encabezados viajan solo si pones una frase, y van cifrados.</li>
+    </ul>
+<pre><code>argo --sync git@github.com:yo/argonauta-config.git</code></pre>
+    <ul>
+      <li><strong>Tu propio servidor</strong>, <a href="https://github.com/axelroman-dev/argonauta/blob/main/server/README.es.md">argonauta-server</a> (Docker), con correo y contraseña. Todo va cifrado.</li>
+    </ul>
+    <p>Lo que cambies en dos equipos se junta. Si los dos cambiaron lo mismo, un aviso te deja elegir la versión.</p>
+  </section>
+
+  <section id="terminal">
+    <h2><a href="#terminal">Desde la terminal</a></h2>
+<pre><code>argo --temp localhost:3000      # no guarda nada: se borra al salir
+argo --perfil=staging &lt;url&gt;     # en otro perfil
+argo --reload                   # recarga las ventanas abiertas
+argo --cdp localhost:3000       # depuración remota para Playwright o Puppeteer
+argo --fg                       # se queda en primer plano, con los mensajes
+argo --help                     # todas las opciones</code></pre>
+    <p>Mientras <code>--cdp</code> está abierto, cualquier programa de tu equipo puede controlar esa ventana.</p>
+  </section>
+
+  <section id="ayuda">
+    <h2><a href="#ayuda">Si algo no funciona</a></h2>
+    <ul>
+      <li><strong>La página no abre o quedó mal:</strong> <kbd>Ctrl+Shift+R</kbd> recarga sin caché; <kbd>Ctrl+Shift+Supr</kbd> borra los datos de ese sitio.</li>
+      <li><strong>Un atajo choca con tu app:</strong> quítalo en Ajustes › Atajos y la tecla le llegará a la página.</li>
+      <li><strong>«Siempre encima» no hace nada en Wayland:</strong> úsalo desde el menú de la ventana de tu escritorio, o abre <code>argo --ozone-platform=x11</code>.</li>
+      <li><strong>El celular no abre la URL de red:</strong> tu servidor escucha solo en localhost; prueba <code>vite --host</code> o el equivalente.</li>
+      <li><strong>Otra cosa:</strong> <a href="https://github.com/axelroman-dev/argonauta/issues">abre un issue</a>. <kbd>Ctrl+Alt+R</kbd> arma un reporte de la página para adjuntarlo; revísalo antes de publicarlo.</li>
+    </ul>
+  </section>
+
+  <footer><a href="../">Portada</a> · <a href="https://github.com/axelroman-dev/argonauta">Código en GitHub</a> · <a href="https://github.com/axelroman-dev/argonauta/issues">Reportar un problema</a></footer>
+  </main>
+</div>
+<script src="../../docs.js"></script>
+</body>
+</html>

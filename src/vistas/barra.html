@@ -111,9 +111,9 @@
   // Historial: aparece al escribir; en una ventana en blanco, también antes (lo último)
   // Los comandos de la ventana en blanco: [comando de main, nombre, atajo]
   const CMDS = [['paleta', '{{Comandos}}', 'Ctrl+Shift+P'], ['marcadores', '{{Marcadores}}', 'Ctrl+Shift+B'], ['historial', '{{Historial}}', 'Ctrl+H'],
-    ['ajustes', '{{Ajustes}}', 'Ctrl+,']] // otro perfil: la pastilla del perfil (#pf)
+    ['ajustes', '{{Ajustes}}', 'Ctrl+,'], ['docs', '{{Documentación}}', '']] // otro perfil: la pastilla del perfil (#pf)
   ay.replaceChildren(...CMDS.map(([c, n, k]) => {
-    const b = el('button', ''); b.append(n, el('kbd', '', k)); b.onmousedown = e => { e.preventDefault(); console.log('arg:cmd:' + c) }
+    const b = el('button', ''); b.append(n, ...(k ? [el('kbd', '', k)] : [])); b.onmousedown = e => { e.preventDefault(); console.log('arg:cmd:' + c) }
     return b
   }))
   function profile(p) { // { n, c: color, svg, principal, iso }

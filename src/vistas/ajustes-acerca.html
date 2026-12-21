@@ -1,7 +1,7 @@
 <!--
   Ajustes › Acerca de: versión, autor y repositorio (de package.json), y las versiones de Electron y Chromium.
   Va dentro de marco.html. main llama a load({ version, autor, repo, electron, chrome, node, plataforma });
-  avisa arg:acerca:{"op":"link","u"} para abrir un enlace en el navegador del sistema (main solo abre los del repo).
+  avisa arg:acerca:{"op":"link","u"} para abrir un enlace en el navegador del sistema (main solo abre los del repo) y {"op":"docs"}.
   «Buscar actualizaciones» avisa {"op":"buscar"} y main responde buscado({ ultima, nueva, solo } o { error }); si hay
   una nueva, el botón pasa a «Actualizar y reiniciar» (o «Descargar», si no se instaló con el instalador o el AppImage):
   {"op":"instalar"}.
@@ -32,6 +32,7 @@
   <dl>
     <dt>{{Autor}}</dt><dd><a id=autor></a></dd>
     <dt>{{Repositorio}}</dt><dd><a id=repo></a></dd>
+    <dt>{{Documentación}}</dt><dd><a id=docs></a></dd>
     <dt>{{Versiones}}</dt><dd><a id=vers>{{Todas las versiones y novedades}}</a></dd>
     <dt>Electron</dt><dd id=elv></dd>
     <dt>Chromium</dt><dd id=ch></dd>
@@ -57,7 +58,7 @@
   const libre = () => { bus.disabled = false } // terminó de instalar, falló o se dejó para después
   function load(o) {
     ver.textContent = $t('{{versión {v}}}', { v: o.version })
-    link(autor, `https://github.com/${o.autor}`, o.autor); link(repo, o.repo); link(vers, o.repo + '/releases', '{{Todas las versiones y novedades}}')
+    link(autor, `https://github.com/${o.autor}`, o.autor); link(repo, o.repo); link(docs, o.docs); docs.onclick = () => { console.log('arg:acerca:' + JSON.stringify({ op: 'docs' })) }; link(vers, o.repo + '/releases', '{{Todas las versiones y novedades}}')
     elv.textContent = o.electron; ch.textContent = o.chrome; so.textContent = o.plataforma
   }
 </script>

@@ -6,11 +6,12 @@
   de la barra): los de la consola, con su stack, los iguales juntos (× N).
   main llama a open({ tab, todas y peticiones: [{ n, t, method, url, short, why, status, error, ms, reqHeaders, post,
   resHeaders, mime, body }], errores: [{ n, t, tipo, msg, src, stack, count }], dev }, n) (lo más nuevo primero; n, el
-  que se muestra; null: el elegido sigue, si está). Avisa arg:det:curl:<n>, arg:det:fetch:<n>, arg:det:repetir:<n>,
+  que se muestra; null: el elegido sigue, si está). Avisa arg:det:curl:<n>, arg:det:fetch:<n>, arg:det:repetir:<n>, arg:det:editar:<n> (en «Probar una API»), arg:det:mock:<n>,
   arg:det:copiar:<n>, arg:det:red:<n>, arg:det:errcopiar:<n>, arg:det:consola:<n>, arg:det:tab:<0|1|2> (la pestaña, para
   que main ponga al día la lista de peticiones) y arg:det-close (clic fuera o ✕; Esc lo maneja main). ↑/↓ cambian de elemento.
 -->
 <!--decodificar-->
+<!--visor-->
 <style>
   :root { color-scheme: dark } /* barras de desplazamiento oscuras */
   body { margin: 0; height: 100vh; overflow: hidden; background: #0006; font: 13px system-ui; color: #ccc }
@@ -34,7 +35,7 @@
   #h { padding: 14px 18px 12px; border-bottom: 1px solid #2a2a2e }
   #h .u { font: 13px ui-monospace, monospace; color: #eee; word-break: break-all }
   #h .w { margin-top: 4px; color: #f28b82; word-break: break-all } #h .w.ok { color: #81c995 }
-  #h .acc { display: flex; gap: 6px; margin-top: 10px }
+  #h .acc { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px }
   .acc button { all: unset; padding: 4px 10px; border-radius: 6px; background: #2a2a2f; color: #ddd; cursor: pointer; font-size: 12px }
   .acc button:hover { background: #34343a; color: #fff }
   #x { all: unset; position: absolute; right: 14px; top: 9px; color: #888; font-size: 16px; padding: 2px 6px; cursor: pointer }
@@ -67,6 +68,7 @@
     } return t
   }
   const block = (title, body, empty) => [el('h3', { textContent: title }), body ? el('pre', { textContent: body }) : el('div', { className: 'vacio', textContent: empty })]
+  const arbol = r => { const v = r.body && $visor(r.body, r.mime); return v && [el('h3', { textContent: '{{Respuesta}}' }), v] } // JSON o XML
   const btn = (t, k, n) => el('button', { textContent: t, onclick: () => console.log(`arg:det:${k}:${n}`) })
 
   function open(o, n) {
@@ -99,12 +101,13 @@
     const acc = el('div', { className: 'acc' })
     if (tab !== 'errores') {
       const bad = r.status >= 400 || !!r.error
-      acc.append(btn('{{Copiar como curl}}', 'curl', r.n), btn('{{Copiar como fetch}}', 'fetch', r.n)); if (data.dev) acc.append(btn('{{Repetir}}', 'repetir', r.n))
+      acc.append(btn('{{Copiar como curl}}', 'curl', r.n), btn('{{Copiar como fetch}}', 'fetch', r.n)); if (data.dev) acc.append(btn('{{Repetir}}', 'repetir', r.n)); acc.append(btn('{{Editar y enviar}}', 'editar', r.n))
+      if (r.status && !r.cortada && !r.binaria) acc.append(btn('{{Guardar como mock}}', 'mock', r.n))
       if (r.body) acc.append(btn('{{Copiar respuesta}}', 'copiar', r.n)); acc.append(btn('{{Abrir DevTools (Red)}}', 'red', r.n))
       const w = bad ? r.why : `${r.status} ${r.statusText || ''}`.trim() + (r.ms != null ? ` · ${r.ms} ms` : '') + (r.mime ? ` · ${r.mime}` : '')
       h.replaceChildren(el('div', { className: 'u', textContent: `${r.method} ${r.url}` }), el('div', { className: 'w' + (bad ? '' : ' ok'), textContent: w }), acc)
       b.replaceChildren(
-        ...(r.error && !r.status ? [el('h3', { textContent: 'Error' }), el('pre', { textContent: r.error || '' })] : block('{{Respuesta}}', pretty(r.body, r.mime), r.status < 400 && !/json|text|xml|javascript/.test(r.mime || '') ? '{{Sin cuerpo de texto}}' : '{{Sin cuerpo}}')),
+        ...(r.error && !r.status ? [el('h3', { textContent: 'Error' }), el('pre', { textContent: r.error || '' })] : arbol(r) || block('{{Respuesta}}', pretty(r.body, r.mime), r.status < 400 && !/json|text|xml|javascript/.test(r.mime || '') ? '{{Sin cuerpo de texto}}' : '{{Sin cuerpo}}')),
         ...(r.post ? block('{{Cuerpo de la petición}}', pretty(r.post), '') : []),
         ...(r.resHeaders ? [el('h3', { textContent: '{{Encabezados de la respuesta}}' }), heads(r.resHeaders)] : []),
         el('h3', { textContent: '{{Encabezados de la petición}}' }), heads(r.reqHeaders))

@@ -4,7 +4,7 @@
 const { app, BaseWindow, WebContentsView, session, clipboard, ClipboardItem, nativeTheme, screen, shell } = require('electron')
 const { t } = require('./idioma')
 const fs = require('fs'), path = require('path'), net = require('net')
-const { persist, home, fix, local, lanIp, wins, abrir } = require('./comun')
+const { persist, home, fix, local, lanIp, wins, abrir, urlDocs } = require('./comun')
 const ajustes = require('./ajustes'), { MODES } = ajustes, apariencia = require('./apariencia')
 const { TITLE, HELP, BAR, FIND, TOAST, AUTH, PALETTE, MARKS, errorPage, why, viva: alMostrar, PASIVAS } = require('./vistas')
 const { certDe, LOCAL, holder, PERFILES, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, abrirEn } = require('./perfiles')
@@ -21,7 +21,7 @@ const red = require('./red'), qr = require('./qr')
 const chatIA = require('./ia'), descargas = require('./descargas'), salirDe = require('./salir')
 const paletaDe = require('./paleta'), listasDe = require('./listas'), bienvenida = require('./bienvenida'), login = require('./login')
 const dialogo = require('./dialogo'), permisos = require('./permisos'), colgada = require('./colgada'), compartir = require('./compartir')
-const problemas = require('./problemas'), devtools = require('./devtools'), ajustesPanel = require('./panel'), almacen = require('./almacen'), cambiar = require('./cambiar'), inspector = require('./inspector'), marcar = require('./marcar'), herramientas = require('./herramientas'), utilidades = require('./utilidades'), imprimir = require('./imprimir')
+const problemas = require('./problemas'), devtools = require('./devtools'), ajustesPanel = require('./panel'), almacen = require('./almacen'), cambiar = require('./cambiar'), inspector = require('./inspector'), probarApi = require('./api'), marcar = require('./marcar'), herramientas = require('./herramientas'), utilidades = require('./utilidades'), imprimir = require('./imprimir')
 
 const G = 38, G2 = 28 // alto de la barra de título y de su segunda fila (los estados, si hay)
 const APP_ICON = path.join(__dirname, '..', 'build', 'icon.png') // para X11; en Wayland el ícono sale del .desktop (argo --escritorio)
@@ -71,7 +71,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   // Al mostrar una de las vistas de herramientas (el menú de la llave, ⓘ, Problemas, inspector, almacenamiento, marcar, una
   // sección de los ajustes) se cierran las otras, para que no se acumulen una encima de otra, y la nueva sube encima de
   // las de su nivel (si no, la que se creó después tapaba a la que se abría). Las secciones de los ajustes se cambian solas
-  const deHerramienta = () => [dv, alm, ins, mk, her, uti, des, imp, com].flatMap(m => m.views()) // un módulo nuevo con una vista va aquí
+  const deHerramienta = () => [dv, alm, ins, api, mk, her, uti, des, imp, com].flatMap(m => m.views()) // un módulo nuevo con una vista va aquí
   const front = v => {
     const mine = panel.views().includes(v)
     if (!mine) panel.hide()
@@ -113,11 +113,11 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     isLocal: () => isLocalSes(ses), blank: () => blank(), chips: () => chips(), note: (s, o) => note(s, o), paintSoon: () => paintSoon(),
     paintTitle: () => paintTitle(), paintAll: () => paintAll(), layout: () => layout(), rest: () => rest(), onEsc: (v, f) => onEsc(v, f),
     msg: (v, f) => msg(v, f), wipe: () => wipe(), cors: () => cors(), users: show => users(show), rules: u => rules(u), twin: u => twin(u),
-    nav: u => nav(u), useSession: n => paleta.usarSesion(n), reload: () => reload(), storage: () => alm.toggle(), inspector: () => ins.toggle(), otro: () => paleta.otro(), params: () => params, marcadores: () => marcadores, marksChanged: () => listas.marksChanged(), iconos, favicon: () => fav.tomar(), tools: () => TOOLS,
+    nav: u => nav(u), docs: () => verDocs(), useSession: n => paleta.usarSesion(n), reload: () => reload(), storage: () => alm.toggle(), inspector: () => ins.toggle(), get api() { return api }, sesionDe: u => iso || own || sessionFor(u), otro: () => paleta.otro(), params: () => params, marcadores: () => marcadores, marksChanged: () => listas.marksChanged(), iconos, favicon: () => fav.tomar(), tools: () => TOOLS,
     get htmlFull() { return htmlFull }, keys: (e, i) => keys(e, i), contexto: () => dv.contexto(), verChat: () => ia.ver('agente'),
     get me() { return me }, snap: () => snap(), setups, sesiones, prefsP, visits, vistas, olvidar, world: c => world(c), portName: u => portName(u),
     get CMDS() { return CMDS }, get panel() { return panel }, get dv() { return dv }, get uti() { return uti }, get ia() { return ia }, get mk() { return mk } }
-  const dv = problemas(ctx), dt = devtools(ctx), panel = ajustesPanel(ctx), alm = almacen(ctx), sw = cambiar(ctx), ins = inspector(ctx), mk = marcar(ctx), her = herramientas(ctx), uti = utilidades(ctx), ia = chatIA(ctx), des = descargas({ win, mem, P, bar, pal, mkv, front: ctx.front, over: ctx.over, note: ctx.note, layout: ctx.layout, rest: ctx.rest, onEsc: ctx.onEsc, msg: ctx.msg, ajustes: () => panel.open('descargas'), get ses() { return ses }, get me() { return me } }), imp = imprimir(Object.assign(Object.create(ctx), { des })), com = compartir(ctx), col = colgada(Object.assign(Object.create(ctx), { ours: () => dv.ours(), quitar: id => quitarToast(id) }))
+  const dv = problemas(ctx), dt = devtools(ctx), panel = ajustesPanel(ctx), alm = almacen(ctx), sw = cambiar(ctx), ins = inspector(ctx), api = probarApi(ctx), mk = marcar(ctx), her = herramientas(ctx), uti = utilidades(ctx), ia = chatIA(ctx), des = descargas({ win, mem, P, bar, pal, mkv, front: ctx.front, over: ctx.over, note: ctx.note, layout: ctx.layout, rest: ctx.rest, onEsc: ctx.onEsc, msg: ctx.msg, ajustes: () => panel.open('descargas'), get ses() { return ses }, get me() { return me } }), imp = imprimir(Object.assign(Object.create(ctx), { des })), com = compartir(ctx), col = colgada(Object.assign(Object.create(ctx), { ours: () => dv.ours(), quitar: id => quitarToast(id) }))
   const fav = iconosM.deVentana({ iconos, privada: () => !!iso || process.argv.includes('--temp'), get ses() { return wc.session }, reducir: c => title.webContents.executeJavaScript(c) })
   const paleta = paletaDe(ctx), listas = listasDe(ctx), bien = bienvenida(ctx), log = login(ctx), per = permisos.deVentana(ctx), dlg = dialogo({ win, mem, per, log, get wc() { return wc }, over: () => over(null), encima: () => over(OVER.at(-1)), layout: () => layout(), rest: () => rest(), onEsc: (v, f) => onEsc(v, f), msg: (v, f) => msg(v, f), pausa: () => col.imprimiendo() })
   const layout = () => {
@@ -620,6 +620,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     wc.on('page-title-updated', (e, ti, explicit) => { pageTitle = explicit ? ti : ''; keep(wc.getURL()); paintTitle() }) // sin <title>, Chromium da la URL
     layout(); if (had) dt.open(had)
   }
+  const verDocs = () => blank() ? nav(urlDocs()) : twin(urlDocs()) // con una página abierta, en otra ventana
   const nav = u => { // desde una ventana en blanco, cambia de perfil si la URL lo pide (p. ej. localhost)
     u = fix(u); failed = null
     if (noCors && !local(u)) { noCors = false; mount(u); note(t('CORS activado de nuevo: la página salió de localhost'), 'warn') }
@@ -649,13 +650,19 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       else return keys(e, i)
     })
     // Los botones del inicio (barra.html)
-    const cmd = { paleta: () => paleta.show(), marcadores: () => listas.marcadores(), historial: () => listas.historial(), perfil: () => paleta.perfiles(), ajustes: () => panel.open('general') }
+    const cmd = { docs: () => verDocs(), paleta: () => paleta.show(), marcadores: () => listas.marcadores(), historial: () => listas.historial(), perfil: () => paleta.perfiles(), ajustes: () => panel.open('general') }
     msg(v, m => m === 'arg:bar' ? idle() || hideBar() : m === 'arg:go' ? go() : m === 'arg:restaurar' ? restoreLast()
       : m.startsWith('arg:cmd:') ? cmd[m.slice(8)]?.()
       : m.startsWith('arg:nueva:') ? twin(fix(JSON.parse(m.slice(10))))
       : m.startsWith('arg:forget:') && olvidar(JSON.parse(m.slice(11))))
   })
-  const msg = (v, f) => v.webContents.on('console-message', (e, ...a) => f(e.message ?? a[1]))
+  const msg = (v, f) => v.webContents.on('console-message', (e, ...a) => {
+    const m = e.message ?? a[1]; if (!String(m).startsWith('arg:visor:')) return f(m)
+    v.webContents.executeJavaScript('window.__visor').then(o => { // el árbol de JSON y XML dentro de una vista (visor.js)
+      if (m === 'arg:visor:copiar' && o?.copia) return clipboard.writeText(o.copia).then(() => note(t('Copiado'), { tono: 'ok', id: 'visor' }))
+      if (m === 'arg:visor:abrir' && /^https?:/.test(o?.url)) twin(o.url)
+    }).catch(() => {})
+  })
 
   // Paleta de comandos (Ctrl+Shift+P): [nombre, clave del atajo, acción, otras palabras para encontrarla]. Lo último usado, primero
   // Otras ventanas de argonauta (de este proceso): Ctrl+Tab / Ctrl+Shift+Tab, o «Ir a» en la paleta
@@ -706,6 +713,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       [t('Agente: Claude Code programa en la carpeta de tu proyecto'), 'agente', () => ia.ver('agente'), 'ai ia claude code programar agente'],
       [t('Chat web: Claude, ChatGPT, Copilot o Gemini al lado de la página'), 'chat-web', () => ia.ver('web'), 'ai ia chatgpt gpt copilot gemini claude preguntar'],
       [t('Peticiones: las últimas fetch y XHR, para copiarlas como curl o fetch o repetirlas'), 'peticiones', () => dv.showRequests(), 'red api fetch xhr curl repetir network peticiones recientes'],
+      [t('Probar una API: enviar una petición con su método, encabezados y cuerpo'), 'api', () => api.toggle(), 'cliente http rest postman insomnia post put delete curl peticion endpoint soap'],
       [t('Problemas: peticiones que fallaron (respuesta y curl) y errores de la consola (con su stack)'), 'problemas', () => dv.showDetails(), 'errores red api fetch xhr 500 respuesta excepciones consola stack'],
       [t('Inspector de la URL: partes, parámetros, JWT y copiar como curl o fetch'), 'inspector', () => ins.toggle(), 'url params query parametros curl fetch jwt token decodificar copiar'],
       [t('Almacenamiento: ver y editar localStorage, sessionStorage y cookies'), 'almacen', () => alm.toggle(), 'storage cookies localstorage sessionstorage editar valores token'],
@@ -756,6 +764,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     ],
     [t('Ayuda')]: [
       [t('Ayuda: los atajos'), 'ayuda', toggleHelp, 'teclas'],
+      [t('Documentación: cómo se usa todo, en la web'), 'docs', () => verDocs(), 'docs manual guia ayuda tutorial instrucciones'],
       [t('Bienvenida: el recorrido inicial y la configuración'), 'bienvenida', () => bien.show(), 'tour inicio primeros pasos ayuda'],
       [t('Novedades de esta versión'), 'novedades', () => bien.show(true), 'nuevo cambios version perfiles sync'],
     ],
@@ -768,6 +777,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       ['dt', t('DevTools'), t('Consola, elementos, red; dentro de la ventana'), 'devtools', () => dt.toggle()],
       ['peticiones', t('Peticiones y errores'), t('Las últimas fetch y XHR (copiar como curl o fetch, repetir), las que fallaron y los errores de la consola, con su stack'), 'peticiones', () => dv.showRequests(), [
         [t('Peticiones'), () => dv.showRequests()], [t('Fallidas'), () => dv.showDetails()], [t('Errores de la consola'), () => dv.showErrors()]]],
+      ['api', t('Probar una API'), t('Enviar un POST, PUT o DELETE con sus encabezados y su cuerpo, o pegar un curl'), 'api', () => api.toggle()],
       ['almacen', t('Almacenamiento'), t('Ver y editar localStorage, sessionStorage y cookies'), 'almacen', () => alm.toggle(), [
         ['localStorage', () => alm.show('local')], ['sessionStorage', () => alm.show('session')], [t('Cookies'), () => alm.show('cookie')]]],
     ]],

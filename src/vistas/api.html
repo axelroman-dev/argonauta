@@ -1,0 +1,90 @@
+<!--
+  Probar una API (api.js): método, dirección, encabezados (uno por línea; # apaga una) y cuerpo a la izquierda; la
+  respuesta a la derecha (JSON y XML como árbol: la pieza «visor»). Pegar un comando curl en la dirección rellena todo.
+  main llama a pon({ method, url, headers, body }), foco() y llega(respuesta | { err }). Avisa arg:api:{ op: enviar,
+  method, url, headers, body }, { op: cancelar }, { op: pegado, s } (un curl), { op: mock | curl | copiar } (de la última
+  respuesta) y arg:api-close. Las últimas enviadas viven solo en la vista.
+-->
+<!--visor-->
+<style>
+  :root { color-scheme: dark }
+  [hidden] { display: none !important }
+  body { margin: 0; height: 100vh; overflow: hidden; background: #0006; font: 13px system-ui; color: #ccc }
+  #c { position: relative; box-sizing: border-box; display: flex; flex-direction: column; width: min(1160px, calc(100% - 48px)); height: min(760px, calc(100% - 48px)); margin: 24px auto;
+    background: #1c1c1f; border: 1px solid #3a3a40; border-radius: 12px; box-shadow: 0 16px 40px #000a; overflow: hidden }
+  #top { display: flex; align-items: center; gap: 10px; padding: 10px 48px 10px 16px; background: #19191b; border-bottom: 1px solid #2a2a2e }
+  #top b { color: #eee; font-weight: 600 } #top small { color: #77777d; font-size: 12px }
+  #x { all: unset; position: absolute; right: 14px; top: 9px; color: #888; font-size: 16px; padding: 2px 6px; cursor: pointer }
+  #linea { display: flex; gap: 8px; padding: 12px 16px }
+  input, select, textarea { box-sizing: border-box; border-radius: 7px; border: 1px solid #333338; background: #141416; color: #e4e4e4; font: 12.5px/1.45 ui-monospace, "JetBrains Mono", monospace; outline: none; padding: 7px 10px }
+  input:focus, select:focus, textarea:focus { border-color: #8ab4f8 }
+  #url { flex: 1; min-width: 0 } #met { font-weight: 600 } #rec { max-width: 260px; margin-left: auto; font: 12px system-ui; padding: 4px 8px }
+  button.b { all: unset; padding: 5px 11px; border-radius: 6px; background: #2a2a2f; color: #ddd; cursor: pointer; font-size: 12px; white-space: nowrap }
+  button.b:hover { background: #34343a; color: #fff } button:focus-visible { outline: 2px solid #8ab4f8 !important; outline-offset: 1px } #ir { background: #2b4f80; color: #fff; padding: 5px 16px } #ir:hover { background: #335d96 }
+  #dos { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px, 2fr) 3fr; border-top: 1px solid #2a2a2e }
+  #pet { display: flex; flex-direction: column; padding: 12px 16px 16px; border-right: 1px solid #2a2a2e; min-height: 0 }
+  h3, label { display: block; margin: 0 0 5px; font: 600 11px system-ui; color: #85858d; text-transform: uppercase; letter-spacing: .05em }
+  textarea { width: 100%; resize: none } #hs { height: 120px; margin-bottom: 14px } #cu { flex: 1; min-height: 80px } #cu:disabled { opacity: .45 }
+  #res { overflow: auto; padding: 12px 16px 18px; min-width: 0 }
+  #est { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 10px } #est b { font: 600 15px system-ui; color: #81c995 } #est b.mal { color: #f28b82 } #est span { color: #8a8a92; margin-right: auto }
+  pre { margin: 0; padding: 10px 12px; background: #141416; border: 1px solid #26262a; border-radius: 7px; max-height: 460px; overflow: auto; font: 12px/1.45 ui-monospace, monospace; color: #ddd; white-space: pre-wrap; word-break: break-word }
+  #res h3 { margin: 18px 0 6px } table { border-collapse: collapse; font: 12px ui-monospace, monospace; width: 100% } td { padding: 2px 0; vertical-align: top; word-break: break-all } td:first-child { color: #8ab4f8; padding-right: 14px; width: 32% }
+  .vacio { color: #77777d; line-height: 1.6 }
+  @media (max-width: 720px) { #dos { grid-template-columns: 1fr; overflow: auto } #pet { border-right: 0; min-height: 300px } #res { overflow: visible } }
+</style>
+<div id=c>
+  <div id=top><b>{{Probar una API}}</b><small>{{Con las cookies de esta ventana y sin CORS}}</small><select id=rec hidden></select></div>
+  <button id=x title="{{Cerrar (Esc)}}">✕</button>
+  <div id=linea>
+    <select id=met aria-label="{{Método}}"><option>GET<option>POST<option>PUT<option>PATCH<option>DELETE<option>HEAD<option>OPTIONS</select>
+    <input id=url spellcheck=false placeholder="{{localhost:8080/api/usuarios, o pega un comando curl}}" aria-label="URL">
+    <button class=b id=ir title="Ctrl+Enter">{{Enviar}}</button>
+  </div>
+  <div id=dos>
+    <div id=pet>
+      <label for=hs>{{Encabezados}}</label><textarea id=hs spellcheck=false placeholder="Authorization: Bearer …"></textarea>
+      <label for=cu>{{Cuerpo}}</label><textarea id=cu spellcheck=false placeholder='{ "nombre": "Ana" }'></textarea>
+    </div>
+    <div id=res><div class=vacio>{{La respuesta aparece aquí. Enter o Ctrl+Enter envía.}}</div></div>
+  </div>
+</div>
+<script>
+  const el = (t, p = {}) => Object.assign(document.createElement(t), p), ask = o => console.log('arg:api:' + JSON.stringify(o))
+  let envia = false, ultimas = []
+  const actual = () => ({ method: met.value, url: url.value.trim(), headers: hs.value, body: cu.value })
+  const metodo = () => { cu.disabled = /^(GET|HEAD)$/.test(met.value); cu.title = cu.disabled ? $t('{{{m} no lleva cuerpo}}', { m: met.value }) : '' }
+  const estado = si => { envia = si; ir.textContent = si ? '{{Cancelar}}' : '{{Enviar}}' }
+  function foco() { url.focus(); url.select() }
+  function pon(o) { met.value = [...met.options].some(x => x.value === o.method) ? o.method : 'GET'; url.value = o.url; hs.value = o.headers || ''; cu.value = o.body || ''; metodo(); foco() }
+  const enviar = () => {
+    const o = actual(); if (!o.url) return foco()
+    if (/^curl(\.exe)?\s/.test(o.url)) return ask({ op: 'pegado', s: o.url })
+    const k = JSON.stringify(o); ultimas = [o, ...ultimas.filter(x => JSON.stringify(x) !== k)].slice(0, 20)
+    rec.hidden = false; rec.replaceChildren(el('option', { textContent: '{{Últimas enviadas}}', value: '' }), ...ultimas.map((x, i) => el('option', { value: i, textContent: `${x.method} ${x.url.replace(/^https?:\/\//, '')}`.slice(0, 90) })))
+    estado(true); ask({ op: 'enviar', ...o })
+  }
+  const tam = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB'
+  const tabla = o => { const t = el('table'); for (const [k, v] of Object.entries(o)) { const r = t.insertRow(); r.insertCell().textContent = k; r.insertCell().textContent = v } return t }
+  function llega(r) {
+    estado(false); res.scrollTop = 0
+    if (r.err) return res.replaceChildren(el('div', { className: 'vacio', textContent: r.err }))
+    const e = el('div', { id: 'est' }), bot = (t, op) => el('button', { className: 'b', textContent: t, onclick: () => { ask({ op }) } })
+    e.append(el('b', { className: r.error || r.status >= 400 ? 'mal' : '', textContent: r.error ? '{{Sin respuesta}}' : `${r.status} ${r.statusText || ''}`.trim() }),
+      el('span', { textContent: [r.ms + ' ms', r.error ? '' : tam(r.size), r.mime].filter(Boolean).join(' · ') }))
+    if (r.body) e.append(bot('{{Copiar respuesta}}', 'copiar'))
+    e.append(bot('{{Copiar como curl}}', 'curl')); if (r.status && !r.cortada && !r.binaria) e.append(bot('{{Guardar como mock}}', 'mock'))
+    const v = r.body && $visor(r.body, r.mime)
+    res.replaceChildren(e, ...(r.final ? [el('p', { className: 'vacio', textContent: $t('{{Redirigida a {u}}}', { u: r.final }) })] : []),
+      v || (r.error ? el('pre', { textContent: r.why }) : r.body ? el('pre', { textContent: r.body }) : el('div', { className: 'vacio', textContent: r.binaria ? '{{La respuesta es binaria: no se muestra}}' : '{{Sin cuerpo}}' })),
+      ...(r.cortada ? [el('p', { className: 'vacio', textContent: '{{La respuesta es muy grande: se muestra solo el principio}}' })] : []),
+      ...(r.resHeaders ? [el('h3', { textContent: '{{Encabezados de la respuesta}}' }), tabla(r.resHeaders)] : []),
+      ...(Object.keys(r.reqHeaders || {}).length ? [el('h3', { textContent: '{{Encabezados de la petición}}' }), tabla(r.reqHeaders)] : []))
+  }
+  met.onchange = metodo; rec.onchange = () => { const o = ultimas[rec.value]; rec.value = ''; if (o) pon(o) }
+  ir.onclick = () => { envia ? ask({ op: 'cancelar' }) : enviar() }
+  url.addEventListener('paste', e => { const s = e.clipboardData.getData('text'); if (/^\s*curl(\.exe)?\s/.test(s)) { e.preventDefault(); ask({ op: 'pegado', s }) } }) // un input se comería los saltos de línea
+  addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && (e.ctrlKey || e.metaKey || e.target === url)) { e.preventDefault(); if (!envia) enviar() } })
+  document.body.onclick = e => { if (e.target === document.body) console.log('arg:api-close') }
+  x.onclick = () => { console.log('arg:api-close') }
+  metodo()
+</script>

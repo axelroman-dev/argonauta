@@ -16,7 +16,12 @@ const mocksFor = u => { // las reglas activas para la página u, con la URL comp
 }
 
 const saveMocks = all => writeJson(MOCKS, all)
-return { MOCKS, mocksFor, saveMocks }
+const agregar = (host, regla) => { // primero (gana la primera que coincide), en reemplazo de la que ya había para lo mismo
+  const { all, err } = readJson(MOCKS); if (err) throw new Error(err)
+  const l = Array.isArray(all[host]) ? all[host] : []
+  saveMocks({ ...all, [host]: [regla, ...l.filter(r => !(r?.ruta === regla.ruta && String(r.metodo || '').toUpperCase() === regla.metodo))] })
+}
+return { MOCKS, mocksFor, saveMocks, agregar }
 }
 
 const reEsc = s => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')
@@ -39,4 +44,18 @@ const fulfill = (r, q, base) => {
   }
 }
 
-module.exports = { ...porPerfil(datos), mockHit, mockPattern, fulfill }
+// La regla que repite una respuesta que ya llegó (r, de problemas.js o api.js) en las páginas de ese origen. Con query, solo
+// para esa query: otra puede responder distinto
+const deRespuesta = (r, origen) => {
+  const u = new URL(r.url), ruta = (u.origin === origen ? '' : u.origin) + u.pathname + u.search
+  const regla = { ruta, metodo: String(r.method || 'GET').toUpperCase(), estado: r.status }, tipo = r.mime || '', s = r.body || ''
+  try {
+    let exacto = true // un número que JavaScript redondearía: va como texto
+    const v = JSON.parse(s, (k, x, c) => { if (typeof x === 'number' && c?.source && Number.isInteger(x) && !Number.isSafeInteger(x)) exacto = false; return x })
+    if (exacto && (!tipo || /json/.test(tipo))) return { ...regla, json: v }
+  } catch {}
+  const ct = Object.entries(r.resHeaders || {}).find(([k]) => k.toLowerCase() === 'content-type')?.[1] || tipo
+  return { ...regla, texto: s, ...(ct && { encabezados: { 'Content-Type': ct.replace(/charset=[^;]*/i, 'charset=utf-8') } }) } // se responde en UTF-8
+}
+
+module.exports = { ...porPerfil(datos), mockHit, mockPattern, fulfill, deRespuesta }

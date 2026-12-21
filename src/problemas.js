@@ -11,7 +11,7 @@ const fs = require('fs'), path = require('path')
 const { local, home } = require('./comun')
 const { DETAILS, INFO, viva } = require('./vistas')
 const { certDe } = require('./perfiles'), permisos = require('./permisos')
-const ajustes = require('./ajustes'), red = require('./red'), info = require('./info'), reporte = require('./reporte')
+const ajustes = require('./ajustes'), red = require('./red'), info = require('./info'), reporte = require('./reporte'), mocks = require('./mocks')
 
 const isHmr = (u, proto = '') => /vite-hmr|webpack|hmr/i.test(proto) || /[?&]token=|\/ws\/?(\?|$)|hmr|sockjs|_next\/|__vite/i.test(u)
 const frameAt = f => `${f.functionName || t('(anónima)')} (${f.url || '?'}:${f.lineNumber + 1}:${f.columnNumber + 1})`
@@ -58,10 +58,10 @@ module.exports = x => {
     } else if (method === 'Network.loadingFinished') {
       const r = reqs.get(id); reqs.delete(id); if (!r) return
       r.ms = Math.round((p.timestamp - r.t0) * 1000); r.size = p.encodedDataLength; w === x.wc && keep(r)
-      const bad = r.status >= 400; if (!bad && !/json|text|xml|javascript/.test(r.mime || '')) return
+      const bad = r.status >= 400; if (!bad && !/json|text|xml|javascript/.test(r.mime || '')) { r.binaria = true; return }
       w.debugger.sendCommand('Network.getResponseBody', { requestId: id }).then(b => {
-        r.body = b.base64Encoded ? (/json|text|xml|javascript/.test(r.mime || '') ? Buffer.from(b.body, 'base64').toString('utf8') : t('(binario, {n} bytes)', { n: Buffer.from(b.body, 'base64').length })) : b.body
-        if (r.body.length > 200000) r.body = r.body.slice(0, 200000) + '\n… ' + t('(cortada: {n} caracteres en total)', { n: r.body.length })
+        r.binaria = b.base64Encoded && !/json|text|xml|javascript/.test(r.mime || ''); r.body = b.base64Encoded ? (/json|text|xml|javascript/.test(r.mime || '') ? Buffer.from(b.body, 'base64').toString('utf8') : t('(binario, {n} bytes)', { n: Buffer.from(b.body, 'base64').length })) : b.body
+        if (r.body.length > 200000) r.cortada = true, r.body = r.body.slice(0, 200000) + '\n… ' + t('(cortada: {n} caracteres en total)', { n: r.body.length })
       }).catch(() => { r.body = '' }).finally(() => bad && w === x.wc && failure(r))
     } else if (method === 'Network.loadingFailed') {
       const r = reqs.get(id); reqs.delete(id); if (!r || p.canceled) return
@@ -178,6 +178,8 @@ module.exports = x => {
       if (a[1] === 'curl') clipboard.writeText(reporte.curl(r)).then(() => note(t('Copiada como curl'), 'ok')).catch(() => {})
       else if (a[1] === 'fetch') clipboard.writeText(reporte.fetchJs(r)).then(() => note(t('Copiada como fetch'), 'ok')).catch(() => {})
       else if (a[1] === 'repetir') repeat(r)
+      else if (a[1] === 'mock') aMock(r)
+      else if (a[1] === 'editar') { hideDetails(); x.api.abrir(r) }
       else if (a[1] === 'copiar') clipboard.writeText(r.body || '').then(() => note(t('Respuesta copiada'), 'ok')).catch(() => {})
       else if (a[1] === 'red') { hideDetails(); x.dt.panel() }
     }); x.layout() }
@@ -191,6 +193,16 @@ module.exports = x => {
     if (!devPage()) return note(t('Repetir es para las páginas de desarrollo'), 'warn')
     x.wc.executeJavaScript(`fetch(${JSON.stringify(r.url)}, ${JSON.stringify(reporte.fetchOpts(r))}).then(r => r.status, e => 'Error: ' + e.message)`)
       .then(s => note(t('Repetida: {r} → {s}', { r: '`' + r.method + ' ' + red.short(r.url, r.page) + '`', s }), { tono: typeof s === 'number' && s < 400 ? 'ok' : 'err', id: 'repetir' })).catch(() => {})
+  }
+  // La respuesta, como regla de mocks.json para el sitio de la página: la API puede apagarse y la página sigue
+  const aMock = r => {
+    const u = x.failed || x.wc.getURL(), pagina = /^https?:/.test(r.page || '') ? r.page : u
+    if (!r.status || r.cortada || r.binaria) return note(r.cortada ? t('La respuesta es muy grande para un mock') : t('Esta respuesta no se puede guardar como mock'), 'warn')
+    if (!/^https?:/.test(pagina)) return note(t('Abre primero la página que usa esa API: el mock es para ella'), 'warn')
+    const { origin, host } = new URL(pagina), regla = mocks.deRespuesta(r, origin)
+    try { mocks.de(x.P).agregar(host, regla) } catch (e) { return note(t('No se pudo guardar el mock: {e}', { e: e.message }), 'err') }
+    x.rules(u)
+    note(t('Mock guardado para {h}: {r}', { h: '`' + host + '`', r: '`' + `${regla.metodo} ${red.short(regla.ruta)} → ${regla.estado}` + '`' }), { tono: 'ok', id: 'mock', ms: 8000, boton: t('Ver'), accion: () => { hideDetails(); x.panel.open('mocks') } })
   }
   const hideDetails = () => { if (det?.getVisible()) { det.setVisible(false); x.rest() } }
 
@@ -258,7 +270,7 @@ module.exports = x => {
   return {
     devUrl, netEvent, cdp, consoleMsg, navStart, navigated, loaded, showDetails, showErrors: () => showDetails(errList.at(-1)?.n, 'errores'),
     showRequests: () => showDetails(recent.at(-1)?.n, 'todas'),
-    toggleInfo, report, contexto, views: () => [det, inf],
+    toggleInfo, report, contexto, aMock, views: () => [det, inf],
     ours: () => { mine = true }, // la recarga que viene la pidió argonauta (Ctrl+R, argo --reload, una sesión…): no avisa
     rulesChanged: () => { hdrN = 0; hdrHosts = new Set() }, // otra página: las peticiones con encabezados extra se cuentan de nuevo
     get errors() { return errors }, get lastErr() { return lastErr }, get hdrN() { return hdrN }, get hdrHosts() { return hdrHosts },

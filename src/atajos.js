@@ -14,7 +14,7 @@ const DEF = { // comando -> su atajo de siempre; si hay más, los otros también
   nueva: ['Ctrl+N'], aislada: ['Ctrl+Shift+N'], duplicar: ['Ctrl+Alt+N'], cerrar: ['Ctrl+W', 'Ctrl+Shift+W'], reabrir: ['Ctrl+Shift+T'], restaurar: [], encima: ['Ctrl+Shift+A'],
   perfil: ['Ctrl+Alt+P'], sesiones: ['Ctrl+Alt+U'], usuarios: ['Ctrl+U'], 'borrar-datos': ['Ctrl+Shift+Delete'],
   devtools: ['F12', 'Ctrl+Shift+I'], 'devtools-lado': ['Alt+F12', 'Ctrl+Shift+Alt+I'], info: ['Ctrl+Alt+I'], herramientas: [], utilidades: ['Ctrl+Alt+J'], ia: ['Ctrl+Alt+A'],
-  agente: [], 'chat-web': [], peticiones: ['Ctrl+Alt+Q'], problemas: [], inspector: ['Ctrl+Alt+L'], almacen: ['Ctrl+Alt+S'], reporte: ['Ctrl+Alt+R'],
+  agente: [], 'chat-web': [], peticiones: ['Ctrl+Alt+Q'], problemas: [], api: ['Ctrl+Alt+H'], inspector: ['Ctrl+Alt+L'], almacen: ['Ctrl+Alt+S'], reporte: ['Ctrl+Alt+R'],
   'url-red': ['Ctrl+Shift+E'], 'nombre-puerto': [],
   tamano: ['Ctrl+Shift+M'], esquema: ['Ctrl+Shift+D'], red: ['Ctrl+Shift+O'], cpu: ['Ctrl+Shift+C'], region: ['Ctrl+Shift+G'], cors: ['Ctrl+Shift+X'],
   captura: ['Ctrl+Shift+S'], 'captura-entera': ['Ctrl+Shift+Alt+S'], capturas: ['Ctrl+Alt+M'],
@@ -22,7 +22,7 @@ const DEF = { // comando -> su atajo de siempre; si hay más, los otros también
   paleta: ['Ctrl+Shift+P'], ajustes: ['Ctrl+,'], credenciales: ['Ctrl+Shift+U'], extensiones: ['Ctrl+Shift+K'],
   'aj-general': [], 'aj-perfiles': [], 'aj-barra': [], 'aj-atajos': [], 'aj-busqueda': [], 'aj-historial': [], 'aj-marcadores': [], 'aj-campos': [], 'aj-sesiones': [], 'aj-mocks': [],
   'aj-bloqueos': [], 'aj-descargas': [], 'aj-ia': [], 'aj-encabezados': [], 'aj-acerca': [],
-  ayuda: ['F1'], bienvenida: [], novedades: [],
+  ayuda: ['F1'], docs: [], bienvenida: [], novedades: [],
 }
 const FIJOS = { siguiente: 'Ctrl+Tab', anterior: 'Ctrl+Shift+Tab' }
 
