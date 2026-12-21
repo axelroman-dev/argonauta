@@ -342,12 +342,12 @@ module.exports = (cfg = CFG()) => {
             throw e
           }
         }
-        Object.assign(st, { base: head, ultimo: new Date().toISOString(), error: null, pendientes, cifrado: res.cifrado, conSecretos: !!key }); delete st.borrar
+        Object.assign(st, { base: head, ultimo: new Date().toISOString(), error: null, fuera: false, pendientes, cifrado: res.cifrado, conSecretos: !!key }); delete st.borrar
         if (head !== theirs || marca.salt) delete st.marca // ya está en el repo
         guardar(n, st); tr.hecho(head) // en este orden: si se corta en medio, se vuelve a fusionar con la base de antes
         return res
       }
-    } catch (e) { guardar(n, { ...st, error: e.message, intento: new Date().toISOString() }); throw e }
+    } catch (e) { guardar(n, { ...st, error: e.message, fuera: e.codigo === 'sesion', intento: new Date().toISOString() }); throw e }
   })
 
   // Conecta un repo (vacío, o uno de argonauta) y lo sincroniza: si está vacío sube lo de aquí; si no, junta los dos lados
@@ -415,6 +415,20 @@ module.exports = (cfg = CFG()) => {
     }
   }
 
+  // La cuenta de un argonauta-server conectado: sus equipos, cerrar uno, la contraseña, y volver a entrar si el servidor cerró la
+  // sesión (sin perder la base: lo de aquí se fusiona como siempre)
+  const suCuenta = n => { const c = leer(n)?.tipo === 'servidor' && cuenta(n); if (!c) throw new Error(t('falta la cuenta de «{n}»: desconéctalo y vuelve a entrar', { n })); return c }
+  const equipos = async n => servidor.equipos(suCuenta(n)), cerrarEquipo = async (n, id) => servidor.cerrarEquipo(suCuenta(n), id)
+  const cambiarContrasena = async (n, actual, nueva) => servidor.cambiarContrasena(suCuenta(n), leer(n).correo, actual, nueva)
+  const reentrar = async (n, contrasena) => {
+    const antes = suCuenta(n), c = await servidor.entrar({ url: antes.url, correo: leer(n).correo, contrasena })
+    await conCandado(n, async () => {
+      if (!c.clave.equals(antes.clave)) fs.rmSync(baseF(n), { force: true }) // es otra cuenta con el mismo correo
+      write(cuentaF(n), { url: c.url, token: c.token, clave: c.clave.toString('base64') }, 0o600)
+    })
+    return sincronizar(n)
+  }
+
   // La frase del repo: si ya tiene una, se comprueba (con su check); si no, se crea (salt y check nuevos, que se suben en
   // la próxima sincronización). Aquí se guarda solo la clave que sale de ella. No sincroniza.
   const ponerFrase = (n, frase) => conCandado(n, async () => {
@@ -476,6 +490,6 @@ module.exports = (cfg = CFG()) => {
   // Todos los repos: { nombre: resultado | { error } }
   const todos = async () => Object.fromEntries(await Promise.all(repos().map(n => sincronizar(n).then(r => [n, r], e => [n, { error: e.message }]))))
 
-  return { REPOS, repos, estado: leer, perfilDir, conectar, sincronizar, todos, resolver, desconectar, agregar, sacar, renombrar, repoDe, ponerFrase, conectarServidor }
+  return { REPOS, repos, estado: leer, perfilDir, conectar, sincronizar, todos, resolver, desconectar, agregar, sacar, renombrar, repoDe, ponerFrase, conectarServidor, equipos, cerrarEquipo, cambiarContrasena, reentrar }
 }
 Object.assign(module.exports, { merge3, canon, describir, ARCHIVOS, RAMA })

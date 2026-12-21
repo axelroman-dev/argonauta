@@ -207,6 +207,7 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
   abre en la ventana (`Ctrl`+clic o la rueda, en otra). El buscador filtra por nombre, URL o carpeta.
 - **Barra de título** (en General): qué botones se ven; también con clic derecho en cualquiera de ellos. Los atajos de los ocultos siguen.
   El título de la página viene oculto (al pasar el ratón por la URL se ve) y sale solo si no hay URL a la vista; aquí se enciende.
+- **Botones de la barra** (en General): cuáles se ven y su orden: se arrastran, o `Shift+↑`/`Shift+↓`, también al otro lado de la barra.
 - **Botón de inicio** (en General, o con clic derecho en la casa): qué hace: ir al inicio en esa ventana (por defecto), abrir una página tuya o una
   ventana nueva. También se puede ocultar; `Alt+Inicio` va siempre al inicio.
 - **Historial**: el del perfil de la ventana, lo último primero (para buscar y abrir rápido, `Ctrl+H` lo muestra en su propia
@@ -564,6 +565,7 @@ pide una clave: si el remoto no responde, lo dice `--sync-estado`. El clon está
 cifrado, también las credenciales. Se elige en Ajustes › Sincronización › «Servidor de argonauta», o con
 `argo --sync https://sync.example.com --cuenta=yo@example.com`. Para pasarte de uno a otro, «Cambiar a un servidor…»
 en la tarjeta de tu repo (o `--desde=personal`): se lleva sus perfiles y lo desconecta, sin borrar lo que tiene guardado.
+«Cuenta y equipos», en su tarjeta, muestra dónde tienes la sesión abierta, la cierra en un equipo y cambia la contraseña (servidor 0.3.0 o posterior).
 
 ### Desde la terminal
 
@@ -617,12 +619,12 @@ con `Shift` (`Shift+clic`, `Shift+Enter`) además se envía; `Esc` cierra. `Ctrl
 
 Para revisar permisos con varios usuarios sin cerrar e iniciar sesión cada vez: entra como «admin», pulsa
 `Ctrl+Alt+U`, escribe `admin` y `Enter`. Haz lo mismo con «vendedor». Después, `Ctrl+Alt+U` lista las sesiones de ese
-sitio (`host:puerto`): elegir una pone sus cookies (también las HttpOnly) y su `localStorage`/`sessionStorage`, y
-recarga. Escribir un nombre que ya existe ofrece reemplazarla con la sesión actual; `Shift+Supr` borra la elegida.
+sitio (`host:puerto`): elegir una pone sus cookies (también las HttpOnly), su `localStorage`/`sessionStorage` y su IndexedDB
+(ahí guarda el login Firebase), y recarga. Escribir un nombre que ya existe ofrece reemplazarla con la sesión actual; `Shift+Supr` borra la elegida.
 Para renombrarlas o borrarlas con calma, **Ajustes › Sesiones**.
 
 Se guardan en `~/.config/argonauta/sesiones.json` con permisos `600`: llevan tokens de sesión, así que úsalo con
-usuarios de prueba. No incluye IndexedDB. Si el backend invalida la sesión (al cerrar sesión o porque caducó), vuelve a
+usuarios de prueba. De IndexedDB quedan fuera las bases de más de 8 MB o con claves no exportables (un aviso lo dice). Si el backend invalida la sesión (al cerrar sesión o porque caducó), vuelve a
 entrar y reemplázala.
 - No funciona en logins dentro de un iframe de otro origen.
 

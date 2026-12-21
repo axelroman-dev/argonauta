@@ -30,6 +30,9 @@ argo --sync https://sync.example.com --cuenta=yo@example.com --recuperar        
 
 **Guarda el código de recuperación** que sale al crear la cuenta: sin él, olvidar la contraseña es perder la copia del servidor
 (los datos de tus máquinas siguen). Recuperar pone contraseña y código nuevos, y cierra la sesión de tus otros equipos.
+Si la sabes, cámbiala en Ajustes › Sincronización › «Cuenta y equipos»: tus equipos siguen dentro y el código sigue valiendo.
+
+**Un certificado de tu propia autoridad** (la CA de un homelab) sirve si el sistema confía en ella.
 
 ## Qué ve el servidor
 

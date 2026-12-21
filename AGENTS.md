@@ -120,9 +120,9 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 - **AppImage:** el `.desktop` no lleva `--no-sandbox` (`appImage.executableArgs: []`); el `AppRun` de electron-builder
   lo agrega solo si `unshare -Ur true` falla (Ubuntu 24.04). Probado en Fedora: arranca con el sandbox activo.
 - **Sesiones guardadas** (`Ctrl+Alt+U`, `sesiones.js`, `sesiones.json` con 600): cookies del origen (con HttpOnly) y
-  los dos storages, por `host:puerto`. La interfaz es la paleta en modo `ses` (`open(lista, { nuevo, reemplazar })`):
+  los dos storages y, desde el 21 de diciembre de 2026, IndexedDB (`indexeddb.js`: vacía y llena los almacenes en vez de borrar la base, que esperaría a las conexiones de la página), por `host:puerto`. La interfaz es la paleta en modo `ses` (`open(lista, { nuevo, reemplazar })`):
   se eligió frente a una vista nueva. Administrarlas (renombrar, borrar, usar) va en Ajustes › Sesiones, que recibe un
-  resumen (`summary()`) sin los valores de las cookies. Sin IndexedDB.
+  resumen (`summary()`) sin los valores de las cookies.
 - **Reabrir ventana** (`Ctrl+Shift+T`, como en Chrome; la CPU lenta pasó a `Ctrl+Shift+C`): `closedWins` guarda las
   últimas 10 (URL, perfil, `navigationHistory.getAllEntries()`); se reabren con `navigationHistory.restore`. No las
   aisladas (su sesión se borró) ni las en blanco.
@@ -273,7 +273,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   ocultas. Fijos: `Ctrl+Tab`, `Ctrl+1…9`, los de editar texto y los de dentro de cada vista. Sin secuencias ni esquemas (Vim, Firefox): descartados.
 - **Ajustes entre procesos** (20 de diciembre de 2026): `ajustes.vigilar()` mira `ajustes.json`: lo que guarda otro argonauta (cada `--perfil` es un proceso) llega enseguida a las ventanas (`me.releer()`); las extensiones, al reiniciar.
 - **Barra personalizable** (mismo día, pedido del usuario; `barra.js`): clic derecho en un botón o Ajustes › General; `ajustes.json` →
-  `barra`, de la máquina (el del chat, en `ia.boton`). El de descargas se ve siempre, también sin nada en la lista; si terminó algo que no se vio, blanco con un punto azul (en verde no le gustó).
+  `barra`, de la máquina (el del chat, en `ia.boton`). Se **ordenan** y cambian de lado arrastrándolos en Ajustes (21 de diciembre; `barraOrden`, con `'|'` entre los lados). El de descargas se ve siempre, también sin nada en la lista; si terminó algo que no se vio, blanco con un punto azul (en verde no le gustó).
   En la lista, las acciones de cada archivo terminado van en un menú ⋯ con su nombre (eran demasiados íconos); pausar y cancelar, a la vista. Cerrar no se oculta.
 - **La barra del inicio y la de `Ctrl+L`, más cuidadas** (18 de diciembre de 2026, pedido del usuario: «más bonito»; `barra.html`): la caja y la
   lista son una sola tarjeta (`#k`), con un ícono de lo escrito (lupa, localhost en verde, otro sitio), «Buscar ↵» o «Abrir ↵», letra del
@@ -406,8 +406,9 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   en línea (sin transiciones de Svelte: inyectan estilos). Base del panel del modo empresa.
   Una sola copia cifrada por cuenta con todos los archivos; `PUT` con la `rev` de base, y 409 si otra máquina se adelantó (se vuelve a fusionar).
   **Solo correo y contraseña** (pedido del usuario, sin frase): scrypt en el navegador da `auth` (se envía) y `kek` (no), que abre la clave de los datos; un código de recuperación
-  abre otra copia. Los parámetros de scrypt son fijos y no los dice el servidor. Las cuentas, por invitación. **Solo https** (pedido del usuario), en los dos lados: el navegador rechaza `http://` y el servidor, lo que no llegue por TLS propio o por un proxy que diga `X-Forwarded-Proto: https`; se acepta `http` solo en la misma máquina (las pruebas). Todavía sin cambiar la
-  contraseña sin el código, ni ver los equipos desde el navegador (sí con `argonauta-admin`).
+  abre otra copia. Los parámetros de scrypt son fijos y no los dice el servidor. Las cuentas, por invitación. **Solo https** (pedido del usuario), en los dos lados: el navegador rechaza `http://` y el servidor, lo que no llegue por TLS propio o por un proxy que diga `X-Forwarded-Proto: https`; se acepta `http` solo en la misma máquina (las pruebas). En Ajustes, «Cuenta y equipos»
+  (server 0.3.0): ver y cerrar equipos y cambiar la contraseña con la actual (la clave de los datos no cambia); si el servidor cerró la sesión (`fuera`), «Volver a entrar» sin perder la base.
+  Certificados: los del sistema además de los de Mozilla (`confiar()`), para una CA propia; Node solo no los usa.
 - **Archivos locales:** `fix()` convierte en `file://` una ruta que existe: absoluta o con `~` (también en la barra) y
   relativa solo en la línea de comandos (`fix(arg, true)`, contra `OWD` o `cwd`). Se abren en el perfil temporal.
 

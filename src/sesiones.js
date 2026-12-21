@@ -1,10 +1,10 @@
-// Sesiones guardadas: ~/.config/argonauta/sesiones.json, { "host:puerto": { nombre: { cookies, local, session, fecha } } }.
+// Sesiones guardadas: ~/.config/argonauta/sesiones.json, { "host:puerto": { nombre: { cookies, local, session, idb, fecha } } }.
 // Ctrl+Alt+U: guardar la sesión actual de un sitio con un nombre («admin», «vendedor») y volver a ella después sin
 // iniciar sesión. Se guardan las cookies que el navegador mandaría a ese origen (también las HttpOnly), y el
-// localStorage y el sessionStorage de la página. No IndexedDB. Con permisos 600: llevan tokens.
+// localStorage, el sessionStorage y el IndexedDB (indexeddb.js) de la página. Con permisos 600: llevan tokens.
 const path = require('path')
 const { t } = require('./idioma')
-const { readJson, writeJson, porPerfil } = require('./comun')
+const { readJson, writeJson, porPerfil } = require('./comun'), indexeddb = require('./indexeddb')
 
 const key = u => new URL(u).host
 module.exports = porPerfil(dir => { // de un perfil (sus cookies son de ese perfil): sesiones.json en su carpeta
@@ -23,11 +23,11 @@ const save = async (wc, ses, u, name) => {
   const { origin } = new URL(u)
   const cookies = (await ses.cookies.get({ url: origin + '/' })).concat(await ses.cookies.get({ url: u })) // las de la ruta también
   const seen = new Set(), list = cookies.filter(c => { const id = `${c.domain}|${c.path}|${c.name}`; return !seen.has(id) && seen.add(id) })
-  const st = JSON.parse(await wc.executeJavaScript(DUMP))
+  const st = JSON.parse(await wc.executeJavaScript(DUMP)), idb = await indexeddb.leer(wc)
   const a = readJson(SESIONES); if (a.err) throw new Error(a.err) // un JSON roto no se sobrescribe
-  const k = key(u); a.all[k] = { ...a.all[k], [name]: { cookies: list, ...st, fecha: new Date().toISOString() } }
+  const k = key(u); a.all[k] = { ...a.all[k], [name]: { cookies: list, ...st, idb: idb.bases, fecha: new Date().toISOString() } }
   writeJson(SESIONES, a.all, 0o600)
-  return list.length
+  return { cookies: list.length, falta: idb.falta }
 }
 
 // Reemplaza la sesión del sitio por la guardada: borra sus cookies y pone las de entonces; después, los storages
@@ -45,14 +45,16 @@ const load = async (wc, ses, u, name) => {
       ...(c.sameSite && c.sameSite !== 'unspecified' ? { sameSite: c.sameSite } : {}),
     }).catch(e => console.error(t('argonauta: la cookie {c} no se pudo restaurar: {e}', { c: c.name, e: e.message })))
   }
+  const falta = Array.isArray(s.idb) ? await indexeddb.escribir(wc, s.idb) : [] // las guardadas antes de esto no lo tienen: no se toca
   await wc.executeJavaScript(LOAD({ local: s.local || [], session: s.session || [] }))
+  return falta
 }
 
 // Para Ajustes › Sesiones: por host, cada sesión con su fecha y cuántas cookies tiene (sin los valores: llevan tokens)
 const summary = () => {
   const { all: a, err } = readJson(SESIONES), out = {}
   for (const [h, l] of Object.entries(a)) if (l && typeof l === 'object')
-    out[h] = Object.entries(l).map(([n, s]) => ({ n, fecha: s?.fecha || '', cookies: s?.cookies?.length || 0, storage: (s?.local?.length || 0) + (s?.session?.length || 0) }))
+    out[h] = Object.entries(l).map(([n, s]) => ({ n, fecha: s?.fecha || '', cookies: s?.cookies?.length || 0, storage: (s?.local?.length || 0) + (s?.session?.length || 0) + (s?.idb || []).reduce((n, b) => n + b.almacenes.reduce((m, a) => m + a.filas.length, 0), 0) }))
   return { all: out, err }
 }
 const edit = (h, f) => { // cambia las sesiones de un host (h: «host:puerto»): f devuelve las nuevas; un JSON roto no se toca

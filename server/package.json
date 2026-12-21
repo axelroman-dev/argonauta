@@ -1,6 +1,6 @@
 {
   "name": "argonauta-server",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Self-hosted sync for argonauta: it stores one encrypted copy per account and can't read it",
   "license": "MIT",
   "private": true,

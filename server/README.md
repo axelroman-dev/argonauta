@@ -30,6 +30,9 @@ argo --sync https://sync.example.com --cuenta=me@example.com --recuperar        
 
 **Save the recovery code** shown when you create the account: without it, a forgotten password means losing the server's copy
 (the data on your machines stays). Recovering sets a new password and code, and signs out your other devices.
+If you know your password, change it in Settings › Sync › "Account and devices": your devices stay signed in, and the code still works.
+
+**A certificate from your own authority** (a homelab CA) works if the system trusts it.
 
 ## What the server sees
 

@@ -7,7 +7,7 @@ import { panel } from './panel.js'
 const MB = 1 << 20
 const b64 = n => v => typeof v === 'string' && v.length <= 200 && Buffer.from(v, 'base64').length === n
 const texto = max => v => typeof v === 'string' && v.length > 0 && v.length <= max
-const TIPOS = { correo: v => typeof v === 'string' && v.length <= 254 && /^[^\s@]+@[^\s@]+$/.test(v.trim()), salt: b64(16), auth: b64(32), rec: b64(32), recNueva: b64(32),
+const TIPOS = { correo: v => typeof v === 'string' && v.length <= 254 && /^[^\s@]+@[^\s@]+$/.test(v.trim()), salt: b64(16), auth: b64(32), authNueva: b64(32), rec: b64(32), recNueva: b64(32),
   clave: texto(1000), claveRec: texto(1000), equipo: texto(100), invitacion: texto(100) }
 
 // Hasta max intentos fallidos por clave cada 15 min (en memoria: el servidor es un solo proceso)
@@ -53,6 +53,14 @@ export function crear(db, { version = '0', modo = 'normal', contrasena = '', arc
     c.set('equipo', e); await next()
   }
   app.delete('/v1/sesiones', sesion, c => { db.revocar(c.get('equipo').id); return c.json({}) })
+  app.get('/v1/equipos', sesion, c => c.json({ equipos: db.equiposDe(c.get('equipo')) }))
+  app.delete('/v1/equipos/:id', sesion, c => db.revocarDe(c.get('equipo'), +c.req.param('id')) ? c.json({}) : c.json({ error: 'no' }, 404))
+  app.put('/v1/contrasena', sesion, tope(16 * 1024), async c => {
+    const d = await cuerpo(c, 'auth', 'salt', 'authNueva', 'clave'), k = `cuenta ${c.get('equipo').cuenta}`; if (!d) return c.json({ error: 'datos' }, 400)
+    if (porPar.lleno(k)) return c.json({ error: 'intentos' }, 429)
+    if (!db.cambiar(c.get('equipo'), d)) { porPar.mal(k); return c.json({ error: 'credenciales' }, 401) }
+    porPar.bien(k); return c.json({})
+  })
   // La copia cifrada: { rev, datos } (rev null si todavía no hay); ?rev= la que ya tiene el navegador: si sigue igual, sin datos
   app.get('/v1/datos', sesion, c => {
     const a = db.actual(c.get('equipo').cuenta); if (!a) return c.json({ rev: null })

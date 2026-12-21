@@ -4,10 +4,11 @@
   Las credenciales y los encabezados viajan cifrados si el repo tiene frase; los conflictos se resuelven aquí (las dos
   versiones lado a lado, con las líneas distintas marcadas y los secretos tapados).
   main llama a load({ repos: [{ n, remoto, ultimo, error, cifrado ('si' | 'falta' | 'no'), perfiles: [{ n, color, svg }],
-  servidor (true si es un argonauta-server), correo, conflictos: [{ id, perfil: { n, color, svg }, archivo, que, mia, remota, secreto }] }], msg, bad, busy }).
+  servidor (true si es un argonauta-server), correo, fuera (cerró la sesión), conflictos: [{ id, perfil: { n, color, svg }, archivo, que, mia, remota, secreto }] }], msg, bad, busy }).
   Tras conectar, conectado(codigo): el de recuperación, si es nuevo. Con algo conectado, el formulario se abre con «Conectar otro» o
   «Cambiar a…» (desde: la conexión que reemplaza).
-  Avisa arg:sync:{"op":"conectar","remoto","nombre","frase","desde"?} | {"op":"servidor","url","correo","contrasena","invitacion"?,"recuperacion"?,"desde"?} | {"op":"guia"} | {"op":"sync","repo"} | {"op":"desconectar","repo"} |
+  Avisa arg:sync:{"op":"conectar","remoto","nombre","frase","desde"?} | {"op":"servidor","url","correo","contrasena","invitacion"?,"recuperacion"?,"desde"?} | {"op":"guia"} | {"op":"cuenta","repo"} (main responde con cuenta(n, equipos)) |
+  {"op":"cerrar","repo","id"} | {"op":"contrasena","repo","actual","nueva"} | {"op":"reentrar","repo","contrasena"} | {"op":"sync","repo"} | {"op":"desconectar","repo"} |
   {"op":"frase","repo","frase"} | {"op":"resolver","repo","id" ('' todos),"eleccion":"mia"|"remota"}, y arg:ajustes:perfiles.
 -->
 <style>
@@ -36,7 +37,10 @@
   .ct { display: flex; justify-content: space-between; align-items: center } .ct button { height: 24px; padding: 0 10px; font-size: 12px }
   #otra { display: inline-block; margin: 2px 0 10px; color: #8ab4f8; font-size: 12px; cursor: pointer } #otra[hidden], #cx[hidden] { display: none } #otra:hover { text-decoration: underline }
   .e2 { color: #8b8b92; padding: 2px 0 14px; line-height: 1.5 }
-  .cam { grid-column: 1 / -1; justify-self: start; color: #8ab4f8; font-size: 12px; cursor: pointer } .cam:hover { text-decoration: underline }
+  .lk { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 16px } .cta { grid-column: 1 / -1; border-top: 1px solid #2f2f35; margin-top: 6px; padding-top: 10px } .cta h4 { margin: 0 0 4px; color: #8b8b92; font-size: 12px; font-weight: 400 }
+  .eq { display: flex; align-items: center; gap: 10px; min-height: 30px; color: #ddd } .eq span { flex: 1; color: #8b8b92; font-size: 12px } .eq button { height: 26px; padding: 0 10px; font-size: 12px }
+  .ps { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px } .ps input { width: 178px; font: 12px system-ui } .ps .pri { background: #22324a; padding: 0 12px }
+  .cam { color: #8ab4f8; font-size: 12px; cursor: pointer } .cam:hover { text-decoration: underline }
   /* cifrado */
   .cif { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: #9aa0a6; font-size: 12px; margin-top: 2px }
   .cif.si { color: #81c995 } .cif.falta { color: #e3c47d }
@@ -129,7 +133,7 @@
   const abre = f => { forma = f; if (f?.a) [...modo.children].find(b => b.dataset.m === f.a).click(); ver(); if (f) { cx.scrollIntoView({ block: 'nearest' }); (porrepo.hidden ? surl : remoto).focus() } }
 
   function repo(x) {
-    const r = el('div', { className: 'rp' })
+    const r = el('div', { className: 'rp' }); r.dataset.n = x.n
     const es = el('div', { className: 'es', innerHTML: (x.error ? `<span class=w>${esc(x.error)}</span>` : $t('{{Sincronizado {f}}}', { f: esc(ago(x.ultimo)) }))
       + (x.conflictos.length ? ' · <span class=w>' + (x.conflictos.length === 1 ? '{{1 conflicto}}' : $t('{{{n} conflictos}}', { n: x.conflictos.length })) + '</span>' : '') })
     const pf = el('div', { className: 'pf' })
@@ -142,9 +146,39 @@
     ac.append(s, del)
     r.append(el('div', { className: 'nm', textContent: x.n }), ac, el('div', { className: 'rm2', textContent: (x.correo ? x.correo + ' · ' : '') + x.remoto, title: x.remoto }), es, pf, cifrado(x))
     const cam = el('a', { className: 'cam', textContent: x.servidor ? '{{Cambiar a un repo de git…}}' : '{{Cambiar a un servidor…}}' })
-    cam.onclick = () => abre({ desde: x.n, a: x.servidor ? 'repo' : 'servidor' }); r.append(cam)
+    cam.onclick = () => abre({ desde: x.n, a: x.servidor ? 'repo' : 'servidor' })
+    const lk = el('div', { className: 'lk' })
+    if (x.servidor) { const c = el('a', { className: 'cam', textContent: ctas[x.n] && !x.fuera ? '{{Ocultar la cuenta}}' : '{{Cuenta y equipos}}' }); c.onclick = () => { if (!ctas[x.n]) return send({ op: 'cuenta', repo: x.n }); delete ctas[x.n]; r.replaceWith(repo(x)) }; lk.append(c) }
+    lk.append(cam); r.append(lk)
+    if (x.fuera) delete ctas[x.n], r.append(reentrar(x)); else if (ctas[x.n]) r.append(cta(x))
     if (x.conflictos.length) r.append(conflictos(x))
     return r
+  }
+
+  // La cuenta de un servidor: sus equipos y cambiar la contraseña. Si el servidor cerró la sesión, solo volver a entrar
+  const ctas = {}
+  function cuenta(n, equipos) { ctas[n] = equipos; for (const e of lista.children) if (e.dataset.n === n) e.replaceWith(repo(hay.find(x => x.n === n))) } // main
+  const claves = (ps, boton, f) => {
+    const d = el('div', { className: 'ps' }), l = ps.map(p => el('input', { type: 'password', placeholder: p })), b = el('button', { className: 'pri', textContent: boton, disabled: busy }), ya = () => busy || f(...l.map(i => i.value))
+    b.onclick = ya; for (const i of l) i.onkeydown = e => { if (e.key === 'Enter') ya() }
+    d.append(...l, b); return d
+  }
+  const reentrar = x => { const d = el('div', { className: 'cta' }); d.append(claves(['{{Contraseña}}'], '{{Volver a entrar}}', c => { if (c) send({ op: 'reentrar', repo: x.n, contrasena: c }) })); return d }
+  function cta(x) {
+    const d = el('div', { className: 'cta' }); d.append(el('h4', { textContent: '{{Equipos}}' }))
+    for (const q of ctas[x.n]) {
+      const f = el('div', { className: 'eq' }); f.append(q.nombre, el('span', { textContent: q.este ? '{{este}}' : ago(q.visto) }))
+      if (!q.este) { const b = el('button', { textContent: '{{Cerrar sesión}}', disabled: busy }); b.onclick = () => confirmDel(f, $t('{{¿Cerrar la sesión de «{n}»? Deja de sincronizar hasta volver a entrar}}', { n: q.nombre }), () => send({ op: 'cerrar', repo: x.n, id: q.id }), () => r2(), '{{Cerrar sesión}}'); f.append(b) }
+      d.append(f)
+    }
+    const r2 = () => cuenta(x.n, ctas[x.n])
+    d.append(claves(['{{Contraseña actual}}', '{{Contraseña nueva (10 o más)}}', '{{Otra vez}}'], '{{Cambiar la contraseña}}', (a, n, m) => {
+      if (!a || !n) return status('{{Falta llenar un campo}}', true)
+      if (n.length < 10) return status('{{La contraseña tiene que tener al menos 10 caracteres}}', true)
+      if (n !== m) return status('{{Las dos contraseñas no coinciden}}', true)
+      send({ op: 'contrasena', repo: x.n, actual: a, nueva: n })
+    }))
+    return d
   }
 
   // Credenciales y encabezados: cifrados, falta la frase (otra máquina la puso), o no viajan (se puede crear una)

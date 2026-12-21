@@ -55,10 +55,10 @@ module.exports = x => {
     })})`).catch(() => {})
   }
   const saveSession = name => sesiones.save(x.wc, x.ses, sesUrl, name)
-    .then(n => note(atajosM.en(t(n === 1 ? 'Sesión «{s}» guardada: 1 cookie y el storage · Ctrl+Alt+U para volver a ella' : 'Sesión «{s}» guardada: {n} cookies y el storage · Ctrl+Alt+U para volver a ella', { s: name, n })), 'ok'))
+    .then(({ cookies: n, falta }) => { note(atajosM.en(t(n === 1 ? 'Sesión «{s}» guardada: 1 cookie y el storage · Ctrl+Alt+U para volver a ella' : 'Sesión «{s}» guardada: {n} cookies y el storage · Ctrl+Alt+U para volver a ella', { s: name, n })), 'ok'); if (falta.length) note(t('Sin guardar de IndexedDB: {l}', { l: falta.join(', ') }), 'warn') })
     .catch(e => note(t('No se pudo guardar la sesión: {e}', { e: e.message }), 'err'))
   const loadSession = name => { const w = x.wc
-    sesiones.load(w, x.ses, sesUrl, name).then(() => { if (!w.isDestroyed()) x.dv.ours(), w.reload(); note(t('Sesión «{s}»', { s: name }), 'ok') })
+    sesiones.load(w, x.ses, sesUrl, name).then(falta => { if (!w.isDestroyed()) x.dv.ours(), w.reload(); note(t('Sesión «{s}»', { s: name }), 'ok'); if (falta.length) note(t('Sin restaurar de IndexedDB: {l}', { l: falta.join(', ') }), 'warn') })
       .catch(e => note(t('No se pudo cambiar de sesión: {e}', { e: e.message }), 'err')) }
   // «Abrir esta ruta en…» (Ctrl+Alt+O, la paleta o el inspector), en la paleta: los orígenes conocidos (historial de
   // localhost, ventanas abiertas, marcadores, nombres de puertos), lo más reciente primero; escribir un host, un

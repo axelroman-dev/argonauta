@@ -77,6 +77,12 @@ export function abrir(carpeta) {
     },
     revocar: id => x('DELETE FROM equipos WHERE id = ?', id).changes > 0,
     actual,
+    equiposDe: e => todas('SELECT id, nombre, creado, visto FROM equipos WHERE cuenta = ? ORDER BY visto DESC', e.cuenta).map(x => ({ ...x, este: x.id === e.id })),
+    revocarDe: (e, id) => x('DELETE FROM equipos WHERE id = ? AND cuenta = ?', id, e.cuenta).changes > 0,
+    cambiar(e, d) { // otra contraseña, con la de ahora
+      const c = q('SELECT auth FROM cuentas WHERE id = ?', e.cuenta); if (!igual(c.auth, hash(d.auth))) return false
+      return x('UPDATE cuentas SET salt = ?, auth = ?, clave = ? WHERE id = ?', d.salt, hash(d.authNueva), d.clave, e.cuenta).changes > 0
+    },
     // Guarda si la última versión sigue siendo base (null: ninguna); si otro equipo se adelantó, devuelve null
     guardar: db.transaction((e, base, datos) => (actual(e.cuenta)?.rev ?? null) === base ? agregar(e.cuenta, datos, e.nombre) : null),
     // Administración (admin.js)

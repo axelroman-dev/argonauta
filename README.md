@@ -207,6 +207,7 @@ in an earlier version gets, once, a card with what's new (also in the palette: "
   The search filters by name, URL or folder.
 - **Title bar** (in General): which buttons show; also by right-clicking any of them. The shortcuts of hidden ones still work.
   The page title is hidden by default (hover the URL to see it) and shows only when no URL is visible; turn it on here.
+- **Title bar buttons** (in General): which ones show, and their order: drag them, or `Shift+↑`/`Shift+↓`, also to the other side of the bar.
 - **Home button** (in General, or by right-clicking the house): what it does: go to the start page in that window (the default), open a page of
   yours or a new window. It can also be hidden; `Alt+Home` always goes to the start page.
 - **History**: the window's profile's, newest first (to search and open quickly, `Ctrl+H` shows it in its own view, like the
@@ -562,6 +563,7 @@ asks for a password: if the remote doesn't answer, `--sync-estado` says so. The 
 everything goes encrypted, credentials too. Choose it in Settings › Sync › "argonauta server", or with
 `argo --sync https://sync.example.com --cuenta=me@example.com`. To move from one to the other, "Switch to a server…"
 on your repo's card (or `--desde=personal`): it takes its profiles and disconnects it, without deleting what it stores.
+"Account and devices" on its card shows where you're signed in, signs a device out and changes the password (server 0.3.0 or later).
 
 ### From the terminal
 
@@ -616,12 +618,12 @@ can also be just `"localhost"` for any port. The file is reread on every page, s
 
 To check permissions with several users without logging out and in every time: log in as "admin", press
 `Ctrl+Alt+U`, type `admin` and `Enter`. Do the same with "seller". Then `Ctrl+Alt+U` lists that site's sessions
-(`host:port`): picking one sets its cookies (HttpOnly ones too) and its `localStorage`/`sessionStorage`, and reloads.
+(`host:port`): picking one sets its cookies (HttpOnly ones too), its `localStorage`/`sessionStorage` and its IndexedDB (Firebase keeps the login there), and reloads.
 Typing a name that already exists offers to replace it with the current session; `Shift+Del` deletes the selected one.
 To rename or delete them at leisure, **Settings › Sessions**.
 
 They're saved in `~/.config/argonauta/sesiones.json` with permissions `600`: they carry session tokens, so use it with
-test users. IndexedDB isn't included. If the backend invalidates the session (on logout or because it expired), log in
+test users. From IndexedDB, databases over 8 MB or with non-exportable keys are left out (a notice says so). If the backend invalidates the session (on logout or because it expired), log in
 again and replace it.
 - It doesn't work for logins inside an iframe from another origin.
 

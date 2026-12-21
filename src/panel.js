@@ -51,7 +51,7 @@ module.exports = x => {
   const comandos = () => { const i = x.CMDS.findIndex(c => c[1] === 'ayuda'); return x.CMDS.toSpliced(i, 0, [t('Paleta de comandos'), 'paleta', null, '', x.CMDS[i][4]]) } // la paleta no se ofrece a sí misma
   let choque = null // Ajustes › Atajos: la combinación recién grabada ya es de otro comando
   const fill = (name, text = '', bad = false, busy = false) => ({ // le pasa a la sección sus datos (y un mensaje para el pie)
-    general: () => run(name, `load(${JSON.stringify({ idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })).map(a => ({ ...a, d: atajosM.en(a.d) })), botones: barra.lista(), casa: inicio.cfg(), restaurar: ajustes.prefs.restaurar === true, externos: ajustes.prefs.externos !== false, preguntas: ajustes.PREGUNTAS.map(([k, n, d]) => ({ k, n, d, on: ajustes.pregunta(k) })), dir: home(DIR), desk: desktopInstalled(), msg: text, bad })})`),
+    general: () => run(name, `load(${JSON.stringify({ idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })).map(a => ({ ...a, d: atajosM.en(a.d) })), botones: barra.lista(), orden: barra.orden(), propio: !!ajustes.prefs.barraOrden, casa: inicio.cfg(), restaurar: ajustes.prefs.restaurar === true, externos: ajustes.prefs.externos !== false, preguntas: ajustes.PREGUNTAS.map(([k, n, d]) => ({ k, n, d, on: ajustes.pregunta(k) })), dir: home(DIR), desk: desktopInstalled(), msg: text, bad })})`),
     atajos: () => run(name, `load(${JSON.stringify({ l: comandos().map(([n, id, , , g]) => ({ id, n, g, c: atajosM.texto(id), fijo: id in atajosM.FIJOS, cambiado: atajosM.cambiado(id) })), hay: atajosM.hay(), choque, msg: text, bad })})`),
     credenciales: () => fileLoad(name, readUsers(), USERS),
     extensiones: () => run(name, `render(${JSON.stringify(extList())}, ${JSON.stringify(text)}, ${bad}, ${busy})`),
@@ -80,7 +80,7 @@ module.exports = x => {
       const repos = S.repos().map(n => { const st = S.estado(n) || {}
         const conflictos = Object.entries(st.pendientes || {}).map(([id, v]) => { const [perfil, archivo, ...k] = id.split('\t')
           return { id, perfil: ap(perfil), archivo, que: describir(archivo, k.join('\t')), mia: v.mia, remota: v.remota, secreto: /^(usuarios|encabezados)\.json$/.test(archivo) } })
-        return { n, remoto: st.remoto, servidor: st.tipo === 'servidor', correo: st.correo, ultimo: st.ultimo, error: st.error, cifrado: st.cifrado || 'no', conflictos, perfiles: Object.keys(st.perfiles || {}).map(ap) } })
+        return { n, remoto: st.remoto, servidor: st.tipo === 'servidor', correo: st.correo, fuera: !!st.fuera, ultimo: st.ultimo, error: st.error, cifrado: st.cifrado || 'no', conflictos, perfiles: Object.keys(st.perfiles || {}).map(ap) } })
       return run(name, `load(${JSON.stringify({ repos, msg: text, bad, busy })})`) },
     campos: () => { const c = camposM.de(x.P), { all, err } = c.todo(), f = home(c.CAMPOS_F)
       return run(name, `load(${JSON.stringify({ all, host: hostOf(), on: camposM.activo(), file: f, err: notFixed(err, c.CAMPOS_F, f), msg: text, bad })})`) },
@@ -150,6 +150,13 @@ module.exports = x => {
         if (r.error) throw new Error(r.error)
         const l = Object.keys(S.estado(n).perfiles).join(', '); text = l ? t('Conectado: {p}', { p: l }) : t('Conectado, sin perfiles: elígelos en Perfiles (menú ⋯)')
       }
+      else if (['cuenta', 'cerrar', 'contrasena', 'reentrar'].includes(o.op)) { // la cuenta de un argonauta-server
+        const n = str(o.repo), v = k => typeof o[k] === 'string' ? o[k] : ''
+        if (o.op === 'cerrar') { await S.cerrarEquipo(n, o.id); text = t('Se cerró la sesión de ese equipo') }
+        if (o.op === 'contrasena') { fill('sync', t('Cambiando la contraseña…'), false, true); await S.cambiarContrasena(n, v('actual'), v('nueva')); text = t('Contraseña cambiada: tus otros equipos siguen dentro') }
+        if (o.op === 'reentrar') { fill('sync', t('Conectando {r}…', { r: S.estado(n)?.remoto }), false, true); const r = await S.reentrar(n, v('contrasena')); sincro().tras({ [n]: r }); text = t('Entraste de nuevo en {r}', { r: n }) }
+        else run('sync', `cuenta(${JSON.stringify(n)}, ${JSON.stringify(await S.equipos(n))})`)
+      }
       else if (o.op === 'sync') {
         fill('sync', t('Sincronizando {r}…', { r: str(o.repo) }), false, true); const r = await uno(str(o.repo)), tr = r.traidos.length, u = r.subidos.length
         text = str(o.repo) + ': ' + (tr || u ? t(tr === 1 ? '1 archivo traído' : '{n} archivos traídos', { n: tr }) + ', ' + t(u === 1 ? '1 subido' : '{n} subidos', { n: u }) : t('al día'))
@@ -176,6 +183,7 @@ module.exports = x => {
       else if (o.op === 'url' && MODES.includes(o.v)) ajustes.setUrlMode(o.v)
       else if (o.op === 'aviso') ajustes.setAviso(o.k, o.on)
       else if (o.op === 'boton') barra.poner(o.k, o.on)
+      else if (o.op === 'orden') barra.ordenar(o.l)
       else if (o.op === 'casa') inicio.poner(o.v, o.u)
       else if (o.op === 'pregunta') ajustes.setPregunta(o.k, o.on)
       else if (o.op === 'externos') await perfiles.recordarExternos(o.on)

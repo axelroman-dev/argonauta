@@ -2,7 +2,7 @@
 // El servidor no puede leer nada: de la contraseña sale aquí (scrypt) una clave maestra, y de ella dos que no permiten volver
 // atrás: `auth`, que se le manda para entrar, y `kek`, que no sale de esta máquina y abre la clave de los datos (al azar,
 // guardada envuelta en el servidor). El código de recuperación, también al azar, abre otra copia envuelta de esa clave.
-const crypto = require('crypto'), os = require('os')
+const crypto = require('crypto'), os = require('os'), tls = require('tls')
 const { t } = require('./idioma')
 
 const cifrar = (key, v) => { // AES-256-GCM de un JSON
@@ -42,14 +42,23 @@ const urlDe = s => {
   return u.origin + u.pathname.replace(/\/+$/, '')
 }
 
-const ERRORES = () => ({ https: t('el servidor tiene que ser https'), credenciales: t('el correo o la contraseña no son correctos'), invitacion: t('la invitación no vale: ya se usó, venció o es de otro correo'), existe: t('ya hay una cuenta con ese correo'),
+// Los certificados del sistema, además de los de Mozilla que trae Node: un servidor de casa o de la empresa puede usar los de su
+// propia autoridad. Una vez, con la primera petición. A bun hay que dárselos en cada una
+let cas = null
+const confiar = () => {
+  if (!cas) try { cas = [...new Set([...tls.getCACertificates('default'), ...tls.getCACertificates('system')])]; tls.setDefaultCACertificates(cas) } catch { cas ||= [] }
+  return process.versions.bun && cas.length ? { tls: { ca: cas } } : {}
+}
+const ERRORES = () => ({ ruta: t('ese argonauta-server es de una versión anterior: actualízalo'), https: t('el servidor tiene que ser https'), credenciales: t('el correo o la contraseña no son correctos'), invitacion: t('la invitación no vale: ya se usó, venció o es de otro correo'), existe: t('ya hay una cuenta con ese correo'),
   sesion: t('el servidor cerró la sesión de este equipo: desconéctalo y vuelve a entrar'), intentos: t('demasiados intentos: espera 15 minutos'), grande: t('la configuración es demasiado grande para el servidor') })
 const pedir = async (url, metodo, ruta, { body, token, ms = 30000 } = {}) => {
   let r, d
   try {
-    r = await fetch(url + ruta, { method: metodo, redirect: 'error', signal: AbortSignal.timeout(ms), headers: { ...(body && { 'Content-Type': 'application/json' }), ...(token && { Authorization: `Bearer ${token}` }) }, body: body && JSON.stringify(body) })
+    r = await fetch(url + ruta, { ...confiar(), method: metodo, redirect: 'error', signal: AbortSignal.timeout(ms), headers: { ...(body && { 'Content-Type': 'application/json' }), ...(token && { Authorization: `Bearer ${token}` }) }, body: body && JSON.stringify(body) })
     d = await r.json()
-  } catch (e) { throw new Error(r ? t('{u} no es un servidor de argonauta', { u: url }) : t('el servidor no responde: {e}', { e: e.name === 'TimeoutError' ? t('tiempo agotado') : e.cause?.code || e.cause?.message || e.message })) }
+  } catch (e) { const c = e.cause?.code || e.code || ''
+    if (/CERT|ISSUER|SIGNATURE/.test(c) && !/ALTNAME|EXPIRED/.test(c)) throw new Error(t('el sistema no confía en el certificado del servidor: instala el de su autoridad ({e})', { e: c }))
+    throw new Error(r ? t('{u} no es un servidor de argonauta', { u: url }) : t('el servidor no responde: {e}', { e: e.name === 'TimeoutError' ? t('tiempo agotado') : e.cause?.code || e.cause?.message || e.message })) }
   if (!r.ok) throw Object.assign(new Error(ERRORES()[d?.error] || t('el servidor respondió {s}', { s: `${r.status} ${typeof d?.error === 'string' ? d.error.slice(0, 40) : ''}`.trim() })), { codigo: d?.error })
   return d
 }
@@ -92,6 +101,16 @@ const traer = async (c, rev) => { // null si no hay nada; { rev } si sigue siend
   return { rev: r.rev, archivos: v.archivos }
 }
 const subir = async (c, base, archivos) => (await pedir(c.url, 'PUT', '/v1/datos', { token: c.token, ms: 60000, body: { base, datos: JSON.stringify(cifrar(c.clave, { version: 1, archivos })) } })).rev
+// La cuenta: sus equipos ([{ id, nombre, visto, este }]), cerrar uno, y cambiar la contraseña (la clave de los datos es la misma: los
+// demás equipos siguen dentro)
+const equipos = async c => (await pedir(c.url, 'GET', '/v1/equipos', { token: c.token })).equipos
+const cerrarEquipo = (c, id) => pedir(c.url, 'DELETE', `/v1/equipos/${encodeURIComponent(id)}`, { token: c.token })
+const cambiarContrasena = async (c, correo, actual, nueva) => {
+  if (String(nueva || '').length < MIN) throw new Error(t('la contraseña tiene que tener al menos {n} caracteres', { n: MIN }))
+  const vieja = await maestra(actual, (await pedir(c.url, 'POST', '/v1/salt', { body: { correo } })).salt), salt = b64(crypto.randomBytes(16)), m = await maestra(nueva, salt)
+  await pedir(c.url, 'PUT', '/v1/contrasena', { token: c.token, body: { auth: b64(rama(vieja, 'auth')), salt, authNueva: b64(rama(m, 'auth')), clave: envolver(rama(m, 'kek'), c.clave) } })
+    .catch(e => { throw e.codigo === 'credenciales' ? new Error(t('la contraseña actual no es correcta')) : e })
+}
 const salir = c => pedir(c.url, 'DELETE', '/v1/sesiones', { token: c.token, ms: 5000 })
 
-module.exports = { cifrar, descifrar, entrar, traer, subir, salir, urlDe, MIN }
+module.exports = { cifrar, descifrar, entrar, traer, subir, salir, equipos, cerrarEquipo, cambiarContrasena, urlDe, MIN }

@@ -727,7 +727,7 @@ web.on('listening', () => tls.on('listening', () => {
       await until(() => tj(`!(${ve('ti')}) && ${ve('u')}`), 'como al principio')
     })
     await check('URL de la barra de título: completa, con el dominio resaltado y http:// en ámbar', async () => {
-      const tj = c => js(title.webContents, c), st = u => tj(`(() => { const o = ${JSON.stringify({ pf: null, num: 0, title: 'x', name: '', mode: 'siempre', changed: false, chips: [], back: false, fwd: false, loading: false, page: true, des: { n: 0, pct: 0, nueva: false }, oculto: [], ia: '', mark: null })}; state({ ...o, url: ${JSON.stringify(u)}, local: false }); return [u.textContent, u.querySelector('b').textContent, !!u.querySelector('.sin')] })()`)
+      const tj = c => js(title.webContents, c), st = u => tj(`(() => { const o = ${JSON.stringify({ pf: null, num: 0, title: 'x', name: '', mode: 'siempre', changed: false, chips: [], back: false, fwd: false, loading: false, page: true, des: { n: 0, pct: 0, nueva: false }, oculto: [], orden: require('./src/barra').orden(), ia: '', mark: null })}; state({ ...o, url: ${JSON.stringify(u)}, local: false }); return [u.textContent, u.querySelector('b').textContent, !!u.querySelector('.sin')] })()`)
       try {
         for (const [u, b, sin] of [['https://github.com/a/b?x=1#y', 'github.com'], ['https://api.staging.app.com:8443/', 'app.com:8443'], ['http://www.sat.gob.mx/x', 'sat.gob.mx', true], ['https://gob.mx/', 'gob.mx'],
           ['http://10.0.0.12:80/', '10.0.0.12:80', true], ['https://banco.com@otro.net/', 'otro.net'], ['https://mired/<i>', 'mired'], ['https://banco.com.otro.net/?u=a@b.c', 'otro.net'], ['https://[::1]:80/', '[::1]:80'], ['file:///tmp/a.html', '']]) {
@@ -899,6 +899,22 @@ web.on('listening', () => tls.on('listening', () => {
         key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'cerrado')
       } finally { const { ia } = aj.prefs; aj.save({ barra: undefined, ia: { ...ia, boton: undefined } }); for (const w of require('./src/comun').wins) w.paint() }
       await until(() => T('!ajus.hidden && !ia.hidden'), 'como al principio')
+    })
+    await check('barra de título: ordenar los botones y pasarlos al otro lado, arrastrando o con el teclado', async () => {
+      const aj = require('./src/ajustes'), T = c => js(title.webContents, c), ids = d => T(`[...${d}.children].map(e => e.id).join()`)
+      await go(`${L}/dos`, 'Dos'); if (await ids('nav') !== 'atras,adelante,rec,ini,inf,her,uti,ia' || await ids('der') !== 'mk,des,ajus') throw new Error(await ids('nav') + ' ' + await ids('der'))
+      try {
+        ;[...require('./src/comun').wins].find(w => w.win === win).ajustes('general'); const g = await until(() => view('general')?.getVisible() && view('general'), 'General'), ev = c => js(g.webContents, c)
+        const suelta = (a, b, abajo) => ev(`(() => { const f = k => document.querySelector('#botones [data-k=' + k + ']').closest('label'), dt = new DataTransfer(), a = f('${a}'), b = f('${b}'), r = b.getBoundingClientRect(), o = { bubbles: true, cancelable: true, dataTransfer: dt, clientY: ${abajo} ? r.bottom - 2 : r.top + 2 }
+          a.dispatchEvent(new DragEvent('dragstart', o)); b.dispatchEvent(new DragEvent('dragover', o)); b.dispatchEvent(new DragEvent('drop', o)); a.dispatchEvent(new DragEvent('dragend', o)); return 1 })()`)
+        await until(() => ev('ordn.hidden && document.querySelectorAll("#botones label[draggable=true]").length === 10'), 'los que se mueven')
+        await suelta('uti', 'mk', false); await until(async () => await ids('der') === 'uti,mk,des,ajus', 'a la derecha'); await suelta('ajus', 'nav', false); await until(async () => /^ajus,atras,adelante/.test(await ids('nav')), 'al principio')
+        const fl = (k, t) => ev(`document.querySelector('#botones [data-k=${k}]').dispatchEvent(new KeyboardEvent('keydown', { key: '${t}', shiftKey: true, bubbles: true, cancelable: true })), 1`)
+        await fl('uti', 'ArrowUp'); await until(async () => /ia,uti$/.test(await ids('nav')), 'con el teclado, al otro lado'); await until(() => ev('document.activeElement.dataset.k === "uti"'), 'el foco lo sigue')
+        const c = await T('(() => { const c = [...document.querySelectorAll("#r1 b")].at(-1).getBoundingClientRect(); return c.right <= innerWidth + 1 })()'); if (!c) throw new Error('cerrar quedó afuera')
+        aj.save({ barraOrden: ['uti', '|', 'nav', 'inventado'] }); for (const w of require('./src/comun').wins) w.paint(); await until(async () => await ids('der') === 'atras,adelante,mk,des,ajus' && await ids('nav') === 'uti,rec,ini,inf,her,ia', 'un orden viejo, sin botones nuevos')
+        await ev('ordn.click(), 1'); await until(async () => await ids('nav') === 'atras,adelante,rec,ini,inf,her,uti,ia', 'el de siempre'); if ('barraOrden' in aj.prefs && aj.prefs.barraOrden) throw new Error('guardado'); key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'cerrado')
+      } finally { aj.save({ barraOrden: undefined }); for (const w of require('./src/comun').wins) w.paint() }
     })
     // antes de la de CORS, que deja la ventana en la sesión temporal: ahí la lista no se guarda
     await check('descargas: pregunta dónde (o no), lista con Ctrl+J, reportes en otra ventana, carpeta por sitio, PDF y errores', async () => {
@@ -1409,6 +1425,31 @@ web.on('listening', () => tls.on('listening', () => {
       // Shift+Supr la borra
       key(wc(), 'U', ['control', 'alt']); await type('adm'); key(pal().webContents, 'Delete', ['shift'])
       await until(() => !Object.values(saved()).some(h => h.admin), 'sesión borrada'); key(pal().webContents, 'Escape')
+    })
+    await check('sesiones guardadas: con IndexedDB, también con la base abierta, y sin tocar lo de las guardadas antes', async () => {
+      const x = require('./src/indexeddb'), M = require('./src/sesiones').de(''), F = path.join(dir, 'argonauta', 'sesiones.json'), antes = fs.existsSync(F) ? fs.readFileSync(F) : null
+      await go(`${L}/quien?idb`, '').catch(() => {}); await go(`${L}/dos`, 'Dos')
+      const pon = (n, v, uid) => js(wc(), `new Promise((ok, no) => { const r = indexedDB.open(${JSON.stringify(n)}, ${v}); r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('kv')) { d.createObjectStore('kv', { keyPath: 'k' }).createIndex('por', 'v.uid'); d.createObjectStore('suelto', { autoIncrement: true }) } }
+        r.onerror = no; r.onsuccess = () => { window.abierta = r.result; const t = r.result.transaction(['kv', 'suelto'], 'readwrite'); t.objectStore('kv').clear(); t.objectStore('suelto').clear()
+          t.objectStore('kv').put({ k: 'user', v: { uid: ${JSON.stringify(uid)}, cuando: new Date(5), bytes: new Uint8Array([1, 2, 255]), m: new Map([['a', new Set([1])]]), nada: undefined, $: 'raro', lista: [1n, -0, NaN] } }); for (let i = 0; i < 450; i++) t.objectStore('suelto').put(${JSON.stringify(uid)} + i); t.oncomplete = () => ok(1) } })`)
+      const lee = n => js(wc(), `new Promise((ok, no) => { const r = indexedDB.open(${JSON.stringify(n)}); r.onerror = no; r.onsuccess = () => { const d = r.result, t = d.transaction(['kv', 'suelto']), a = t.objectStore('kv').index('por').getAll(), b = t.objectStore('suelto').getAll(), c = t.objectStore('suelto').getAllKeys(); t.oncomplete = () => { d.close(); const v = a.result[0]?.v
+          ok(!v ? 'vacía' : [v.uid, v.cuando.getTime(), [...v.bytes], v.m.get('a').has(1), 'nada' in v, v.$, typeof v.lista[0], Object.is(v.lista[1], -0), Number.isNaN(v.lista[2]), b.result.length, b.result[449], c.result[0]].join('|')) } } })`)
+      const s = wc().session, u = `${L}/dos`
+      try {
+        await pon('firebase', 3, 'ana'); const espera = await lee('firebase'); if (!/^ana\|5\|1,2,255\|true\|true\|raro\|bigint\|true\|true\|450\|ana449/.test(espera)) throw new Error(espera)
+        const g = await M.save(wc(), s, u, 'ana'); if (g.falta.length) throw new Error('falta ' + g.falta)
+        if (process.platform !== 'win32' && (fs.statSync(F).mode & 0o077)) throw new Error('permisos')
+        await pon('firebase', 3, 'beto'); await pon('otra', 1, 'beto') // la página sigue con sus conexiones abiertas
+        if ((await M.load(wc(), s, u, 'ana')).length) throw new Error('no se pudo restaurar'); if (await lee('firebase') !== espera) throw new Error(await lee('firebase')); if (await lee('otra') !== 'vacía') throw new Error('quedó lo del otro usuario')
+        await js(wc(), `abierta.close(), new Promise(ok => { indexedDB.deleteDatabase('firebase').onsuccess = ok }).then(() => 1)`).catch(() => {}); await go(`${L}/quien`, '').catch(() => {}); await go(u, 'Dos'); await js(wc(), `new Promise(ok => { indexedDB.deleteDatabase('firebase').onsuccess = () => ok(1) })`)
+        await M.load(wc(), s, u, 'ana'); if (await lee('firebase') !== espera) throw new Error('no la creó de nuevo')
+        const j = JSON.parse(fs.readFileSync(F, 'utf8')); delete j[new URL(L).host].ana.idb; fs.writeFileSync(F, JSON.stringify(j)); await pon('firebase', 3, 'zoe'); await M.load(wc(), s, u, 'ana'); if (!/^zoe/.test(await lee('firebase'))) throw new Error('una guardada antes borró IndexedDB')
+        await js(wc(), `(async () => { const k = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt']); await new Promise(ok => { const r = indexedDB.open('llave', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => { const t = r.result.transaction('k', 'readwrite'); t.objectStore('k').put(k, 1); t.oncomplete = () => { r.result.close(); ok() } } }) ; return 1 })()`)
+        const l = await x.leer(wc()); if (l.falta.join() !== 'llave' || !l.bases.some(b => b.n === 'firebase')) throw new Error('una CryptoKey: ' + l.falta)
+      } finally {
+        if (antes) fs.writeFileSync(F, antes); else fs.rmSync(F, { force: true })
+        await go(`${L}/quien`, '').catch(() => {}); await js(wc(), `indexedDB.databases().then(l => { for (const b of l) indexedDB.deleteDatabase(b.name); return 1 })`)
+      }
     })
     await check('Ajustes › Sesiones: renombrar, usar en esta ventana y borrar', async () => {
       const F = path.join(dir, 'argonauta', 'sesiones.json'), saved = () => JSON.parse(fs.readFileSync(F, 'utf8'))
@@ -2031,7 +2072,7 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('bienvenida: cinco pasos (Tus máquinas conecta un repo), desde la paleta; Esc la cierra y queda anotada; las novedades', async () => {
       const ajustes = require('./src/ajustes')
-      if (!ajustes.novedades('0.7.2') || !ajustes.novedades('0.11.2') || !ajustes.novedades('0.16.0') || ajustes.novedades('0.17.0') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.17.0' || ajustes.vista('0.17.1') !== '0.17.1') throw new Error('novedades()')
+      if (!ajustes.novedades('0.7.2') || !ajustes.novedades('0.11.2') || !ajustes.novedades('0.17.1') || ajustes.novedades('0.18.0') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.18.0' || ajustes.vista('0.18.1') !== '0.18.1') throw new Error('novedades()')
       if (require('./src/ajustes').firstRun) throw new Error('con ajustes.json no es la primera vez')
       shift('P'); const pal = await until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta')
       await js(pal.webContents, 'i.value = "bienvenida"; i.oninput(), 1'); key(pal.webContents, 'Return')
@@ -2478,6 +2519,11 @@ web.on('listening', () => tls.on('listening', () => {
         if (antes) fs.writeFileSync(MK, antes); else fs.rmSync(MK, { force: true })
       }
     })
+    if (process.platform === 'linux') await check('sync con argonauta-server: un certificado de una autoridad propia, si el sistema confía en ella', async () => { // en Windows y macOS, el almacén del sistema: no se toca
+      const s = https.createServer({ key: fs.readFileSync(path.join(dir, 'k.pem')), cert: fs.readFileSync(path.join(dir, 'c.pem')) }, (q, r) => r.end('{"salt":"' + 'A'.repeat(24) + '"}')).listen(0); await new Promise(ok => s.once('listening', ok))
+      const corre = x => new Promise(ok => require('child_process').execFile(process.execPath, ['-e', `require(${JSON.stringify(path.join(__dirname, 'src', 'servidor.js'))}).entrar({ url: 'https://localhost:${s.address().port}', correo: 'a@b.c', contrasena: 'una clave larga' }).then(() => console.log('entró'), e => console.log(e.message))`], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', ...x } }, (e, o, x2) => ok(o + x2)))
+      try { const [no, si] = await Promise.all([corre({}), corre({ SSL_CERT_FILE: path.join(dir, 'c.pem') })]); if (!/certificado/i.test(no)) throw new Error('sin confiar: ' + no); if (/certificado|entró/i.test(si) || !si.trim()) throw new Error('confiando: ' + si) } finally { s.close() }
+    })
     await check('sync con argonauta-server: crear la cuenta en Ajustes, otra máquina, carrera, recuperar y la terminal; el servidor no lee nada', async () => {
       const SV = path.join(__dirname, 'server'), cp = require('child_process')
       if (!fs.existsSync(path.join(SV, 'node_modules', 'hono'))) { if (process.env.CI) throw new Error('falta bun install en server/'); return console.log('  (sin bun install en server/: se omite)') }
@@ -2524,6 +2570,21 @@ web.on('listening', () => tls.on('listening', () => {
         w('usuarios.json', { 'localhost:5173': [{ usuario: 'admin', clave: 'de-B' }] }); await b.sincronizar('servidor')
         fs.writeFileSync(UF, JSON.stringify({ 'localhost:5173': [{ usuario: 'admin', clave: 'de-A' }] }))
         if ((await a.sincronizar('servidor')).conflictos.length !== 1) throw new Error('sin conflicto'); await a.resolver('servidor', 'remota'); if (!/de-B/.test(fs.readFileSync(UF, 'utf8'))) throw new Error('no quedó la remota')
+        // La cuenta en Ajustes: los equipos, cerrar uno, la contraseña, y volver a entrar si la sesión se cerró
+        await ev('load(ult), 1').catch(() => {}); const cta = c => ev(`(() => { const d = document.querySelector('.cta'); return ${c} })()`)
+        await ev(`[...document.querySelectorAll('.lk a')].find(x => x.textContent === 'Cuenta y equipos').click(), 1`); await until(() => cta(`d?.querySelectorAll('.eq').length === 2 && /este/.test(d.textContent)`), 'los dos equipos')
+        const cambia = (v, n, m = n) => cta(`(() => { const i = d.querySelectorAll('.ps input'); i[0].value = ${JSON.stringify(v)}; i[1].value = ${JSON.stringify(n)}; i[2].value = ${JSON.stringify(m)}; d.querySelector('.ps button').click(); return 1 })()`), pie = re => until(async () => re.test(await ev('st.textContent')), String(re), 15000)
+        await cambia('una clave larga', 'otra clave larga', 'nada'); await pie(/no coinciden/); await cambia('no es esta clave', 'otra clave larga'); await pie(/actual no es correcta/)
+        await until(() => cta(`d && !d.querySelector('.ps button').disabled`), 'libre'); await cambia('una clave larga', 'otra clave larga'); await pie(/Contraseña cambiada/)
+        if ((await a.sincronizar('servidor')).error || (await b.sincronizar('servidor')).error) throw new Error('cambiar la contraseña sacó a un equipo')
+        await falla(S(path.join(t, 'X')).conectarServidor({ url, correo: 'yo@test.dev', contrasena: 'una clave larga' }), /no son correctos/)
+        await until(() => cta(`d && !d.querySelector('.eq button').disabled`), 'libre'); await cta(`(d.querySelector('.eq button').click(), 1)`); await ev(`document.querySelector('.cta .cf .rm, .eq .rm').click(), 1`); await pie(/Se cerró la sesión/); await until(() => cta(`d.querySelectorAll('.eq').length === 1`), 'queda este')
+        await b.sincronizar('servidor').catch(() => {}); if (!b.estado('servidor').fuera) throw new Error('B no se enteró'); await falla(b.reentrar('servidor', 'una clave larga'), /no son correctos/)
+        w('marcadores.json', [...r('marcadores.json'), { nombre: 'Fuera', url: 'http://fuera.test/' }]); await b.reentrar('servidor', 'otra clave larga'); if (b.estado('servidor').fuera || b.estado('servidor').error) throw new Error('no volvió a entrar')
+        await a.sincronizar('servidor'); if (!/fuera\.test/.test(fs.readFileSync(MF, 'utf8'))) throw new Error('lo de antes de volver a entrar se perdió')
+        await b.cerrarEquipo('servidor', (await b.equipos('servidor')).find(x => !x.este).id); await a.sincronizar('servidor').catch(() => {}); [...require('./src/comun').wins].find(w => w.win === win).ajustes('sync')
+        await until(() => cta(`d && !d.querySelector('.eq') && /Volver a entrar/.test(d.textContent)`), 'pide volver a entrar'); await cta(`(d.querySelector('input').value = 'otra clave larga', d.querySelector('button').click(), 1)`); await pie(/Entraste de nuevo/); if (await cta('!!d')) throw new Error('sigue pidiendo entrar')
+        await a.cambiarContrasena('servidor', 'otra clave larga', 'una clave larga')
         // Y de vuelta a un repo, por la terminal, con un perfil renombrado (sigue en su carpeta) y conflictos que lo impiden
         const R2 = path.join(t, 'r2.git'); cp.execFileSync('git', ['init', '-q', '--bare', R2]); cp.execFileSync('git', ['-C', R2, 'symbolic-ref', 'HEAD', 'refs/heads/main'])
         const e = S(path.join(t, 'E')); await e.conectarServidor({ url, correo: 'yo@test.dev', contrasena: 'una clave larga' })
@@ -2536,7 +2597,7 @@ web.on('listening', () => tls.on('listening', () => {
         await e.conectar(R2, 'git', null, '', 'servidor')
         if (e.repos().join() !== 'git' || JSON.stringify(e.estado('git').perfiles) !== '{"principal":"principal","otro":"viejo"}') throw new Error(JSON.stringify([e.repos(), e.estado('git')]))
         if (!/viejo\/marcadores/.test(cp.execFileSync('git', ['-C', R2, 'ls-tree', '-r', '--name-only', 'main']))) throw new Error('la carpeta no pasó')
-        if ((await b.sincronizar('servidor')).sacados.length || r('marcadores.json').length !== 2) throw new Error('la mudanza cambió lo del servidor')
+        if ((await b.sincronizar('servidor')).sacados.length || r('marcadores.json').length !== 3) throw new Error('la mudanza cambió lo del servidor')
         // En el servidor no hay nada legible
         for (const f of fs.readdirSync(DATA)) if (/secreta123|de-B|localhost:5173|marcadores|una clave|b\.test/.test(fs.readFileSync(path.join(DATA, f), 'latin1'))) throw new Error(`texto plano en ${f}`)
         // Entrar mal, recuperar con el código (cierra los demás equipos y los datos siguen) y lo que no se acepta

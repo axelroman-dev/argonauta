@@ -132,3 +132,15 @@ test('panel: apagado sin contraseña; sesión, origen, límite de intentos y lo 
     for (let i = 0; i < 10; i++) await pide('POST', 'entrar', { contrasena: 'no' }, { ip: '9.9.9.9' }); expect((await pide('POST', 'entrar', { contrasena: CLAVE }, { ip: '9.9.9.9' })).s).toBe(429)
   } finally { console.log = viejo }
 })
+
+test('la cuenta: sus equipos (no los de otra), cerrar uno, y otra contraseña con la de ahora', async () => {
+  const { db, pide, nueva } = montar(), c = nueva(), { token } = await pide('POST', '/v1/cuentas', { ...c, invitacion: db.primera() }), { token: pc } = await pide('POST', '/v1/sesiones', { ...c, equipo: 'pc' })
+  const { token: otra } = await pide('POST', '/v1/cuentas', { ...nueva('o@test.dev'), invitacion: db.invitar() }), { equipos } = await pide('GET', '/v1/equipos', null, token)
+  expect(equipos.map(e => [e.nombre, e.este]).sort()).toEqual([['laptop', true], ['pc', false]]); const id = equipos.find(e => !e.este).id
+  expect((await pide('DELETE', `/v1/equipos/${id}`, null, otra)).s).toBe(404); expect((await pide('GET', '/v1/equipos')).s).toBe(401)
+  const n = { auth: c.auth, salt: r(16), authNueva: r(32), clave: 'otra' }
+  expect((await pide('PUT', '/v1/contrasena', { ...n, auth: r(32) }, token)).error).toBe('credenciales'); expect((await pide('PUT', '/v1/contrasena', n, token)).s).toBe(200)
+  expect((await pide('GET', '/v1/datos', null, pc)).s).toBe(200); expect((await pide('POST', '/v1/sesiones', c)).s).toBe(401) // los equipos siguen; la contraseña vieja, no
+  expect(await pide('POST', '/v1/sesiones', { ...c, auth: n.authNueva })).toMatchObject({ s: 200, clave: 'otra' })
+  expect((await pide('DELETE', `/v1/equipos/${id}`, null, token)).s).toBe(200); expect((await pide('GET', '/v1/datos', null, pc)).s).toBe(401)
+})
