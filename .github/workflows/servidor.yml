@@ -24,8 +24,8 @@ jobs:
       - name: la imagen se construye y responde
         run: |
           docker build -t argonauta-server .
-          docker run -d --name s -p 8787:8787 argonauta-server
-          for i in $(seq 20); do curl -fs localhost:8787/v1/info && exit 0; sleep 1; done; docker logs s; exit 1
+          docker run -d --name prueba -p 8787:8787 argonauta-server
+          for i in $(seq 20); do curl -fs localhost:8787/v1/info && exit 0; sleep 1; done; docker logs prueba; exit 1
       - name: la etiqueta coincide con package.json
         if: startsWith(github.ref, 'refs/tags/')
         run: test "server-v$(jq -r .version package.json)" = "$GITHUB_REF_NAME"
