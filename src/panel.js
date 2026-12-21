@@ -102,14 +102,16 @@ module.exports = x => {
     name = ALIAS[name] || name
     if (x.aPagina(name)) return // con pestañas, en la de los ajustes
     soltar(); choque = null // muestra la nueva antes de ocultar la anterior: sin parpadeo
-    const prev = shown && shown !== name && secs[shown]; shown = last = name
+    shown = last = name
     const s = secView(name); await s.ready
     if (shown !== name) return
     x.bar.setVisible(false); x.pal.setVisible(false); x.mkv.setVisible(false) // desde la barra de URL, la paleta o el buscador de marcadores: quedan encima
-    await fill(name); x.front(s.v); s.v.setVisible(true); s.v.webContents.focus()
-    if (prev) prev.v.setVisible(false)
+    await fill(name); if (shown !== name) return // la cerraron (u otra) mientras se llenaba: no aparecer después
+    x.front(s.v); s.v.setVisible(true); s.v.webContents.focus()
+    for (const o of Object.values(secs)) if (o !== s) o.v.setVisible(false) // la anterior, y cualquiera que quedara a la vista
   }
-  const hide = () => { if (!shown || x.pagina) return false; soltar(); secs[shown].v.setVisible(false); shown = ''; return true } // sin volver a la página (algo la tapa)
+  // Sin volver a la página (algo la tapa). Todas: mientras se abre otra, la anterior sigue a la vista y shown ya es la nueva
+  const hide = () => { if (!shown || x.pagina) return false; soltar(); for (const o of Object.values(secs)) o.v.setVisible(false); shown = ''; return true }
   const close = () => hide() && x.rest()
   // Ctrl+, abre la última sección; Ctrl+Shift+U y Ctrl+Shift+K, la suya. Con el panel abierto en esa sección (o con Ctrl+,), lo cierran
   const toggle = name => shown && !x.pagina && (!name || name === shown) ? close() : open(name || last) // en la pestaña de los ajustes no se cierran: es la pestaña

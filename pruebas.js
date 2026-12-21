@@ -334,7 +334,7 @@ web.on('listening', () => tls.on('listening', () => {
       await js(title.webContents, 'inf.click()'); await until(() => view('info').getVisible() && !view('herramientas').getVisible(), 'ⓘ abierto y el menú cerrado')
       key(wc(), 'L', ['control', 'alt']); await until(() => view('inspector')?.getVisible() && !view('info').getVisible(), 'inspector abierto y ⓘ cerrado')
       key(view('inspector').webContents, 'U', ['control', 'shift']); await until(() => view('credenciales')?.getVisible() && !view('inspector').getVisible(), 'ajustes abiertos y el inspector cerrado')
-      key(view('credenciales').webContents, 'S', ['control', 'alt']); await until(() => view('almacen').getVisible() && !view('credenciales').getVisible(), 'almacenamiento abierto y los ajustes cerrados')
+      key(view('credenciales').webContents, 'S', ['control', 'alt']); await until(() => view('almacen').getVisible() && !view('credenciales').getVisible(), 'almacenamiento abierto y los ajustes cerrados'); await wait(400); if (view('credenciales').getVisible()) throw new Error('los ajustes volvieron a aparecer')
       key(view('almacen').webContents, 'Escape'); await until(() => !view('almacen').getVisible(), 'almacenamiento cerrado')
     })
     await check('utilidades ({ } o Ctrl+Alt+J): convertir, generar y comparar, también en una ventana en blanco', async () => {
@@ -2488,7 +2488,8 @@ web.on('listening', () => tls.on('listening', () => {
       } finally {
         comun.reiniciar = real; shell.openExternal = realOpen
         const p = read(); delete p.idioma; fs.writeFileSync(A, JSON.stringify(p)); require('./src/ajustes').prefs.idioma = undefined
-        const g = win.contentView.children.find(v => v.getVisible() && require('./src/vistas').SECTIONS.includes(v.webContents.getURL().split('#').pop())); if (g) { key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'ajustes cerrados') }
+        const abiertas = () => win.contentView.children.filter(v => v.getVisible() && require('./src/vistas').SECTIONS.includes(v.webContents.getURL().split('#').pop())) // todas: Esc cierra la que se ve
+        await until(() => { for (const g of abiertas()) key(g.webContents, 'Escape'); return !abiertas().length }, 'ajustes cerrados')
       }
     })
     await check('ajustes (Ctrl+,): modo de la URL, avisos, mocks y bloqueos desde el panel, y Ctrl+Shift+U', async () => {
@@ -2633,7 +2634,7 @@ web.on('listening', () => tls.on('listening', () => {
       try {
         await go(`${L}/dos`, 'Dos'); yo.ajustes('general'); const va = await until(() => otras().length === 1 && otras()[0].esAjustes() && otras()[0], 'la ventana de los ajustes')
         const s = await until(() => sec(va.win, 'general'), 'General'); await until(() => js(s.webContents, 'document.body.classList.contains("pagina")'), 'a todo el tamaño')
-        if (sec(win, 'general')) throw new Error('también encima de la página'); if (va.win.getBounds().width !== 1100) throw new Error('su tamaño')
+        if (sec(win, 'general')) throw new Error('también encima de la página'); if (Math.abs(va.win.getBounds().width - 1100) > 60) throw new Error('su tamaño: ' + va.win.getBounds().width) // Windows redondea con la escala
         key(s.webContents, 'Escape'); await wait(300); if (!s.getVisible() || va.win.isDestroyed()) throw new Error('Esc la cerró')
         yo.ajustes('mocks'); const mk = await until(() => sec(va.win, 'mocks'), 'Mocks en la misma ventana'); if (otras().length !== 1) throw new Error('otra ventana de ajustes')
         await until(async () => await js(mk.webContents, 'host.value') === new URL(L).host, 'el host de la página de origen')
