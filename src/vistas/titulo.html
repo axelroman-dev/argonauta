@@ -28,7 +28,7 @@
     flex: none; margin-right: 8px; padding: 3px 8px; border-radius: 7px; font: 11px ui-monospace, monospace;
     color: #81c995; background: #1e3325; -webkit-app-region: no-drag; cursor: pointer
   }
-  #lo:hover { background: #26402e }
+  #lo:hover { background: #26402e } #lo.ang { display: none } /* el host y el puerto, solo si la ventana es tan angosta que la URL no se ve */
   #pf { /* el perfil (con nombre): pastilla de su color con su ícono, y una línea de ese color abajo de todo */
     flex: none; display: flex; align-items: center; gap: 5px; margin: 0 4px 0 6px; padding: 3px 10px 3px 8px; border-radius: 12px;
     font: 12px system-ui; -webkit-app-region: no-drag; cursor: pointer; max-width: 30%; overflow: hidden
@@ -78,7 +78,7 @@
   #ti { flex: 0 1 auto; max-width: 45%; min-width: min(5em, 100%) }
   #t.sint #ti, #t.sint #s { display: none } /* con la URL a la vista, sin el título (barra.js: 'tit') */
   @container (max-width: 260px) { /* ventana angosta (móvil) o con muchos chips: el título primero, sin la URL */
-    #ti, #t.sint #ti { display: block; max-width: none } #s, #u, #lo, #ca { display: none }
+    #ti, #t.sint #ti { display: block; max-width: none } #s, #u, #ca { display: none } #lo.ang { display: inline }
   }
   #s { color: #444; margin: 0 4px 0 10px }
   #u {
@@ -91,6 +91,7 @@
   /* Por importancia: el dominio en blanco; el subdominio y la ruta, en gris; https:// y la query, tenues. http:// en ámbar */
   #u b { all: unset; color: #e6e6ea } #u i { font-style: normal; color: #6c6c75 } #u em { font-style: normal; color: #8a8a93 } #u i.sin { color: #c99a4b }
   #u:hover i:not(.sin) { color: #8a8a93 }
+  #u .lh { color: #81c995 } #u .pu { color: #b4f0c3; font-weight: 600 } /* localhost: el host en verde y el puerto, lo que más importa, resaltado */
   /* descargas: la flecha, con su avance debajo; un punto si terminó algo que no se vio */
   #des { position: relative } #des.nueva { color: #fff } #des.nueva::after { content: ''; position: absolute; right: 5px; top: 5px; width: 5px; height: 5px; border-radius: 50%; background: #8ab4f8 } #des.va { color: #8ab4f8 }
   #des i { position: absolute; left: 6px; right: 6px; bottom: 2px; height: 2px; border-radius: 1px; background: #34343a; overflow: hidden }
@@ -194,14 +195,14 @@
     ini.title = (o.casa?.accion === 'url' ? $t('{{Abrir {u}}}', { u: o.casa.url }) : o.casa?.accion === 'ventana' ? '{{Abrir una ventana nueva}}' : '{{Ir al inicio en esta ventana}} ({{Alt+Inicio}})') + ' · {{clic derecho, elegir qué hace}}'
     ia.hidden = !o.ia; ia.classList.toggle('on', o.ia === 'abierto') // '': el usuario lo ocultó
     const [, p = '', h, r] = /^([a-z][\w+.-]*:\/\/)?([^\/?#]*)([\s\S]*)$/i.exec(o.url)
-    // localhost: el host y el puerto van en la marca verde (https también); en la URL, solo la ruta
-    const port = /:(\d+)$/.exec(h)?.[1] // con nombre («Panel»): «Panel · 5173»
-    lo.textContent = (p === 'https://' ? 'https · ' : '') + (o.name ? `${o.name} · ${port || h}` : h)
+    // localhost: la URL entera, con el host en verde y el puerto resaltado (sin http://: ahí no hay nada que avisar). La marca verde sale
+    // solo con un nombre para el puerto («Panel») o si la URL no está a la vista (entonces dice el host y el puerto)
+    const port = /:(\d+)$/.exec(h)?.[1], host = port ? h.slice(0, -port.length - 1) : h
     lo.title = h + ' · ' + (o.name ? '{{clic para cambiar su nombre}}' : '{{clic para darle un nombre}}')
     const [, ruta, query] = /^([^?#]*)([\s\S]*)$/.exec(o.local ? r || '/' : r), cola = esc(ruta) + (query ? '<i>' + esc(query) + '</i>' : '')
     // Lo de antes del dominio (usuario@, subdominios) va aparte: en banco.com.otro.net resalta otro.net
     const [, antes, dom] = /^((?:.*@)?(?:(?!\d+(?:\.\d+){3}(?::|$)).*\.(?=[^.]+\.[^.]+$))?)(.*)$/.exec(h), pais = /^(com?|net|org|gob|gov|edu|ac|mil)\.[a-z]{2}(:\d+)?$/i.test(dom) && /([^.@]+\.)$/.exec(antes)?.[1] || ''
-    u.innerHTML = o.local ? cola : `<i${/^http:/i.test(p) ? ' class=sin' : ''}>${esc(p)}</i><em>${esc(antes.slice(0, antes.length - pais.length))}</em><b>${esc(pais + dom)}</b>` + cola
+    u.innerHTML = o.local ? (p === 'https://' ? '<i>https://</i>' : '') + `<span class=lh>${esc(host)}</span>` + (port ? `<span class=pu>:${port}</span>` : '') + cola : `<i${/^http:/i.test(p) ? ' class=sin' : ''}>${esc(p)}</i><em>${esc(antes.slice(0, antes.length - pais.length))}</em><b>${esc(pais + dom)}</b>` + cola
     u.title = (o.title ? o.title + '\n' : '') + (o.local ? o.url + '\n' : '') + '{{Clic para editar (Ctrl+L) · clic derecho, inspeccionar (Ctrl+Alt+L)}}'
     if (o.changed && o.mode === 'cambio') {
       flash = true; clearTimeout(tm)
@@ -210,12 +211,13 @@
     if (o.mode !== 'cambio') flash = false
     const show = !!o.url && (o.mode === 'siempre' || flash)
     s.hidden = u.hidden = !show; document.getElementById('t').classList.toggle('sint', show && no('tit'))
-    ca.hidden = !o.cand // solo en los sitios externos: localhost tiene su marca verde
+    ca.hidden = !o.cand // solo en los sitios externos: localhost va en verde
     if (o.cand && ca.className !== o.cand) {
       ca.className = o.cand; ca.title = o.cand === 'si' ? '{{Conexión segura · clic: el certificado}}' : o.cand === 'mal' ? '{{El certificado no es válido · clic: por qué}}' : '{{Conexión sin cifrar (HTTP)}}'
       ca.innerHTML = `<svg width=11 height=12 viewBox="0 0 11 12" fill=none stroke=currentColor stroke-width=1.2 stroke-linecap=round stroke-linejoin=round><rect x=1.5 y=5.5 width=8 height=5.5 rx=1.2 /><path d="${o.cand === 'si' ? 'M3.2 5.5V3.6a2.3 2.3 0 0 1 4.6 0v1.9' : 'M3.2 5.5V3.3a2.3 2.3 0 0 1 4.4-.9'}"/></svg>`
     }
-    lo.hidden = !o.local
+    lo.hidden = !o.local; lo.classList.toggle('ang', show && !o.name)
+    lo.textContent = show && o.name ? o.name : (p === 'https://' ? 'https · ' : '') + (o.name ? `${o.name} · ${port || h}` : h)
     pl.hidden = !o.pf; pf.hidden = !o.pf || o.pest // con pestañas, la pastilla va en la tira
     pf.classList.toggle('iso', !!o.pf?.iso); pl.classList.toggle('iso', !!o.pf?.iso)
     if (o.pf) { pf.innerHTML = o.pf.svg + '<span></span>' + (o.pf.iso ? '<i>ⓘ</i>' : ''); pf.children[1].textContent = o.pf.n; pf.style.color = o.pf.c; pf.style.background = o.pf.c + '26'

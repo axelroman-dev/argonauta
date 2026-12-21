@@ -635,7 +635,6 @@
   "Almacenamiento: ver y editar localStorage, sessionStorage y cookies": "Storage: view and edit localStorage, sessionStorage and cookies",
   "Reporte de error: captura, información, errores y peticiones en Markdown": "Bug report: screenshot, information, errors and requests in Markdown",
   "Copiar la URL de red": "Copy the network URL",
-  "Nombre de este puerto de localhost (en la marca verde)": "Name for this localhost port (in the green badge)",
   "Simular": "Simulate",
   "Tamaño: móvil, tablet o escritorio": "Size: mobile, tablet or desktop",
   "Esquema de color: sistema, oscuro o claro": "Color scheme: system, dark or light",
@@ -771,7 +770,6 @@
   "Quitar el nombre «{n}»": "Remove the name «{n}»",
   "Nombre para {h} (p. ej. Panel, API, Facturación)": "Name for {h} (e.g. Dashboard, API, Billing)",
   "Llamar «%» a {h}": "Call {h} «%»",
-  "Escribe un nombre corto: se ve en la marca verde de la barra": "Type a short name: it shows in the green badge of the bar",
   "Se guarda en ajustes.json · vale para todas las ventanas de ese puerto": "Saved in ajustes.json · applies to every window on that port",
   "{h} se llama «{n}»": "{h} is called «{n}»",
   "{h} ya no tiene nombre": "{h} no longer has a name",
@@ -1910,5 +1908,10 @@
   "Información": "Info",
   "Herramientas": "Tools",
   "Marcador": "Bookmark",
-  "La pastilla del perfil: se ve en un perfil con nombre o en una ventana aislada": "The profile pill: it shows in a named profile or an isolated window"
+  "La pastilla del perfil: se ve en un perfil con nombre o en una ventana aislada": "The profile pill: it shows in a named profile or an isolated window",
+  "Se ve en la barra, antes de la URL": "It shows in the bar, before the URL",
+  "Darle un nombre…": "Give it a name…",
+  "Cambiar su nombre…": "Change its name…",
+  "Escribe un nombre corto: se ve en verde antes de la URL": "Type a short name: it shows in green before the URL",
+  "Nombre de este puerto de localhost (se ve antes de la URL)": "Name for this localhost port (shows before the URL)"
 }

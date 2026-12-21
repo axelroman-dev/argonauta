@@ -1752,17 +1752,23 @@ web.on('listening', () => tls.on('listening', () => {
       if (sec.getVisible()) throw new Error('los ajustes siguen abiertos')
       fs.rmSync(F)
     })
-    await check('nombre del puerto: clic en la marca, «Panel · puerto», y quitarlo', async () => {
-      const pal = () => win.contentView.children.find(v => v.webContents.getURL().endsWith('#paleta'))
-      const lo = () => js(title.webContents, 'lo.textContent'), A = path.join(dir, 'argonauta', 'ajustes.json'), h = new URL(L).host
-      await go(`${L}/dos`, 'Dos'); await until(async () => (await lo()) === h, 'marca con host y puerto')
-      await js(title.webContents, 'lo.click(), 1'); await until(() => pal().getVisible(), 'paleta del nombre'); await wait(200)
+    await check('nombre del puerto: sin nombre, la URL entera con el puerto en verde; con nombre, su marca antes de la URL; desde el inspector y quitarlo', async () => {
+      const pal = () => win.contentView.children.find(v => v.webContents.getURL().endsWith('#paleta')), T = c => js(title.webContents, c)
+      const lo = () => T('getComputedStyle(lo).display === "none" || lo.hidden ? "" : lo.textContent'), A = path.join(dir, 'argonauta', 'ajustes.json'), h = new URL(L).host
+      await go(`${L}/dos`, 'Dos'); await until(async () => (await lo()) === '' && await T('u.textContent') === `${h}/dos`, 'sin marca: la URL entera')
+      if (await T('u.querySelector(".pu").textContent') !== `:${P}` || await T('getComputedStyle(u.querySelector(".lh")).color') !== 'rgb(129, 201, 149)') throw new Error('el host en verde y el puerto resaltado')
+      // desde el inspector de la URL (clic derecho en la URL)
+      await T('u.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })), 1'); const ins = await until(() => view('inspector')?.getVisible() && view('inspector'), 'el inspector')
+      await until(() => js(ins.webContents, '!nombrar.hidden'), 'Darle un nombre'); await js(ins.webContents, 'nombrar.click(), 1'); await until(() => pal()?.getVisible(), 'paleta del nombre'); await wait(200)
       await js(pal().webContents, 'i.value = "Panel"; i.oninput(); 1'); key(pal().webContents, 'Return')
-      await until(async () => (await lo()) === `Panel · ${P}`, `marca «Panel · ${P}»`)
+      await until(async () => (await lo()) === 'Panel' && await T('u.textContent') === `${h}/dos`, 'marca «Panel» y la URL entera')
       if (JSON.parse(fs.readFileSync(A, 'utf8')).nombres?.[h] !== 'Panel') throw new Error('sin el nombre en ajustes.json')
-      await js(title.webContents, 'lo.click(), 1'); await until(() => pal().getVisible(), 'paleta del nombre otra vez'); await wait(200)
+      // sin la URL a la vista, la marca dice también el puerto
+      require('./src/ajustes').setUrlMode('nunca'); await until(async () => (await lo()) === `Panel · ${P}`, `marca «Panel · ${P}» sin la URL`)
+      require('./src/ajustes').setUrlMode('siempre'); await until(async () => (await lo()) === 'Panel', 'de vuelta')
+      await T('lo.click(), 1'); await until(() => pal().getVisible(), 'paleta del nombre otra vez'); await wait(200)
       if (!(await js(pal().webContents, 'shown[0]?.n')).startsWith('Quitar el nombre')) throw new Error('sin la opción de quitarlo')
-      key(pal().webContents, 'Return'); await until(async () => (await lo()) === h, 'sin nombre')
+      key(pal().webContents, 'Return'); await until(async () => (await lo()) === '', 'sin nombre, sin marca')
     })
     await check('restaurar las ventanas de la última vez (ventanas.json), desde una ventana en blanco', async () => {
       const F = path.join(dir, 'argonauta', 'ventanas.json')
@@ -2115,9 +2121,8 @@ web.on('listening', () => tls.on('listening', () => {
       await go(`${L}/dos`, 'Dos'); if (await cross()) throw new Error('el fetch entre orígenes pasó con CORS activo')
       shift('X'); await has('CORS desactivado'); await titled('Dos'); await until(cross, 'fetch entre orígenes sin CORS')
       const lo = () => js(title.webContents, '!lo.hidden')
-      if (!await lo()) throw new Error('sin la marca «localhost» en localhost')
-      const mark = await js(title.webContents, 'lo.textContent + " " + u.textContent')
-      if (!/^(localhost|127\.0\.0\.1):\d+ \/dos$/.test(mark)) throw new Error(`marca y URL en localhost: «${mark}» (se esperaba «localhost:puerto /dos»)`)
+      const mark = await js(title.webContents, 'u.textContent')
+      if (!/^(localhost|127\.0\.0\.1):\d+\/dos$/.test(mark)) throw new Error(`URL en localhost: «${mark}» (se esperaba «localhost:puerto/dos»)`)
       await go(`http://externo.test:${P}/dos`, 'Dos'); await hasnt('CORS desactivado')
       await until(async () => !await lo(), 'sin la marca «localhost» en un sitio externo')
       shift('X'); await until(async () => /solo se permite/.test(await avisos()), 'aviso en un sitio externo')

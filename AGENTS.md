@@ -133,7 +133,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 - **Reabrir ventana** (`Ctrl+Shift+T`, como en Chrome; la CPU lenta pasó a `Ctrl+Shift+C`): `closedWins` guarda las
   últimas 10 (URL, perfil, `navigationHistory.getAllEntries()`); se reabren con `navigationHistory.restore`. No las
   aisladas (su sesión se borró) ni las en blanco.
-- **Nombre por puerto** (clic en la marca verde): `ajustes.json` → `nombres: { "localhost:5173": "Panel" }`; la paleta en
+- **Nombre por puerto** (el inspector de la URL, la paleta o un clic en su marca verde): `ajustes.json` → `nombres: { "localhost:5173": "Panel" }`; la paleta en
   modo `nombre` para escribirlo.
 - **Ventanas de la última vez** (`ventanas.js`, 600): al salir todas o, si se cierran de a una, la última (`quitting` evita que pise a
   todas). El dueño del perfil principal las guarda en `ventanas.json`, y **las de cada perfil con nombre van además a sus datos**, sea cual sea el proceso
@@ -247,8 +247,10 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   Los que llegan solos se apagan por tipo en Ajustes › General (`ajustes.AVISOS`, la opción `tipo` de `note()`); los
   que responden a una acción del usuario, no (elección: sin ellos no sabría si funcionó). **Segunda fila** (diciembre de 2026, la barra se saturaba): la vista de la barra de título
   crece 26 px (`G2`) cuando hay estados (chips sin fila `'t'`); errores y estado HTTP se quedan arriba porque llegan
-  solos y moverían la página. Marca verde con host y puerto antes del título
-  (`local(u)`), y la URL de localhost solo con la ruta (se prefirió a resaltar el puerto dentro de la URL). La barra de
+  solos y moverían la página. **localhost, la URL entera** (21 de diciembre de 2026, pedido del usuario: con tantas opciones, molestaba que el host y el puerto
+  fueran aparte; antes, marca verde con host y puerto y la URL solo con la ruta): el host en verde y el puerto resaltado (`.lh`, `.pu`; `span`, no `b`:
+  `b` son los botones de la ventana), sin `http://`. La marca verde (`#lo`) sale solo con un nombre para el puerto o si la URL no se ve (modo «nunca»,
+  entre cambios o ventana angosta: `.ang`); el nombre se pone desde el inspector de la URL («Darle un nombre…»), la paleta o un clic en la marca. La barra de
   URL flotante (`Ctrl+L`) muestra el texto normal: el host resaltado en azul (una copia coloreada debajo de un texto
   transparente) se quitó el 16 de diciembre de 2026 a pedido del usuario, porque tapaba el cursor.
 - **Sin detección de puertos:** se probó listar los puertos en escucha (de `/proc`) en la barra de URL y se quitó:

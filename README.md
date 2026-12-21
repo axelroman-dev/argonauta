@@ -392,9 +392,10 @@ format, and the same in every language.
   URLs, no CORS, isolated, who opened it): they show in a second row under the title bar, which appears only if there
   is any; those with ✕ go away with a click. Everything belongs to that window, except the color scheme, which applies
   to all. Console errors (`● 3`) and the HTTP status (`500`) stay on top: they arrive by themselves, and this way the
-  page doesn't change size in the middle of a test. On localhost, a green badge with host and port (`localhost:5173`,
-  `https · …` if it's https) goes before the title, and the URL shows only the path. A click on the badge gives the
-  port a name ("Dashboard" → `Dashboard · 5173`), saved in `ajustes.json` for all its windows.
+  page doesn't change size in the middle of a test. On localhost the URL is shown whole, with the host in green and the port
+  highlighted (`localhost:5173/orders`, without `http://`). The port can get a name ("Dashboard", from the URL inspector or
+  the palette), saved in `ajustes.json` for all its windows: it shows as a green badge before the URL, and a click changes it.
+  When the URL isn't visible, the badge says host and port (`Dashboard · 5173`).
 - **Windows from last time:** on exit the open windows are saved with their history (if they're closed one by one, the last one), and each
   goes back to its profile. `Ctrl+Shift+T` in the blank window, or "Restore the windows from last time" in the palette, reopens them. The
   button that offers them when you open `argo` is off; turn it on in Settings › General (after updating or restarting it always shows).

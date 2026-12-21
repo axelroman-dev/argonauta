@@ -116,7 +116,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     get mocks() { return mocks }, get mockN() { return mockN }, get noCors() { return noCors }, get dt() { return dt },
     isLocal: () => isLocalSes(ses), blank: () => blank(), chips: () => chips(), note: (s, o) => note(s, o), paintSoon: () => paintSoon(),
     paintTitle: () => paintTitle(), paintAll: () => paintAll(), layout: () => layout(), rest: () => rest(), onEsc: (v, f) => onEsc(v, f),
-    msg: (v, f) => msg(v, f), wipe: () => wipe(), cors: () => cors(), users: show => users(show), rules: u => rules(u), twin: u => twin(u),
+    msg: (v, f) => msg(v, f), wipe: () => wipe(), cors: () => cors(), users: show => users(show), rules: u => rules(u), twin: u => twin(u), nombrar: () => paleta.nombre(), nombreDe: u => portName(u),
     nav: u => nav(u), docs: () => verDocs(), useSession: n => paleta.usarSesion(n), reload: () => reload(), storage: () => alm.toggle(), inspector: () => ins.toggle(), get api() { return api }, sesionDe: u => iso || own || sessionFor(u), otro: () => paleta.otro(), params: () => params, marcadores: () => marcadores, marksChanged: () => listas.marksChanged(), iconos, favicon: () => fav.tomar(), tools: () => TOOLS,
     get htmlFull() { return htmlFull }, keys: (e, i) => keys(e, i), contexto: () => dv.contexto(), verChat: () => ia.ver('agente'),
     get me() { return me }, snap: () => snap(), setups, sesiones, prefsP, visits, vistas, olvidar, world: c => world(c), portName: u => portName(u),
@@ -746,7 +746,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       [t('Almacenamiento: ver y editar localStorage, sessionStorage y cookies'), 'almacen', () => alm.toggle(), 'storage cookies localstorage sessionstorage editar valores token'],
       [t('Reporte de error: captura, información, errores y peticiones en Markdown'), 'reporte', () => dv.report(), 'bug ticket issue copiar compartir'],
       [t('Copiar la URL de red'), 'url-red', lan, 'ip celular otro dispositivo'],
-      [t('Nombre de este puerto de localhost (en la marca verde)'), 'nombre-puerto', () => paleta.nombre(), 'alias proyecto etiqueta renombrar'],
+      [t('Nombre de este puerto de localhost (se ve antes de la URL)'), 'nombre-puerto', () => paleta.nombre(), 'alias proyecto etiqueta renombrar'],
     ],
     [t('Simular')]: [
       [t('Tamaño: móvil, tablet o escritorio'), 'tamano', nextSize, 'movil celular responsive dispositivo'],

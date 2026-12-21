@@ -117,7 +117,7 @@ module.exports = x => {
     params.add(parUrl, k, v); if (!paramsM.tiene(parUrl, k, v)) toggleParam(k, v)
     note(t('«{p}» guardado para {h}', { p: v === '' ? k : `${k}=${v}`, h: new URL(parUrl).host }), 'ok')
   }
-  // Nombre del puerto (clic en la marca verde, o la paleta): «Panel» → la marca dice «Panel · 5173». En ajustes.json
+  // Nombre del puerto (clic en la marca verde, el inspector de la URL o la paleta): «Panel» → una marca verde con «Panel» antes de la URL entera. En ajustes.json
   let nameHost = ''
   const nameIt = () => {
     const u = x.failed || (blank() ? '' : x.wc.getURL())
@@ -127,7 +127,7 @@ module.exports = x => {
     pal.setVisible(true); pal.webContents.focus()
     pal.webContents.executeJavaScript(`open(${JSON.stringify(now ? [{ i: 'q', n: t('Quitar el nombre «{n}»', { n: now }), k: '', a: 'borrar' }] : [])}, ${JSON.stringify({
       ph: t('Nombre para {h} (p. ej. Panel, API, Facturación)', { h: nameHost }), nuevo: t('Llamar «%» a {h}', { h: nameHost }), reemplazar: t('Llamar «%» a {h}', { h: nameHost }),
-      vacio: t('Escribe un nombre corto: se ve en la marca verde de la barra'), pie: t('Se guarda en ajustes.json · vale para todas las ventanas de ese puerto'),
+      vacio: t('Escribe un nombre corto: se ve en verde antes de la URL'), pie: t('Se guarda en ajustes.json · vale para todas las ventanas de ese puerto'),
     })})`).catch(() => {})
   }
   const setName = name => {
