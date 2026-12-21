@@ -534,29 +534,30 @@ web.on('listening', () => tls.on('listening', () => {
       const antes = new Set(BaseWindow.getAllWindows()); key(wc(), 'N', ['control']); const w2 = await until(() => BaseWindow.getAllWindows().find(w => !antes.has(w)), 'ventana en blanco')
       const b2 = await until(() => view('barra', w2)?.getVisible() && view('barra', w2), 'inicio'); await until(() => js(b2.webContents, 'pf.classList.contains("si") && document.activeElement === i'), 'barra lista') // main ya la llenó (vacía lo escrito)
       await js(b2.webContents, `i.value = "${L}/vacia/204", 1`); key(b2.webContents, 'Return')
-      await until(async () => /respondió 204/.test(await avisos(w2)), 'aviso del 204 en blanco'); await until(() => b2.getVisible(), 'de vuelta al inicio'); w2.close(); await until(() => w2.isDestroyed(), 'cerrada')
+      await until(async () => /respondió 204/.test(await avisos(w2)), 'aviso del 204 en blanco').catch(async e => { throw new Error(`${e.message}: barra ${b2.getVisible()} «${await js(b2.webContents, 'i.value')}» foco ${b2.webContents.isFocused()} ${w2.isFocused()}; ${w2.contentView.children[1]?.webContents.getURL()}`) }); await until(() => b2.getVisible(), 'de vuelta al inicio'); w2.close(); await until(() => w2.isDestroyed(), 'cerrada')
     })
     await check('visor de JSON y XML: árbol, plegar, buscar en lo plegado, copiar, original, inválido, grande y apagarlo', async () => {
       const S = 'document.querySelector("argonauta-visor")?.shadowRoot', abrir = async n => { const u = `${L}/visor/${n}`; wc().loadURL(u).catch(() => {}); await until(() => wc().getURL() === u && !wc().isLoading(), 'carga de ' + n) }
       const lee = () => js(wc(), `${S}?.querySelector("#a").innerText || ""`), ve = re => until(async () => re.test(await lee()), `árbol con ${re}`), foto = async n => process.env.FOTOS && fs.writeFileSync(path.join(process.env.FOTOS, n + '.png'), (await wc().capturePage()).toPNG())
-      const toca = n => js(wc(), `[...${S}.querySelectorAll("button")].find(b => b.textContent === ${JSON.stringify(n)}).click(), 1`), copiado = (re, que) => until(async () => re.test(await clipboard.readText()), que).catch(async e => { throw new Error(`${e.message}; copia: ${await js2()}; portapapeles: ${(await clipboard.readText()).slice(0, 80)}; aviso: ${await avisos()}`) }), js2 = () => wc().executeJavaScriptInIsolatedWorld(1001, [{ code: 'window.__visor?.copia?.slice(0, 80)' }])
-      const encima = s => js(wc(), `{ const f = [...${S}.querySelectorAll(".f")].filter(f => f.textContent.includes(${JSON.stringify(s)})).at(-1); f.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })) } 1`)
+      // La fila y el clic, de una vez: el puntero de verdad, quieto encima, elegiría otra fila
+      const encima = s => `{ const f = [...${S}.querySelectorAll(".f")].filter(f => f.textContent.includes(${JSON.stringify(s)})).at(-1); f.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })) }`
+      const toca = (n, fila) => js(wc(), `${fila ? encima(fila) : ''} [...${S}.querySelectorAll("button")].find(b => b.textContent === ${JSON.stringify(n)}).click(), 1`), copiado = (re, que) => until(async () => re.test(await clipboard.readText()), que).catch(async e => { throw new Error(`${e.message}; copia: ${await js2()}; portapapeles: ${(await clipboard.readText()).slice(0, 80)}; aviso: ${await avisos()}`) }), js2 = () => wc().executeJavaScriptInIsolatedWorld(1001, [{ code: 'window.__visor?.copia?.slice(0, 80)' }])
       const busca = async (s, n) => { await js(wc(), `{ const q = ${S}.querySelector("input"); q.value = ${JSON.stringify(s)}; q.dispatchEvent(new Event("input")) } 1`); await until(async () => await js(wc(), `${S}.querySelector("#c").textContent`) === n, `«${s}»: ${n}`) }
       await abrir('json'); await ve(/"id": 12345678901234567890[\s\S]*"precio": 1\.0[\s\S]*Ana <img src=x[\s\S]*tesoro/); await foto('json')
       if (await js(wc(), `!!${S}.querySelector("img") || getComputedStyle(${S}.host).position !== "fixed"`)) throw new Error('interpretó HTML o quedó sin estilos')
       if (await js(wc(), `${S}.querySelector("a").href`) !== 'https://x.test/a') throw new Error('sin enlace')
-      await encima('"Beto"'); await toca('Copiar ruta'); await copiado(/^items\[1\]\.nombre$/, 'ruta'); await toca('Copiar valor'); await copiado(/^Beto$/, 'valor')
+      await toca('Copiar ruta', '"Beto"'); await copiado(/^items\[1\]\.nombre$/, 'ruta'); await toca('Copiar valor', '"Beto"'); await copiado(/^Beto$/, 'valor')
       await toca('Copiar todo'); await copiado(/^\{\n {2}"id": 12345678901234567890,/, 'todo')
       const ve2 = s => js(wc(), `[...${S}.querySelectorAll(".f")].some(f => f.textContent.includes(${JSON.stringify(s)}) && f.checkVisibility())`)
       await toca('Contraer todo'); if (await ve2('tesoro')) throw new Error('no se plegó')
       key(wc(), 'F', ['control']); await until(() => js(wc(), `${S}.activeElement?.localName === "input"`), 'Ctrl+F va a la búsqueda del visor')
       if (view('buscar')?.getVisible()) throw new Error('abrió también la otra')
-      await busca('TESORO', '1/1'); if (!await ve2('tesoro')) throw new Error('no abrió el camino'); await encima('tesoro'); await toca('Copiar ruta'); await copiado(/^\["con espacio"\]\.hondo\.mas\.clave$/, 'ruta con espacio')
+      await busca('TESORO', '1/1'); if (!await ve2('tesoro')) throw new Error('no abrió el camino'); await toca('Copiar ruta', 'tesoro'); await copiado(/^\["con espacio"\]\.hondo\.mas\.clave$/, 'ruta con espacio')
       await toca('Original'); await until(async () => !await js(wc(), `${S}.querySelector("#a").checkVisibility()`), 'original')
       key(wc(), 'F', ['control']); await until(() => view('buscar')?.getVisible(), 'en el original, la búsqueda de siempre'); key(view('buscar').webContents, 'Escape'); await until(() => !view('buscar').getVisible(), 'cerrada')
       await toca('Ver con formato'); await ve(/precio/)
       await abrir('xml'); await ve(/<!-- nota -->[\s\S]*<pedidos xmlns:a="urn:a">[\s\S]*<a:cliente>Ana<\/a:cliente>[\s\S]*<!\[CDATA\[x < y\]\]>[\s\S]*<\/pedidos>/); await foto('xml')
-      await encima('Beto'); await toca('Copiar ruta'); await copiado(/^\/pedidos\/pedido\[2\]\/a:cliente$/, 'ruta XML'); await busca('beto', '1/1')
+      await toca('Copiar ruta', 'Beto'); await copiado(/^\/pedidos\/pedido\[2\]\/a:cliente$/, 'ruta XML'); await busca('beto', '1/1')
       await abrir('rss'); await ve(/<title>Noticias<\/title>/)
       await abrir('soap'); await ve(/<s:Envelope[\s\S]*<saldo>42<\/saldo>/) // Electron lo descargaba
       await abrir('largo'); await ve(/0 … 99/); const t0 = Date.now(); await busca('fila 59999', '1/1'); if (!await ve2('fila 59999')) throw new Error('no llegó al último'); if (Date.now() - t0 > 4000) throw new Error(`buscar tardó ${Date.now() - t0} ms`)

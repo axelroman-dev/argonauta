@@ -522,7 +522,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const VACIA = { recargar: () => reload(), info: () => dv.toggleInfo(), inspector: () => ins.toggle(), encabezados: () => panel.open('encabezados') }
   const sinNada = d => { // 204 y 205: la página que estaba se queda
     note(t('El servidor respondió {s}, sin contenido: la página no cambia', { s: d.statusCode }), { id: 'nada' })
-    if (idle()) { page.setBackgroundColor('#161618'); showBar() } // en una ventana en blanco, de vuelta al inicio
+    const w = wc, fin = () => { if (!win.isDestroyed() && w === wc && idle()) { page.setBackgroundColor('#161618'); showBar() } }
+    w.isLoading() ? w.once('did-stop-loading', fin) : fin() // en una ventana en blanco, de vuelta al inicio
   }
   // La página: se vuelve a crear al cambiar de perfil (ventana en blanco -> localhost) o al activar/desactivar CORS
   const mount = (u, adopted) => {
