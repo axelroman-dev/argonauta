@@ -896,7 +896,7 @@ web.on('listening', () => tls.on('listening', () => {
       const pal = await until(() => view('paleta', w2)?.getVisible() && view('paleta', w2), 'paleta desde el botón')
       key(pal.webContents, 'Escape'); await until(() => !pal.getVisible(), 'paleta cerrada')
       // «Ajustes» abre en General (no en la última sección)
-      await bj('ay.lastChild.onmousedown(new MouseEvent("mousedown")), 1')
+      await bj('[...ay.children].find(b => b.textContent.startsWith("Ajustes")).onmousedown(new MouseEvent("mousedown")), 1')
       const gen = await until(() => view('general', w2)?.getVisible() && view('general', w2), 'Ajustes › General desde el botón')
       key(gen.webContents, 'Escape'); await until(() => !gen.getVisible(), 'ajustes cerrados')
       w2.close(); await until(() => w2.isDestroyed(), 'cerrada')
@@ -2225,7 +2225,7 @@ web.on('listening', () => tls.on('listening', () => {
       const { KEYS } = require('./src/teclas'), falta = KEYS.map(k => k[0]).filter(k => !plano(es).includes(`<td>${k}</td>`)); if (falta.length) throw new Error('atajos sin documentar: ' + falta)
       const uts = [...fs.readFileSync(path.join(__dirname, 'src/vistas/utilidades.html'), 'utf8').matchAll(/^      \['[a-z0-9-]+', '([^']*)', '/gm)].map(m => m[1].replace(/^{{|}}$/g, '')).filter(u => !es.includes(`<strong>${u}</strong>`)); if (uts.length) throw new Error('utilidades sin documentar: ' + uts)
       for (const h of [en, es]) for (const [, id] of h.matchAll(/href="#(\w+)"/g)) if (!h.includes(`id="${id}"`)) throw new Error('enlace roto: #' + id)
-      const url = 'file://' + path.join(__dirname, 'docs/es/docs/index.html'); process.env.ARGONAUTA_DOCS = url
+      const url = require('url').pathToFileURL(path.join(__dirname, 'docs/es/docs/index.html')).href; process.env.ARGONAUTA_DOCS = url
       try {
         const abre = async f => { const antes = new Set(BaseWindow.getAllWindows()); await f(); const w = await until(() => BaseWindow.getAllWindows().find(w => !antes.has(w)), 'otra ventana'); await until(() => w.contentView.children.some(v => v.webContents.getURL() === url), 'la documentación'); return w }
         await go(`${L}/dos`, 'Dos'); const w = await abre(async () => {
