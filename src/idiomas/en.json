@@ -1635,8 +1635,6 @@
   "Los perfiles de «{n}» pasan aquí y «{n}» se desconecta. Lo que ya tiene guardado no se borra.": "The profiles of “{n}” move here and “{n}” is disconnected. What it already stores isn’t deleted.",
   "<b>Sincroniza sin git</b>, con tu propio servidor: solo correo y contraseña, y todo cifrado. Si ya usas un repo, puedes cambiarte sin perder nada.": "<b>Sync without git</b>, with your own server: just email and password, and everything encrypted. If you already use a repo, you can switch without losing anything.",
   "<b>La barra, a tu orden</b>: arrastra sus botones para moverlos o pasarlos al otro lado.": "<b>The bar, in your order</b>: drag its buttons to move them or send them to the other side.",
-  "<b>Las sesiones guardadas</b> (Ctrl+Alt+U) ahora incluyen IndexedDB, donde guardan su login Firebase y otros.": "<b>Saved sessions</b> (Ctrl+Alt+U) now include IndexedDB, where Firebase and others keep their login.",
-  "<b>Ctrl+Tab, sin soltar Ctrl</b>: muévete con las flechas y suelta para ir a esa ventana.": "<b>Ctrl+Tab, holding Ctrl</b>: move with the arrows and release to go to that window.",
   "<b>Tus propios atajos</b> y el botón de inicio: cámbialos en los ajustes.": "<b>Your own shortcuts</b> and the start button: change them in the settings.",
   "ese argonauta-server es de una versión anterior: actualízalo": "that argonauta-server is an older version: update it",
   "la contraseña actual no es correcta": "the current password is wrong",
@@ -1688,5 +1686,7 @@
   "JSON y XML": "JSON and XML",
   "Lo que responde una API al abrirla. Vale al recargar la página.": "What an API answers when you open it. Takes effect when the page reloads.",
   "Mostrarlos con formato": "Show them formatted",
-  "Un árbol con colores y búsqueda; «Original» sigue a un clic": "A tree with colors and search; “Original” is one click away"
+  "Un árbol con colores y búsqueda; «Original» sigue a un clic": "A tree with colors and search; “Original” is one click away",
+  "<b>JSON y XML con formato</b>: lo que responde una API se abre como un árbol con colores; Ctrl+F busca también en lo plegado. Se apaga en los ajustes.": "<b>Formatted JSON and XML</b>: what an API answers opens as a colored tree; Ctrl+F also searches what is collapsed. Turn it off in the settings.",
+  "<b>Sin pantallas en blanco</b>: si el servidor responde vacío (un 404, un 500), ves el estado, qué suele significar y cómo seguir.": "<b>No more blank screens</b>: if the server answers with nothing (a 404, a 500), you see the status, what it usually means and what to do next."
 }
