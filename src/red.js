@@ -9,12 +9,14 @@ const { datos, readJson, writeJson } = require('./comun')
 
 const sessions = new Map(), byId = new Map() // sesión -> su perfil ('' el principal)
 
-// f(tipo, detalles): 'redir' (una redirección de la página principal) o 'encabezados' (se agregaron a una petición)
+// f(tipo, detalles): 'redir' (una redirección de la página principal), 'nada' (la página respondió 204 o 205) o 'encabezados' (se agregaron a una petición)
 const watch = (ses, id, f, perfil = '') => {
   byId.set(id, f)
   if (sessions.has(ses)) return
   sessions.set(ses, perfil); load(perfil)
   ses.webRequest.onBeforeRedirect(d => d.resourceType === 'mainFrame' && to('redir', d))
+  // Un 204 o un 205 no cambian la página: sin avisar, parece que no pasó nada
+  ses.webRequest.onCompleted({ urls: ['<all_urls>'], types: ['mainFrame'] }, d => (d.statusCode === 204 || d.statusCode === 205) && to('nada', d))
   hook(ses)
 }
 const unwatch = id => byId.delete(id)

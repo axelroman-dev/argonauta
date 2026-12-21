@@ -12,7 +12,7 @@ const historialM = require('./historial'), barraM = require('./barra'), inicioM 
 const { ready } = require('./extensiones')
 const camposM = require('./campos')
 const mocksM = require('./mocks'), { mockHit, fulfill } = mocksM, usuariosM = require('./usuarios')
-const { picker, pickerT } = require('./selector')
+const { picker, pickerT } = require('./selector'), vacia = require('./vacia'), visorM = require('./visor')
 const bloqueosM = require('./bloqueos'), paramsM = require('./params')
 const { NETS, SIZES, CPUS, REGIONS, active, emulate: cdp, fullShot, responsive } = require('./emulacion')
 const { contextMenu, reloadMenu, chatMenu } = require('./menu')
@@ -341,7 +341,11 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   }
   const casa = () => { const c = inicioM.cfg(); c.accion === 'ventana' ? fresh() : c.accion === 'url' ? nav(c.url) : inicio() } // lo que se eligió para el botón
   let finding = false, findText = ''
-  const showFind = () => { finding = true; find.setVisible(true); find.webContents.focus(); find.webContents.executeJavaScript('i.focus(); i.select()') }
+  const showFind = () => { // con el visor de JSON y XML, su búsqueda: también encuentra lo que está plegado
+    if (!conVisor) return verFind()
+    world('window.__visor?.buscar()').then(si => si ? wc.focus() : verFind())
+  }
+  const verFind = () => { finding = true; find.setVisible(true); find.webContents.focus(); find.webContents.executeJavaScript('i.focus(); i.select()') }
   const hideFind = () => { finding = false; find.setVisible(false); wc.stopFindInPage('keepSelection'); wc.focus() }
   const search = (q, again, back) => { // again: siguiente/anterior de la misma búsqueda
     findText = q
@@ -508,6 +512,18 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     try { camposM.de(P).aplicar(r.host, r.q) } catch (e) { return console.error(`argonauta: ${e.message}`) }
     for (const w of wins) if (w !== me) w.campos?.() // las demás ventanas, al día
   }
+  // Respuestas sin cuerpo (vacia.js): en vez de una ventana en blanco, qué respondió el servidor
+  const explicar = () => { if (status >= 200 && !failed && /^https?:/.test(wc.getURL())) world(`(${vacia.pintar})(${JSON.stringify(vacia.textos(status, statusText))})`) }
+  let conVisor = false // la página se ve con el visor de JSON y XML (visor.js)
+  const formato = () => { // solo si la respuesta es JSON o XML; si no, no toca nada
+    const w = wc, u = w.getURL(); if (failed || !visorM.activo() || !/^(https?|file):/.test(u)) return
+    world(`(${visorM.visor})(${JSON.stringify(visorM.visorT())})`).then(si => { if (w === wc && !w.isDestroyed() && u === w.getURL()) conVisor = si === true })
+  }
+  const VACIA = { recargar: () => reload(), info: () => dv.toggleInfo(), inspector: () => ins.toggle(), encabezados: () => panel.open('encabezados') }
+  const sinNada = d => { // 204 y 205: la página que estaba se queda
+    note(t('El servidor respondió {s}, sin contenido: la página no cambia', { s: d.statusCode }), { id: 'nada' })
+    if (idle()) { page.setBackgroundColor('#161618'); showBar() } // en una ventana en blanco, de vuelta al inicio
+  }
   // La página: se vuelve a crear al cambiar de perfil (ventana en blanco -> localhost) o al activar/desactivar CORS
   const mount = (u, adopted) => {
     const had = dt.inside(); if (had) dt.close() // las DevTools de la página vieja: se vuelven a abrir en la nueva
@@ -515,7 +531,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (adopted) { ses = adoptSes; page = new WebContentsView({ webContents: adopted }) }
     else { ses = iso || own || sessionFor(u); page = new WebContentsView({ webPreferences: { session: ses, webSecurity: !noCors } }) }
     const w = wc = page.webContents, wid = w.id
-    descargas.vigilar(ses, P); red.watch(ses, wid, (k, d) => w === wc && dv.netEvent(k, d), P); w.once('destroyed', () => red.unwatch(wid))
+    descargas.vigilar(ses, P); red.watch(ses, wid, (k, d) => w === wc && (k === 'nada' ? sinNada(d) : dv.netEvent(k, d)), P); w.once('destroyed', () => red.unwatch(wid))
     w.on('destroyed', () => { if (w !== wc || win.isDestroyed()) return; muerta = true; if (saliendo) salir = true; win.close() }) // window.close() desde la página
     win.contentView.addChildView(page, 1); page.setBackgroundColor(u === 'about:blank' ? '#161618' : '#fff')
     per.fuera(); dlg.vigilar(w); col.vigilar(w); wc.on('before-input-event', (e, i) => keys(e, i, true)); if (active(sim())) emulate()
@@ -542,7 +558,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     }
     wc.on('did-navigate', (e, u, code, text) => {
       const data = u.startsWith('data:'); if (u !== 'about:blank') cargo = true; failed = data ? errs.get(u) ?? failed : null; dv.navigated(u, data)
-      pageTitle = '' // si la página nueva tiene <title>, llega después (page-title-updated)
+      conVisor = false; pageTitle = '' // si la página nueva tiene <title>, llega después (page-title-updated)
       status = data ? 0 : code; statusText = text || ''; keep(u); ia.navego()
       per.fuera(); dlg.fuera(); fav.fuera(); if (!data) log.fuera(u)
       if (u === 'about:blank' && cargo) { page.setBackgroundColor('#161618'); showBar() } // volvió al inicio (inicio(), o atrás hasta la ventana en blanco)
@@ -569,13 +585,15 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       const w = wc, u = w.getURL(); if (pageTitle || failed) return
       w.executeJavaScriptInIsolatedWorld(1001, [{ code: 'document.title' }]).then(ti => { if (ti && w === wc && !pageTitle && u === w.getURL()) { pageTitle = ti; keep(u); paintTitle() } }).catch(() => {})
     })
-    wc.on('dom-ready', () => { users(false); log.watch(); campos(); imp.preparar() })
+    wc.on('dom-ready', () => { explicar(); formato(); users(false); log.watch(); campos(); imp.preparar() })
     wc.on('console-message', (e, ...a) => { // arg:login:<i>[:s] = el usuario eligió (y :s, enviar el formulario)
       const text = String(e.message ?? a[1]), src = (e.sourceId ?? a[3]) ? `${e.sourceId ?? a[3]}:${e.lineNumber ?? a[2]}` : ''
       if (dv.consoleMsg(text, (e.level ?? a[0]) === 'error' || a[0] === 3, src, dev)) return // los errores se cuentan; los de CORS avisan
       if (text === 'arg:enviado') return log.sent() // un login enviado (guardar.js)
       if (text === 'arg:imprimiendo') return col.imprimiendo() // window.print() del sistema: detiene a la página
       if (text === 'arg:imprimir') return imp.show() // window.print() sin impresoras (imprimir.js)
+      if (text === 'arg:visor:copiar') return world('window.__visor?.copia').then(s => s && clipboard.writeText(s).then(() => note(t('Copiado'), { tono: 'ok', id: 'visor' }))).catch(() => {})
+      if (text.startsWith('arg:vacia:')) return VACIA[text.slice(10)]?.()
       if (text === 'arg:campos') return camposCola() // campos.js
       const m = /^arg:login:(\d+)(:s)?$/.exec(text), x = m && usersFor(wc.getURL())[m[1]]
       if (x) world(`__arg.fill(${JSON.stringify(String(x.usuario ?? ''))}, ${JSON.stringify(String(x.clave ?? ''))}, ${!!m[2]})`)

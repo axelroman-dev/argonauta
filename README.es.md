@@ -40,6 +40,12 @@ Con `argo --fg` se queda en primer plano y muestra los mensajes (útil para depu
 
 Si una URL no carga (host inexistente, servidor caído), se muestra una página de error con el motivo;
 `Ctrl+R` reintenta y `Ctrl+L` permite corregirla.
+Si el servidor responde sin cuerpo (el 404 o el 500 pelado de una API), en lugar de una ventana en blanco se ven el
+estado, qué suele significar y botones para reintentar o inspeccionarla; un 204 muestra un aviso.
+
+Las respuestas JSON y XML se abren como un árbol con colores y secciones que se pliegan: `Ctrl+F` busca también en lo
+plegado, al pasar por una fila se copia su ruta o su valor, los enlaces se pueden abrir, los números grandes conservan
+todos sus dígitos y «Original» vuelve a la vista simple del navegador. Se apaga en Ajustes › General.
 
 `argo --help` muestra el uso y los atajos. Si la URL lleva parámetros, ponla entre comillas:
 `argo 'localhost:8080/app?id=5&debug=true'`.

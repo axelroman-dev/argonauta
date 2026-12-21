@@ -39,7 +39,12 @@ project, run it again. `argo --escritorio quitar` removes them.
 With `argo --fg` it stays in the foreground and prints its messages (useful for debugging).
 
 If a URL doesn't load (unknown host, server down), an error page shows the reason; `Ctrl+R` retries and `Ctrl+L`
-lets you fix it.
+lets you fix it. If the server answers with an empty body (an API's bare 404 or 500), instead of a blank window you
+see the status, what it usually means and buttons to try again or inspect it; a 204 shows a notice.
+
+JSON and XML responses open as a tree with colors and collapsible sections: `Ctrl+F` also searches what is collapsed,
+hovering a row lets you copy its path or value, links can be clicked, large numbers keep all their digits, and
+“Original” goes back to the browser's plain view. Turn it off in Settings › General.
 
 `argo --help` shows the usage and the shortcuts. If the URL has parameters, quote it:
 `argo 'localhost:8080/app?id=5&debug=true'`.

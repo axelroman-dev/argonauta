@@ -2,7 +2,7 @@
   Ajustes › General. Va dentro de marco.html. main llama a load({ idioma, url, avisos, dir, desk, msg, bad }); avisa
   arg:general:{ op, … }: { op: 'idioma', v } (auto, es o en; idioma: { eleccion, destino, actual, repo }: destino es el
   que tendría al reiniciar), { op: 'reiniciar' }, { op: 'link', u } (los del repo, en el navegador del sistema),
-  { op: 'url', v } (siempre, cambio o nunca), { op: 'aviso', k, on } (avisos: [{ k, n, d, on }]), { op: 'pregunta', k, on } (preguntas: igual), { op: 'boton', k, on } (botones de la barra: igual), { op: 'orden', l } (el de los botones, con '|' entre los dos lados; null, el de siempre), { op: 'casa', v, u } (qué hace el de inicio: inicio, url o ventana; casa: { accion, url }), { op: 'restaurar', on }, { op: 'externos', on } (recordar las sesiones de los sitios externos), { op: 'carpeta' } y
+  { op: 'url', v } (siempre, cambio o nunca), { op: 'aviso', k, on } (avisos: [{ k, n, d, on }]), { op: 'pregunta', k, on } (preguntas: igual), { op: 'boton', k, on } (botones de la barra: igual), { op: 'orden', l } (el de los botones, con '|' entre los dos lados; null, el de siempre), { op: 'casa', v, u } (qué hace el de inicio: inicio, url o ventana; casa: { accion, url }), { op: 'restaurar', on }, { op: 'visor', on }, { op: 'externos', on } (recordar las sesiones de los sitios externos), { op: 'carpeta' } y
   { op: 'escritorio', on }.
 -->
 <style>
@@ -43,6 +43,11 @@
     <b>{{URL junto al título}}</b>
     <div class=seg id=url><button data-v=siempre>{{Siempre}}</button><button data-v=cambio>{{Al cambiar}}</button><button data-v=nunca>{{Nunca}}</button></div>
     <p>{{«Al cambiar» la muestra unos segundos cada vez que cambia. También con Ctrl+Shift+L.}}</p>
+  </div>
+  <div class='f av'>
+    <b>{{JSON y XML}}</b>
+    <div id=visor class=ops></div>
+    <p>{{Lo que responde una API al abrirla. Vale al recargar la página.}}</p>
   </div>
   <div class='f av'>
     <b>{{Al abrir argonauta}}</b>
@@ -107,6 +112,7 @@
       b.dataset.k = a.k
       const l = el('label'); l.append(b, el('span', { textContent: a.n }), el('small', { textContent: a.d })); return l // el clic en el texto también
     }))
+    ops(visor, [{ k: 'visor', n: '{{Mostrarlos con formato}}', d: '{{Un árbol con colores y búsqueda; «Original» sigue a un clic}}', on: o.visor }], 'visor')
     ops(alabrir, [{ k: 'restaurar', n: '{{Ofrecer las ventanas de la última vez}}', d: '{{Un botón en la ventana en blanco}}', on: o.restaurar }], 'restaurar'); ops(sesiones, [{ k: 'externos', n: '{{Recordar las sesiones de otros sitios}}', d: '{{Sigues dentro al volver a abrir argonauta}}', on: o.externos }], 'externos'); barra(o); ops(avisos, o.avisos, 'aviso'); ops(preguntas, o.preguntas, 'pregunta')
     dir.textContent = o.dir; desk = o.desk; menu.hidden = desk === null // null: Windows (el acceso directo es del instalador)
     document.getElementById('desk').textContent = desk ? '{{Instalado}}' : '{{No instalado}}'

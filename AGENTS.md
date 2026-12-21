@@ -355,6 +355,13 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   idioma pregunta una vez por todo. **Actualizar** no hace esas preguntas: pide su propia confirmación, siempre, con todo ya bajado y
   antes de cerrar (`confirmar` en `version.js`); «Después» conserva lo bajado. Con SIGTERM o `arg:quit` no se pregunta nada.
 - **Portapapeles:** en Electron 45 es asíncrono (`readText`/`writeText` devuelven promesas; imágenes con `ClipboardItem`).
+- **Respuestas vacías** (21 de diciembre de 2026, pedido del usuario: el 404 sin cuerpo de una API apagada quedaba en blanco; `vacia.js`): se explica
+  **encima de la misma página** (mundo aislado 1001, hoja construida por la CSP), no con `errorPage`: así siguen la URL, el chip del estado, ⓘ y el historial.
+  Solo si no trae ningún elemento ni script; lo que trae cuerpo se ve tal cual. Un 204 o 205 no navega: toast.
+- **Visor de JSON y XML** (21 de diciembre de 2026, pedido del usuario; `visor.js`): como `vacia.js`, encima de la página (mundo 1001, sin HTML de la respuesta).
+  Un solo árbol para los dos (`nodo`); las filas se crean al abrirlas y más de 500 hijos van en tramos. El XML sale del visor de Chromium (`#webkit-xml-viewer-source-xml`):
+  con hoja de estilos o mal formado no se toca. Un texto plano, solo si es JSON o empieza como RSS. `Ctrl+F` va a su búsqueda (`conVisor`), salvo en «Original».
+  Encendido por defecto; `ajustes.json` → `visor: false`, de la máquina. SOAP (`application/soap+xml`) Electron lo descarga: no llega al visor.
 - **Errores de carga:** página de error propia; Ctrl+R reintenta la URL original. Sin reintento automático: se probó
   (cada 2 s en localhost) y se quitó, el usuario prefiere recargar a mano.
 

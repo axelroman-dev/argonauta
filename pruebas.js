@@ -84,6 +84,15 @@ const handler = (q, r) => {
   if (q.url.startsWith('/foto.png')) { fotos.push(q.headers.referer); return r.writeHead(200, { 'Content-Type': 'image/png' }).end(FOTO) }
   if (q.url === '/icono.svg') return r.writeHead(200, { 'Content-Type': 'image/svg+xml' }).end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path fill="#e02020" d="M0 0h10v10H0z"/></svg>')
   if (q.url === '/viejo') return r.writeHead(302, { Location: '/dos' }).end()
+  if (q.url.startsWith('/visor/')) { // lo que responde una API, para el visor de JSON y XML
+    const [tipo, cuerpo] = { json: ['application/json', '{"id":12345678901234567890,"precio":1.0,"items":[{"nombre":"Ana <img src=x onerror=alert(1)>","web":"https://x.test/a"},{"nombre":"Beto"}],"con espacio":{"hondo":{"mas":{"clave":"tesoro"}}},"nada":null}'],
+      largo: ['application/problem+json', JSON.stringify(Array.from({ length: 60000 }, (x, i) => ({ i, n: 'fila ' + i })))], mal: ['application/json', '{"a":1,}'],
+      xml: ['application/xml; charset=utf-8', '<?xml version="1.0"?><!-- nota --><pedidos xmlns:a="urn:a"><pedido id="1"><a:cliente>Ana</a:cliente></pedido><pedido id="2"><a:cliente>Beto</a:cliente><![CDATA[x < y]]></pedido></pedidos>'],
+      rss: ['application/rss+xml', '<rss version="2.0"><channel><title>Noticias</title><item/></channel></rss>'], texto: ['text/plain', 'hola [1]'] }[q.url.slice(7)]
+    return r.writeHead(200, { 'Content-Type': tipo, 'Content-Security-Policy': "default-src 'none'" }).end(cuerpo)
+  }
+  const vacia = /^\/vacia\/(\d+)/.exec(q.url) // una API que responde sin cuerpo, con la CSP que suelen traer
+  if (vacia) return r.writeHead(+vacia[1], { 'Content-Type': 'application/json', 'Content-Security-Policy': "default-src 'none'" }).end()
   if (q.url === '/lenta') return setTimeout(() => r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html('Lenta')), 1500)
   if (q.url.startsWith('/reporte?')) reports.push(q.url.slice(9))
   if (q.url === '/auth' && q.headers.authorization !== 'Basic ' + Buffer.from('yo:secreto').toString('base64'))
@@ -499,6 +508,52 @@ web.on('listening', () => tls.on('listening', () => {
       key(wc(), 'Left', ['alt']); await titled('Seguro'); await wait(300)
       key(wc(), 'Right', ['alt']); await titled('No se pudo abrir la página')
       await until(async () => (await js(title.webContents, 'u.textContent')).includes('externo.test'), 'URL original en la barra')
+    })
+    await check('respuesta vacía: se explica en lugar de quedar en blanco (404, 401, 500, 200) y un 204 avisa', async () => {
+      const abrir = async (h, s) => { wc().loadURL(`${h}/vacia/${s}`).catch(() => {}); await until(() => wc().getURL() === `${h}/vacia/${s}` && !wc().isLoading(), 'carga') }
+      const lee = () => js(wc(), 'document.querySelector("argonauta-vacia")?.shadowRoot.querySelector("main").innerText || ""')
+      const X = `http://externo.test:${P}`
+      for (const [h, s, re] of [[X, 404, /404\s+Not Found[\s\S]*llegó vacía[\s\S]*puede estar apagada[\s\S]*sin contenido · application\/json/], [L, 500, /500[\s\S]*falló al atender/], [L, 200, /200[\s\S]*respondió bien/], [L, 401, /401[\s\S]*Encabezados extra/]]) {
+        await abrir(h, s); await until(async () => re.test(await lee()), `explicación del ${s}`)
+        if (await js(wc(), 'getComputedStyle(document.querySelector("argonauta-vacia")).backgroundColor') !== 'rgb(22, 22, 24)') throw new Error('sin estilos (¿la CSP?)')
+      }
+      await has('401')
+      if (process.env.FOTO) fs.writeFileSync(process.env.FOTO, (await wc().capturePage()).toPNG())
+      const toca = n => js(wc(), `[...document.querySelector("argonauta-vacia").shadowRoot.querySelectorAll("button")].find(b => b.textContent === ${JSON.stringify(n)}).click(), 1`)
+      await toca('Información de la página'); await until(() => view('info')?.getVisible(), 'ⓘ'); key(view('info').webContents, 'Escape'); await until(() => !view('info').getVisible(), 'ⓘ cerrada')
+      let n = 0; wc().once('did-navigate', () => n++); await toca('Reintentar'); await until(() => n && !wc().isLoading(), 'recarga'); await until(async () => /401/.test(await lee()), 'otra vez')
+      await go(`${L}/500`, 'Falla'); await wait(200); if (await lee()) throw new Error('tapó una página con contenido')
+      wc().loadURL(`${L}/vacia/204`).catch(() => {}); await until(async () => /respondió 204/.test(await avisos()), 'aviso del 204')
+      if (wc().getURL() !== `${L}/500`) throw new Error('el 204 cambió la página')
+    })
+    await check('visor de JSON y XML: árbol, plegar, buscar en lo plegado, copiar, original, inválido, grande y apagarlo', async () => {
+      const S = 'document.querySelector("argonauta-visor")?.shadowRoot', abrir = async n => { const u = `${L}/visor/${n}`; wc().loadURL(u).catch(() => {}); await until(() => wc().getURL() === u && !wc().isLoading(), 'carga de ' + n) }
+      const lee = () => js(wc(), `${S}?.querySelector("#a").innerText || ""`), ve = re => until(async () => re.test(await lee()), `árbol con ${re}`), foto = async n => process.env.FOTOS && fs.writeFileSync(path.join(process.env.FOTOS, n + '.png'), (await wc().capturePage()).toPNG())
+      const toca = n => js(wc(), `[...${S}.querySelectorAll("button")].find(b => b.textContent === ${JSON.stringify(n)}).click(), 1`), copiado = (re, que) => until(async () => re.test(await clipboard.readText()), que)
+      const encima = s => js(wc(), `{ const f = [...${S}.querySelectorAll(".f")].filter(f => f.textContent.includes(${JSON.stringify(s)})).at(-1); f.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })) } 1`)
+      const busca = async (s, n) => { await js(wc(), `{ const q = ${S}.querySelector("input"); q.value = ${JSON.stringify(s)}; q.dispatchEvent(new Event("input")) } 1`); await until(async () => await js(wc(), `${S}.querySelector("#c").textContent`) === n, `«${s}»: ${n}`) }
+      await abrir('json'); await ve(/"id": 12345678901234567890[\s\S]*"precio": 1\.0[\s\S]*Ana <img src=x[\s\S]*tesoro/); await foto('json')
+      if (await js(wc(), `!!${S}.querySelector("img") || getComputedStyle(${S}.host).position !== "fixed"`)) throw new Error('interpretó HTML o quedó sin estilos')
+      if (await js(wc(), `${S}.querySelector("a").href`) !== 'https://x.test/a') throw new Error('sin enlace')
+      await encima('"Beto"'); await toca('Copiar ruta'); await copiado(/^items\[1\]\.nombre$/, 'ruta'); await toca('Copiar valor'); await copiado(/^Beto$/, 'valor')
+      await toca('Copiar todo'); await copiado(/^\{\n {2}"id": 12345678901234567890,/, 'todo')
+      const ve2 = s => js(wc(), `[...${S}.querySelectorAll(".f")].some(f => f.textContent.includes(${JSON.stringify(s)}) && f.checkVisibility())`)
+      await toca('Contraer todo'); if (await ve2('tesoro')) throw new Error('no se plegó')
+      key(wc(), 'F', ['control']); await until(() => js(wc(), `${S}.activeElement?.localName === "input"`), 'Ctrl+F va a la búsqueda del visor')
+      if (view('buscar')?.getVisible()) throw new Error('abrió también la otra')
+      await busca('TESORO', '1/1'); if (!await ve2('tesoro')) throw new Error('no abrió el camino'); await encima('tesoro'); await toca('Copiar ruta'); await copiado(/^\["con espacio"\]\.hondo\.mas\.clave$/, 'ruta con espacio')
+      await toca('Original'); await until(async () => !await js(wc(), `${S}.querySelector("#a").checkVisibility()`), 'original')
+      key(wc(), 'F', ['control']); await until(() => view('buscar')?.getVisible(), 'en el original, la búsqueda de siempre'); key(view('buscar').webContents, 'Escape'); await until(() => !view('buscar').getVisible(), 'cerrada')
+      await toca('Ver con formato'); await ve(/precio/)
+      await abrir('xml'); await ve(/<!-- nota -->[\s\S]*<pedidos xmlns:a="urn:a">[\s\S]*<a:cliente>Ana<\/a:cliente>[\s\S]*<!\[CDATA\[x < y\]\]>[\s\S]*<\/pedidos>/); await foto('xml')
+      await encima('Beto'); await toca('Copiar ruta'); await copiado(/^\/pedidos\/pedido\[2\]\/a:cliente$/, 'ruta XML'); await busca('beto', '1/1')
+      await abrir('rss'); await ve(/<title>Noticias<\/title>/)
+      await abrir('largo'); await ve(/0 … 99/); const t0 = Date.now(); await busca('fila 59999', '1/1'); if (!await ve2('fila 59999')) throw new Error('no llegó al último'); if (Date.now() - t0 > 4000) throw new Error(`buscar tardó ${Date.now() - t0} ms`)
+      await toca('Expandir todo'); await until(async () => /una parte/.test(await js(wc(), `${S}.querySelector("#c").textContent`)), 'expandir tiene un tope')
+      await abrir('mal'); await until(async () => /JSON no válido/.test(await js(wc(), `${S}?.querySelector("#mal").textContent || ""`)), 'aviso de JSON no válido'); await foto('mal')
+      await abrir('texto'); await wait(200); if (await js(wc(), `!!${S}`)) throw new Error('tocó un texto cualquiera')
+      const aj = require('./src/ajustes'); aj.save({ visor: false }); try { await abrir('json'); await wait(200); if (await js(wc(), `!!${S}`)) throw new Error('apagado, siguió') } finally { aj.save({ visor: undefined }) }
+      await go(`${L}/dos`, 'Dos')
     })
     await check('caída del proceso de la página', async () => {
       await go(`${L}/dos`, 'Dos'); wc().forcefullyCrashRenderer(); await titled('La página se cayó')
