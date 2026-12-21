@@ -111,7 +111,7 @@ argo dist/index.html       # un archivo de tu equipo</code></pre>
       <tr><td><kbd>Ctrl+Alt+K</kbd></td><td>Parámetros guardados de este host (?debug=true, ?lang=en): prenderlos o apagarlos en la URL</td></tr>
       <tr><td><kbd>Ctrl+Alt+O</kbd></td><td>Abrir esta ruta en otro host o puerto (la misma ruta, query y hash)</td></tr>
       <tr><td><kbd>Ctrl+Alt+Q</kbd></td><td>Peticiones: las últimas fetch y XHR de la página, con su respuesta, para copiarlas como curl o fetch o repetirlas</td></tr>
-      <tr><td><kbd>Ctrl+Alt+H</kbd></td><td>Probar una API: enviar una petición con su método, encabezados y cuerpo, o pegar un comando curl</td></tr>
+      <tr><td><kbd>Ctrl+Alt+H</kbd></td><td>Probar una API: enviar peticiones y guardarlas en colecciones de Bruno, con entornos y variables</td></tr>
       <tr><td><kbd>Ctrl+Alt+S</kbd></td><td>Almacenamiento: ver y editar localStorage, sessionStorage y cookies (también HttpOnly)</td></tr>
       <tr><td><kbd>Ctrl+Alt+J</kbd></td><td>Utilidades: JSON, Base64, URL, JWT, fechas, colores, UUID, contraseñas, hash, QR, regex, comparar textos…</td></tr>
       <tr><td><kbd>Ctrl+Alt+A</kbd></td><td>Chat con IA al lado de la página: Claude Code en la carpeta de tu proyecto, o la web de Claude, ChatGPT, Copilot o Gemini; apagado hasta que eliges uno</td></tr>
@@ -247,20 +247,32 @@ argo dist/index.html       # un archivo de tu equipo</code></pre>
 
   <section id="api">
     <h2><a href="#api">Probar una API</a></h2>
-    <p><kbd>Ctrl+Alt+H</kbd> envía una petición y muestra su respuesta, sin salir del navegador.</p>
+    <p><kbd>Ctrl+Alt+H</kbd> abre un cliente de API dentro del navegador. Guarda tus peticiones en el formato de <a href="https://www.usebruno.com">Bruno</a>, así que la misma carpeta se abre en los dos.</p>
+    <img class="foto" src="../../capturas/es/api.png" alt="El cliente de API: la colección a la izquierda, la petición en medio y la respuesta en árbol a la derecha" width="1282" height="802" loading="lazy">
+    <h3>Enviar una petición</h3>
     <ul>
-      <li>Elige el método, escribe la dirección, los encabezados (uno por línea; <code>#</code> apaga uno) y el cuerpo. Enter en la dirección, o Ctrl+Enter, la envía.</li>
+      <li>Elige el método, escribe la dirección y pulsa Enter. Los parámetros, los encabezados, el cuerpo y la autenticación van en sus pestañas.</li>
       <li>Pega un comando <code>curl</code> en la dirección y se rellena todo.</li>
-      <li>Usa las cookies de esa ventana y los encabezados extra del host, y no la limita CORS.</li>
+      <li>Usa las cookies de esa ventana y los encabezados extra del host, y no la limita CORS. Los mocks no se aplican: siempre llega al servidor.</li>
       <li>«Editar y enviar», en Peticiones, trae aquí cualquier petición de tu página.</li>
     </ul>
-    <p>Lo que envías no se guarda en disco. Los mocks no se aplican: siempre llega al servidor.</p>
+    <h3>Colecciones</h3>
+    <p>Una colección es una carpeta con un archivo <code>.bru</code> por petición. Créala con «+ Colección», por ejemplo en el repo de tu proyecto, o abre una que ya tengas con «Abrir…». <kbd>Ctrl+S</kbd> guarda la petición, y solo cambia en el archivo lo que editaste. En el menú ⋯ puedes crear carpetas, duplicar, cambiar el nombre, borrar y <strong>ejecutar todas</strong> en orden. Se arrastran para cambiarlas de carpeta.</p>
+    <p>Los encabezados, la autenticación y las variables de una colección o de una carpeta los usan todas las peticiones de adentro.</p>
+    <h3>Entornos y variables</h3>
+    <p>Escribe <code>{{base}}/usuarios</code> y pon <code>base</code> en un entorno: uno para local y otro para staging, y los cambias arriba a la derecha. Marca como <strong>secreta</strong> una clave o un token: su valor se queda en tu equipo y en la colección solo va su nombre. También se leen las de un archivo <code>.env</code> de la colección, como <code>{{process.env.TOKEN}}</code>.</p>
+    <p>En Variables, «De la respuesta» guarda un dato para las demás peticiones: <code>token</code> con <code>res.body.token</code>, por ejemplo.</p>
+    <h3>Pruebas</h3>
+    <p>Comprueba la respuesta sin escribir código: <code>res.status</code> con <code>eq 200</code>, o <code>res.body.items</code> con <code>isNotEmpty</code>.</p>
+    <h3>Lo que no hace</h3>
+    <p>No ejecuta los scripts ni los tests en JavaScript de una colección de Bruno, aunque los conserva en el archivo. Tampoco admite OAuth 2, gRPC, WebSocket ni las colecciones en YAML.</p>
   </section>
 
   <section id="visor">
     <h2><a href="#visor">JSON, XML y respuestas vacías</a></h2>
     <p>Una respuesta JSON, XML, RSS o SOAP se abre como un árbol que se pliega. <kbd>Ctrl+F</kbd> busca también en lo plegado, y al pasar por una fila puedes copiar su ruta o su valor. «Original» vuelve a la vista simple. El mismo árbol sale en Peticiones y en Probar una API.</p>
     <p>Si el servidor responde sin cuerpo, como el 404 de una API apagada, verás el estado y qué suele significar en lugar de una página en blanco. El árbol se apaga en Ajustes › General.</p>
+    <img class="foto" src="../../capturas/es/json.png" alt="Una respuesta JSON como árbol, con su búsqueda y los botones para expandir, contraer y copiar" width="1282" height="802" loading="lazy">
   </section>
 
   <section id="mocks">

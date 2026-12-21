@@ -63,7 +63,18 @@ const page = `<!doctype html><meta charset=utf-8><meta name=viewport content="wi
 if (sec) { document.title = sec + ' · ${x('Panel', 'Dashboard')}'; document.querySelector('h1').textContent = sec; for (const a of document.querySelectorAll('aside a')) a.classList.toggle('on', a.textContent === sec) }
 fetch('/api/${PED}').then(r => r.json()).then(l => t.innerHTML = l.map(p => '<tr><td class=n>' + p.id + '<td>' + (p.cliente ?? p.customer) +
   '<td class=f>${x('10 dic', 'Dec 10')}<td class=n>$ ' + p.total.toLocaleString('${x('de-DE', 'en-US')}') + '<td><span class="e ' + (p.estado ?? p.status) + '">' + (p.estado ?? p.status) + '</span>').join(''))</script>`
-const srv = http.createServer((q, r) => r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(page))
+// Lo que responde la API de verdad (los mocks son solo de la página): para el visor de JSON y «Probar una API»
+const PEDIDO = ES ? { id: 1042, cliente: { nombre: 'Lucía Fernández', ciudad: 'Rosario' }, articulos: [{ sku: 'LAM-20', cantidad: 2, precio: 640 }, { sku: 'CAB-03', cantidad: 1, precio: 610 }], total: 1890, estado: 'Enviado', pagado: true, nota: null }
+  : { id: 1042, customer: { name: 'Lucía Fernández', city: 'Rosario' }, items: [{ sku: 'LAM-20', quantity: 2, price: 640 }, { sku: 'CAB-03', quantity: 1, price: 610 }], total: 1890, status: 'Shipped', paid: true, note: null }
+const srv = http.createServer((q, r) => q.url.startsWith('/v1/') ? r.writeHead(q.method === 'POST' ? 201 : 200, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify(PEDIDO)) : r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(page))
+// Una colección de Bruno, en el repo del proyecto
+const COL = path.join(home, 'dev', x('panel', 'dashboard'), 'api'), bru = (f, s) => { fs.mkdirSync(path.dirname(path.join(COL, f)), { recursive: true }); fs.writeFileSync(path.join(COL, f), s) }
+bru('bruno.json', JSON.stringify({ version: '1', name: x('Tienda', 'Store'), type: 'collection' })); bru('collection.bru', 'auth {\n  mode: bearer\n}\n\nauth:bearer {\n  token: {{token}}\n}\n')
+const pet = (n, seq, m, u, mas = '') => `meta {\n  name: ${n}\n  type: http\n  seq: ${seq}\n}\n\n${m} {\n  url: {{base}}/v1/${u}\n  body: ${m === 'get' || m === 'delete' ? 'none' : 'json'}\n  auth: inherit\n}\n${mas}`, ELP = x('Ver un pedido', 'Get an order')
+bru(x('Pedidos', 'Orders') + `/${ELP}.bru`, pet(ELP, 1, 'get', `${PED}/:id?${x('incluir=articulos', 'include=items')}`, `\nparams:query {\n  ${x('incluir: articulos', 'include: items')}\n  ~${x('moneda', 'currency')}: ARS\n}\n\nparams:path {\n  id: 1042\n}\n\nassert {\n  res.status: eq 200\n  res.body.${x('articulos', 'items')}: isNotEmpty\n}\n`))
+for (const [i, [n, m, u]] of [[x('Listar pedidos', 'List orders'), 'get', PED], [x('Crear un pedido', 'Create an order'), 'post', PED], [x('Cambiar el estado', 'Change status'), 'patch', PED + '/:id'], [x('Cancelar', 'Cancel'), 'delete', PED + '/:id']].entries()) bru(x('Pedidos', 'Orders') + `/${n}.bru`, pet(n, i + 2, m, u))
+bru(x('Clientes', 'Customers') + `/${x('Buscar', 'Search')}.bru`, pet(x('Buscar', 'Search'), 1, 'get', CLI)); bru('environments/local.bru', `vars {\n  base: ${L}\n}\nvars:secret [\n  token\n]\n`)
+json(path.join(A, 'colecciones.json'), { lista: [COL], entorno: { [COL]: 'local' }, secretos: { [COL]: { local: { token: 'demo' } } } }, 0o600)
 
 srv.listen(P, () => {
   process.argv.push(`${L}/${PED}`)
@@ -108,6 +119,14 @@ srv.listen(P, () => {
     await until(() => aj('!pie.hidden'), 'carpeta'); await aj(`t.value = ${JSON.stringify(x('Muestra primero los pedidos pendientes', 'Show the pending orders first'))}; manda(), 1`)
     await until(() => aj('!!log.querySelector(".permiso")'), 'permiso'); await shot('ia', view('ia'), ag)
     require('./src/ia').apagar(); await until(() => !view('agente'), 'panel cerrado')
+
+    // Una respuesta JSON abierta como página, y el cliente de API con una colección
+    await wc().loadURL(`${L}/v1/${PED}/1042`); await wait(800); await shot('json')
+    await wc().loadURL(`${L}/${PED}`); await until(() => wc().executeJavaScript('t.children.length'), 'datos'); key(wc(), 'H', ['control', 'alt'])
+    const ap = await until(() => view('api')?.getVisible() && view('api'), 'api'), pj = c => ap.webContents.executeJavaScript(c)
+    await until(() => pj(`{ const f = [...arbol.querySelectorAll('.fila')].find(e => e.textContent.includes(${JSON.stringify(ELP)})); f && f.click(); !!f }`), 'la petición')
+    await until(() => pj('A.f && (enviar(), true)'), 'abierta'); await until(() => pj('!!A.r && !!A.r.status'), 'respuesta'); await wait(400); await shot('api', ap)
+    key(ap.webContents, 'Escape'); await until(() => !ap.getVisible(), 'api cerrada')
 
     // El visor de ventanas (Ctrl+Tab): otras dos secciones en sus ventanas, y esta como la más reciente
     const { wins, abrir } = require('./src/comun')

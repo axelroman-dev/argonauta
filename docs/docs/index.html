@@ -111,7 +111,7 @@ argo dist/index.html       # a file on your computer</code></pre>
       <tr><td><kbd>Ctrl+Alt+K</kbd></td><td>Saved parameters of this host (?debug=true, ?lang=en): turn them on or off in the URL</td></tr>
       <tr><td><kbd>Ctrl+Alt+O</kbd></td><td>Open this path on another host or port (same path, query and hash)</td></tr>
       <tr><td><kbd>Ctrl+Alt+Q</kbd></td><td>Requests: the page’s latest fetch and XHR calls, with their response, to copy as curl or fetch or repeat them</td></tr>
-      <tr><td><kbd>Ctrl+Alt+H</kbd></td><td>Try an API: send a request with its method, headers and body, or paste a curl command</td></tr>
+      <tr><td><kbd>Ctrl+Alt+H</kbd></td><td>Try an API: send requests and save them in Bruno collections, with environments and variables</td></tr>
       <tr><td><kbd>Ctrl+Alt+S</kbd></td><td>Storage: view and edit localStorage, sessionStorage and cookies (HttpOnly too)</td></tr>
       <tr><td><kbd>Ctrl+Alt+J</kbd></td><td>Utilities: JSON, Base64, URL, JWT, dates, colors, UUID, passwords, hash, QR, regex, compare texts…</td></tr>
       <tr><td><kbd>Ctrl+Alt+A</kbd></td><td>AI chat next to the page: Claude Code in your project folder, or the website of Claude, ChatGPT, Copilot or Gemini; off until you choose one</td></tr>
@@ -247,20 +247,32 @@ argo dist/index.html       # a file on your computer</code></pre>
 
   <section id="api">
     <h2><a href="#api">Try an API</a></h2>
-    <p><kbd>Ctrl+Alt+H</kbd> sends a request and shows its response, without leaving the browser.</p>
+    <p><kbd>Ctrl+Alt+H</kbd> opens an API client inside the browser. It saves your requests in <a href="https://www.usebruno.com">Bruno</a>’s format, so the same folder opens in both.</p>
+    <img class="foto" src="../capturas/api.png" alt="The API client: the collection on the left, the request in the middle and the response as a tree on the right" width="1282" height="802" loading="lazy">
+    <h3>Send a request</h3>
     <ul>
-      <li>Choose the method, type the address, the headers (one per line; <code>#</code> turns one off) and the body. Enter in the address, or Ctrl+Enter, sends it.</li>
+      <li>Choose the method, type the address and press Enter. Parameters, headers, body and auth have their own tabs.</li>
       <li>Paste a <code>curl</code> command in the address and everything is filled in.</li>
-      <li>It uses that window’s cookies and the host’s extra headers, and CORS doesn’t limit it.</li>
+      <li>It uses that window’s cookies and the host’s extra headers, and CORS doesn’t limit it. Mocks don’t apply: it always reaches the server.</li>
       <li>“Edit and send”, in Requests, brings any request from your page here.</li>
     </ul>
-    <p>What you send isn’t saved to disk. Mocks don’t apply: it always reaches the server.</p>
+    <h3>Collections</h3>
+    <p>A collection is a folder with one <code>.bru</code> file per request. Create it with “+ Collection”, for example in your project’s repo, or open one you already have with “Open…”. <kbd>Ctrl+S</kbd> saves the request, and only what you edited changes in the file. The ⋯ menu lets you create folders, duplicate, rename, delete and <strong>run all</strong> in order. Drag requests to move them to another folder.</p>
+    <p>The headers, auth and variables of a collection or a folder are used by every request inside.</p>
+    <h3>Environments and variables</h3>
+    <p>Type <code>{{base}}/users</code> and set <code>base</code> in an environment: one for local and another for staging, switched at the top right. Mark a key or a token as <strong>secret</strong>: its value stays on your computer and only its name goes in the collection. Those in the collection’s <code>.env</code> file are read too, as <code>{{process.env.TOKEN}}</code>.</p>
+    <p>In Variables, “From the response” keeps a value for the other requests: <code>token</code> with <code>res.body.token</code>, for example.</p>
+    <h3>Asserts</h3>
+    <p>Check the response without writing code: <code>res.status</code> with <code>eq 200</code>, or <code>res.body.items</code> with <code>isNotEmpty</code>.</p>
+    <h3>What it doesn’t do</h3>
+    <p>It doesn’t run the JavaScript scripts or tests of a Bruno collection, though it keeps them in the file. It doesn’t support OAuth 2, gRPC, WebSocket or YAML collections either.</p>
   </section>
 
   <section id="visor">
     <h2><a href="#visor">JSON, XML and empty responses</a></h2>
     <p>A JSON, XML, RSS or SOAP response opens as a collapsible tree. <kbd>Ctrl+F</kbd> also searches what is collapsed, and hovering a row lets you copy its path or value. “Original” goes back to the plain view. The same tree shows in Requests and in Try an API.</p>
     <p>If the server responds with no body, such as the 404 of an API that is down, you see the status and what it usually means instead of a blank page. Turn the tree off in Settings › General.</p>
+    <img class="foto" src="../capturas/json.png" alt="A JSON response as a tree, with its search and the buttons to expand, collapse and copy" width="1282" height="802" loading="lazy">
   </section>
 
   <section id="mocks">

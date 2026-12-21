@@ -19,7 +19,7 @@ const KEYS = [
   ['Ctrl+Alt+K', t('Parámetros guardados de este host (?debug=true, ?lang=en): prenderlos o apagarlos en la URL')],
   ['Ctrl+Alt+O', t('Abrir esta ruta en otro host o puerto (la misma ruta, query y hash)')],
   ['Ctrl+Alt+Q', t('Peticiones: las últimas fetch y XHR de la página, con su respuesta, para copiarlas como curl o fetch o repetirlas')],
-  ['Ctrl+Alt+H', t('Probar una API: enviar una petición con su método, encabezados y cuerpo, o pegar un comando curl')],
+  ['Ctrl+Alt+H', t('Probar una API: enviar peticiones y guardarlas en colecciones de Bruno, con entornos y variables')],
   ['Ctrl+Alt+S', t('Almacenamiento: ver y editar localStorage, sessionStorage y cookies (también HttpOnly)')],
   ['Ctrl+Alt+J', t('Utilidades: JSON, Base64, URL, JWT, fechas, colores, UUID, contraseñas, hash, QR, regex, comparar textos…')],
   ['Ctrl+Alt+A', t('Chat con IA al lado de la página: Claude Code en la carpeta de tu proyecto, o la web de Claude, ChatGPT, Copilot o Gemini; apagado hasta que eliges uno')],

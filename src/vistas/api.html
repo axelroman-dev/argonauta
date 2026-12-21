@@ -1,90 +1,334 @@
 <!--
-  Probar una API (api.js): método, dirección, encabezados (uno por línea; # apaga una) y cuerpo a la izquierda; la
-  respuesta a la derecha (JSON y XML como árbol: la pieza «visor»). Pegar un comando curl en la dirección rellena todo.
-  main llama a pon({ method, url, headers, body }), foco() y llega(respuesta | { err }). Avisa arg:api:{ op: enviar,
-  method, url, headers, body }, { op: cancelar }, { op: pegado, s } (un curl), { op: mock | curl | copiar } (de la última
-  respuesta) y arg:api-close. Las últimas enviadas viven solo en la vista.
+  Probar una API (api.js), al estilo de Bruno: a la izquierda las colecciones (carpetas con archivos .bru), al medio la
+  petición (parámetros, encabezados, cuerpo, autenticación, variables, comprobaciones, notas) y a la derecha la respuesta
+  (JSON y XML como árbol: la pieza «visor»). Una petición abierta a la vez; las que tienen cambios sin guardar se recuerdan
+  (abiertas) y se marcan con un punto. La petición sin archivo (f: '') es la suelta. Pegar un curl en la dirección la rellena.
+  main llama a estado({ cols, foco }), pon(m), abre({ f, dir, m, base, scripts, nueva }), guardada(f, base, m), cambio(f),
+  movida(de, a, nombre), borrada(f), entorno(dir, n, l), llega(r | { err }), corre(l), paso(i, r), fin(), foco() y esc()
+  (true si cerró algo suyo). Avisa arg:api:{ op, … } (las OPS de api.js) y arg:api-close.
 -->
 <!--visor-->
 <style>
   :root { color-scheme: dark }
   [hidden] { display: none !important }
+  * { box-sizing: border-box }
   body { margin: 0; height: 100vh; overflow: hidden; background: #0006; font: 13px system-ui; color: #ccc }
-  #c { position: relative; box-sizing: border-box; display: flex; flex-direction: column; width: min(1160px, calc(100% - 48px)); height: min(760px, calc(100% - 48px)); margin: 24px auto;
+  #c { position: relative; display: flex; flex-direction: column; width: min(1500px, calc(100% - 32px)); height: calc(100% - 32px); margin: 16px auto;
     background: #1c1c1f; border: 1px solid #3a3a40; border-radius: 12px; box-shadow: 0 16px 40px #000a; overflow: hidden }
-  #top { display: flex; align-items: center; gap: 10px; padding: 10px 48px 10px 16px; background: #19191b; border-bottom: 1px solid #2a2a2e }
-  #top b { color: #eee; font-weight: 600 } #top small { color: #77777d; font-size: 12px }
+  #top { display: flex; align-items: center; gap: 10px; padding: 9px 48px 9px 12px; background: #19191b; border-bottom: 1px solid #2a2a2e }
+  #top b { color: #eee; font-weight: 600 } #top small { flex: 1; min-width: 0; color: #77777d; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   #x { all: unset; position: absolute; right: 14px; top: 9px; color: #888; font-size: 16px; padding: 2px 6px; cursor: pointer }
-  #linea { display: flex; gap: 8px; padding: 12px 16px }
-  input, select, textarea { box-sizing: border-box; border-radius: 7px; border: 1px solid #333338; background: #141416; color: #e4e4e4; font: 12.5px/1.45 ui-monospace, "JetBrains Mono", monospace; outline: none; padding: 7px 10px }
-  input:focus, select:focus, textarea:focus { border-color: #8ab4f8 }
-  #url { flex: 1; min-width: 0 } #met { font-weight: 600 } #rec { max-width: 260px; margin-left: auto; font: 12px system-ui; padding: 4px 8px }
+  input, select, textarea { border-radius: 7px; border: 1px solid #333338; background: #141416; color: #e4e4e4; font: 12.5px/1.45 ui-monospace, "JetBrains Mono", monospace; outline: none; padding: 7px 10px }
+  input:focus, select:focus, textarea:focus { border-color: #8ab4f8 } input::placeholder, textarea::placeholder { color: #5e5e66 }
+  #top select { max-width: 220px; font: 12px system-ui; padding: 4px 8px }
   button.b { all: unset; padding: 5px 11px; border-radius: 6px; background: #2a2a2f; color: #ddd; cursor: pointer; font-size: 12px; white-space: nowrap }
-  button.b:hover { background: #34343a; color: #fff } button:focus-visible { outline: 2px solid #8ab4f8 !important; outline-offset: 1px } #ir { background: #2b4f80; color: #fff; padding: 5px 16px } #ir:hover { background: #335d96 }
-  #dos { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px, 2fr) 3fr; border-top: 1px solid #2a2a2e }
-  #pet { display: flex; flex-direction: column; padding: 12px 16px 16px; border-right: 1px solid #2a2a2e; min-height: 0 }
-  h3, label { display: block; margin: 0 0 5px; font: 600 11px system-ui; color: #85858d; text-transform: uppercase; letter-spacing: .05em }
-  textarea { width: 100%; resize: none } #hs { height: 120px; margin-bottom: 14px } #cu { flex: 1; min-height: 80px } #cu:disabled { opacity: .45 }
-  #res { overflow: auto; padding: 12px 16px 18px; min-width: 0 }
-  #est { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 10px } #est b { font: 600 15px system-ui; color: #81c995 } #est b.mal { color: #f28b82 } #est span { color: #8a8a92; margin-right: auto }
-  pre { margin: 0; padding: 10px 12px; background: #141416; border: 1px solid #26262a; border-radius: 7px; max-height: 460px; overflow: auto; font: 12px/1.45 ui-monospace, monospace; color: #ddd; white-space: pre-wrap; word-break: break-word }
-  #res h3 { margin: 18px 0 6px } table { border-collapse: collapse; font: 12px ui-monospace, monospace; width: 100% } td { padding: 2px 0; vertical-align: top; word-break: break-all } td:first-child { color: #8ab4f8; padding-right: 14px; width: 32% }
-  .vacio { color: #77777d; line-height: 1.6 }
-  @media (max-width: 720px) { #dos { grid-template-columns: 1fr; overflow: auto } #pet { border-right: 0; min-height: 300px } #res { overflow: visible } }
+  button.b:hover { background: #34343a; color: #fff } button.b:disabled { opacity: .4; cursor: default } button.p { background: #2b4f80; color: #fff; padding: 5px 16px } button.p:hover { background: #335d96 } button.mal { color: #f28b82 }
+  button.i { all: unset; padding: 2px 7px; border-radius: 5px; color: #8a8a92; cursor: pointer; line-height: 1.3 } button.i:hover { background: #ffffff14; color: #fff }
+  button:focus-visible, .fila:focus-visible, .tabs button:focus-visible { outline: 2px solid #8ab4f8 !important; outline-offset: -1px }
+  #tres { flex: 1; min-height: 0; display: grid; grid-template-columns: 236px minmax(0, 1fr) minmax(0, 1fr) } #c.sin #tres { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) } #c.sin #lado { display: none }
+  #tres > * { min-width: 0; min-height: 0 } #tres > * + * { border-left: 1px solid #2a2a2e }
+
+  #lado { display: flex; flex-direction: column; background: #18181a } #arbol { flex: 1; overflow: auto; padding: 6px }
+  #pieLado { display: flex; gap: 6px; padding: 8px; border-top: 1px solid #2a2a2e } #pieLado button { flex: 1; text-align: center; padding: 5px 4px }
+  .fila { display: flex; align-items: center; gap: 6px; height: 27px; padding: 0 4px 0 calc(6px + var(--n, 0) * 13px); border-radius: 6px; cursor: pointer; outline: none; color: #bdbdc4 }
+  .fila:hover, .fila:focus-within { background: #ffffff0c } .fila.on { background: #2b4f8055; color: #fff } .fila.suelta { outline: 1px dashed #8ab4f8 }
+  .fila span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .fila.col { color: #eee; font-weight: 600; margin-top: 2px }
+  .fila .i { opacity: 0 } .fila:hover .i, .fila:focus-within .i, .fila .i:focus { opacity: 1 } .fila u { text-decoration: none; width: 9px; color: #77777d; font-size: 10px } .fila s { text-decoration: none; color: #8ab4f8; font-size: 16px; line-height: 0 }
+  .m { font: 600 9.5px ui-monospace, monospace; width: 32px; color: #8ab4f8 } .GET { color: #81c995 } .POST { color: #fdd663 } .PUT, .PATCH { color: #78d9ec } .DELETE { color: #f28b82 } .err { color: #f28b82 }
+  .fila input { flex: 1; min-width: 0; padding: 2px 6px; font: 12.5px system-ui }
+  .ayuda { padding: 10px 10px 4px; color: #85858d; line-height: 1.55; font-size: 12.5px }
+
+  #pet { display: flex; flex-direction: column } #cab { display: flex; align-items: center; gap: 8px; padding: 10px 14px 0; min-height: 36px } #cab b { color: #eee; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } #cab small { flex: 1; min-width: 0; color: #77777d; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  #linea { display: flex; gap: 8px; padding: 8px 14px 4px } #url { flex: 1; min-width: 0 } #met { font-weight: 600; padding: 7px 6px }
+  .tabs { display: flex; flex-wrap: wrap; gap: 0 2px; padding: 4px 10px 0; border-bottom: 1px solid #2a2a2e } .tabs button { all: unset; padding: 6px 7px; font-size: 12px; color: #8f8f97; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; border-radius: 4px 4px 0 0 }
+  .tabs button:hover { color: #ddd } .tabs button.on { color: #fff; border-color: #8ab4f8 } .tabs i { font: 600 10px system-ui; color: #8ab4f8; margin-left: 4px; vertical-align: 2px } .tabs i.mal { color: #f28b82 }
+  #cuerpo { flex: 1; overflow: auto; padding: 12px 14px 16px; display: flex; flex-direction: column; min-height: 0 }
+  .aviso { margin: 8px 14px 0; padding: 7px 10px; border-radius: 7px; background: #3a2f14; color: #f2d58a; font-size: 12px; line-height: 1.5; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center } .aviso span { flex: 1; min-width: 180px }
+  .nota { color: #85858d; font-size: 12px; line-height: 1.55; margin: 8px 0 } .nota code { color: #b9b9c0 }
+  h3 { margin: 14px 0 6px; font: 600 11px system-ui; color: #85858d; text-transform: uppercase; letter-spacing: .05em } h3:first-child { margin-top: 0 }
+  .par { display: grid; grid-template-columns: 20px minmax(70px, 2fr) minmax(90px, 3fr) auto 24px; gap: 5px; align-items: center; margin-bottom: 5px } .par input:not([type=checkbox]) { width: 100%; padding: 5px 8px } .par.off input:not([type=checkbox]) { opacity: .45 } .par input[type=checkbox] { margin: 0; padding: 0 }
+  .sec { font-size: 11px } .sec.on { background: #2b4f8088; color: #cfe0ff }
+  textarea { width: 100%; resize: none; flex: 1; min-height: 120px } .campo { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px; margin-top: 8px; color: #a5a5ad } .modo { display: flex; gap: 8px; align-items: center; margin-bottom: 10px } .modo select { font: 12.5px system-ui }
+
+  #res { overflow: auto; padding: 12px 14px 18px }
+  #est { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 8px } #est b { font: 600 15px system-ui; color: #81c995 } #est b.mal { color: #f28b82 } #est span { color: #8a8a92; margin-right: auto }
+  #res .tabs { padding: 0; margin-bottom: 10px }
+  pre { margin: 0; padding: 10px 12px; background: #141416; border: 1px solid #26262a; border-radius: 7px; overflow: auto; font: 12px/1.45 ui-monospace, monospace; color: #ddd; white-space: pre-wrap; word-break: break-word }
+  table { border-collapse: collapse; font: 12px ui-monospace, monospace; width: 100% } td { padding: 3px 0; vertical-align: top; word-break: break-all } td:first-child { color: #8ab4f8; padding-right: 14px; width: 34% }
+  .vacio { color: #77777d; line-height: 1.6 } .pr { display: flex; gap: 8px; padding: 4px 0; font: 12px/1.5 ui-monospace, monospace; word-break: break-word } .pr b { color: #81c995 } .pr.mal b, .pr small { color: #f28b82 }
+  .corre { display: flex; gap: 8px; align-items: center; padding: 6px 4px; border-bottom: 1px solid #26262a; cursor: pointer } .corre:hover { background: #ffffff08 } .corre span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .corre small { color: #8a8a92 } .corre > b { width: 14px; color: #81c995 } .corre.mal > b, .corre.mal small { color: #f28b82 }
+
+  #menu { position: fixed; z-index: 5; min-width: 176px; padding: 5px; background: #26262b; border: 1px solid #44444c; border-radius: 9px; box-shadow: 0 10px 28px #000a } #menu button { all: unset; display: block; width: 100%; box-sizing: border-box; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 12.5px; color: #ddd } #menu button:hover, #menu button:focus { background: #3a3a42; color: #fff } #menu .mal { color: #f28b82 }
+  #tapa { position: absolute; inset: 0; z-index: 4; background: #0009; display: grid; place-items: center } #caja { display: flex; flex-direction: column; width: min(680px, calc(100% - 40px)); max-height: calc(100% - 60px); background: #1f1f23; border: 1px solid #44444c; border-radius: 11px; padding: 16px 18px } #caja h2 { margin: 0 0 10px; font: 600 15px system-ui; color: #eee } #caja .l { overflow: auto; min-height: 0 } #caja .pie { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px } #caja .pie .mal { margin-right: auto } #caja > input, #caja > select { width: 100%; margin-bottom: 8px }
+  @media (max-width: 900px) { #tres, #c.sin #tres { grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: 1fr 1fr } #c.sin #tres { grid-template-columns: minmax(0, 1fr) } #lado { grid-row: 1 / 3 } #res { border-top: 1px solid #2a2a2e } }
 </style>
 <div id=c>
-  <div id=top><b>{{Probar una API}}</b><small>{{Con las cookies de esta ventana y sin CORS}}</small><select id=rec hidden></select></div>
+  <div id=top><button class=i id=ver title="{{Mostrar u ocultar las colecciones}}">☰</button><b>{{Probar una API}}</b><small>{{Con las cookies de esta ventana y sin CORS}}</small>
+    <select id=rec hidden aria-label="{{Últimas enviadas}}"></select><select id=env hidden aria-label="{{Entorno}}"></select></div>
   <button id=x title="{{Cerrar (Esc)}}">✕</button>
-  <div id=linea>
-    <select id=met aria-label="{{Método}}"><option>GET<option>POST<option>PUT<option>PATCH<option>DELETE<option>HEAD<option>OPTIONS</select>
-    <input id=url spellcheck=false placeholder="{{localhost:8080/api/usuarios, o pega un comando curl}}" aria-label="URL">
-    <button class=b id=ir title="Ctrl+Enter">{{Enviar}}</button>
-  </div>
-  <div id=dos>
+  <div id=tres>
+    <div id=lado><div id=arbol role=tree></div><div id=pieLado><button class=b id=crea title="{{Crear una colección vacía}}">{{+ Colección}}</button><button class=b id=abreCol title="{{Una carpeta con archivos .bru}}">{{Abrir…}}</button></div></div>
     <div id=pet>
-      <label for=hs>{{Encabezados}}</label><textarea id=hs spellcheck=false placeholder="Authorization: Bearer …"></textarea>
-      <label for=cu>{{Cuerpo}}</label><textarea id=cu spellcheck=false placeholder='{ "nombre": "Ana" }'></textarea>
+      <div id=cab><b id=nom></b><small id=donde></small><button class=b id=gua title="Ctrl+S">{{Guardar}}</button></div>
+      <div id=linea>
+        <select id=met aria-label="{{Método}}"><option>GET<option>POST<option>PUT<option>PATCH<option>DELETE<option>HEAD<option>OPTIONS</select>
+        <input id=url spellcheck=false placeholder="{{localhost:8080/api/usuarios, o pega un comando curl}}" aria-label="URL">
+        <button class="b p" id=ir title="Ctrl+Enter">{{Enviar}}</button>
+      </div>
+      <div id=avisos></div>
+      <div class=tabs id=tabs></div>
+      <div id=cuerpo></div>
     </div>
-    <div id=res><div class=vacio>{{La respuesta aparece aquí. Enter o Ctrl+Enter envía.}}</div></div>
+    <div id=res></div>
   </div>
+  <div id=tapa hidden><div id=caja></div></div>
 </div>
+<div id=menu hidden></div>
 <script>
-  const el = (t, p = {}) => Object.assign(document.createElement(t), p), ask = o => console.log('arg:api:' + JSON.stringify(o))
-  let envia = false, ultimas = []
-  const actual = () => ({ method: met.value, url: url.value.trim(), headers: hs.value, body: cu.value })
-  const metodo = () => { cu.disabled = /^(GET|HEAD)$/.test(met.value); cu.title = cu.disabled ? $t('{{{m} no lleva cuerpo}}', { m: met.value }) : '' }
-  const estado = si => { envia = si; ir.textContent = si ? '{{Cancelar}}' : '{{Enviar}}' }
-  function foco() { url.focus(); url.select() }
-  function pon(o) { met.value = [...met.options].some(x => x.value === o.method) ? o.method : 'GET'; url.value = o.url; hs.value = o.headers || ''; cu.value = o.body || ''; metodo(); foco() }
+  const el = (t, p = {}, ...h) => { const e = Object.assign(document.createElement(t), p); e.append(...h.filter(y => y || y === 0)); return e }
+  const ask = o => console.log('arg:api:' + JSON.stringify(o)), copia = o => JSON.parse(JSON.stringify(o)), J = JSON.stringify
+  const abiertas = new Map() // f -> { f, dir, m, m0: como está guardada, base: el archivo, scripts, r: su última respuesta }
+  let cols = [], A = null, tab = 'params', rtab = 'res', envia = false, ultimas = [], enviada = null, plegadas = new Set(), alFin = null
+  const base = f => f.split(/[\\/]/).pop(), padre = f => f.slice(0, f.length - base(f).length - 1), coleccion = d => cols.find(c => c.dir === d), esRaiz = () => !A.m.method, sucia = a => J(a.m) !== J(a.m0)
+  const bajo = (f, d) => f === d || f.startsWith(d + '/') || f.startsWith(d + '\\')
+
+  // ---- La URL y sus parámetros: la dirección manda; la tabla la reescribe sin tocar la codificación de los que no cambiaron
+  const dec = s => { try { return decodeURIComponent(s.replace(/\+/g, ' ')) } catch { return s } }, enc = s => String(s).replace(/[^\w\-.~:/,@$!*{}[\]|;()']/gu, encodeURIComponent)
+  const partes = u => { const m = /^([^?#]*)(\?[^#]*)?(#.*)?$/s.exec(u); return [m[1], (m[2] || '').slice(1), m[3] || ''] }
+  const pares = q => q.split('&').filter(Boolean).map(s => { const i = s.indexOf('='); return { n: dec(i < 0 ? s : s.slice(0, i)), v: i < 0 ? '' : dec(s.slice(i + 1)), s } })
+  const deUrl = m => { // la dirección cambió: los de la tabla
+    const l = pares(partes(m.url)[1]).map(({ n, v }) => ({ n, v, on: true })), viejos = [...m.params]
+    m.params = l.map(p => { const i = viejos.findIndex(y => y.on && y.n === p.n); return i < 0 ? p : { ...viejos.splice(i, 1)[0], v: p.v } }).concat(viejos.filter(p => !p.on)); rutas(m)
+  }
+  const rutas = m => { const l = [...partes(m.url)[0].replace(/^[a-z]+:\/\/[^/]*/i, '').matchAll(/\/:([\w-]+)(?=\/|$)/g)].map(y => y[1]); m.path = [...new Set(l)].map(n => m.path.find(p => p.n === n) || { n, v: '', on: true }) }
+  const aUrl = m => {
+    const [b, q, h] = partes(m.url), v = pares(q)
+    const s = m.params.filter(p => p.on && p.n).map(p => { const i = v.findIndex(y => y.n === p.n && y.v === p.v); return i < 0 ? enc(p.n) + (p.v === '' ? '' : '=' + enc(p.v)) : v.splice(i, 1)[0].s }).join('&')
+    m.url = b + (s ? '?' + s : '') + h
+  }
+
+  // ---- Las colecciones
+  const fila = (n, cls, p, hijos) => { const e = el('div', { className: 'fila ' + cls, tabIndex: 0, ...p }, ...hijos); e.style.setProperty('--n', n); e.setAttribute('role', 'treeitem'); return e }
+  const corto = m => ({ DELETE: 'DEL', OPTIONS: 'OPT' })[m] || m.slice(0, 5)
+  const punto = f => abiertas.has(f) && sucia(abiertas.get(f)) ? el('s', { textContent: '•', title: '{{Sin guardar}}' }) : ''
+  const pintaArbol = () => {
+    const out = []
+    const arrastra = (e, f, dir) => { // se arrastra a otra carpeta de la misma colección
+      if (f) { e.draggable = true; e.ondragstart = v => { v.dataTransfer.setData('text/plain', f); v.dataTransfer.effectAllowed = 'move'; lleva = f } }
+      if (dir) { e.ondragover = v => { if (lleva && !bajo(dir, lleva)) { v.preventDefault(); e.classList.add('suelta') } }; e.ondragleave = () => { e.classList.remove('suelta') }; e.ondrop = v => { v.preventDefault(); if (lleva) ask({ op: 'mover', f: lleva, dir }); lleva = '' } }
+    }
+    const pon = (l, n) => { for (const i of l) {
+      const mas = el('button', { className: 'i', textContent: '⋯', title: '{{Opciones}}', onclick: v => { v.stopPropagation(); opciones(i, v.currentTarget) } })
+      if (i.dir) {
+        const cerrada = plegadas.has(i.f), e = fila(n, '', { title: i.n, onclick: () => { cerrada ? plegadas.delete(i.f) : plegadas.add(i.f); pintaArbol() } }, [el('u', { textContent: cerrada ? '▸' : '▾' }), el('span', { textContent: i.n }), punto(i.f + '/folder.bru'), mas])
+        arrastra(e, i.f, i.f); e.dataset.f = i.f; out.push(e); if (!cerrada) pon(i.items, n + 1)
+      } else {
+        const e = fila(n, i.f === A?.f ? 'on' : '', { title: i.err ? `${i.n}: ${i.err}` : i.n, onclick: () => { i.err ? ask({ op: 'mostrar', f: i.f }) : elige(i.f) } }, [el('u'), el('b', { className: 'm ' + (i.err ? 'err' : i.m), textContent: i.err ? '!' : corto(i.m) }), el('span', { textContent: i.n }), punto(i.f), mas])
+        arrastra(e, i.f); e.dataset.f = i.f; out.push(e)
+      }
+    } }
+    let lleva = ''
+    out.push(fila(0, A && !A.f ? 'on' : '', { title: '{{Para probar algo sin guardarlo}}', onclick: () => { const a = abiertas.get(''); a ? (muestra(a), foco()) : pon({}) } }, [el('u'), el('span', { textContent: '{{Petición suelta}}' }), el('button', { className: 'i', textContent: '+', title: '{{Empezar una vacía}}', onclick: v => { v.stopPropagation(); pon({}) } })]))
+    for (const c of cols) {
+      const cerrada = plegadas.has(c.dir), mas = el('button', { className: 'i', textContent: '⋯', title: '{{Opciones}}', onclick: v => { v.stopPropagation(); opciones({ f: c.dir, n: c.nombre, col: true, dir: true, falta: c.falta }, v.currentTarget) } })
+      const e = fila(0, 'col', { title: c.dir, onclick: () => { cerrada ? plegadas.delete(c.dir) : plegadas.add(c.dir); pintaArbol() } }, [el('u', { textContent: cerrada ? '▸' : '▾' }), el('span', { textContent: c.nombre }), punto(c.dir + '/collection.bru'), mas])
+      arrastra(e, '', c.dir); e.dataset.f = c.dir; out.push(e)
+      if (cerrada) continue
+      if (c.falta) out.push(el('div', { className: 'ayuda', textContent: '{{Su carpeta ya no está. Quítala de la lista o vuelve a abrirla desde donde esté.}}' }))
+      else if (!c.items.length) out.push(el('div', { className: 'ayuda' }, el('button', { className: 'b', textContent: '{{+ Petición}}', onclick: () => { nueva(c.dir) } })))
+      pon(c.items, 1)
+    }
+    if (!cols.length) out.push(el('div', { className: 'ayuda', textContent: '{{Una colección es una carpeta con tus peticiones en archivos .bru, el formato de Bruno. Ponla en el repo de tu proyecto para compartirla con git, o abre una que ya tengas.}}' }))
+    const s = arbol.scrollTop; arbol.replaceChildren(...out); arbol.scrollTop = s
+  }
+  const opciones = (i, junto) => {
+    const l = i.falta ? [] : i.dir ? [['{{Nueva petición}}', () => nueva(i.f)], ['{{Nueva carpeta}}', () => pregunta('{{Nueva carpeta}}', '', n => ask({ op: 'carpeta', dir: i.f, nombre: n }))], ['{{Ejecutar todas}}', () => correr(i.f)],
+      ['{{Encabezados, autenticación y variables}}', () => elige(i.f + '/' + (i.col ? 'collection.bru' : 'folder.bru'))]] : [['{{Duplicar}}', () => ask({ op: 'duplicar', f: i.f })]]
+    if (i.col && !i.falta) l.push(['{{Entornos}}', () => entornos(i.f)])
+    if (!i.col && !i.err) l.push(['{{Cambiar nombre}}', () => pregunta('{{Cambiar nombre}}', i.n, n => ask({ op: 'renombrar', f: i.f, nombre: n }))])
+    if (!i.falta) l.push(['{{Mostrar en su carpeta}}', () => ask({ op: 'mostrar', f: i.f })])
+    l.push(i.col ? ['{{Quitar de la lista}}', () => confirma($t('{{¿Quitar «{n}» de la lista?}}', { n: i.n }), '{{Sus archivos se quedan donde están. Los valores secretos de sus entornos se borran.}}', '{{Quitar}}', () => ask({ op: 'quitar', dir: i.f })), 'mal']
+      : ['{{Borrar}}', () => confirma($t('{{¿Borrar «{n}»?}}', { n: i.n }), '{{Va a la papelera.}}', '{{Borrar}}', () => ask({ op: 'borrar', f: i.f })), 'mal'])
+    menu.replaceChildren(...l.map(([n, f, c]) => el('button', { className: c || '', textContent: n, onclick: () => { menu.hidden = true; f() } }))); menu.hidden = false
+    const r = junto.getBoundingClientRect(); menu.style.left = Math.min(r.left, innerWidth - menu.offsetWidth - 8) + 'px'; menu.style.top = Math.min(r.bottom + 2, innerHeight - menu.offsetHeight - 8) + 'px'; menu.firstChild.focus()
+  }
+  const nueva = dir => pregunta('{{Nueva petición}}', '', n => ask({ op: 'nueva', dir, m: { ...copia(VACIA), nombre: n } }))
+  const VACIA = { nombre: '', tipo: 'http', seq: 1, method: 'GET', url: '', cuerpo: 'none', auth: 'none', textos: {}, datosAuth: {}, params: [], path: [], headers: [], form: [], multi: [], vars: [], post: [], asserts: [], docs: '' }
+
+  // ---- Cajas: pedir un nombre, confirmar, elegir dónde guardar, los entornos
+  const caja_ = (...h) => { caja.replaceChildren(...h.filter(Boolean)); tapa.hidden = false; (caja.querySelector('[autofocus], input, select') || caja.querySelector('.p'))?.focus() }
+  const cierra = () => { tapa.hidden = true; const f = alFin; alFin = null; f?.() }
+  const pie = (...b) => el('div', { className: 'pie' }, ...b), boton = (t, f, c = '') => el('button', { className: 'b ' + c, textContent: t, onclick: () => { f() } })
+  const pregunta = (t, v, f) => { const i = el('input', { value: v, spellcheck: false, ariaLabel: t }), si = () => { const n = i.value.trim(); if (n) { cierra(); f(n) } else i.focus() }; i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); si() } }; caja_(el('h2', { textContent: t }), i, pie(boton('{{Cancelar}}', cierra), boton('{{Aceptar}}', si, 'p'))); i.select() }
+  const confirma = (t, d, b, f) => caja_(el('h2', { textContent: t }), el('div', { className: 'nota', textContent: d }), pie(boton('{{Cancelar}}', cierra), boton(b, () => { cierra(); f() }, 'p')))
+  const literal = m => { // ¿lleva una clave escrita tal cual? En una colección terminaría en el repo
+    const d = m.datosAuth[m.auth] || {}, s = [d.token, d.password, m.auth === 'apikey' && d.value, ...m.headers.filter(h => /^(authorization|cookie|x-api-key|.*token)$/i.test(h.n)).map(h => h.v)]
+    return s.some(y => y && !/\{\{.+\}\}/.test(y))
+  }
+  const guardarEn = () => {
+    const l = cols.filter(c => !c.falta).flatMap(c => { const o = [[c.dir, c.nombre]], de = (i, p) => { for (const y of i) if (y.dir) { o.push([y.f, p + ' / ' + y.n]); de(y.items, p + ' / ' + y.n) } }; de(c.items, c.nombre); return o })
+    if (!l.length) return confirma('{{Primero hace falta una colección}}', '{{Es una carpeta donde se guardan tus peticiones, por ejemplo dentro del repo de tu proyecto.}}', '{{Crear una}}', crear)
+    const i = el('input', { spellcheck: false, value: decodeURI_(partes(A.m.url)[0].replace(/^[a-z]+:\/\/[^/]*\/?/i, '')) || '{{Petición}}', ariaLabel: '{{Nombre}}' }), s = el('select', { ariaLabel: '{{Dónde}}' }, ...l.map(([v, n]) => el('option', { value: v, textContent: n })))
+    const si = () => { const n = i.value.trim(); if (!n) return i.focus(); cierra(); ask({ op: 'nueva', dir: s.value, suelta: true, m: { ...A.m, nombre: n } }) }; i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); si() } }
+    caja_(el('h2', { textContent: '{{Guardar en una colección}}' }), i, s, literal(A.m) && el('div', { className: 'nota', textContent: '{{Lleva una clave o una cookie escrita tal cual, y se guardará así en el archivo. Si la colección va a git, cámbiala antes por una variable secreta del entorno.}}' }), pie(boton('{{Cancelar}}', cierra), boton('{{Guardar}}', si, 'p'))); i.select()
+  }
+  const decodeURI_ = s => { try { return decodeURIComponent(s) } catch { return s } }
+  const crear = () => pregunta('{{Nombre de la colección}}', '', n => ask({ op: 'crear', nombre: n }))
+  const entornos = d => { const c = coleccion(d), n = c.entorno || c.entornos[0]; n ? ask({ op: 'entorno', dir: d, n }) : nuevoEntorno(d) }
+  const nuevoEntorno = d => pregunta('{{Nombre del entorno}}', coleccion(d).entornos.length ? '' : 'local', n => { ask({ op: 'guardarEntorno', dir: d, n, l: [], nuevo: true }); ask({ op: 'entorno', dir: d, n }) })
+  function entorno(d, n, l) {
+    const c = coleccion(d); if (!c) return
+    const l0 = J(l), cuales = el('select', { ariaLabel: '{{Entorno}}' }, ...[...new Set([...c.entornos, n])].map(y => el('option', { textContent: y, value: y })), el('option', { textContent: '{{+ Entorno nuevo…}}', value: '' })); cuales.value = n
+    const guarda = () => { ask({ op: 'guardarEntorno', dir: d, n, l: l.filter(v => v.n) }) }
+    cuales.onchange = () => { if (J(l) !== l0) guarda(); cuales.value ? ask({ op: 'entorno', dir: d, n: cuales.value }) : (cierra(), nuevoEntorno(d)) }
+    const tb = el('div', { className: 'l' }); tabla(tb, l, { secretas: true, cambia: () => {} })
+    caja_(el('h2', { textContent: $t('{{Entornos de {n}}}', { n: c.nombre }) }), cuales, tb, el('div', { className: 'nota', textContent: '{{Úsalas en la dirección, los encabezados o el cuerpo con su nombre entre llaves dobles. El valor de una secreta se queda en este equipo; en la colección solo va su nombre.}}' }),
+      pie(boton('{{Borrar}}', () => { cierra(); confirma($t('{{¿Borrar «{n}»?}}', { n }), '{{Va a la papelera.}}', '{{Borrar}}', () => ask({ op: 'borrarEntorno', dir: d, n })) }, 'mal'), boton('{{Cancelar}}', cierra), boton('{{Guardar}}', () => { cierra(); guarda() }, 'p')))
+  }
+
+  // ---- La petición
+  // Una tabla de pares con una fila vacía al final. o: cambia, n y v (los textos guía), fijas (sin agregar ni cambiar el nombre), secretas, archivos
+  function tabla(en, l, o) {
+    const pinta = p => {
+      const nuevo = !p; p ||= { n: '', v: '', on: true }
+      const e = el('div', { className: 'par' + (p.on ? '' : ' off') }), on = el('input', { type: 'checkbox', checked: p.on, title: '{{Usarlo}}' }), n = el('input', { value: p.n, spellcheck: false, placeholder: o.n || '{{nombre}}', readOnly: !!o.fijas, ariaLabel: o.n || '{{nombre}}' })
+      const v = el('input', { value: Array.isArray(p.v) ? p.v.join(' ') : p.v, spellcheck: false, placeholder: o.v || '{{valor}}', type: p.secreta ? 'password' : 'text', ariaLabel: o.v || '{{valor}}' })
+      let esta = !nuevo; const cambia = () => { if (!esta) { esta = true; l.push(p); quita.hidden = false; on.style.visibility = ''; en.append(pinta()) } o.cambia() }
+      on.onchange = () => { p.on = on.checked; e.classList.toggle('off', !p.on); if (esta) o.cambia() }; n.oninput = () => { p.n = n.value; cambia() }; v.oninput = () => { p.v = v.value; cambia() }
+      const lock = o.secretas ? el('button', { className: 'i sec' + (p.secreta ? ' on' : ''), textContent: '{{secreta}}', title: '{{Secreta: su valor no va a la colección}}', onclick: () => { p.secreta = !p.secreta; if (!p.secreta) { delete p.secreta; v.type = 'text' } else v.type = 'password'; lock.classList.toggle('on', !!p.secreta); if (esta) o.cambia() } }) : el('span')
+      const quita = el('button', { className: 'i', textContent: '✕', title: '{{Quitar}}', hidden: nuevo || !!o.fijas, onclick: () => { l.splice(l.indexOf(p), 1); e.remove(); o.cambia() } })
+      e.append(on, n, v, lock, quita); if (o.fijas || nuevo) on.style.visibility = 'hidden'; return e
+    }
+    en.append(...l.map(p => pinta(p))); if (!o.fijas) en.append(pinta())
+  }
+  const cuenta = l => l.filter(p => p.on && p.n).length
+  const TABS = () => [...(esRaiz() ? [] : [['params', '{{Parámetros}}', cuenta(A.m.params) + A.m.path.length]]), ['headers', '{{Encabezados}}', cuenta(A.m.headers)], ...(esRaiz() ? [] : [['body', '{{Cuerpo}}', A.m.cuerpo !== 'none' ? '•' : 0]]),
+    ['auth', '{{Auth}}', !['none', 'inherit'].includes(A.m.auth) ? '•' : 0], ['vars', '{{Variables}}', cuenta(A.m.vars) + cuenta(A.m.post)], ...(esRaiz() ? [] : [['asserts', '{{Pruebas}}', cuenta(A.m.asserts)]]), ['docs', '{{Notas}}', A.m.docs ? '•' : 0]]
+  const cambio_ = () => { pintaTabs(); marcas() }
+  const marcas = () => { // el punto de «sin guardar», el botón y el aviso a main
+    const s = sucia(A), n = [...abiertas.values()].filter(a => a.f && sucia(a)).length
+    gua.disabled = !!A.f && !s; donde.textContent = A.f ? (s ? '{{sin guardar}}' : '') : '{{sin guardar en una colección}}'
+    const e = [...arbol.children].find(y => A.f && y.dataset.f === (esRaiz() ? padre(A.f) : A.f)); if (e && !!e.querySelector('s') !== s) pintaArbol()
+    if (n !== marcas.n) ask({ op: 'sucias', n: marcas.n = n })
+    avisa()
+  }
+  const avisa = () => {
+    const l = []
+    if (A.cambio) l.push(el('div', { className: 'aviso' }, el('span', { textContent: '{{El archivo cambió por fuera (git, Bruno u otra ventana).}}' }), boton('{{Traer lo del archivo}}', () => { const f = A.f; abiertas.delete(f); A.cambio = false; ask({ op: 'abrir', f }) }), boton('{{Dejar lo mío}}', () => { guardar(true) })))
+    if (A.scripts?.length) l.push(el('div', { className: 'aviso' }, el('span', { textContent: '{{Tiene scripts o tests en JavaScript: argonauta no los ejecuta, pero los conserva en el archivo.}}' })))
+    if (A.f && literal(A.m)) l.push(el('div', { className: 'aviso' }, el('span', { textContent: '{{Lleva una clave escrita tal cual en el archivo. Mejor una variable secreta del entorno.}}' })))
+    avisos.replaceChildren(...l)
+  }
+  const pintaTabs = () => { const l = TABS(); if (!l.some(y => y[0] === tab)) tab = l[0][0]; tabs.replaceChildren(...l.map(([k, n, c]) => { const b = el('button', { className: k === tab ? 'on' : '', onclick: () => { tab = k; pintaTabs(); pintaCuerpo() } }, n, c ? el('i', { textContent: c }) : ''); b.dataset.t = k; return b })) }
+  const nota = s => el('div', { className: 'nota', textContent: s }), h3 = s => el('h3', { textContent: s })
+  const AUTHS = [['none', '{{Ninguna}}'], ['inherit', '{{La de la carpeta o la colección}}'], ['bearer', '{{Token (Bearer)}}'], ['basic', '{{Usuario y contraseña (Basic)}}'], ['apikey', '{{Clave de API}}']]
+  const CAMPOS = { bearer: [['token', '{{Token}}']], basic: [['username', '{{Usuario}}'], ['password', '{{Contraseña}}']], apikey: [['key', '{{Nombre}}'], ['value', '{{Valor}}']] }
+  const CUERPOS = [['none', '{{Sin cuerpo}}'], ['json', 'JSON'], ['xml', 'XML'], ['text', '{{Texto}}'], ['formUrlEncoded', '{{Formulario (urlencoded)}}'], ['multipartForm', '{{Formulario con archivos (multipart)}}'], ['graphql', 'GraphQL']]
+  const lista = (l, v, f, n) => { const s = el('select', { ariaLabel: n }, ...l.map(([k, t]) => el('option', { value: k, textContent: t }))); if (!l.some(y => y[0] === v)) s.append(el('option', { value: v, textContent: v })); s.value = v; s.onchange = () => { f(s.value) }; return s }
+  const area = (k, guia) => { const a = el('textarea', { id: 'cu', spellcheck: false, value: A.m.textos[k] || '', placeholder: guia, ariaLabel: '{{Cuerpo}}' }); a.oninput = () => { A.m.textos[k] = a.value; cambio_() }; return a }
+  const pintaCuerpo = () => {
+    const m = A.m, tb = (l, o = {}) => { const d = el('div'); tabla(d, l, { cambia: cambio_, ...o }); return d }; let h = []
+    if (tab === 'params') h = [tb(m.params, { cambia: () => { aUrl(m); url.value = m.url; cambio_() } }), ...(m.path.length ? [h3('{{De la ruta}}'), tb(m.path, { fijas: true })] : [nota('{{Una parte de la ruta como /usuarios/:id también se llena aquí.}}')])]
+    else if (tab === 'headers') h = [tb(m.headers), nota('{{Se suman los de su carpeta y su colección, y los de Ajustes › Encabezados para ese host; si se repiten, gana el de aquí.}}')]
+    else if (tab === 'body') {
+      const s = lista(CUERPOS, m.cuerpo, v => { m.cuerpo = v; cambio_(); pintaCuerpo() }, '{{Cuerpo}}'), con = /^(json|graphql)$/.test(m.cuerpo) && el('button', { className: 'b', textContent: '{{Dar formato}}', onclick: () => { const k = m.cuerpo === 'json' ? 'json' : 'gqlvars'; try { m.textos[k] = J(JSON.parse(m.textos[k] || '{}'), null, 2); cambio_(); pintaCuerpo() } catch (e) { mal.textContent = e.message } } }), mal = el('span', { className: 'nota' })
+      h = [el('div', { className: 'modo' }, s, con, mal)]
+      if (m.cuerpo === 'formUrlEncoded') h.push(tb(m.form)); else if (m.cuerpo === 'multipartForm') h.push(tb(m.multi), nota('{{Para un archivo, el valor es @file(ruta/al/archivo), dentro de la carpeta de la colección.}}'))
+      else if (m.cuerpo === 'graphql') { const v = el('textarea', { spellcheck: false, value: m.textos.gqlvars || '', placeholder: '{ "id": 1 }', ariaLabel: '{{Variables}}' }); v.style.maxHeight = '30%'; v.oninput = () => { m.textos.gqlvars = v.value; cambio_() }; h.push(area('graphql', 'query { usuarios { id nombre } }'), h3('{{Variables}}'), v) }
+      else if (m.cuerpo !== 'none') h.push(area(m.cuerpo, m.cuerpo === 'json' ? '{ "nombre": "Ana" }' : ''))
+      if (/^(GET|HEAD)$/.test(m.method) && m.cuerpo !== 'none') h.push(nota($t('{{{m} no lleva cuerpo: no se envía}}', { m: m.method })))
+    } else if (tab === 'auth') {
+      const l = !A.f ? AUTHS.filter(y => y[0] !== 'inherit') : base(A.f) === 'collection.bru' ? [[m.auth === 'none' ? 'none' : 'inherit', '{{Ninguna}}'], ...AUTHS.slice(2)] : AUTHS
+      h = [el('div', { className: 'modo' }, lista(l, m.auth, v => { m.auth = v; if (CAMPOS[v] && !m.datosAuth[v]) m.datosAuth[v] = { ...Object.fromEntries(CAMPOS[v].map(c => [c[0], ''])), ...(v === 'apikey' && { placement: 'header' }) }; cambio_(); pintaCuerpo() }, '{{Autenticación}}'))]
+      const d = m.datosAuth[m.auth]; for (const [k, n] of CAMPOS[m.auth] || []) { const i = el('input', { value: d?.[k] || '', spellcheck: false, placeholder: /^(token|password|value)$/.test(k) ? '{'.repeat(2) + k + '}'.repeat(2) : '' }); i.oninput = () => { (m.datosAuth[m.auth] ||= {})[k] = i.value; cambio_() }; h.push(el('label', { className: 'campo' }, n, i)) }
+      if (m.auth === 'apikey') h.push(el('label', { className: 'campo' }, '{{Va en}}', lista([['header', '{{Un encabezado}}'], ['queryparams', '{{La dirección}}']], d?.placement || 'header', v => { m.datosAuth.apikey.placement = v; cambio_() }, '{{Va en}}')))
+      if (CAMPOS[m.auth] && A.f) h.push(nota('{{Se guarda en el archivo. Para que una clave no termine en git, ponla como variable secreta del entorno y escribe aquí su nombre entre llaves dobles.}}'))
+    } else if (tab === 'vars') {
+      const c = coleccion(A.dir), tm = Object.entries(c?.tomadas || {})
+      h = [h3('{{Antes de enviar}}'), tb(m.vars), h3('{{De la respuesta}}'), tb(m.post, { v: 'res.body.token' }), nota(A.f ? '{{Lo que se toma de una respuesta queda para las demás peticiones de la colección hasta cerrar la ventana.}}' : '{{Lo que se toma de una respuesta sirve a las demás peticiones cuando esta se guarda en una colección.}}')]
+      if (tm.length) h.push(h3('{{Tomadas hasta ahora}}'), tablaDe(Object.fromEntries(tm.map(([k, v]) => [k, typeof v === 'string' ? v : J(v)]))), el('div', { className: 'nota' }, boton('{{Olvidarlas}}', () => { ask({ op: 'olvidar', dir: A.dir }) })))
+    } else if (tab === 'asserts') h = [tb(m.asserts, { n: 'res.status', v: 'eq 200' }), nota('{{Por ejemplo: res.status · eq 200, res.body.items · isNotEmpty, res.responseTime · lt 500. También contains, matches, gt, in, isNumber…}}')]
+    else { const a = el('textarea', { spellcheck: false, value: m.docs, placeholder: '{{Para qué sirve, qué hace falta…}}', ariaLabel: '{{Notas}}' }); a.oninput = () => { m.docs = a.value; cambio_() }; h = [a] }
+    cuerpo.replaceChildren(...h.filter(Boolean)); cuerpo.scrollTop = 0
+  }
+  const pinta = () => { // la petición abierta
+    const m = A.m, r = esRaiz(), c = coleccion(A.dir)
+    nom.textContent = r ? (base(A.f) === 'collection.bru' ? c?.nombre || '' : m.nombre || base(padre(A.f))) : A.f ? m.nombre || base(A.f).replace(/\.bru$/, '') : '{{Petición suelta}}'; nom.title = A.f
+    linea.hidden = r; if (![...met.options].some(o => o.value === m.method) && !r) met.append(el('option', { textContent: m.method }))
+    if (!r) { met.value = m.method; met.className = m.method; url.value = m.url } marcas(); pintaTabs(); pintaCuerpo(); pintaArbol(); pintaEnv(); if (A.r) respuesta(A.r); else guia()
+  }
+  const pintaEnv = () => { const c = coleccion(A?.dir); env.hidden = !c || c.falta; if (!c) return; env.replaceChildren(el('option', { value: '', textContent: '{{Sin entorno}}' }), ...c.entornos.map(n => el('option', { value: 'e' + n, textContent: n })), el('option', { value: 'editar', textContent: '{{Editar entornos…}}' })); env.value = c.entorno ? 'e' + c.entorno : '' }
+  const normal = m => { if (!m.method) return m; if (!m.params.length && m.url.includes('?')) deUrl(m); else rutas(m); return m }
+  const muestra = a => { if (A && A !== a && A.f && !sucia(A) && !A.r) abiertas.delete(A.f); abiertas.set(a.f, a); A = a; pinta() }
+  const elige = f => { const a = [...abiertas.values()].find(y => y.f && igualRuta(y.f, f)); a && (sucia(a) || a.r) ? (muestra(a), foco(), sucia(a) || ask({ op: 'abrir', f })) : ask({ op: 'abrir', f }) }
+  const igualRuta = (a, b) => a.replace(/\\/g, '/') === b.replace(/\\/g, '/')
+  function pon(m) { muestra({ f: '', dir: '', m: normal({ ...copia(VACIA), ...m }), m0: null, base: '' }); tab = A.m.cuerpo !== 'none' ? 'body' : 'params'; pintaTabs(); pintaCuerpo(); foco() }
+  function abre(o) { const m = normal(o.m), v = abiertas.get(o.f); if (v && sucia(v)) return muestra(v); const s = o.nueva === false && abiertas.get(''); if (s) abiertas.delete(''); muestra({ f: o.f, dir: o.dir, m, m0: copia(m), base: o.base, scripts: o.scripts, r: v?.r || (s || {}).r }); if (o.nueva) url.focus() }
+  function guardada(f, b, m) { const a = abiertas.get(f); if (!a) return; a.base = b; a.m0 = m; a.cambio = false; if (a === A) { marcas(); pintaArbol() } }
+  function cambio(f) { const a = abiertas.get(f); if (a) { a.cambio = true; if (a === A) avisa() } }
+  function movida(de, a, nombre, b) { // también lo de adentro, si es una carpeta
+    for (const [f, y] of [...abiertas]) if (f && bajo(f, de)) { abiertas.delete(f); y.f = a + f.slice(de.length); if (f === de && nombre) y.m.nombre = y.m0.nombre = nombre, y.base = b; abiertas.set(y.f, y); if (y === A && !sucia(y)) ask({ op: 'abrir', f: y.f }) }
+    if (A) pinta()
+  }
+  function borrada(de) { for (const f of [...abiertas.keys()]) if (f && bajo(f, de)) abiertas.delete(f); if (A.f && bajo(A.f, de)) { A = null; muestra(abiertas.get('') || { f: '', dir: '', m: copia(VACIA), m0: null, base: '' }) } marcas() }
+  function estado(o) { cols = o.cols; if (o.foco) for (const d of [...plegadas]) if (bajo(o.foco, d)) plegadas.delete(d); pintaArbol(); if (A) { pintaEnv(); if (tab === 'vars' && !cuerpo.contains(document.activeElement)) pintaCuerpo() } }
+  const guardar = forzar => { if (!A.f) return guardarEn(); ask({ op: 'guardar', f: A.f, m: A.m, vio: A.base, forzar: !!forzar }) }
+
+  // ---- Enviar y la respuesta
+  const estadoIr = si => { envia = si; ir.textContent = si ? '{{Cancelar}}' : '{{Enviar}}' }
+  function foco() { if (!esRaiz()) { url.focus(); url.select() } }
   const enviar = () => {
-    const o = actual(); if (!o.url) return foco()
-    if (/^curl(\.exe)?\s/.test(o.url)) return ask({ op: 'pegado', s: o.url })
-    const k = JSON.stringify(o); ultimas = [o, ...ultimas.filter(x => JSON.stringify(x) !== k)].slice(0, 20)
-    rec.hidden = false; rec.replaceChildren(el('option', { textContent: '{{Últimas enviadas}}', value: '' }), ...ultimas.map((x, i) => el('option', { value: i, textContent: `${x.method} ${x.url.replace(/^https?:\/\//, '')}`.slice(0, 90) })))
-    estado(true); ask({ op: 'enviar', ...o })
+    const m = A.m; if (esRaiz()) return; if (!m.url.trim()) return foco()
+    if (/^\s*curl(\.exe)?\s/.test(m.url)) return ask({ op: 'pegado', s: m.url })
+    const k = J([A.f, m]); ultimas = [{ k, f: A.f, m: copia(m) }, ...ultimas.filter(y => y.k !== k)].slice(0, 20)
+    rec.hidden = false; rec.replaceChildren(el('option', { textContent: '{{Últimas enviadas}}', value: '' }), ...ultimas.map((y, i) => el('option', { value: i, textContent: `${y.m.method} ${y.m.url.replace(/^https?:\/\//, '')}`.slice(0, 90) })))
+    enviada = A; estadoIr(true); ask({ op: 'enviar', m, f: A.f })
   }
+  const correr = d => { if (envia) return; enviada = null; estadoIr(true); ask({ op: 'correr', dir: d }) }
+  const guia = () => res.replaceChildren(el('div', { className: 'vacio', textContent: esRaiz() ? '{{Lo que pongas aquí lo usan todas las peticiones de adentro.}}' : '{{La respuesta aparece aquí. Enter o Ctrl+Enter envía.}}' }))
   const tam = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB'
-  const tabla = o => { const t = el('table'); for (const [k, v] of Object.entries(o)) { const r = t.insertRow(); r.insertCell().textContent = k; r.insertCell().textContent = v } return t }
-  function llega(r) {
-    estado(false); res.scrollTop = 0
+  const tablaDe = o => { const t = el('table'); for (const [k, v] of Object.entries(o)) { const r = t.insertRow(); r.insertCell().textContent = k; r.insertCell().textContent = v } return t }
+  const prueba = p => el('div', { className: 'pr' + (p.ok ? '' : ' mal') }, el('b', { textContent: p.ok ? '✓' : '✗' }), el('span', {}, p.n, p.ok ? '' : el('small', { textContent: ' · ' + $t('{{llegó: {v}}}', { v: p.hay }) })))
+  function llega(r) { estadoIr(false); const a = enviada; if (!a) return; a.r = r; if (a === A) { rtab = r.pruebas?.some(p => !p.ok) ? 'pru' : 'res'; respuesta(r) } }
+  const respuesta = r => {
+    res.scrollTop = 0
     if (r.err) return res.replaceChildren(el('div', { className: 'vacio', textContent: r.err }))
-    const e = el('div', { id: 'est' }), bot = (t, op) => el('button', { className: 'b', textContent: t, onclick: () => { ask({ op }) } })
-    e.append(el('b', { className: r.error || r.status >= 400 ? 'mal' : '', textContent: r.error ? '{{Sin respuesta}}' : `${r.status} ${r.statusText || ''}`.trim() }),
-      el('span', { textContent: [r.ms + ' ms', r.error ? '' : tam(r.size), r.mime].filter(Boolean).join(' · ') }))
-    if (r.body) e.append(bot('{{Copiar respuesta}}', 'copiar'))
-    e.append(bot('{{Copiar como curl}}', 'curl')); if (r.status && !r.cortada && !r.binaria) e.append(bot('{{Guardar como mock}}', 'mock'))
-    const v = r.body && $visor(r.body, r.mime)
-    res.replaceChildren(e, ...(r.final ? [el('p', { className: 'vacio', textContent: $t('{{Redirigida a {u}}}', { u: r.final }) })] : []),
-      v || (r.error ? el('pre', { textContent: r.why }) : r.body ? el('pre', { textContent: r.body }) : el('div', { className: 'vacio', textContent: r.binaria ? '{{La respuesta es binaria: no se muestra}}' : '{{Sin cuerpo}}' })),
-      ...(r.cortada ? [el('p', { className: 'vacio', textContent: '{{La respuesta es muy grande: se muestra solo el principio}}' })] : []),
-      ...(r.resHeaders ? [el('h3', { textContent: '{{Encabezados de la respuesta}}' }), tabla(r.resHeaders)] : []),
-      ...(Object.keys(r.reqHeaders || {}).length ? [el('h3', { textContent: '{{Encabezados de la petición}}' }), tabla(r.reqHeaders)] : []))
+    const e = el('div', { id: 'est' }), bot = (t, op) => boton(t, () => { ask({ op, id: r.id }) }), pr = r.pruebas || [], fallan = pr.filter(p => !p.ok).length
+    e.append(el('b', { className: r.error || r.status >= 400 ? 'mal' : '', textContent: r.error ? '{{Sin respuesta}}' : `${r.status} ${r.statusText || ''}`.trim() }), el('span', { textContent: [r.ms + ' ms', r.error ? '' : tam(r.size), r.mime].filter(Boolean).join(' · ') }))
+    if (r.body) e.append(bot('{{Copiar}}', 'copiar')); if (!r.multi) e.append(bot('{{Copiar como curl}}', 'curl')); if (r.status && !r.cortada && !r.binaria) e.append(bot('{{Guardar como mock}}', 'mock'))
+    const T = [['res', '{{Respuesta}}'], ...(r.resHeaders ? [['cab', '{{Encabezados}}', Object.keys(r.resHeaders).length]] : []), ['env', '{{Enviado}}'], ...(pr.length ? [['pru', '{{Pruebas}}', fallan || pr.length]] : [])]; if (!T.some(y => y[0] === rtab)) rtab = 'res'
+    const tb = el('div', { className: 'tabs' }, ...T.map(([k, n, c]) => { const b = el('button', { className: k === rtab ? 'on' : '', onclick: () => { rtab = k; respuesta(r) } }, n, c ? el('i', { className: k === 'pru' && fallan ? 'mal' : '', textContent: c }) : ''); b.dataset.t = k; return b })), h = []
+    if (rtab === 'cab') h.push(tablaDe(r.resHeaders))
+    else if (rtab === 'env') h.push(el('pre', { textContent: `${r.method} ${r.url}` }), h3('{{Encabezados}}'), tablaDe(r.reqHeaders || {}), ...(r.post ? [h3('{{Cuerpo}}'), $visor(r.post, '') || el('pre', { textContent: r.post })] : []))
+    else if (rtab === 'pru') h.push(...pr.map(prueba))
+    else {
+      if (r.faltan?.length) h.push(nota($t('{{Se envió tal cual, sin valor: {v}}}', { v: r.faltan.join(', ') }))); if (r.final) h.push(nota($t('{{Redirigida a {u}}}', { u: r.final }))); if (r.tomo) h.push(nota($t('{{Variables tomadas: {v}}}', { v: r.tomo.join(', ') })))
+      h.push((r.body && $visor(r.body, r.mime)) || (r.error ? el('pre', { textContent: r.why }) : r.body ? el('pre', { textContent: r.body }) : el('div', { className: 'vacio', textContent: r.binaria ? '{{La respuesta es binaria: no se muestra}}' : '{{Sin cuerpo}}' })))
+      if (r.cortada) h.push(nota('{{La respuesta es muy grande: se muestra solo el principio}}'))
+    }
+    res.replaceChildren(e, tb, ...h)
   }
-  met.onchange = metodo; rec.onchange = () => { const o = ultimas[rec.value]; rec.value = ''; if (o) pon(o) }
-  ir.onclick = () => { envia ? ask({ op: 'cancelar' }) : enviar() }
+  let filas = [], hechas = []
+  function corre(l) { filas = l.map(i => el('div', { className: 'corre', tabIndex: 0, onclick: () => { elige(i.f) } }, el('b', { textContent: '·' }), el('b', { className: 'm ' + i.m, textContent: corto(i.m) }), el('span', { textContent: i.n }), el('small'))); hechas = []; res.replaceChildren(el('div', { id: 'est' }, el('b', { textContent: '{{Ejecutando…}}' })), ...filas) }
+  function paso(i, r) { hechas.push(r); const e = filas[i]; if (!e) return; e.classList.toggle('mal', !r.ok); e.firstChild.textContent = r.ok ? '✓' : '✗'; e.lastChild.textContent = [r.status, r.status ? r.ms + ' ms' : r.why, r.pruebas.length ? `${r.pruebas.filter(p => p.ok).length}/${r.pruebas.length}` : ''].filter(Boolean).join(' · '); e.title = r.pruebas.filter(p => !p.ok).map(p => `${p.n} → ${p.hay}`).join('\n') || r.why || '' }
+  function fin() { estadoIr(false); const m = hechas.filter(r => !r.ok).length, b = res.querySelector('#est b'); if (!b) return; b.className = m ? 'mal' : ''; b.textContent = !filas.length ? '{{No hay peticiones que ejecutar}}' : m ? $t('{{{m} de {n} fallaron}}', { m, n: hechas.length }) : $t('{{{n} bien}}', { n: hechas.length }) }
+  function esc() { if (!menu.hidden) return menu.hidden = true; if (!tapa.hidden) { cierra(); return true } return false }
+
+  met.onchange = () => { A.m.method = met.value; met.className = met.value; cambio_(); if (tab === 'body') pintaCuerpo() }
+  url.oninput = () => { A.m.url = url.value; deUrl(A.m); cambio_(); if (tab === 'params') pintaCuerpo() }
+  rec.onchange = () => { const y = ultimas[rec.value]; rec.value = ''; if (!y) return; const a = abiertas.get(y.f); if (y.f && a) { a.m = copia(y.m); muestra(a) } else pon(y.m) }
+  env.onchange = () => { const v = env.value; pintaEnv(); if (v === 'editar') entornos(A.dir); else ask({ op: 'elegir', dir: A.dir, n: v.slice(1) }) }
+  ir.onclick = () => { envia ? ask({ op: 'cancelar' }) : enviar() }; gua.onclick = () => { guardar() }; crea.onclick = crear; abreCol.onclick = () => { ask({ op: 'coleccion' }) }; ver.onclick = () => { c.classList.toggle('sin') }
   url.addEventListener('paste', e => { const s = e.clipboardData.getData('text'); if (/^\s*curl(\.exe)?\s/.test(s)) { e.preventDefault(); ask({ op: 'pegado', s }) } }) // un input se comería los saltos de línea
-  addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && (e.ctrlKey || e.metaKey || e.target === url)) { e.preventDefault(); if (!envia) enviar() } })
+  addEventListener('keydown', e => {
+    const k = e.ctrlKey || e.metaKey
+    if (k && e.key.toLowerCase() === 's' && !e.shiftKey && !e.altKey) { e.preventDefault(); if (tapa.hidden && !gua.disabled) guardar() }
+    else if (e.key === 'Enter' && !e.isComposing && tapa.hidden && (k || e.target === url)) { e.preventDefault(); if (!envia) enviar() }
+    else if ((e.key === 'Enter' || e.key === ' ') && /\b(fila|corre)\b/.test(e.target.className)) { e.preventDefault(); e.target.click() }
+    else if (/^Arrow(Up|Down)$/.test(e.key) && (menu.contains(e.target) || e.target.classList?.contains('fila'))) { e.preventDefault(); const l = [...(menu.contains(e.target) ? menu.children : arbol.querySelectorAll('.fila'))]; l[l.indexOf(e.target) + (e.key === 'ArrowUp' ? -1 : 1)]?.focus() }
+  })
+  addEventListener('mousedown', e => { if (!menu.hidden && !menu.contains(e.target)) menu.hidden = true })
   document.body.onclick = e => { if (e.target === document.body) console.log('arg:api-close') }
   x.onclick = () => { console.log('arg:api-close') }
-  metodo()
+  pon({})
 </script>

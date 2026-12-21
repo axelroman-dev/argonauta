@@ -85,7 +85,7 @@ En la barra de URL, lo que no es una dirección se busca: `clima mañana`, `node
 | `Ctrl+Alt+L`     | Inspector de la URL: partes, parámetros, JWT decodificados y copiar como curl o fetch |
 | `Ctrl+Alt+K`     | Parámetros guardados de este host (`?debug=true`, `?lang=en`): prenderlos o apagarlos en la URL |
 | `Ctrl+Alt+O`     | Abrir esta ruta en otro host o puerto (la misma ruta, query y hash) |
-| `Ctrl+Alt+H`     | Probar una API: enviar una petición con su método, encabezados y cuerpo, o pegar un comando curl |
+| `Ctrl+Alt+H`     | Probar una API: enviar peticiones y guardarlas en colecciones de Bruno, con entornos y variables |
 | `Ctrl+Alt+Q`     | Peticiones: las últimas fetch y XHR, para copiarlas como curl o fetch o repetirlas |
 | `Ctrl+Alt+J`     | Utilidades: JSON, Base64, JWT, hash, UUID, fechas, colores, regex, comparar textos… |
 | `Ctrl+Alt+A`     | Chat con IA al lado de la página: Claude Code en tu proyecto, o Claude, ChatGPT, Copilot o Gemini (apagado hasta que eliges uno) |
@@ -339,10 +339,14 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
     página, con sus cookies. Un JWT en `Authorization` se ve decodificado debajo. **«Editar y enviar»** la lleva a
     «Probar una API», y **«Guardar como mock»** convierte su respuesta en una regla de mocks para el host de la página:
     así sigues trabajando con la API apagada.
-  - **Probar una API** (`Ctrl+Alt+H`, la paleta o la llave): enviar un GET, POST, PUT, PATCH, DELETE… con sus encabezados
-    (uno por línea; `#` apaga uno) y su cuerpo, y ver la respuesta como árbol, con su estado, su tiempo y sus encabezados.
+  - **Probar una API** (`Ctrl+Alt+H`, la paleta o la llave): un cliente al estilo de [Bruno](https://www.usebruno.com), con
+    parámetros, encabezados, cuerpo (JSON, XML, formularios, archivos, GraphQL), autenticación y la respuesta como árbol.
     Pegar un comando curl rellena todo. Usa las cookies de esta ventana y los encabezados extra del host, y no hay CORS.
-    Los mocks no la afectan. Lo que envías no se guarda en disco: las últimas duran lo que la ventana.
+    Los mocks no la afectan. Las peticiones se guardan en **colecciones**: carpetas con archivos `.bru`, las mismas que abre
+    Bruno, para tenerlas en el repo del proyecto. Con entornos y variables (`{{base}}`), variables tomadas de una respuesta,
+    pruebas sin código (`res.status` · `eq 200`) y «Ejecutar todas». El valor de una variable **secreta** se queda en
+    `colecciones.json` de tu perfil, solo para tu usuario, y no va a la colección. No ejecuta los scripts de Bruno (los
+    conserva), ni admite OAuth 2, gRPC, WebSocket o las colecciones en YAML.
   - **CORS:** cuando el navegador bloquea una petición a otro origen, dice cuál y por qué
     (`localhost:8080 no acepta peticiones desde localhost:5173 · falta Access-Control-Allow-Origin`, o que falló el
     preflight), una vez por origen y por página, con «Desactivar CORS» (como `Ctrl+Shift+X`).

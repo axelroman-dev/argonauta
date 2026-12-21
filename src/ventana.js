@@ -718,7 +718,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       [t('Agente: Claude Code programa en la carpeta de tu proyecto'), 'agente', () => ia.ver('agente'), 'ai ia claude code programar agente'],
       [t('Chat web: Claude, ChatGPT, Copilot o Gemini al lado de la página'), 'chat-web', () => ia.ver('web'), 'ai ia chatgpt gpt copilot gemini claude preguntar'],
       [t('Peticiones: las últimas fetch y XHR, para copiarlas como curl o fetch o repetirlas'), 'peticiones', () => dv.showRequests(), 'red api fetch xhr curl repetir network peticiones recientes'],
-      [t('Probar una API: enviar una petición con su método, encabezados y cuerpo'), 'api', () => api.toggle(), 'cliente http rest postman insomnia post put delete curl peticion endpoint soap'],
+      [t('Probar una API: peticiones, colecciones y entornos, al estilo de Bruno'), 'api', () => api.toggle(), 'cliente http rest bruno bru coleccion entorno variables graphql postman insomnia post put delete curl peticion endpoint soap'],
       [t('Problemas: peticiones que fallaron (respuesta y curl) y errores de la consola (con su stack)'), 'problemas', () => dv.showDetails(), 'errores red api fetch xhr 500 respuesta excepciones consola stack'],
       [t('Inspector de la URL: partes, parámetros, JWT y copiar como curl o fetch'), 'inspector', () => ins.toggle(), 'url params query parametros curl fetch jwt token decodificar copiar'],
       [t('Almacenamiento: ver y editar localStorage, sessionStorage y cookies'), 'almacen', () => alm.toggle(), 'storage cookies localstorage sessionstorage editar valores token'],
@@ -782,7 +782,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       ['dt', t('DevTools'), t('Consola, elementos, red; dentro de la ventana'), 'devtools', () => dt.toggle()],
       ['peticiones', t('Peticiones y errores'), t('Las últimas fetch y XHR (copiar como curl o fetch, repetir), las que fallaron y los errores de la consola, con su stack'), 'peticiones', () => dv.showRequests(), [
         [t('Peticiones'), () => dv.showRequests()], [t('Fallidas'), () => dv.showDetails()], [t('Errores de la consola'), () => dv.showErrors()]]],
-      ['api', t('Probar una API'), t('Enviar un POST, PUT o DELETE con sus encabezados y su cuerpo, o pegar un curl'), 'api', () => api.toggle()],
+      ['api', t('Probar una API'), t('Enviar peticiones y guardarlas en colecciones de Bruno, con entornos y variables'), 'api', () => api.toggle()],
       ['almacen', t('Almacenamiento'), t('Ver y editar localStorage, sessionStorage y cookies'), 'almacen', () => alm.toggle(), [
         ['localStorage', () => alm.show('local')], ['sessionStorage', () => alm.show('session')], [t('Cookies'), () => alm.show('cookie')]]],
     ]],
@@ -848,6 +848,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const n = bajando()
     if (n && !await salirDe.preguntar(win, 'descargas', t(n === 1 ? 'Hay 1 descarga sin terminar' : 'Hay {n} descargas sin terminar', { n }), t('Si cierras argonauta, se cancela.'), t('Seguir descargando'), t('Cerrar y cancelar'))) return
     if (win.isDestroyed() || (ia.trabajando() && !await salirDe.preguntar(win, 'claude', t('Claude Code está trabajando'), t('Si cierras la ventana, se detiene y no termina lo que está haciendo.'), t('Dejarlo trabajar'), t('Cerrar y detener')))) return
+    if (win.isDestroyed() || (api.sucias() && !await salirDe.preguntar(win, 'cambios', t('Hay peticiones sin guardar en Probar una API'), t('Si cierras la ventana, se pierden sus cambios.'), t('Quedarse'), t('Cerrar sin guardar')))) return
     if (win.isDestroyed()) return
     if (viva()) {
       dlg.cerrar(); ultimo = me.state(); saliendo = true
@@ -856,7 +857,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     salir = true; if (!win.isDestroyed()) win.close()
   }
   win.on('close', e => {
-    if (salir || quitting || !(bajando() || ia.trabajando() || viva())) return
+    if (salir || quitting || !(bajando() || ia.trabajando() || api.sucias() || viva())) return
     e.preventDefault(); if (cerrandose) return
     cerrandose = true; despedir().finally(() => { cerrandose = saliendo = false })
   })

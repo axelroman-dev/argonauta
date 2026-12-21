@@ -1,85 +1,19 @@
 // Probar una API (Ctrl+Alt+H, la paleta, la llave o «Editar y enviar» en Peticiones; ventana.js crea uno por ventana con su
-// contexto x): enviar una petición con su método, encabezados y cuerpo, y ver la respuesta (api.html). Sale de main, con
-// la sesión que tendría esa URL en esta ventana (sus cookies y su certificado propio) y los encabezados extra del perfil:
-// por eso no hay CORS, y los mocks (que son de la página) no la tocan. Lo enviado no se guarda en disco: puede traer
-// tokens; las últimas, solo en la vista.
+// contexto x): un cliente al estilo de Bruno. La vista es api.html; las colecciones son carpetas con archivos .bru
+// (colecciones.js, bru.js), y peticion.js arma lo que se envía. Sale de main, con la sesión que tendría esa URL en esta
+// ventana (sus cookies y su certificado propio) y los encabezados extra del perfil: por eso no hay CORS, y los mocks (que son
+// de la página) no la tocan. Solo se escribe en disco lo que el usuario guarda en una colección; las respuestas, nunca.
 // x: win, mem, bar, pal, mkv, front, over, layout, rest, onEsc, msg, note, wc, failed, blank, P, sesionDe, dv
-const { WebContentsView, clipboard } = require('electron')
+const { WebContentsView, clipboard, dialog, shell } = require('electron')
+const path = require('path'), os = require('os')
 const { t } = require('./idioma')
 const { API, viva } = require('./vistas')
 const { fix } = require('./comun')
 const red = require('./red'), { curl, fetchOpts } = require('./reporte')
+const { deCurl } = require('./curl'), { armar, comprobar, tomadas, variables } = require('./peticion'), { vacio } = require('./bru'), colecciones = require('./colecciones')
 
 const MAX = 10e6 // lo que se lee de una respuesta
-const METODOS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']
 
-// Un comando curl pegado (de la documentación, de Postman, de las DevTools) -> { method, url, headers, body }, o null
-const deCurl = s => {
-  if (!/^\s*curl(\.exe)?\s/.test(s)) return null
-  const a = []; let p = null // las palabras, con las comillas de sh: '…', "…", $'…' y \
-  s = s.replace(/\\\r?\n/g, ' ')
-  for (let i = 0; i < s.length; i++) {
-    const c = s[i]
-    if (/\s/.test(c)) { if (p !== null) a.push(p); p = null; continue }
-    p ??= ''
-    if (c === "'") { const f = s.indexOf("'", i + 1); if (f < 0) return null; p += s.slice(i + 1, f); i = f }
-    else if (c === '"' || (c === '$' && s[i + 1] === "'")) {
-      const ansi = c === '$', q = ansi ? "'" : '"'; if (ansi) i++
-      for (i++; i < s.length && s[i] !== q; i++) {
-        if (s[i] !== '\\') { p += s[i]; continue }
-        const e = s[++i]
-        if (!ansi) p += /["\\$`]/.test(e) ? e : '\\' + e
-        else if (e === 'u' || e === 'x') { const h = (e === 'u' ? /^[0-9a-f]{1,4}/i : /^[0-9a-f]{1,2}/i).exec(s.slice(i + 1))?.[0] || ''; p += String.fromCharCode(parseInt(h || '0', 16)); i += h.length }
-        else p += { n: '\n', r: '\r', t: '\t' }[e] ?? e
-      }
-      if (i >= s.length) return null
-    } else if (c === '\\') p += s[++i] ?? ''
-    else p += c
-  }
-  if (p !== null) a.push(p)
-  const o = { method: '', url: '', headers: [], body: '' }, datos = []; let get = false
-  const CON = /^(-[oAebFTmxcCKwEYyzQ]|--(output|user-agent|referer|form|upload-file|max-time|connect-timeout|proxy|cookie-jar|cacert|cert|key|write-out|retry|resolve|config))$/
-  for (let i = 1; i < a.length; i++) {
-    let k = a[i], v = null
-    const junto = /^(-[XHdub])(.+)$/s.exec(k), igual = /^(--[\w-]+)=(.*)$/s.exec(k)
-    if (junto) [, k, v] = junto; else if (igual) [, k, v] = igual
-    const val = () => v ?? a[++i] ?? ''
-    if (k === '-X' || k === '--request') o.method = val().toUpperCase()
-    else if (k === '-H' || k === '--header') o.headers.push(val())
-    else if (k === '--json') { datos.push(val()); o.headers.push('Content-Type: application/json', 'Accept: application/json') }
-    else if (k === '--data-urlencode') { const d = val(), j = d.indexOf('='); datos.push(j < 0 ? encodeURIComponent(d) : d.slice(0, j + 1).replace(/^=/, '') + encodeURIComponent(d.slice(j + 1))) }
-    else if (/^(-d|--data(-raw|-binary|-ascii)?)$/.test(k)) datos.push(val())
-    else if (k === '-u' || k === '--user') o.headers.push('Authorization: Basic ' + Buffer.from(val()).toString('base64'))
-    else if (k === '-b' || k === '--cookie') o.headers.push('Cookie: ' + val())
-    else if (k === '-A' || k === '--user-agent') o.headers.push('User-Agent: ' + val())
-    else if (k === '-e' || k === '--referer') o.headers.push('Referer: ' + val())
-    else if (k === '-I' || k === '--head') o.method ||= 'HEAD'
-    else if (k === '-G' || k === '--get') get = true
-    else if (k === '--url') o.url = val()
-    else if (CON.test(k)) val()
-    else if (!k.startsWith('-')) o.url ||= k
-  }
-  if (!o.url) return null
-  o.body = datos.join('&')
-  if (get && o.body) { o.url += (o.url.includes('?') ? '&' : '?') + o.body; o.body = '' }
-  else if (o.body && !o.headers.some(h => /^content-type\s*:/i.test(h))) o.headers.push('Content-Type: application/x-www-form-urlencoded') // lo que haría curl
-  o.method ||= o.body ? 'POST' : 'GET'
-  return { ...o, headers: o.headers.join('\n') }
-}
-
-const tipoDe = s => { // el Content-Type de un cuerpo, si no se escribió
-  try { JSON.parse(s); return 'application/json' } catch {}
-  return /^\s*</.test(s) ? 'application/xml' : /^[\w.%+[\]-]+=[^\s]*$/.test(s) ? 'application/x-www-form-urlencoded' : 'text/plain; charset=utf-8'
-}
-const encabezados = s => { // «Nombre: valor» por línea -> objeto; una línea mal escrita lanza
-  const h = {}
-  for (const l of String(s || '').split(/\r?\n/)) {
-    if (!l.trim() || /^\s*#/.test(l)) continue // # apaga una línea
-    const m = /^\s*([!#$%&'*+.^_`|~\w-]+)\s*:\s*(.*?)\s*$/.exec(l); if (!m) throw new Error(t('Este encabezado no es «Nombre: valor»: {l}', { l: l.trim().slice(0, 60) }))
-    const k = Object.keys(h).find(y => y.toLowerCase() === m[1].toLowerCase()); if (k) h[k] += (/^cookie$/i.test(k) ? '; ' : ', ') + m[2]; else h[m[1]] = m[2]
-  }
-  return h
-}
 const leer = async res => { // el cuerpo, hasta MAX
   const l = []; let n = 0, cortada = false
   if (res.body) for (const rd = res.body.getReader(); ;) {
@@ -89,63 +23,115 @@ const leer = async res => { // el cuerpo, hasta MAX
   return { datos: Buffer.concat(l), cortada }
 }
 
+// { method, url, headers: [[k, v]], body } (un curl, una petición de la página) -> una petición como las de bru.js
+const aModelo = ({ method, url, headers = [], body = '' }) => {
+  const m = { ...vacio(), method: method || 'GET', url, headers: headers.map(([n, v]) => ({ n, v, on: true })) }, ct = headers.find(([k]) => /^content-type$/i.test(k))?.[1] || ''
+  if (!body) return m
+  const pares = [...new URLSearchParams(body)]
+  if (/urlencoded/i.test(ct) && new URLSearchParams(pares).toString() === body) return { ...m, cuerpo: 'formUrlEncoded', form: pares.map(([n, v]) => ({ n, v, on: true })) }
+  let json = false; try { JSON.parse(body); json = true } catch {}
+  const k = json ? 'json' : /xml/i.test(ct) || (!ct && /^\s*</.test(body)) ? 'xml' : 'text'; return { ...m, cuerpo: k, textos: { [k]: body } }
+}
+const bien = r => r.status >= 200 && r.status < 400
+
 module.exports = x => {
-  let v = null, enCurso = null, ultima = null
-  const js = c => v.webContents.executeJavaScript(c).catch(() => {})
+  const col = colecciones.de(x.P), hechas = new Map(), tom = new Map() // hechas: las últimas respuestas por número; tom: colección -> variables tomadas de sus respuestas; solo en memoria
+  let v = null, enCurso = null, num = 0, sucias = 0
+  const js = c => v && !v.webContents.isDestroyed() ? v.webContents.executeJavaScript(c).catch(() => {}) : null
+  const di = (f, ...a) => js(`${f}(${a.map(y => JSON.stringify(y ?? null)).join(', ')})`)
   const cuando = f => v.webContents.isLoading() ? v.webContents.once('did-finish-load', f) : f()
-  const enviar = async o => {
-    const url = fix(String(o.url || '').trim())
-    let r
+  const estado = (mas = {}) => di('estado', { cols: col.estado().map(c => ({ ...c, tomadas: tom.get(c.dir) || {} })), ...mas })
+
+  // Envía m (de la colección de f, si tiene) -> lo que pasó; lanza si no se puede armar
+  const pedir = async (m, f, signal) => {
+    const dir = f ? col.suya(f) : '', c = dir ? col.contexto(dir, f) : {}, previas = tom.get(dir) || {}
+    const q = await armar(m, c, previas, u => red.headersFor(fix(u), x.P)), url = fix(q.url)
+    if (!/^https?:\/\/./i.test(url)) throw new Error(t('Escribe una dirección http o https'))
+    let r = { method: q.method, url, reqHeaders: q.headers, post: q.texto, multi: Buffer.isBuffer(q.body), faltan: q.faltan, page: x.failed || (x.blank() ? '' : x.wc.getURL()) }
+    const t0 = Date.now()
     try {
-      if (!/^https?:\/\/./i.test(url)) throw new Error(t('Escribe una dirección http o https'))
-      const method = METODOS.includes(o.method) ? o.method : 'GET', propios = encabezados(o.headers), body = /^(GET|HEAD)$/.test(method) ? '' : String(o.body || '')
-      const tiene = k => Object.keys(propios).some(y => y.toLowerCase() === k.toLowerCase())
-      const h = { ...propios }; for (const [k, val] of Object.entries(red.headersFor(url, x.P) || {})) if (!tiene(k)) h[k] = val // lo escrito aquí gana
-      if (body && !tiene('content-type')) h['Content-Type'] = tipoDe(body)
-      r = { method, url, reqHeaders: h, post: body, page: x.failed || (x.blank() ? '' : x.wc.getURL()) }
-    } catch (e) { return js(`llega(${JSON.stringify({ err: e.message })})`) }
-    enCurso?.abort(); const c = enCurso = new AbortController(), t0 = Date.now()
-    try {
-      const res = await x.sesionDe(url).fetch(url, { method: r.method, headers: r.reqHeaders, ...(r.post && { body: r.post }), credentials: 'include', cache: 'no-store', signal: c.signal })
+      const res = await x.sesionDe(url).fetch(url, { method: q.method, headers: q.headers, ...(q.body.length && { body: q.body }), credentials: 'include', cache: 'no-store', signal })
       const { datos, cortada } = await leer(res), ct = res.headers.get('content-type') || '', mime = ct.split(';')[0].trim().toLowerCase()
       r = { ...r, status: res.status, statusText: res.statusText, ms: Date.now() - t0, resHeaders: Object.fromEntries(res.headers), mime, size: datos.length, cortada, final: res.url && res.url !== url ? res.url : '' }
       const texto = /json|text|xml|javascript|urlencoded/.test(mime) || (!mime && !datos.includes(0))
       if (texto || !datos.length) { let d; try { d = new TextDecoder(/charset\s*=\s*"?([\w-]+)/i.exec(ct)?.[1] || 'utf-8') } catch { d = new TextDecoder() } r.body = d.decode(datos) }
       else { r.binaria = true; r.body = '' }
-    } catch (e) { r = { ...r, ms: Date.now() - t0, error: c.signal.aborted ? 'cancelada' : /net::\w+/.exec(`${e.message} ${e.cause?.message || ''}`)?.[0] || e.message } }
-    if (enCurso !== c) return // se envió otra
-    enCurso = null; ultima = r
-    js(`llega(${JSON.stringify({ ...r, why: r.error === 'cancelada' ? t('Cancelada') : r.status >= 400 || r.error ? red.why(r) : '' })})`)
+      if (dir) { const n = tomadas(m, r); if (Object.keys(n).length) { tom.set(dir, { ...previas, ...n }); r.tomo = Object.keys(n) } }
+      r.pruebas = comprobar(m, r, variables(m, c, tom.get(dir) || {}))
+    } catch (e) { r = { ...r, ms: Date.now() - t0, error: signal.aborted ? 'cancelada' : /net::\w+/.exec(`${e.message} ${e.cause?.message || ''}`)?.[0] || e.message } }
+    r.why = r.error === 'cancelada' ? t('Cancelada') : r.status >= 400 || r.error ? red.why(r) : ''
+    return r
   }
-  const op = o => {
-    if (o.op === 'enviar') return enviar(o)
-    if (o.op === 'cancelar') return enCurso?.abort()
-    if (o.op === 'pegado') { const c = deCurl(String(o.s || '')); return c ? js(`pon(${JSON.stringify(c)})`) : x.note(t('No se entendió ese curl'), 'warn') }
-    if (!ultima) return
-    if (o.op === 'mock') return x.dv.aMock(ultima)
-    if (o.op === 'curl') return clipboard.writeText(curl(ultima)).then(() => x.note(t('Copiada como curl'), 'ok'))
-    if (o.op === 'copiar') return clipboard.writeText(ultima.body || '').then(() => x.note(t('Respuesta copiada'), 'ok'))
+  const turno = () => { enCurso?.abort(); return enCurso = new AbortController() }
+  const enviar = async o => {
+    const c = turno(); let r
+    try { r = await pedir(o.m, o.f, c.signal) } catch (e) { r = { err: e.message } }
+    if (enCurso !== c) return // se envió otra
+    enCurso = null; if (!r.err) { hechas.set(r.id = ++num, r); hechas.delete(num - 30) }
+    di('llega', r); if (r.tomo) estado()
+  }
+  const correr = async dir => { // todas las de una colección o una carpeta, en orden, como están guardadas
+    const c = turno(); let l; try { l = col.lista(dir) } catch (e) { di('fin'); throw e }
+    di('corre', l.map(i => ({ f: i.f, n: i.n, m: i.m })))
+    for (const [i, p] of l.entries()) {
+      let r; try { r = await pedir(col.leer(p.f).m, p.f, c.signal) } catch (e) { r = { why: e.message, error: e.message } }
+      if (enCurso !== c) return
+      const pr = r.pruebas || []
+      di('paso', i, { status: r.status, ms: r.ms, why: r.why, pruebas: pr, ok: !r.error && (pr.length ? pr.every(y => y.ok) : bien(r)) })
+      if (c.signal.aborted) break
+    }
+    enCurso = null; di('fin'); estado()
+  }
+  const carpeta = async (title, boton) => { const r = await dialog.showOpenDialog(x.win, { title, buttonLabel: boton, defaultPath: os.homedir(), properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? '' : r.filePaths[0] }
+  const abrir = (f, mas) => di('abre', { f, dir: col.suya(f), ...col.leer(f), ...mas })
+  const aLaPapelera = async f => { if (!f || f === col.suya(f)) throw new Error(t('No se puede borrar')); await shell.trashItem(f) }
+
+  const OPS = {
+    enviar, correr: o => correr(o.dir), cancelar: () => enCurso?.abort(),
+    pegado: o => { const c = deCurl(String(o.s || '')); if (!c) return x.note(t('No se entendió ese curl'), 'warn'); di('pon', aModelo({ ...c, headers: c.headers.split('\n').filter(Boolean).map(l => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim()]) })) },
+    sucias: o => { sucias = o.n | 0 },
+    abrir: o => abrir(o.f),
+    guardar: o => { const r = col.guardar(o.f, o.m, o.vio, o.forzar); if (r.cambio) return di('cambio', o.f); di('guardada', o.f, r.base, o.m); estado() },
+    nueva: async o => { const f = col.nueva(o.dir, o.m); await estado({ foco: f }); abrir(f, { nueva: !o.suelta }) },
+    carpeta: o => { const f = col.carpeta(o.dir, o.nombre); return estado({ foco: f }) },
+    renombrar: async o => { const f = col.renombrar(o.f, o.nombre); await di('movida', o.f, f, o.nombre, f.endsWith('.bru') ? col.leer(f).base : ''); return estado() },
+    mover: async o => { const f = col.mover(o.f, o.dir); await di('movida', o.f, f); return estado() },
+    duplicar: async o => { const { m } = col.leer(o.f), f = col.nueva(path.dirname(o.f), { ...m, nombre: t('{n} (copia)', { n: m.nombre || path.basename(o.f, '.bru') }) }); await estado({ foco: f }); abrir(f) },
+    borrar: async o => { await aLaPapelera(o.f); await di('borrada', o.f); return estado() },
+    crear: async o => { const d = await carpeta(t('¿Dónde crear la colección «{n}»?', { n: o.nombre }), t('Crear aquí')); if (d) { col.crear(d, o.nombre); return estado() } },
+    coleccion: async () => { const d = await carpeta(t('Abrir la carpeta de una colección de Bruno'), t('Abrir')); if (d) { col.abrir(d); return estado() } },
+    quitar: async o => { col.quitar(o.dir); tom.delete(o.dir); await di('borrada', o.dir); return estado() },
+    mostrar: o => shell.showItemInFolder(col.suya(o.f) && o.f),
+    elegir: o => { col.elegir(o.dir, o.n); return estado() },
+    entorno: o => di('entorno', o.dir, o.n, col.entorno(col.suya(o.dir), o.n)),
+    guardarEntorno: o => { o.n = colecciones.archivo(o.n); col.guardarEntorno(o.dir, o.n, o.l); if (o.nuevo) col.elegir(o.dir, o.n); x.note(t('Entorno guardado'), { tono: 'ok', id: 'api' }); return estado() },
+    borrarEntorno: async o => { await aLaPapelera(col.borrarEntorno(o.dir, o.n)); return estado() },
+    olvidar: o => { tom.delete(o.dir); return estado() },
+    mock: o => hechas.has(o.id) && x.dv.aMock(hechas.get(o.id)),
+    curl: o => hechas.has(o.id) && clipboard.writeText(curl(hechas.get(o.id))).then(() => x.note(t('Copiada como curl'), 'ok')),
+    copiar: o => clipboard.writeText(hechas.get(o.id)?.body || '').then(() => x.note(t('Respuesta copiada'), 'ok')),
   }
   const show = r => { // r: una petición de Peticiones, para editarla
     const nueva = !v
     if (!v) {
       v = new WebContentsView({ webPreferences: x.mem }); v.setBackgroundColor('#0000'); v.setVisible(false)
-      x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(viva(API)); x.onEsc(v, hide)
-      x.msg(v, m => {
+      x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(viva(API)); x.onEsc(v, () => js('esc()')?.then(y => y || hide()))
+      x.msg(v, async m => {
         if (m === 'arg:api-close') return hide()
         if (!m.startsWith('arg:api:')) return
         let o; try { o = JSON.parse(m.slice(8)) } catch { return }
-        Promise.resolve(op(o)).catch(e => x.note(t('No se pudo: {e}', { e: e.message }), 'err'))
+        if (!Object.hasOwn(OPS, o.op)) return
+        try { await OPS[o.op](o) } catch (e) { x.note(t('No se pudo: {e}', { e: e.message }), 'err') }
       })
       x.layout()
     }
     x.bar.setVisible(false); x.pal.setVisible(false); x.mkv.setVisible(false); x.front(v); v.setVisible(true); v.webContents.focus()
     const u = x.failed || (x.blank() ? '' : x.wc.getURL())
-    const o = r ? { method: r.method, url: r.url, headers: Object.entries(fetchOpts(r).headers).map(([k, s]) => `${k}: ${s}`).join('\n'), body: r.post || '' }
-      : nueva ? { method: 'GET', url: /^https?:/.test(u) ? u : '', headers: '', body: '' } : null // al volver a abrirla, lo que tenía
-    cuando(() => js(o ? `pon(${JSON.stringify(o)})` : 'foco()'))
+    const m = r ? aModelo({ method: r.method, url: r.url, headers: Object.entries(fetchOpts(r).headers), body: r.post || '' })
+      : nueva ? { ...vacio(), url: /^https?:/.test(u) ? u : '' } : null // al volver a abrirla, lo que tenía
+    cuando(async () => { try { await estado() } catch (e) { x.note(e.message, 'err') } m ? di('pon', m) : js('foco()') }) // las colecciones se releen: pudieron cambiar por git o Bruno
   }
   const hide = () => { if (v?.getVisible()) { v.setVisible(false); x.rest() } }
-  return { toggle: () => v?.getVisible() ? hide() : show(), abrir: r => show(r), views: () => [v] }
+  return { toggle: () => v?.getVisible() ? hide() : show(), abrir: r => show(r), views: () => [v], sucias: () => sucias }
 }
-Object.assign(module.exports, { deCurl, encabezados, tipoDe })
+Object.assign(module.exports, { deCurl, aModelo })

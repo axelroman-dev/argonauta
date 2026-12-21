@@ -83,7 +83,7 @@ const handler = (q, r) => {
   if (q.url.startsWith('/rest')) { let b = ''; return q.on('data', d => b += d).on('end', () => { // lo que llegó, de vuelta
     if (q.url === '/rest/binario') return r.writeHead(200, { 'Content-Type': 'image/png' }).end(FOTO)
     if (q.url === '/rest/lenta') return setTimeout(() => r.writeHead(200).end('tarde'), 4000)
-    r.writeHead(q.method === 'DELETE' ? 409 : 201, { 'Content-Type': 'application/json' }).end(JSON.stringify({ metodo: q.method, url: q.url, tipo: q.headers['content-type'], cookie: q.headers.cookie, x: q.headers['x-prueba'], cuerpo: b })) }) }
+    r.writeHead(q.method === 'DELETE' ? 409 : 201, { 'Content-Type': 'application/json' }).end(JSON.stringify({ metodo: q.method, url: q.url, tipo: q.headers['content-type'], cookie: q.headers.cookie, x: q.headers['x-prueba'], cuerpo: b, auth: q.headers.authorization })) }) }
   if (q.url === '/eco') return r.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }).end(JSON.stringify(q.headers))
   if (q.url.startsWith('/foto.png')) { fotos.push(q.headers.referer); return r.writeHead(200, { 'Content-Type': 'image/png' }).end(FOTO) }
   if (q.url === '/icono.svg') return r.writeHead(200, { 'Content-Type': 'image/svg+xml' }).end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path fill="#e02020" d="M0 0h10v10H0z"/></svg>')
@@ -176,7 +176,7 @@ web.on('listening', () => tls.on('listening', () => {
     limpiar = async () => {
       if (win.isDestroyed()) return; const w = wc()
       if (await Promise.race([w.mainFrame.executeJavaScript('1').catch(() => 0), wait(1500)])) return
-      const caida = new Promise(r => w.once('render-process-gone', r)); w.forcefullyCrashRenderer(); await Promise.race([caida, wait(2000)]); await wait(300)
+      const caida = new Promise(r => w.once('render-process-gone', r)); w.forcefullyCrashRenderer(); await Promise.race([caida, wait(20000)]); await wait(300) // con systemd-coredump, el proceso tarda segundos en terminar
       wc().loadURL(`${L}/`).catch(() => {}); await titled('Inicio'); console.log('  (la página había quedado bloqueada: se recargó)')
     }
     await titled('Inicio'); await wait(300)
@@ -568,7 +568,8 @@ web.on('listening', () => tls.on('listening', () => {
       await go(`${L}/dos`, 'Dos')
     })
     await check('caída del proceso de la página', async () => {
-      await go(`${L}/dos`, 'Dos'); wc().forcefullyCrashRenderer(); await titled('La página se cayó')
+      await go(`${L}/dos`, 'Dos'); const caida = new Promise(r => wc().once('render-process-gone', r)); wc().forcefullyCrashRenderer()
+      await Promise.race([caida, wait(20000)]); await titled('La página se cayó') // Electron avisa cuando el sistema termina de guardar el volcado (systemd-coredump): segundos, con carga
       key(wc(), 'R', ['control']); await titled('Dos')
     })
     await check('popups: window.open con tamaño abre uno de verdad; sin tamaño y target=_blank (también POST), otra ventana de argonauta', async () => {
@@ -1283,28 +1284,30 @@ web.on('listening', () => tls.on('listening', () => {
       key(d, 'Escape'); await until(() => !view('detalle').getVisible(), 'cerrado')
     })
     await check('probar una API (Ctrl+Alt+H): POST con cookies y encabezados, curl pegado, errores, binario, cancelar, editar desde Peticiones y guardar como mock', async () => {
-      const { deCurl, encabezados } = require('./src/api'), igual = (a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(JSON.stringify(a)) }
+      const { deCurl, aModelo } = require('./src/api'), igual = (a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(JSON.stringify(a)) }
       igual(deCurl(`curl -sS 'http://a.test/x?b=1&c=2' \\\n  -H 'X-A: it'\\''s' -H "B: \\"q\\"" --data-raw $'{"n":"\\u00e1\\n"}'`), { method: 'POST', url: 'http://a.test/x?b=1&c=2', headers: 'X-A: it\'s\nB: "q"\nContent-Type: application/x-www-form-urlencoded', body: '{"n":"á\n"}' })
       igual(deCurl('curl -XDELETE -u ana:1 -o /dev/null --url=http://a.test'), { method: 'DELETE', url: 'http://a.test', headers: 'Authorization: Basic YW5hOjE=', body: '' })
       igual(deCurl('curl -G -d a=1 -d b=2 http://a.test/'), { method: 'GET', url: 'http://a.test/?a=1&b=2', headers: '', body: '' }); igual(deCurl("curl 'sin cerrar"), null)
-      igual(encabezados('A: 1\n# B: 2\n\na: 3'), { A: '1, 3' })
+      const mod = (...a) => { const m = aModelo(...a); return [m.cuerpo, m.textos, m.form] }, CT = 'Content-Type', FU = 'application/x-www-form-urlencoded'
+      igual(mod({ url: 'x', body: '{"a":1}' }), ['json', { json: '{"a":1}' }, []]); igual(mod({ url: 'x', body: 'a=1&b=%C3%A1', headers: [[CT, FU]] }), ['formUrlEncoded', {}, [{ n: 'a', v: '1', on: true }, { n: 'b', v: 'á', on: true }]])
+      igual(mod({ url: 'x', body: 'a=1&&b', headers: [[CT, FU]] }), ['text', { text: 'a=1&&b' }, []]) // lo que cambiaría al rearmarlo va como texto
       const mk = require('./src/mocks'), f = mk.MOCKS, previo = fs.existsSync(f) ? fs.readFileSync(f) : null
       try {
         await go(`${L}/entrar?u=ana`, 'Entró'); await go(`${L}/dos`, 'Dos')
         key(wc(), 'H', ['control', 'alt']); const a = await until(() => view('api')?.getVisible() && view('api'), 'la vista'), ev = c => js(a.webContents, c)
         await until(() => ev(`url.value === "${L}/dos"`), 'la URL de la página')
-        const manda = o => ev(`pon(${JSON.stringify({ headers: '', body: '', ...o })}), enviar(), 1`), lista = re => until(async () => re.test(await ev('res.innerText')), `respuesta con ${re}`)
+        const manda = ({ headers = [], body, ...o }) => ev(`pon(${JSON.stringify({ ...o, headers: headers.map(([n, v]) => ({ n, v, on: true })), ...(body && { cuerpo: 'json', textos: { json: body } }) })}), enviar(), 1`), lista = re => until(async () => re.test(await ev('res.innerText')), `respuesta con ${re}`)
         const arbol = () => ev('document.querySelector("argonauta-visor")?.shadowRoot.querySelector("#a").innerText || ""')
-        await manda({ method: 'POST', url: `localhost:${P}/rest/x`, headers: 'X-Prueba: hola', body: '{"a":1}' }); await lista(/201 Created/)
+        await manda({ method: 'POST', url: `localhost:${P}/rest/x`, headers: [['X-Prueba', 'hola']], body: '{"a":1}' }); await lista(/201 Created/)
         const t1 = await arbol(); for (const re of [/"metodo": "POST"/, /"tipo": "application\/json"/, /"cookie": ".*u=ana/, /"x": "hola"/, /"cuerpo": "\{\\"a\\":1\}"/]) if (!re.test(t1)) throw new Error(re + ' en ' + t1)
         if (process.env.FOTOS) fs.writeFileSync(path.join(process.env.FOTOS, 'api.png'), (await a.webContents.capturePage()).toPNG())
         await manda({ method: 'DELETE', url: `${L}/rest/x` }); await lista(/409 Conflict/)
         await manda({ method: 'GET', url: 'http://localhost:1/' }); await lista(/Sin respuesta[\s\S]*(conexión rechazada|ERR_)/)
         await manda({ method: 'GET', url: `${L}/rest/binario` }); await lista(/es binaria/)
-        await manda({ method: 'GET', url: `${L}/dos`, headers: 'mal escrito' }); await lista(/no es «Nombre: valor»/)
+        await manda({ method: 'GET', url: `${L}/dos`, headers: [['mal escrito', '1']] }); await lista(/encabezado no vale: mal escrito/)
         await manda({ method: 'GET', url: `${L}/visor/soap` }); await lista(/200/); if (!/<saldo>42/.test(await arbol())) throw new Error('SOAP sin árbol')
         await manda({ method: 'GET', url: `${L}/rest/lenta` }); await until(() => ev('ir.textContent === "Cancelar"'), 'se puede cancelar'); await ev('ir.click(), 1'); await lista(/Cancelada/)
-        await ev(`url.value = "curl -X PUT ${L}/rest/pegado -d a=1", ir.click(), 1`); await until(() => ev(`met.value === "PUT" && url.value === "${L}/rest/pegado" && cu.value === "a=1"`), 'el curl pegado')
+        await ev(`url.value = "curl -X PUT ${L}/rest/pegado -d a=1", url.oninput(), ir.click(), 1`); await until(() => ev(`met.value === "PUT" && url.value === "${L}/rest/pegado" && A.m.cuerpo === "formUrlEncoded" && A.m.form[0].v === "1"`), 'el curl pegado')
         key(a.webContents, 'Escape'); await until(() => !a.getVisible(), 'cerrada')
         // desde Peticiones: editarla, y guardar su respuesta como mock (la página la recibe aunque el servidor responda otra cosa)
         await js(wc(), 'fetch("/rest/lista?p=1", { headers: { "X-Prueba": "uno" } }).then(r => r.status)'); key(wc(), 'Q', ['control', 'alt']); const d = await until(() => view('detalle')?.getVisible() && view('detalle').webContents, 'Peticiones')
@@ -1321,6 +1324,89 @@ web.on('listening', () => tls.on('listening', () => {
         key(a.webContents, 'Escape'); await until(() => !a.getVisible(), 'cerrada')
       } finally { previo ? fs.writeFileSync(f, previo) : fs.rmSync(f, { force: true }) }
       await go(`${L}/dos`, 'Dos'); await hasnt('Mocks:')
+    })
+    await check('colecciones (.bru): leer y escribir sin tocar lo demás, variables, autenticación, comprobaciones y archivos solo de la colección', async () => {
+      const bru = require('./src/bru'), P_ = require('./src/peticion'), C = require('./src/colecciones').de(''), igual = (a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(JSON.stringify(a) + ' ≠ ' + JSON.stringify(b)) }
+      const s = `meta {\n  name: Crear\n  type: http\n  seq: 3\n  tags: [\n    humo\n  ]\n}\n\npost {\n  url: {{base}}/u/:id?x=1\n  body: json\n  auth: inherit\n}\n\nparams:query {\n  x: 1\n  ~y: 2\n}\n\nheaders {\n  "con espacio:": a\n  ~X-B: {{b}}\n}\n\nbody:json {\n  {\n    "a": "}"\n  }\n}\n\nauth:oauth2 {\n  grant_type: password\n}\n\nscript:pre-request {\n  if (x) {\n    y()\n  }\n}\n`
+      const m = bru.leer(s); igual([m.nombre, m.seq, m.method, m.url, m.cuerpo, m.auth, m.textos.json, m.params.length, m.headers], ['Crear', 3, 'POST', '{{base}}/u/:id?x=1', 'json', 'inherit', '{\n  "a": "}"\n}', 2, [{ n: 'con espacio:', v: 'a', on: true }, { n: 'X-B', v: '{{b}}', on: false }]])
+      igual(bru.escribir(m, s), s); igual(bru.escribir(bru.leer(s.replace(/\n/g, '\r\n')), s), s); igual(bru.sinEjecutar(s), ['script:pre-request'])
+      const m2 = JSON.parse(JSON.stringify(m)); m2.method = 'PUT'; m2.docs = 'uno\ndos'; igual(bru.escribir(m2, s), s.replace('post {', 'put {') + '\ndocs {\n  uno\n  dos\n}\n')
+      m2.vars = [{ n: 'v', v: "l1\nl2", on: true }]; igual(bru.leer(bru.escribir(m2, s)).vars, m2.vars); igual(bru.leer(bru.escribir(m2)).textos, m2.textos)
+      const es = [{ n: 'base', v: 'http://a', on: true }, { n: 'clave', v: 'secretísima', on: true, secreta: true }], e = bru.escribirEntorno(es); if (/secret[ií]sima/.test(e)) throw new Error('el secreto va al archivo'); igual(bru.leerEntorno(e), [es[0], { ...es[1], v: '' }])
+
+      // lo que se envía: hereda, reemplaza y no deja variables sin valor en la dirección
+      const raiz = { ...bru.leer('auth {\n  mode: bearer\n}\n\nauth:bearer {\n  token: {{t}}\n}\n\nheaders {\n  X-A: col\n  X-C: col\n}\n\nvars:pre-request {\n  t: de-la-coleccion\n}\n'), donde: 'coleccion' }
+      const c = { cadena: [raiz], entorno: [{ n: 'base', v: 'http://h', on: true }, { n: 't', v: 'del-entorno', on: true }], dir: '' }
+      const pet = { ...bru.vacio(), method: 'POST', url: '{{base}}/u/:id', path: [{ n: 'id', v: 'a b', on: true }], auth: 'inherit', headers: [{ n: 'x-a', v: 'mia', on: true }], cuerpo: 'json', textos: { json: '{"t":"{{t}}","r":"{{nada}}"}' } }
+      const q = await P_.armar(pet, c); igual([q.url, q.headers, q.body, q.faltan], ['http://h/u/a%20b', { 'X-C': 'col', 'x-a': 'mia', Authorization: 'Bearer del-entorno', 'Content-Type': 'application/json' }, '{"t":"del-entorno","r":"{{nada}}"}', ['nada']])
+      igual((await P_.armar({ ...pet, auth: 'none' }, c, { t: 'tomada' })).body, '{"t":"tomada","r":"{{nada}}"}')
+      const falla = async (f, re) => { let m = ''; try { await f() } catch (e) { m = e.message } if (!re.test(m)) throw new Error(`esperaba ${re}: «${m}»`) }
+      await falla(() => P_.armar({ ...pet, url: '{{otra}}/x' }, c), /Falta el valor de otra/); await falla(() => P_.armar({ ...pet, auth: 'oauth2' }, c), /oauth2/); await falla(() => P_.armar({ ...pet, headers: [{ n: 'a', v: 'x\r\nB: 1', on: true }] }, c), /no vale/)
+      const r = { status: 200, ms: 12, resHeaders: { 'X-Id': '7' }, body: '{"items":[{"id":5}],"ok":true,"n":"abc"}' }, pr = (n, v) => P_.comprobar({ asserts: [{ n, v, on: true }] }, r)[0].ok
+      for (const [n, v, ok] of [['res.status', '200', true], ['res.status', 'eq 201', false], ['res.body.items[0].id', 'gt 4', true], ['res.body.items', 'length 1', true], ['res.body.items.length', 'eq 1', true], ['res.headers["x-id"]', 'eq "7"', true], ['res.body.n', 'matches ^a.c$', true], ['res.body.nada', 'isUndefined', true], ['res.body.ok', 'isTruthy', true], ['res.body.n', 'contains z', false], ['res.status', 'in 200, 204', true], ['res.body.constructor', 'isDefined', false], ['res.body.n', 'matches (a+)+$x', false]]) if (pr(n, v) !== ok) throw new Error(`${n} ${v}`)
+      igual(P_.tomadas({ post: [{ n: 'id', v: '$res.body.items[0].id', on: true }, { n: 'no', v: 'process.exit()', on: true }] }, r), { id: 5 })
+
+      // en el disco: nada fuera de una colección abierta, ni pisar lo que cambió por fuera
+      const B = fs.mkdtempSync(path.join(dir, 'col-')); fs.writeFileSync(path.join(B, 'afuera.txt'), 'x'); const d = C.crear(B, 'Mi API')
+      try {
+        await falla(async () => C.leer(path.join(B, 'afuera.txt')), /colección abierta/); await falla(async () => C.leer(path.join(d, '..', 'afuera.txt')), /colección abierta/); await falla(async () => C.abrir(B), /bruno\.json/)
+        const f = C.nueva(d, { ...bru.vacio(), nombre: 'a/b: c?' }); igual(path.basename(f), 'a-b- c-.bru'); const { m: mm, base } = C.leer(f); igual(mm.nombre, 'a/b: c?')
+        fs.appendFileSync(f, '\ndocs {\n  de afuera\n}\n'); igual(C.guardar(f, { ...mm, url: 'http://z' }, base), { cambio: true }); C.guardar(f, { ...mm, url: 'http://z', docs: 'de afuera' }, base, true); if (!/http:\/\/z/.test(fs.readFileSync(f, 'utf8'))) throw new Error('no guardó')
+        const sub = C.carpeta(d, 'Uno'), g = C.mover(f, sub); igual(path.dirname(g), sub); await falla(async () => C.mover(sub, sub), /mover ahí/); igual(path.basename(C.renombrar(sub, 'Dos')), 'Dos'); igual(C.lista(path.join(d, 'Dos')).map(i => i.n), ['a/b: c?'])
+        C.guardarEntorno(d, 'local', es); if (/secret[ií]sima/.test(fs.readFileSync(path.join(d, 'environments', 'local.bru'), 'utf8'))) throw new Error('secreto en la colección'); igual(C.entorno(d, 'local')[1].v, 'secretísima')
+        if (process.platform !== 'win32' && fs.statSync(C.F).mode & 0o077) throw new Error('permisos de colecciones.json')
+        const multi = v => P_.armar({ ...pet, auth: 'none', url: 'http://h', cuerpo: 'multipartForm', multi: [{ n: 'f', v, on: true }] }, { ...c, dir: d }); fs.writeFileSync(path.join(d, 'dato.txt'), 'hola')
+        const mp = await multi('@file(dato.txt)'); if (!/filename="dato\.txt"[\s\S]*hola/.test(mp.body.toString()) || !/^multipart\/form-data; boundary=/.test(mp.headers['Content-Type'])) throw new Error(mp.body.toString())
+        await falla(() => multi('@file(../afuera.txt)'), /fuera de la carpeta/); if (process.platform !== 'win32') { fs.symlinkSync(path.join(B, 'afuera.txt'), path.join(d, 'enlace.txt')); await falla(() => multi('@file(enlace.txt)'), /fuera de la carpeta/) }
+      } finally { C.quitar(d) }
+      if (!fs.existsSync(d)) throw new Error('quitarla borró sus archivos')
+    })
+    await check('cliente de API: crear una colección, guardar, entorno con secreta, tomar una variable, ejecutar todas, cambios sin guardar y borrar', async () => {
+      const { dialog, shell } = require('electron'), real = { o: dialog.showOpenDialog, m: dialog.showMessageBox, t: shell.trashItem }, C = require('./src/colecciones').de(''), B = fs.mkdtempSync(path.join(dir, 'cli-')), d = path.join(B, 'Tienda')
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [B] }); shell.trashItem = async f => fs.rmSync(f, { recursive: true })
+      try {
+        await go(`${L}/dos`, 'Dos'); key(wc(), 'H', ['control', 'alt']); const a = await until(() => view('api')?.getVisible() && view('api'), 'la vista'), ev = c => js(a.webContents, c)
+        const nombre = async n => { await until(() => ev('!tapa.hidden && !!caja.querySelector("input")'), 'la caja'); await ev(`caja.querySelector("input").value = ${JSON.stringify(n)}, caja.querySelector(".p").click(), 1`) }
+        const menuDe = async (f, op) => { await ev(`[...arbol.querySelectorAll(".fila")].find(e => e.dataset.f === ${JSON.stringify(f)}).querySelector(".i").click(), 1`); await ev(`[...menu.children].find(b => b.textContent === ${JSON.stringify(op)}).click(), 1`) }
+        await ev('crea.click(), 1'); await nombre('Tienda'); await until(() => ev('/Tienda/.test(arbol.innerText)'), 'la colección'); if (!fs.existsSync(path.join(d, 'bruno.json'))) throw new Error('sin bruno.json')
+        await menuDe(d, 'Entornos'); await nombre('local'); await until(() => ev('/Entornos de Tienda/.test(caja.innerText)'), 'el editor de entornos')
+        const escribe = (sel, v) => ev(`{ const i = ${sel}; i.value = ${JSON.stringify(v)}; i.dispatchEvent(new Event("input")); 1 }`), par = (en, i, k) => `${en}.querySelectorAll(".par")[${i}].querySelectorAll("input")[${k}]`
+        await escribe(par('caja', 0, 1), 'base'); await escribe(par('caja', 0, 2), L); await escribe(par('caja', 1, 1), 'clave'); await escribe(par('caja', 1, 2), 'xyzzy'); await ev('caja.querySelectorAll(".par")[1].querySelector(".sec").click(), 1')
+        if (process.env.FOTOS) fs.writeFileSync(path.join(process.env.FOTOS, 'entornos.png'), (await a.webContents.capturePage()).toPNG())
+        await ev('caja.querySelector(".pie .p").click(), 1'); const envF = path.join(d, 'environments', 'local.bru'); await until(() => /base: http/.test(fs.readFileSync(envF, 'utf8')), 'el entorno'); if (/xyzzy/.test(fs.readFileSync(envF, 'utf8'))) throw new Error('la secreta en el archivo')
+
+        await menuDe(d, 'Nueva petición'); await nombre('Entrar'); const f = path.join(d, 'Entrar.bru'); await until(() => ev(`A.f === ${JSON.stringify(f)}`), 'abierta')
+        await escribe('url', '{{base}}/rest/entrar?a=1&b=c%20d'); await until(() => ev('cuerpo.querySelectorAll(".par").length === 3 && cuerpo.querySelectorAll(".par")[1].querySelectorAll("input")[2].value === "c d"'), 'los parámetros')
+        await ev('cuerpo.querySelector(".par input").click(), 1'); if (await ev('url.value') !== '{{base}}/rest/entrar?b=c%20d') throw new Error('apagar un parámetro: ' + await ev('url.value'))
+        await ev('A.m.auth = "bearer", A.m.datosAuth.bearer = { token: "{{clave}}" }, A.m.post = [{ n: "met", v: "res.body.metodo", on: true }], A.m.asserts = [{ n: "res.status", v: "eq 201", on: true }], cambio_(), 1'); await until(() => ev('!!arbol.querySelector(".fila.on s")'), 'el punto de sin guardar')
+        await ev('ir.click(), 1'); await until(() => ev('/201 Created/.test(res.innerText) && /Variables tomadas: met/.test(res.innerText)'), 'la respuesta')
+        const cuerpoR = JSON.parse(await ev('A.r.body')); if (cuerpoR.auth !== 'Bearer xyzzy' || cuerpoR.url !== '/rest/entrar?b=c%20d') throw new Error(JSON.stringify(cuerpoR))
+        if (process.env.FOTOS) fs.writeFileSync(path.join(process.env.FOTOS, 'cliente.png'), (await a.webContents.capturePage()).toPNG())
+        let preg = 0; dialog.showMessageBox = async (w, o) => { if (/sin guardar en Probar/.test(o.message)) preg++; return { response: 0 } }; await wait(200); win.close(); await until(() => preg === 1, 'pregunta al cerrar'); if (win.isDestroyed()) throw new Error('se cerró')
+        a.webContents.focus(); key(a.webContents, 'S', ['control']); await until(() => /bearer/.test(fs.readFileSync(f, 'utf8')) && ev('gua.disabled'), 'guardada con Ctrl+S'); if (/xyzzy/.test(fs.readFileSync(f, 'utf8'))) throw new Error('la secreta en el archivo')
+
+        await menuDe(f, 'Duplicar'); const g = path.join(d, 'Entrar (copia).bru'); await until(() => ev(`A.f === ${JSON.stringify(g)}`), 'la copia')
+        await menuDe(g, 'Cambiar nombre'); await nombre('Borrar'); const h = path.join(d, 'Borrar.bru'); await until(() => fs.existsSync(h) && ev(`A.f === ${JSON.stringify(h)} && nom.textContent === "Borrar"`), 'renombrada')
+        await ev('met.value = "DELETE", met.onchange(), 1'); await escribe('url', '{{base}}/rest/{{met}}'); await ev('gua.click(), 1'); await until(() => ev('gua.disabled'), 'guardada')
+        await menuDe(d, 'Ejecutar todas'); await until(() => ev('/1 de 2 fallaron/.test(res.innerText)'), 'el resultado'); if (!await ev('/✓[\\s\\S]*201[\\s\\S]*1\\/1[\\s\\S]*✗[\\s\\S]*409[\\s\\S]*0\\/1/.test(res.innerText)')) throw new Error(await ev('res.innerText'))
+
+        // lo de la colección (collection.bru, que aún no existe) lo heredan todas
+        await menuDe(d, 'Encabezados, autenticación y variables'); await until(() => ev('linea.hidden && nom.textContent === "Tienda"'), 'la configuración de la colección')
+        await escribe(par('cuerpo', 0, 1), 'X-Prueba'); await escribe(par('cuerpo', 0, 2), 'heredado'); await ev('gua.click(), 1'); await until(() => ev('gua.disabled'), 'guardada'); const cb = fs.readFileSync(path.join(d, 'collection.bru'), 'utf8'); if (cb !== 'headers {\n  X-Prueba: heredado\n}\n') throw new Error(cb)
+        await ev(`elige(${JSON.stringify(f)}), 1`); await until(() => ev(`A.f === ${JSON.stringify(f)}`), 'de vuelta'); await ev('A.r = null, ir.click(), 1'); await until(() => ev('/"x":"heredado"/.test(A.r?.body)'), 'el encabezado heredado')
+        await ev(`elige(${JSON.stringify(h)}), 1`); await until(() => ev(`A.f === ${JSON.stringify(h)}`), 'la otra')
+
+        // cambia por fuera con algo sin guardar: no se pisa
+        await escribe('url', 'http://mia/'); fs.writeFileSync(h, fs.readFileSync(h, 'utf8').replace('/rest/', '/otra/')); await ev('gua.click(), 1'); await until(() => ev('/cambió por fuera/.test(avisos.innerText)'), 'el aviso'); if (/mia/.test(fs.readFileSync(h, 'utf8'))) throw new Error('lo pisó')
+        await ev('avisos.querySelector("button").click(), 1'); await until(() => ev('/\\/otra\\//.test(url.value) && gua.disabled && !avisos.innerText'), 'lo del archivo')
+        await menuDe(h, 'Borrar'); await ev('caja.querySelector(".p").click(), 1'); await until(() => !fs.existsSync(h) && ev('A.f === ""'), 'borrada')
+
+        // la suelta se guarda en la colección, y avisa si lleva una clave
+        await ev(`pon({ url: "${L}/rest/s", headers: [{ n: "Authorization", v: "Bearer abc", on: true }] }), gua.click(), 1`); await until(() => ev('/clave o una cookie/.test(caja.innerText)'), 'avisa de la clave')
+        key(a.webContents, 'Escape'); await until(() => ev('tapa.hidden'), 'Esc cierra la caja'); if (!a.getVisible()) throw new Error('Esc cerró la vista'); await ev('gua.click(), 1'); await nombre('Suelta'); await until(() => fs.existsSync(path.join(d, 'Suelta.bru')) && ev('nom.textContent === "Suelta"'), 'guardada en la colección')
+        await menuDe(d, 'Quitar de la lista'); await ev('caja.querySelector(".p").click(), 1'); await until(() => ev('!/Tienda/.test(arbol.innerText)'), 'quitada'); if (!fs.existsSync(d)) throw new Error('borró la carpeta')
+        key(a.webContents, 'Escape'); await until(() => !a.getVisible(), 'cerrada')
+      } finally { dialog.showOpenDialog = real.o; dialog.showMessageBox = real.m; shell.trashItem = real.t; C.quitar(d) }
     })
     await check('Ctrl+Alt+O: abrir la misma ruta en otro host (escrito o conocido), también desde el inspector', async () => {
       await go(`https://localhost:${S}/seguro`, "Seguro") // queda en el historial: un host conocido

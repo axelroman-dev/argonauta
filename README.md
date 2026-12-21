@@ -84,7 +84,7 @@ In the URL bar, what isn't an address is searched: `weather tomorrow`, `node.js`
 | `Ctrl+Alt+L`     | URL inspector: parts, parameters, decoded JWTs and copy as curl or fetch |
 | `Ctrl+Alt+K`     | Saved parameters of this host (`?debug=true`, `?lang=en`): turn them on or off in the URL |
 | `Ctrl+Alt+O`     | Open this path on another host or port (same path, query and hash) |
-| `Ctrl+Alt+H`     | Try an API: send a request with its method, headers and body, or paste a curl command |
+| `Ctrl+Alt+H`     | Try an API: send requests and save them in Bruno collections, with environments and variables |
 | `Ctrl+Alt+Q`     | Requests: the latest fetch and XHR, to copy as curl or fetch or repeat them |
 | `Ctrl+Alt+J`     | Utilities: JSON, Base64, JWT, hash, UUID, dates, colors, regex, compare texts… |
 | `Ctrl+Alt+A`     | AI chat next to the page: Claude Code in your project, or Claude, ChatGPT, Copilot or Gemini (off until you choose one) |
@@ -334,10 +334,14 @@ format, and the same in every language.
     `fetch()` (for the DevTools console, without the headers the browser sets itself) or repeated from the page, with
     its cookies. A JWT in `Authorization` is shown decoded below. **"Edit and send"** takes it to "Try an API", and
     **"Save as mock"** turns its response into a mock rule for the page's host, so you can keep working with the API down.
-  - **Try an API** (`Ctrl+Alt+H`, the palette or the wrench): send a GET, POST, PUT, PATCH, DELETE… with its headers (one
-    per line; `#` turns one off) and its body, and see the response as a tree, with its status, time and headers. Pasting a
-    curl command fills everything in. It uses this window's cookies and the host's extra headers, and there is no CORS.
-    Mocks don't apply to it. What you send isn't saved to disk: the latest ones last as long as the window.
+  - **Try an API** (`Ctrl+Alt+H`, the palette or the wrench): a client in the style of [Bruno](https://www.usebruno.com),
+    with parameters, headers, body (JSON, XML, forms, files, GraphQL), auth and the response as a tree. Pasting a curl
+    command fills everything in. It uses this window's cookies and the host's extra headers, and there is no CORS. Mocks
+    don't apply to it. Requests are saved in **collections**: folders with `.bru` files, the same ones Bruno opens, so you
+    can keep them in the project's repo. With environments and variables (`{{base}}`), variables taken from a response,
+    asserts without code (`res.status` · `eq 200`) and "Run all". The value of a **secret** variable stays in your
+    profile's `colecciones.json`, readable only by your user, and never goes in the collection. It doesn't run Bruno's
+    scripts (it keeps them), nor support OAuth 2, gRPC, WebSocket or YAML collections.
   - **CORS:** when the browser blocks a request to another origin, it says which one and why
     (`localhost:8080 does not accept requests from localhost:5173 · Access-Control-Allow-Origin is missing`, or that
     the preflight failed), once per origin and page, with "Disable CORS" (like `Ctrl+Shift+X`).
