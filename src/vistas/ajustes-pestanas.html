@@ -1,0 +1,88 @@
+<!--
+  Ajustes › Pestañas (pestanas.js): encenderlas, su estilo y cómo se comportan. Va dentro de marco.html. main llama a
+  load({ on, estilo, nueva, cerrar, x, ancho, avisar, msg, bad }); avisa arg:pestanas:{ op: 'on', on } | { op: k, v } (k: estilo,
+  nueva, cerrar, x o ancho) | { op: 'avisar', on }.
+-->
+<style>
+  .f { display: grid; grid-template-columns: minmax(120px, 200px) minmax(0, 1fr); gap: 6px 20px; align-items: center; padding: 14px 0; border-bottom: 1px solid #242428 }
+  .f:last-child { border-bottom: 0 }
+  .f > b { color: #eee; font-weight: 500; align-self: start; line-height: 30px }
+  .f p { grid-column: 2; margin: 0; color: #777; font-size: 12px }
+  .seg { display: flex; gap: 2px; background: #141416; border: 1px solid #2f2f35; border-radius: 7px; padding: 2px; justify-self: start }
+  .seg button { height: 26px; padding: 0 12px; color: #aaa }
+  .seg button.on { background: #2b4f80; color: #fff }
+  #estilos { display: grid; grid-template-columns: repeat(3, minmax(0, 170px)); gap: 10px }
+  .es { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid #2f2f35; border-radius: 9px; cursor: pointer; background: #17171a }
+  .es:hover { border-color: #46464e } .es.on { border-color: #5a8dd6; box-shadow: 0 0 0 1px #5a8dd6 } .es:focus-visible { box-shadow: 0 0 0 2px #5a8dd6 }
+  .es svg { width: 100%; height: auto; display: block; border-radius: 5px }
+  .es span { color: #ddd; font-size: 12.5px } .es small { color: #777; font-size: 11.5px; line-height: 1.35 }
+  .apagado .es, .apagado .seg, .apagado .ops { opacity: .45 }
+  label.ops { display: grid; grid-template-columns: auto 1fr; gap: 1px 12px; align-items: center; cursor: pointer }
+  label.ops .sw { grid-row: span 2 } label.ops span { color: #ddd } label.ops small { color: #777; font-size: 12px }
+  [hidden] { display: none !important }
+</style>
+<header><h1>{{Pestañas}}</h1></header>
+<div id=rows>
+  <div class=f>
+    <b>{{Las páginas}}</b>
+    <div class=seg id=on><button data-v="">{{En ventanas}}</button><button data-v=1>{{En pestañas}}</button></div>
+    <p>{{En pestañas, varias en una sola ventana: Ctrl+T abre otra. Vale para las ventanas que abras desde ahora.}}</p>
+  </div>
+  <div id=resto>
+    <div class=f>
+      <b>{{Estilo}}</b>
+      <div id=estilos></div>
+      <p>{{Cambia también las ventanas que ya están abiertas.}}</p>
+    </div>
+    <div class=f>
+      <b>{{Las nuevas}}</b>
+      <div class=seg data-k=nueva><button data-v=junto>{{Junto a la actual}}</button><button data-v=final>{{Al final}}</button></div>
+      <p>{{Las que abre un enlace. Ctrl+T siempre va al final.}}</p>
+    </div>
+    <div class=f>
+      <b>{{Al cerrar una}}</b>
+      <div class=seg data-k=cerrar><button data-v=derecha>{{Ir a la de al lado}}</button><button data-v=ultima>{{Ir a la última usada}}</button></div>
+    </div>
+    <div class=f>
+      <b>{{Botón para cerrar}}</b>
+      <div class=seg data-k=x><button data-v=siempre>{{Siempre}}</button><button data-v=hover>{{Al pasar el ratón}}</button></div>
+    </div>
+    <div class=f>
+      <b>{{Ancho}}</b>
+      <div class=seg data-k=ancho><button data-v=fijo>{{Fijo}}</button><button data-v=ajustar>{{Que quepan todas}}</button></div>
+      <p>{{Fijo: con muchas, se achican hasta dejar el ícono.}}</p>
+    </div>
+    <div class=f>
+      <b>{{Al cerrar la ventana}}</b>
+      <label class=ops><button class=sw id=avisar></button><span>{{Preguntar si tiene varias pestañas}}</span><small>{{«¿Cerrar 5 pestañas?» antes de cerrarlas todas}}</small></label>
+    </div>
+  </div>
+</div>
+<footer><span id=st></span></footer>
+<script>
+  const ask = o => console.log('arg:pestanas:' + JSON.stringify(o))
+  // Un dibujo de cada estilo: la tira (gris claro), la barra con la URL (azul) y la página (blanco)
+  const T = (x, y, w, on) => `<rect x=${x} y=${y} width=${w} height=7 rx=2 fill=${on ? '#4a4a52' : '#2c2c31'} />`
+  const DIBUJO = {
+    arriba: `${T(4, 3, 26, 1)}${T(32, 3, 26)}${T(60, 3, 26)}<rect y=12 width=120 height=11 fill=#232327 /><rect x=24 y=14.5 width=60 height=6 rx=3 fill=#2b4f80 /><rect y=23 width=120 height=47 fill=#e9e9ee />`,
+    una: `<rect width=120 height=13 fill=#232327 />${T(18, 3, 14)}<rect x=34 y=2.5 width=50 height=8 rx=2 fill=#2b4f80 />${T(86, 3, 14)}<rect y=13 width=120 height=57 fill=#e9e9ee />`,
+    abajo: `<rect width=120 height=11 fill=#232327 /><rect x=24 y=2.5 width=60 height=6 rx=3 fill=#2b4f80 /><rect y=11 width=120 height=48 fill=#e9e9ee /><rect y=59 width=120 height=11 fill=#151517 />${T(4, 61, 26, 1)}${T(32, 61, 26)}${T(60, 61, 26)}`,
+  }
+  const ESTILOS = [['arriba', '{{Arriba}}', '{{La tira de pestañas sobre la barra, como en Chrome}}'], ['una', '{{Una sola barra}}', '{{Dentro de la barra de siempre: la de la vista muestra la URL}}'], ['abajo', '{{Abajo}}', '{{Debajo de la página; arriba, la barra de siempre}}']]
+  estilos.replaceChildren(...ESTILOS.map(([k, n, d]) => {
+    const b = el('button', { className: 'es', onclick: () => ask({ op: 'estilo', v: k }) }); b.dataset.v = k
+    b.innerHTML = `<svg viewBox="0 0 120 70">${DIBUJO[k]}</svg>`; b.append(el('span', { textContent: n }), el('small', { textContent: d })); return b
+  }))
+  on.onclick = e => { const b = e.target.closest('button'); if (b) ask({ op: 'on', on: !!b.dataset.v }) }
+  const SEG = [...document.querySelectorAll('.seg[data-k]')]
+  for (const s of SEG) s.onclick = e => { const b = e.target.closest('button'); if (b) ask({ op: s.dataset.k, v: b.dataset.v }) }
+  avisar.onclick = () => ask({ op: 'avisar', on: !avisar.classList.contains('on') })
+  function load(o) {
+    for (const b of on.children) b.classList.toggle('on', !!b.dataset.v === o.on)
+    resto.classList.toggle('apagado', !o.on)
+    for (const b of estilos.children) b.classList.toggle('on', b.dataset.v === o.estilo)
+    for (const s of SEG) for (const b of s.children) b.classList.toggle('on', b.dataset.v === o[s.dataset.k])
+    avisar.classList.toggle('on', o.avisar)
+    status(o.msg || '', o.bad)
+  }
+</script>

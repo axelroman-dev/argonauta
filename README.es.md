@@ -79,7 +79,7 @@ En la barra de URL, lo que no es una dirección se busca: `clima mañana`, `node
 | `Alt+←` / `Alt+→` | Atrás / adelante (también las flechas de la barra de título y los botones laterales del ratón) |
 | `Alt+Inicio`     | Volver a la página de inicio en esta misma ventana (también la casa de la barra de título); `Alt+←` regresa a la página |
 | `Ctrl+W`         | Cerrar la ventana                   |
-| `Ctrl+T`         | Pestaña nueva, si las enciendes en Ajustes › General (sin ellas, ofrece encenderlas) |
+| `Ctrl+T`         | Pestaña nueva, si las enciendes en Ajustes › Pestañas (sin ellas, ofrece encenderlas) |
 | `Ctrl+RePág` / `Ctrl+AvPág` | Pestaña anterior o siguiente |
 | `Ctrl+Shift+T`   | Reabrir la última ventana cerrada, con su historial (atrás y adelante); al empezar, las ventanas de la última vez |
 | `Ctrl+R` / `F5`  | Recargar (también el botón junto a las flechas, que mientras carga detiene; su clic derecho o Shift+clic, sin caché). Mientras la página carga, una franja corre bajo la barra de título |
@@ -177,12 +177,14 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
 - **Otra ventana:** el clic con la rueda, `Ctrl`+clic o `Shift`+clic en un enlace, `target=_blank`, y «Abrir enlace
   en otra ventana» del menú contextual, lo abren en otra ventana de argonauta con el mismo perfil (la sesión de localhost, el perfil
   con nombre o la sesión aislada de esa ventana); `Ctrl+Alt+N` hace lo mismo con la página actual.
-- **Pestañas, opcionales** (apagadas por defecto; Ajustes › General, la bienvenida o `Ctrl+T`): varias páginas en una
+- **Pestañas, opcionales** (apagadas por defecto; Ajustes › Pestañas, la bienvenida o `Ctrl+T`): varias páginas en una
   ventana, cada una con todas sus herramientas. Los enlaces que abren otra página van en una pestaña junto a la tuya; con
   la rueda o `Ctrl`+clic, en segundo plano; con `Shift`+clic, en una ventana. `Ctrl+1`…`Ctrl+9` van por su lugar,
   `Ctrl+Tab` a la anterior que usaste, `Ctrl+W` cierra la pestaña y `Ctrl+Shift+W` la ventana. Se ordenan arrastrándolas;
   con clic derecho se duplican, se pasan a una ventana nueva (sin recargarlas) o se cierran las otras. Cada perfil y cada
-  sesión aislada tiene su ventana.
+  sesión aislada tiene su ventana. Tres estilos: **arriba** (la tira sobre la barra), **una sola barra** (dentro de la barra de siempre:
+  la de la vista muestra la URL y las demás son chips a sus lados) y **abajo** (debajo de la página); también dónde se abren las
+  nuevas, a cuál ir al cerrar una, la ✕, el ancho y si preguntar al cerrar una ventana con varias.
 - **Visor de ventanas** (`Ctrl+Tab`): las ventanas de argonauta como tarjetas, con su miniatura, número, título y host,
   por uso reciente. Un toque rápido vuelve a la anterior sin mostrarlo; sin soltar `Ctrl`, aparece: las flechas se mueven por el grid (↑ y ↓ cambian de fila), `Tab`
   pasa a la siguiente y soltar `Ctrl` va a la elegida; un número va directo y `Esc` cancela. Con más de una ventana, cada una lleva su número en la barra

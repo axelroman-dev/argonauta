@@ -2546,6 +2546,36 @@ web.on('listening', () => tls.on('listening', () => {
         await until(() => !P_.marcos.length, 'todo cerrado')
       }
     })
+    await check('pestañas: Ajustes › Pestañas, los estilos (arriba, una sola barra, abajo) y las opciones', async () => {
+      const aj = require('./src/ajustes'), P_ = require('./src/pestanas'), { wins, abrir } = require('./src/comun'), { dialog } = require('electron'), caja = dialog.showMessageBox, antes = new Set(wins)
+      const S = () => view('pestanas'), ev = c => S().webContents.executeJavaScript(c)
+      try {
+        [...wins].find(w => w.win === win).ajustes('pestanas'); await until(() => S()?.getVisible(), 'la sección')
+        await until(() => ev('resto.classList.contains("apagado") && document.querySelectorAll(".es").length === 3'), 'apagadas'); await ev('on.children[1].click(), 1'); await until(() => aj.prefs.pestanas === true, 'encendidas')
+        await ev('document.querySelector(".es[data-v=una]").click(), 1'); await until(() => aj.prefs.pest?.estilo === 'una' && ev('document.querySelector(".es.on").dataset.v === "una"'), 'una sola barra')
+        key(S().webContents, 'Escape'); await until(() => !S().getVisible(), 'cerrada')
+        abrir.open(`${L}/dos`); const m = await until(() => P_.marcos[0], 'el marco'); await until(() => m.act?.me?.title() === 'Dos', 'cargada')
+        const pag = p => p.contentView.children[1].webContents, ti = p => p.contentView.children.find(c => c.webContents?.getURL().endsWith('#titulo')).webContents, uno = m.act
+        if (m.tira.getVisible()) throw new Error('la tira se ve'); if (await js(pag(uno), 'innerHeight') !== m.win.getContentBounds().height - 38) throw new Error('alto')
+        uno.me.pestana(); await until(() => m.l.length === 2, 'otra'); const dos = m.act
+        await until(() => js(ti(dos), 'document.body.classList.contains("tabs") && pi.children.length === 1 && pd.children.length === 0 && pi.firstChild.textContent.includes("Dos") && !mas.hidden && !cerr.hidden'), 'los chips en la barra')
+        await js(ti(dos), 'pi.firstChild.onmousedown({ button: 0, target: pi.firstChild.firstChild }), 1'); await until(() => m.act === uno, 'clic en el chip')
+        await until(() => js(ti(uno), 'pd.children.length === 1 && pi.children.length === 0'), 'del otro lado')
+        if (process.env.FOTOS) { await wait(400); fs.writeFileSync(path.join(process.env.FOTOS, 'una.png'), (await ti(uno).capturePage()).toPNG()) }
+        // abajo y arriba, en caliente; la página ocupa lo que deja la tira
+        P_.aplicar(); aj.save({ pest: { ...aj.prefs.pest, estilo: 'abajo' } }); P_.aplicar(); await until(() => m.tira.getVisible() && m.tira.getBounds().y === m.win.getContentBounds().height - 38, 'abajo')
+        await until(async () => await js(pag(uno), 'innerHeight') === m.win.getContentBounds().height - 76 && !await js(ti(uno), 'document.body.classList.contains("tabs")'), 'la página, arriba')
+        aj.save({ pest: { ...aj.prefs.pest, estilo: 'arriba', nueva: 'final', cerrar: 'ultima', avisar: true } }); P_.aplicar(); await until(() => m.tira.getBounds().y === 0, 'arriba')
+        // nuevas al final, al cerrar la última usada, y preguntar al cerrar varias
+        m.activar(dos); await js(pag(uno), 'window.open("/sintitulo"), 1'); await until(() => m.l.length === 3 && m.l[2].me?.url().endsWith('/sintitulo'), 'al final')
+        m.activar(uno); m.activar(m.l[2]); m.l[2].close(); await until(() => m.act === uno, 'a la última usada')
+        let r = 0; dialog.showMessageBox = async () => ({ response: r }); m.win.close(); await wait(300); if (m.win.isDestroyed() || m.l.length !== 2) throw new Error('cerró sin preguntar')
+        r = 1; m.win.close(); await until(() => !P_.marcos.length, 'cerrada')
+      } finally {
+        dialog.showMessageBox = caja; aj.save({ pestanas: undefined, pest: undefined }); for (const w of [...wins]) if (!antes.has(w)) { w.win.removeAllListeners('close'); w.win.close() }
+        await until(() => !P_.marcos.length, 'todo cerrado')
+      }
+    })
     await check('ajustes que cambia otro argonauta: los botones, los atajos y la sección abierta, al día', async () => {
       const aj = require('./src/ajustes'), F = path.join(dir, 'argonauta', 'ajustes.json'), antes = fs.readFileSync(F, 'utf8'), tj = c => js(title.webContents, c)
       const otro = o => fs.writeFileSync(F, JSON.stringify({ ...JSON.parse(antes), ...o })) // como lo haría el otro proceso

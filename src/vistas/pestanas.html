@@ -1,6 +1,6 @@
 <!--
   La tira de pestañas (pestanas.js), arriba de la barra de título; se arrastra para mover la ventana. main llama a
-  state({ l: [{ id, t: título, u: URL, carga, av (una pregunta esperando), ic: favicon (PNG) o '', act, n: su número }], pf: el perfil de la ventana ({ n, c: color, svg }), el de una aislada ({ …, iso: true }) o null (el principal no se marca), max, mm (minimizar y maximizar a la vista),
+  state({ l: [{ id, t: título, u: URL, carga, av (una pregunta esperando), ic: favicon (PNG) o '', act, n: su número }], x (la ✕: siempre o hover), ancho (fijo o ajustar), pf: el perfil de la ventana ({ n, c: color, svg }), el de una aislada ({ …, iso: true }) o null (el principal no se marca), max, mm (minimizar y maximizar a la vista),
   nueva, cerrar (sus atajos) }). Avisa arg:pest:{ op }: ir, cerrar, menu y mover ({ id, a: lugar }); nueva, min, max, salir, barramenu y perfil ({ x }: dónde está la pastilla).
 -->
 <style>
@@ -17,7 +17,8 @@
   #pf span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap } #pf svg { flex: none } #pf:hover { filter: brightness(1.25) }
   #pf.iso { border: 1px dashed currentColor } #pf i { font-style: normal; opacity: .7; font-size: 11px }
   button { all: unset; -webkit-app-region: no-drag; display: grid; place-items: center; border-radius: 7px; color: inherit } button:focus-visible { box-shadow: 0 0 0 1px #5a8dd6 }
-  .p button { flex: none; width: 20px; height: 20px; opacity: 0 } .p:hover button, .p.on button, .p button:focus-visible { opacity: 1 } .p button:hover { background: #34343a; color: #fff }
+  .p button { flex: none; width: 20px; height: 20px } body.xh .p button { opacity: 0 } body.xh .p:hover button, body.xh .p.on button, .p button:focus-visible { opacity: 1 }
+  body.aj #l { flex: 1 1 0 } body.aj .p { width: auto; flex: 1 1 0; max-width: 240px } .p button:hover { background: #34343a; color: #fff }
   #l.chicas .p:not(.on) button { display: none }
   .p.va { opacity: .45 } .p.izq { box-shadow: -2px 0 #8ab4f8 } .p.der { box-shadow: 2px 0 #8ab4f8 }
   #mas { flex: none; width: 28px; height: 28px; margin: 6px 4px 0 } #mas:hover { background: #26262a; color: #fff }
@@ -54,7 +55,7 @@
   }
   const limpia = () => { for (const x of document.querySelectorAll('.izq, .der')) x.classList.remove('izq', 'der') }
   function state(o) {
-    pf.hidden = !o.pf
+    pf.hidden = !o.pf; document.body.classList.toggle('xh', o.x === 'hover'); document.body.classList.toggle('aj', o.ancho === 'ajustar')
     if (o.pf) {
       const s = document.createElement('span'); s.textContent = o.pf.n; pf.innerHTML = o.pf.svg; pf.append(s); if (o.pf.iso) { const i = document.createElement('i'); i.textContent = 'ⓘ'; pf.append(i) }
       pf.classList.toggle('iso', !!o.pf.iso); pf.style.color = o.pf.c; pf.style.background = o.pf.c + '26'

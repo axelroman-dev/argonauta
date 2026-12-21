@@ -191,6 +191,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (win.isAlwaysOnTop()) c.push([t('Siempre encima') + ' ✕', '', 'top', t('Clic para quitarlo (Ctrl+Shift+A)')])
     return c
   }
+  let tiraS = null // las pestañas, si van en la barra de título (estilo «una sola barra»)
   const aLaTira = () => win.pinta({ t: idle() ? '' : pageTitle || me.title(), u: me.url(), carga: wc.isLoading() && !wc.getURL().startsWith('data:'), av: !!dlg.modal, pf: me.perfil() || null }) // su pestaña
   const topH = (c = chips()) => G + (c.some(x => x[4] !== 't') ? G2 : 0)
   const paintTitle = force => { // la URL que se muestra es la original si se ve la página de error
@@ -206,7 +207,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (ot !== osTitle) { osTitle = ot; win.setTitle(ot) }
     const ap = P && apariencia.de(P)
     const o = { pf: iso ? apariencia.iso() : ap ? { n: ap.n, c: ap.color, svg: ap.svg } : null, num: n, title: shown, url: u, local: local(u), cand: local(u) || !/^https?:/.test(u) ? '' : failed ? /^https:/.test(u) && certDe(ses, u)?.error ? 'mal' : '' : /^https:/.test(u) ? 'si' : 'no', name: local(u) ? portName(u) : '', mode: ajustes.urlMode, changed: changed && !!u, chips: c.map(([a, b, d, tip, ...r]) => [a, b, d, atajosM.en(tip), ...r]), back: h.canGoBack(), fwd: h.canGoForward(),
-      loading: wc.isLoading() && !wc.getURL().startsWith('data:'), page: !!u, des: descargas.estado(P) || { n: 0, pct: 0, nueva: false }, oculto: barraM.ocultos(), orden: barraM.orden(), casa: inicioM.cfg(), pest: tab, ia: chatIA.boton() ? ia.estado() : '',
+      loading: wc.isLoading() && !wc.getURL().startsWith('data:'), page: !!u, des: descargas.estado(P) || { n: 0, pct: 0, nueva: false }, oculto: barraM.ocultos(), orden: barraM.orden(), casa: inicioM.cfg(), pest: tab && !pestanas.una(), ia: chatIA.boton() ? ia.estado() : '',
       mark: m ? m.f || t('Marcadores') : u ? '' : null }
     title.webContents.executeJavaScript(`state(${JSON.stringify(o)})`).catch(() => {})
     for (const w of wins) if (w.parent === me) w.soon() // su chip lleva este título
@@ -270,7 +271,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (wc && !wc.isDestroyed()) campos()
   }
   const me = { iso, atajos: () => alDia(), releer: () => releer(), ia, P, win, compartir: com, permisos: per, dialogo: dlg, campos: () => campos(), descargas: des, tiene: w => !!w && w === wc, descargo, cerrandose: () => cerrando, n: num, nDe: x => tab ? x.win.marco === win.marco ? win.lugar : 0 : x.win.marco ? 0 : num, // el número con que se va a ella desde x
-    teclas: (e, i) => keys(e, i), pestana: () => pestana(), pastilla: x => iso ? dv.toggleInfo(x, 'iso') : panel.open('perfiles'), duplicar: () => dup(), recargar: () => reload(), reabrir: () => reopen(), used: Date.now(), thumb: null, perfil: () => iso ? apariencia.iso() : P && (a => ({ n: a.n, c: a.color, svg: a.svg }))(apariencia.de(P)), label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (s, o) => note(s, o), ajustes: s => panel.open(s), focused: () => !win.isDestroyed() && win.isFocused(),
+    teclas: (e, i) => keys(e, i), pestana: () => pestana(), tira: s => { tiraS = s; if (!title.webContents.isLoading()) title.webContents.executeJavaScript(`tabs(${JSON.stringify(s)})`).catch(() => {}) }, pastilla: x => iso ? dv.toggleInfo(x, 'iso') : panel.open('perfiles'), duplicar: () => dup(), recargar: () => reload(), reabrir: () => reopen(), used: Date.now(), thumb: null, perfil: () => iso ? apariencia.iso() : P && (a => ({ n: a.n, c: a.color, svg: a.svg }))(apariencia.de(P)), label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (s, o) => note(s, o), ajustes: s => panel.open(s), focused: () => !win.isDestroyed() && win.isFocused(),
     state: () => { // para reabrirla: URL, perfil e historial (no las aisladas: su sesión se borra; ni las en blanco)
       if (iso || !wc || wc.isDestroyed() || (blank() && !failed)) return null
       const h = wc.navigationHistory
@@ -298,7 +299,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     setTimeout(() => { if (!win.isDestroyed() && win.isFocused() && (dlg.modal ? !dlg.modal.webContents.isFocused() : !win.contentView.children.some(v => v !== title && v.webContents?.isFocused()))) rest({ abrir: false }) }, 50) // sin abrir la barra: al arrancar, la página aún no navegó
   }); win.on('blur', () => { snap(); if (!title.webContents.isDestroyed()) foco(false) })
   wins.add(me); for (const w of wins) if (w !== me) w.paint() // las otras muestran su número desde que hay dos
-  title.webContents.on('did-finish-load', () => { if (win.isDestroyed()) return; paintTitle(); foco(win.isFocused()) }) // por si la página navegó antes de que cargara la barra; o si ya se cerró la ventana
+  title.webContents.on('did-finish-load', () => { if (win.isDestroyed()) return; paintTitle(); if (tiraS) me.tira(tiraS); foco(win.isFocused()) }) // por si la página navegó antes de que cargara la barra; o si ya se cerró la ventana
 
   const zoom = d => { // d: +1, -1 o 0 (100 %)
     const z = Math.round(wc.getZoomFactor() * 100), f = d > 0 ? ZF.find(f => f > z) : d < 0 ? ZF.findLast(f => f < z) : 100
@@ -711,7 +712,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       [t('Pestaña siguiente'), 'pest-siguiente', () => tab ? win.marco.ir(1) : pestana(), 'tab derecha cambiar'],
       [t('Pestaña anterior'), 'pest-anterior', () => tab ? win.marco.ir(-1) : pestana(), 'tab izquierda cambiar'],
       [t('Pasar esta pestaña a una ventana nueva'), 'pest-aparte', () => tab ? win.marco.aparte(win) : pestana(), 'tab separar sacar'],
-      [t('Pestañas: encenderlas o apagarlas'), 'pestanas', () => panel.open('general'), 'tabs ventanas modo configuracion'],
+      [t('Pestañas: encenderlas, su estilo'), 'pestanas', () => panel.open('pestanas'), 'tabs ventanas modo configuracion'],
       [t('Ventana aislada con esta página'), 'aislada', isoWin, 'incognito privada sesion'],
       [tab ? t('Otra pestaña con esta página') : t('Otra ventana con esta página'), 'duplicar', dup, 'duplicar copia'],
       [t('Siguiente ventana'), 'siguiente', () => sw.direct(1), 'cambiar alternar visor'],
@@ -847,10 +848,10 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     devolver(r)
   }
   const ctl = { perfil: () => panel.open('perfiles'), marcar: () => listas.marcar(), nombre: () => paleta.nombre(), back: () => hist(-1), fwd: () => hist(1), reload: () => reload(), hard, barramenu: () => barraM.menu(win, () => panel.open('general')), recmenu: () => (!blank() || failed) && reloadMenu(win, { reload, hard }), stop: () => wc.stop(), casa: () => casa(), casamenu: () => inicioM.menu(win, { barra: () => panel.open('general'), ocultar: () => barraM.poner('ini', false) }), bar: () => showBar(), inspector: () => ins.toggle(), ajustes: () => panel.toggle(), min: () => win.minimize(),
-    max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
+    max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => tab ? win.real.close() : win.close() } // con pestañas, la ✕ de la barra es la de la ventana
   const chip = { opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => panel.open('mocks'), device: () => setDevice(''), errs: () => dv.showErrors(),
     zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => panel.open('bloqueos'), headers: () => panel.open('encabezados'), theme: () => theme('system'), top }
-  msg(title, m => { if (m === 'arg:uti') return uti.toggle(); if (m === 'arg:des') return des.toggle(); if (m === 'arg:ia') return ia.toggle()
+  msg(title, m => { if (m.startsWith('arg:pest:')) { if (tab) try { win.marco.op(JSON.parse(m.slice(9))) } catch {} return } if (m === 'arg:uti') return uti.toggle(); if (m === 'arg:des') return des.toggle(); if (m === 'arg:ia') return ia.toggle()
     if (m === 'arg:iamenu') return chatMenu(win, { barra: () => panel.open('general'), ajustes: () => panel.open('chatia'), ocultar: () => { chatIA.ponerBoton(false)
       note(t('Botón oculto: Ctrl+Alt+A sigue abriendo el chat; vuelve a mostrarlo en Ajustes › IA'), { id: 'ia', ms: 6000 }) } })
     const x = /^arg:(info|her|cand|iso):(\d+)$/.exec(m); if (x) return x[1] === 'her' ? her.toggle(+x[2]) : dv.toggleInfo(+x[2], x[1] === 'info' ? false : x[1])

@@ -4,14 +4,21 @@
 // la paleta, reabrir, restaurar y target=_blank valen igual en los dos modos. Con las pestañas apagadas nada de esto se usa.
 // Un Marco es la ventana de verdad: la tira (pestanas.html), la pestaña a la vista y los eventos, que van solo a esa. Las de
 // una ventana son todas del mismo perfil (o de la misma sesión aislada: clave).
+// Cómo se ven y se comportan (Ajustes › Pestañas; ajustes.json → pest, de la máquina): estilo 'arriba' (la tira sobre la barra de
+// título), 'una' (las pestañas dentro de la barra de título de la que está a la vista: titulo.html, sin tira) o 'abajo' (la tira
+// debajo de la página); nueva: 'junto' a la que la abrió o al 'final'; cerrar: a la vista queda la de la 'derecha' o la 'ultima'
+// usada; x: la ✕ 'siempre' o al pasar ('hover'); ancho: 'fijo' o 'ajustar' (que quepan todas); avisar: al cerrar una ventana con varias.
 // Además de los de BaseWindow, una Pestana emite 'medida' (cambió de tamaño sin estar a la vista) y recibe 'se-queda' (no se cerró).
-const { BaseWindow, View, WebContentsView, Menu, session, app } = require('electron')
+const { BaseWindow, View, WebContentsView, Menu, session, app, dialog } = require('electron')
 const { EventEmitter } = require('events')
 const { t } = require('./idioma'), ajustes = require('./ajustes'), atajosM = require('./atajos'), barraM = require('./barra'), { wins } = require('./comun'), { PESTANAS, viva } = require('./vistas')
 
 const ALTO = 38, marcos = [] // el último usado, primero
 let saliendo = false; app.on('before-quit', () => { saliendo = true })
 const activas = () => ajustes.prefs.pestanas === true
+const OPC = { estilo: ['arriba', 'una', 'abajo'], nueva: ['junto', 'final'], cerrar: ['derecha', 'ultima'], x: ['siempre', 'hover'], ancho: ['fijo', 'ajustar'] }
+const cfg = () => { const p = ajustes.prefs.pest || {}, o = { avisar: p.avisar === true }; for (const [k, l] of Object.entries(OPC)) o[k] = l.includes(p[k]) ? p[k] : l[0]; return o }
+const una = () => cfg().estilo === 'una'
 
 class Pestana extends EventEmitter {
   constructor(m) { super(); this.setMaxListeners(60); this.marco = m; this.vista = new View(); this.cerrada = false; this.llena = false; this.titulo = ''; this.icono = ''; this.d = {} }
@@ -21,8 +28,9 @@ class Pestana extends EventEmitter {
   get lugar() { return this.marco.l.indexOf(this) + 1 }
   isDestroyed() { return this.cerrada || this.real.isDestroyed() }
   isFocused() { return !this.isDestroyed() && this.visible && this.real.isFocused() }
-  getContentBounds() { const b = this.real.getContentBounds(), a = this.llena ? 0 : ALTO; return { x: b.x, y: b.y + a, width: b.width, height: Math.max(0, b.height - a) } }
-  setContentSize(w, h) { this.real.setContentSize(w, h + (this.llena ? 0 : ALTO)) }
+  get alto() { return this.llena ? 0 : this.marco.alto } // lo que ocupa la tira
+  getContentBounds() { const b = this.real.getContentBounds(), a = this.alto, y = this.marco.arriba ? a : 0; return { x: b.x, y: b.y + y, width: b.width, height: Math.max(0, b.height - a) } }
+  setContentSize(w, h) { this.real.setContentSize(w, h + this.alto) }
   setTitle(s) { this.titulo = s; if (this.visible) this.real.setTitle(s) }
   setFullScreen(on) { if (this.llena === on || !this.visible) return; this.llena = on; this.real.setFullScreen(on); this.marco.colocar() }
   esconder() { if (!this.visible) { this.vista.setVisible(true); this.vista.setVisible(false) } } // la página de un window.open se cree a la vista aunque su View esté oculto: hay que ocultarlo otra vez
@@ -60,17 +68,19 @@ class Marco {
     })
     w.on('closed', () => { for (const p of [...this.l]) if (!p.cerrada) { p.cerrada = true; p.emit('closed') } this.l = []; marcos.splice(marcos.indexOf(this), 1); if (!v.webContents.isDestroyed()) v.webContents.close() })
   }
+  get alto() { return una() ? 0 : ALTO }
+  get arriba() { return cfg().estilo === 'arriba' }
   nueva({ fondo, junto } = {}) { // junto: a la derecha de la que la abrió (y de las que ya abrió)
-    const p = new Pestana(this); p.primera = !this.l.length; p.fondo = !!fondo && !p.primera; p.madre = junto?.marco === this ? junto : null
-    let i = this.l.length; if (p.madre) { i = this.l.indexOf(junto) + 1; while (this.l[i]?.madre === junto) i++ }
+    const p = new Pestana(this); p.primera = !this.l.length; p.fondo = !!fondo && !p.primera; p.madre = junto?.marco === this ? junto : null; const lado = p.madre && cfg().nueva === 'junto'
+    let i = this.l.length; if (lado) { i = this.l.indexOf(junto) + 1; while (this.l[i]?.madre === junto) i++ }
     this.poner(p, i, !p.fondo); return p
   }
   poner(p, i, ver) {
     p.marco = this; this.l.splice(i, 0, p); p.vista.setVisible(false); this.win.contentView.addChildView(p.vista); this.medir(p)
     ver ? this.activar(p) : this.pintar()
   }
-  medir(p) { const { width, height } = this.win.getContentBounds(), a = p.llena ? 0 : ALTO, b = { x: 0, y: a, width, height: Math.max(0, height - a) }, y = p.vista.getBounds(); if (b.width !== y.width || b.height !== y.height || b.y !== y.y) { p.vista.setBounds(b); return true } }
-  colocar() { if (this.win.isDestroyed()) return; this.tira.setBounds({ x: 0, y: 0, width: this.win.getContentBounds().width, height: ALTO }); this.tira.setVisible(!this.act?.llena); if (this.act) this.medir(this.act) }
+  medir(p) { const { width, height } = this.win.getContentBounds(), a = p.alto, b = { x: 0, y: this.arriba ? a : 0, width, height: Math.max(0, height - a) }, y = p.vista.getBounds(); if (b.width !== y.width || b.height !== y.height || b.y !== y.y) { p.vista.setBounds(b); return true } }
+  colocar() { if (this.win.isDestroyed()) return; const { width, height } = this.win.getContentBounds(); this.tira.setBounds({ x: 0, y: this.arriba ? 0 : height - ALTO, width, height: ALTO }); this.tira.setVisible(!this.act?.llena && this.alto > 0); if (this.act) this.medir(this.act) }
   activar(p) {
     const a = this.act; if (a === p || this.win.isDestroyed()) return
     const foco = this.win.isFocused()
@@ -83,7 +93,7 @@ class Marco {
   }
   soltar(p) { // sale de esta ventana: a la vista queda la que la abrió, o la de al lado
     const i = this.l.indexOf(p); if (i < 0) return
-    this.l.splice(i, 1); const sigue = p.madre && this.l.includes(p.madre) && this.l[i]?.madre !== p.madre ? p.madre : this.l[i] || this.l[i - 1]
+    this.l.splice(i, 1); const sigue = cfg().cerrar === 'ultima' ? this.l.reduce((a, x) => (x.me?.used || 0) > (a?.me?.used || 0) ? x : a, null) : p.madre && this.l.includes(p.madre) && this.l[i]?.madre !== p.madre ? p.madre : this.l[i] || this.l[i - 1]
     if (this.act === p) { if (p.llena) { p.llena = false; this.win.setFullScreen(false) } if (sigue) this.activar(sigue); else this.act = null }
     if (!this.win.isDestroyed()) this.win.contentView.removeChildView(p.vista)
     for (const x of this.l) if (x.madre === p) x.madre = null
@@ -93,6 +103,12 @@ class Marco {
   // Cerrarla entera, de a una pestaña: si en alguna el usuario se queda, las que faltan siguen abiertas
   async cerrar() {
     if (this.cierre) return
+    const n = this.l.length
+    if (n > 1 && cfg().avisar) { // como Firefox: antes de cerrar varias
+      this.cierre = { estados: [], si: false }; this.win.focus()
+      const r = await dialog.showMessageBox(this.win, { type: 'question', message: t('¿Cerrar {n} pestañas?', { n }), detail: t('Se cierra la ventana con todas sus pestañas.'), buttons: [t('Cancelar'), t('Cerrar')], defaultId: 1, cancelId: 0, noLink: true }).catch(() => ({ response: 0 }))
+      this.cierre = null; if (!r.response || this.win.isDestroyed()) return
+    }
     const l = [...this.l], g = this.cierre = { estados: l.map(p => p.me?.state()).filter(Boolean), si: false } // para la próxima vez, todas
     for (const p of l) {
       if (p.cerrada || p.marco !== this) continue
@@ -137,9 +153,12 @@ class Marco {
   pintar() {
     if (this.pronto) return
     this.pronto = setImmediate(() => {
-      this.pronto = null; const w = this.tira.webContents; if (this.win.isDestroyed() || w.isDestroyed() || w.isLoading()) return
+      this.pronto = null; if (this.win.isDestroyed()) return
       const l = this.l.filter(p => p.me).map((p, i) => ({ id: p.me.n, t: p.d.t || t('Pestaña nueva'), u: p.d.u || '', carga: !!p.d.carga, av: !!p.d.av && !p.visible, ic: p.icono, act: p.visible, n: i < 9 ? i + 1 : 0 }))
-      w.executeJavaScript(`state(${JSON.stringify({ l, pf: this.act?.d.pf || null, max: this.win.isMaximized(), mm: !barraM.ocultos().includes('mm'), nueva: atajosM.texto('pestana'), cerrar: atajosM.texto('cerrar') })})`).catch(() => {})
+      const c = cfg(), s = { l, pf: this.act?.d.pf || null, max: this.win.isMaximized(), mm: !barraM.ocultos().includes('mm'), nueva: atajosM.texto('pestana'), cerrar: atajosM.texto('cerrar'), x: c.x, ancho: c.ancho }
+      if (c.estilo === 'una') return this.act?.me?.tira(s) // en la barra de título de la que está a la vista
+      const w = this.tira.webContents; if (w.isDestroyed() || w.isLoading()) return
+      w.executeJavaScript(`state(${JSON.stringify(s)})`).catch(() => {})
     })
   }
 }
@@ -152,4 +171,7 @@ const donde = ({ de, aparte, fondo, junto, clave, o }) => {
   return (m || new Marco(o, clave)).nueva({ fondo, junto: junto ? de?.win : null })
 }
 
-module.exports = { activas, donde, ALTO, marcos }
+// Cambió el estilo (Ajustes › Pestañas, aquí o en otro proceso): las ventanas abiertas, ya
+const aplicar = () => { for (const m of marcos) { m.colocar(); for (const p of m.l) { if (!una()) p.me?.tira(null); p.me?.paint() } m.act?.emit('medida'); m.pintar() } }
+
+module.exports = { activas, donde, cfg, una, aplicar, OPC, ALTO, marcos }

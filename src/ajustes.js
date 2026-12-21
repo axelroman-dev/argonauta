@@ -60,6 +60,7 @@ const A = module.exports = {
       const p = read(null); if (!p || JSON.stringify(p) === JSON.stringify(A.prefs)) return // a medio escribir: llega otro evento
       const antes = A.prefs, modo = A.urlMode; A.reload(); if (antes.url === A.prefs.url) A.urlMode = modo // el de --url= sigue
       for (const w of wins) { w.paint(antes.url !== A.prefs.url); w.releer() }
+      if (JSON.stringify(antes.pest) !== JSON.stringify(A.prefs.pest)) require('./pestanas').aplicar()
       if (JSON.stringify(antes.atajos) !== JSON.stringify(A.prefs.atajos)) require('./atajos').aplicar()
     }
     try { // la carpeta y no el archivo: puede no existir todavía

@@ -32,7 +32,7 @@ const HELP = data(read('ayuda').replace('<!--teclas-->', KEYS.map(([k, d]) => `<
 
 // Panel de ajustes (Ctrl+,): cada sección es una vista, con el marco común (tarjeta y barra lateral) alrededor
 const MARCO = read('marco')
-const SECTIONS = ['general', 'atajos', 'perfiles', 'sync', 'busqueda', 'historial', 'marcadores', 'credenciales', 'sesiones', 'extensiones', 'mocks', 'bloqueos', 'encabezados', 'descargas', 'campos', 'chatia', 'acerca']
+const SECTIONS = ['general', 'pestanas', 'atajos', 'perfiles', 'sync', 'busqueda', 'historial', 'marcadores', 'credenciales', 'sesiones', 'extensiones', 'mocks', 'bloqueos', 'encabezados', 'descargas', 'campos', 'chatia', 'acerca']
 const SECTION = Object.fromEntries(SECTIONS.map(n =>
   [n, data(MARCO.replace('<!--seccion-->', () => conFavicon(read('ajustes-' + n))).replaceAll('{{=seccion}}', n)
     .replace('<!--icono-->', () => ICON), n)]))
