@@ -1,5 +1,5 @@
 <!--
-  Probar una API (api.js), al estilo de Bruno: a la izquierda las colecciones (carpetas con archivos .bru), al medio la
+  Probar una API (api.js), al estilo de Bruno: a la izquierda las colecciones de Bruno (YAML o .bru), al medio la
   petición (parámetros, encabezados, cuerpo, autenticación, variables, comprobaciones, notas) y a la derecha la respuesta
   (JSON y XML como árbol: la pieza «visor»). Una petición abierta a la vez; las que tienen cambios sin guardar se recuerdan
   (abiertas) y se marcan con un punto. La petición sin archivo (f: '') es la suelta. Pegar un curl en la dirección la rellena.
@@ -67,7 +67,7 @@
     <select id=rec hidden aria-label="{{Últimas enviadas}}"></select><select id=env hidden aria-label="{{Entorno}}"></select></div>
   <button id=x title="{{Cerrar (Esc)}}">✕</button>
   <div id=tres>
-    <div id=lado><div id=arbol role=tree></div><div id=pieLado><button class=b id=crea title="{{Crear una colección vacía}}">{{+ Colección}}</button><button class=b id=abreCol title="{{Una carpeta con archivos .bru}}">{{Abrir…}}</button></div></div>
+    <div id=lado><div id=arbol role=tree></div><div id=pieLado><button class=b id=crea title="{{Crear una colección vacía}}">{{+ Colección}}</button><button class=b id=abreCol title="{{Una colección de Bruno, o una carpeta con varias}}">{{Abrir…}}</button></div></div>
     <div id=pet>
       <div id=cab><b id=nom></b><small id=donde></small><button class=b id=gua title="Ctrl+S">{{Guardar}}</button></div>
       <div id=linea>
@@ -90,6 +90,7 @@
   const abiertas = new Map() // f -> { f, dir, m, m0: como está guardada, base: el archivo, scripts, r: su última respuesta }
   let cols = [], A = null, tab = 'params', rtab = 'res', envia = false, ultimas = [], enviada = null, plegadas = new Set(), alFin = null
   const base = f => f.split(/[\\/]/).pop(), padre = f => f.slice(0, f.length - base(f).length - 1), coleccion = d => cols.find(c => c.dir === d), esRaiz = () => !A.m.method, sucia = a => J(a.m) !== J(a.m0)
+  const deCol = f => /^(collection\.bru|opencollection\.yml)$/.test(base(f)), CARP = f => cols.filter(c => bajo(f, c.dir)).sort((a, b) => b.dir.length - a.dir.length)[0]?.carpeta || 'folder.yml'
   const bajo = (f, d) => f === d || f.startsWith(d + '/') || f.startsWith(d + '\\')
 
   // ---- La URL y sus parámetros: la dirección manda; la tabla la reescribe sin tocar la codificación de los que no cambiaron
@@ -120,7 +121,7 @@
     const pon = (l, n) => { for (const i of l) {
       const mas = el('button', { className: 'i', textContent: '⋯', title: '{{Opciones}}', onclick: v => { v.stopPropagation(); opciones(i, v.currentTarget) } })
       if (i.dir) {
-        const cerrada = plegadas.has(i.f), e = fila(n, '', { title: i.n, onclick: () => { cerrada ? plegadas.delete(i.f) : plegadas.add(i.f); pintaArbol() } }, [el('u', { textContent: cerrada ? '▸' : '▾' }), el('span', { textContent: i.n }), punto(i.f + '/folder.bru'), mas])
+        const cerrada = plegadas.has(i.f), e = fila(n, '', { title: i.n, onclick: () => { cerrada ? plegadas.delete(i.f) : plegadas.add(i.f); pintaArbol() } }, [el('u', { textContent: cerrada ? '▸' : '▾' }), el('span', { textContent: i.n }), punto(i.f + '/' + CARP(i.f)), mas])
         arrastra(e, i.f, i.f); e.dataset.f = i.f; out.push(e); if (!cerrada) pon(i.items, n + 1)
       } else {
         const e = fila(n, i.f === A?.f ? 'on' : '', { title: i.err ? `${i.n}: ${i.err}` : i.n, onclick: () => { i.err ? ask({ op: 'mostrar', f: i.f }) : elige(i.f) } }, [el('u'), el('b', { className: 'm ' + (i.err ? 'err' : i.m), textContent: i.err ? '!' : corto(i.m) }), el('span', { textContent: i.n }), punto(i.f), mas])
@@ -130,20 +131,20 @@
     let lleva = ''
     out.push(fila(0, A && !A.f ? 'on' : '', { title: '{{Para probar algo sin guardarlo}}', onclick: () => { const a = abiertas.get(''); a ? (muestra(a), foco()) : pon({}) } }, [el('u'), el('span', { textContent: '{{Petición suelta}}' }), el('button', { className: 'i', textContent: '+', title: '{{Empezar una vacía}}', onclick: v => { v.stopPropagation(); pon({}) } })]))
     for (const c of cols) {
-      const cerrada = plegadas.has(c.dir), mas = el('button', { className: 'i', textContent: '⋯', title: '{{Opciones}}', onclick: v => { v.stopPropagation(); opciones({ f: c.dir, n: c.nombre, col: true, dir: true, falta: c.falta }, v.currentTarget) } })
-      const e = fila(0, 'col', { title: c.dir, onclick: () => { cerrada ? plegadas.delete(c.dir) : plegadas.add(c.dir); pintaArbol() } }, [el('u', { textContent: cerrada ? '▸' : '▾' }), el('span', { textContent: c.nombre }), punto(c.dir + '/collection.bru'), mas])
+      const cerrada = plegadas.has(c.dir), mas = el('button', { className: 'i', textContent: '⋯', title: '{{Opciones}}', onclick: v => { v.stopPropagation(); opciones({ f: c.dir, n: c.nombre, col: true, dir: true, raiz: c.raiz, falta: c.falta }, v.currentTarget) } })
+      const e = fila(0, 'col', { title: c.dir, onclick: () => { cerrada ? plegadas.delete(c.dir) : plegadas.add(c.dir); pintaArbol() } }, [el('u', { textContent: cerrada ? '▸' : '▾' }), el('span', { textContent: c.nombre }), punto(c.raiz), mas])
       arrastra(e, '', c.dir); e.dataset.f = c.dir; out.push(e)
       if (cerrada) continue
       if (c.falta) out.push(el('div', { className: 'ayuda', textContent: '{{Su carpeta ya no está. Quítala de la lista o vuelve a abrirla desde donde esté.}}' }))
       else if (!c.items.length) out.push(el('div', { className: 'ayuda' }, el('button', { className: 'b', textContent: '{{+ Petición}}', onclick: () => { nueva(c.dir) } })))
       pon(c.items, 1)
     }
-    if (!cols.length) out.push(el('div', { className: 'ayuda', textContent: '{{Una colección es una carpeta con tus peticiones en archivos .bru, el formato de Bruno. Ponla en el repo de tu proyecto para compartirla con git, o abre una que ya tengas.}}' }))
+    if (!cols.length) out.push(el('div', { className: 'ayuda', textContent: '{{Una colección es una carpeta con un archivo por petición, en el formato de Bruno. Ponla en el repo de tu proyecto para compartirla con git, o abre una que ya tengas.}}' }))
     const s = arbol.scrollTop; arbol.replaceChildren(...out); arbol.scrollTop = s
   }
   const opciones = (i, junto) => {
     const l = i.falta ? [] : i.dir ? [['{{Nueva petición}}', () => nueva(i.f)], ['{{Nueva carpeta}}', () => pregunta('{{Nueva carpeta}}', '', n => ask({ op: 'carpeta', dir: i.f, nombre: n }))], ['{{Ejecutar todas}}', () => correr(i.f)],
-      ['{{Encabezados, autenticación y variables}}', () => elige(i.f + '/' + (i.col ? 'collection.bru' : 'folder.bru'))]] : [['{{Duplicar}}', () => ask({ op: 'duplicar', f: i.f })]]
+      ['{{Encabezados, autenticación y variables}}', () => elige(i.col ? i.raiz : i.f + '/' + CARP(i.f))]] : [['{{Duplicar}}', () => ask({ op: 'duplicar', f: i.f })]]
     if (i.col && !i.falta) l.push(['{{Entornos}}', () => entornos(i.f)])
     if (!i.col && !i.err) l.push(['{{Cambiar nombre}}', () => pregunta('{{Cambiar nombre}}', i.n, n => ask({ op: 'renombrar', f: i.f, nombre: n }))])
     if (!i.falta) l.push(['{{Mostrar en su carpeta}}', () => ask({ op: 'mostrar', f: i.f })])
@@ -153,7 +154,7 @@
     const r = junto.getBoundingClientRect(); menu.style.left = Math.min(r.left, innerWidth - menu.offsetWidth - 8) + 'px'; menu.style.top = Math.min(r.bottom + 2, innerHeight - menu.offsetHeight - 8) + 'px'; menu.firstChild.focus()
   }
   const nueva = dir => pregunta('{{Nueva petición}}', '', n => ask({ op: 'nueva', dir, m: { ...copia(VACIA), nombre: n } }))
-  const VACIA = { nombre: '', tipo: 'http', seq: 1, method: 'GET', url: '', cuerpo: 'none', auth: 'none', textos: {}, datosAuth: {}, params: [], path: [], headers: [], form: [], multi: [], vars: [], post: [], asserts: [], docs: '' }
+  const VACIA = { nombre: '', tipo: 'http', seq: 1, method: 'GET', url: '', cuerpo: 'none', auth: 'none', textos: {}, datosAuth: {}, params: [], path: [], headers: [], form: [], multi: [], file: [], vars: [], post: [], asserts: [], docs: '' }
 
   // ---- Cajas: pedir un nombre, confirmar, elegir dónde guardar, los entornos
   const caja_ = (...h) => { caja.replaceChildren(...h.filter(Boolean)); tapa.hidden = false; (caja.querySelector('[autofocus], input, select') || caja.querySelector('.p'))?.focus() }
@@ -223,7 +224,7 @@
   const nota = s => el('div', { className: 'nota', textContent: s }), h3 = s => el('h3', { textContent: s })
   const AUTHS = [['none', '{{Ninguna}}'], ['inherit', '{{La de la carpeta o la colección}}'], ['bearer', '{{Token (Bearer)}}'], ['basic', '{{Usuario y contraseña (Basic)}}'], ['apikey', '{{Clave de API}}']]
   const CAMPOS = { bearer: [['token', '{{Token}}']], basic: [['username', '{{Usuario}}'], ['password', '{{Contraseña}}']], apikey: [['key', '{{Nombre}}'], ['value', '{{Valor}}']] }
-  const CUERPOS = [['none', '{{Sin cuerpo}}'], ['json', 'JSON'], ['xml', 'XML'], ['text', '{{Texto}}'], ['formUrlEncoded', '{{Formulario (urlencoded)}}'], ['multipartForm', '{{Formulario con archivos (multipart)}}'], ['graphql', 'GraphQL']]
+  const CUERPOS = [['none', '{{Sin cuerpo}}'], ['json', 'JSON'], ['xml', 'XML'], ['text', '{{Texto}}'], ['formUrlEncoded', '{{Formulario (urlencoded)}}'], ['multipartForm', '{{Formulario con archivos (multipart)}}'], ['graphql', 'GraphQL'], ['file', '{{Archivo}}']]
   const lista = (l, v, f, n) => { const s = el('select', { ariaLabel: n }, ...l.map(([k, t]) => el('option', { value: k, textContent: t }))); if (!l.some(y => y[0] === v)) s.append(el('option', { value: v, textContent: v })); s.value = v; s.onchange = () => { f(s.value) }; return s }
   const area = (k, guia) => { const a = el('textarea', { id: 'cu', spellcheck: false, value: A.m.textos[k] || '', placeholder: guia, ariaLabel: '{{Cuerpo}}' }); a.oninput = () => { A.m.textos[k] = a.value; cambio_() }; return a }
   const pintaCuerpo = () => {
@@ -231,14 +232,15 @@
     if (tab === 'params') h = [tb(m.params, { cambia: () => { aUrl(m); url.value = m.url; cambio_() } }), ...(m.path.length ? [h3('{{De la ruta}}'), tb(m.path, { fijas: true })] : [nota('{{Una parte de la ruta como /usuarios/:id también se llena aquí.}}')])]
     else if (tab === 'headers') h = [tb(m.headers), nota('{{Se suman los de su carpeta y su colección, y los de Ajustes › Encabezados para ese host; si se repiten, gana el de aquí.}}')]
     else if (tab === 'body') {
-      const s = lista(CUERPOS, m.cuerpo, v => { m.cuerpo = v; cambio_(); pintaCuerpo() }, '{{Cuerpo}}'), con = /^(json|graphql)$/.test(m.cuerpo) && el('button', { className: 'b', textContent: '{{Dar formato}}', onclick: () => { const k = m.cuerpo === 'json' ? 'json' : 'gqlvars'; try { m.textos[k] = J(JSON.parse(m.textos[k] || '{}'), null, 2); cambio_(); pintaCuerpo() } catch (e) { mal.textContent = e.message } } }), mal = el('span', { className: 'nota' })
+      const s = lista(CUERPOS, m.cuerpo, v => { m.cuerpo = v; if (v === 'file' && !m.file.length) m.file.push({ n: 'file', v: '@file()', on: true }); cambio_(); pintaCuerpo() }, '{{Cuerpo}}'), con = /^(json|graphql)$/.test(m.cuerpo) && el('button', { className: 'b', textContent: '{{Dar formato}}', onclick: () => { const k = m.cuerpo === 'json' ? 'json' : 'gqlvars'; try { m.textos[k] = J(JSON.parse(m.textos[k] || '{}'), null, 2); cambio_(); pintaCuerpo() } catch (e) { mal.textContent = e.message } } }), mal = el('span', { className: 'nota' })
       h = [el('div', { className: 'modo' }, s, con, mal)]
       if (m.cuerpo === 'formUrlEncoded') h.push(tb(m.form)); else if (m.cuerpo === 'multipartForm') h.push(tb(m.multi), nota('{{Para un archivo, el valor es @file(ruta/al/archivo), dentro de la carpeta de la colección.}}'))
+      else if (m.cuerpo === 'file') { h.push(tb(m.file), nota('{{Se envía el primero marcado: @file(ruta/al/archivo), dentro de la carpeta de la colección.}}')) }
       else if (m.cuerpo === 'graphql') { const v = el('textarea', { spellcheck: false, value: m.textos.gqlvars || '', placeholder: '{ "id": 1 }', ariaLabel: '{{Variables}}' }); v.style.maxHeight = '30%'; v.oninput = () => { m.textos.gqlvars = v.value; cambio_() }; h.push(area('graphql', 'query { usuarios { id nombre } }'), h3('{{Variables}}'), v) }
       else if (m.cuerpo !== 'none') h.push(area(m.cuerpo, m.cuerpo === 'json' ? '{ "nombre": "Ana" }' : ''))
       if (/^(GET|HEAD)$/.test(m.method) && m.cuerpo !== 'none') h.push(nota($t('{{{m} no lleva cuerpo: no se envía}}', { m: m.method })))
     } else if (tab === 'auth') {
-      const l = !A.f ? AUTHS.filter(y => y[0] !== 'inherit') : base(A.f) === 'collection.bru' ? [[m.auth === 'none' ? 'none' : 'inherit', '{{Ninguna}}'], ...AUTHS.slice(2)] : AUTHS
+      const l = !A.f ? AUTHS.filter(y => y[0] !== 'inherit') : deCol(A.f) ? [[m.auth === 'none' ? 'none' : 'inherit', '{{Ninguna}}'], ...AUTHS.slice(2)] : AUTHS
       h = [el('div', { className: 'modo' }, lista(l, m.auth, v => { m.auth = v; if (CAMPOS[v] && !m.datosAuth[v]) m.datosAuth[v] = { ...Object.fromEntries(CAMPOS[v].map(c => [c[0], ''])), ...(v === 'apikey' && { placement: 'header' }) }; cambio_(); pintaCuerpo() }, '{{Autenticación}}'))]
       const d = m.datosAuth[m.auth]; for (const [k, n] of CAMPOS[m.auth] || []) { const i = el('input', { value: d?.[k] || '', spellcheck: false, placeholder: /^(token|password|value)$/.test(k) ? '{'.repeat(2) + k + '}'.repeat(2) : '' }); i.oninput = () => { (m.datosAuth[m.auth] ||= {})[k] = i.value; cambio_() }; h.push(el('label', { className: 'campo' }, n, i)) }
       if (m.auth === 'apikey') h.push(el('label', { className: 'campo' }, '{{Va en}}', lista([['header', '{{Un encabezado}}'], ['queryparams', '{{La dirección}}']], d?.placement || 'header', v => { m.datosAuth.apikey.placement = v; cambio_() }, '{{Va en}}')))
@@ -253,7 +255,7 @@
   }
   const pinta = () => { // la petición abierta
     const m = A.m, r = esRaiz(), c = coleccion(A.dir)
-    nom.textContent = r ? (base(A.f) === 'collection.bru' ? c?.nombre || '' : m.nombre || base(padre(A.f))) : A.f ? m.nombre || base(A.f).replace(/\.bru$/, '') : '{{Petición suelta}}'; nom.title = A.f
+    nom.textContent = r ? (deCol(A.f) ? c?.nombre || '' : m.nombre || base(padre(A.f))) : A.f ? m.nombre || base(A.f).replace(/\.(bru|yml)$/, '') : '{{Petición suelta}}'; nom.title = A.f
     linea.hidden = r; if (![...met.options].some(o => o.value === m.method) && !r) met.append(el('option', { textContent: m.method }))
     if (!r) { met.value = m.method; met.className = m.method; url.value = m.url } marcas(); pintaTabs(); pintaCuerpo(); pintaArbol(); pintaEnv(); if (A.r) respuesta(A.r); else guia()
   }

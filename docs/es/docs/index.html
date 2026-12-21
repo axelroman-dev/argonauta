@@ -257,7 +257,7 @@ argo dist/index.html       # un archivo de tu equipo</code></pre>
       <li>«Editar y enviar», en Peticiones, trae aquí cualquier petición de tu página.</li>
     </ul>
     <h3>Colecciones</h3>
-    <p>Una colección es una carpeta con un archivo <code>.bru</code> por petición. Créala con «+ Colección», por ejemplo en el repo de tu proyecto, o abre una que ya tengas con «Abrir…». <kbd>Ctrl+S</kbd> guarda la petición, y solo cambia en el archivo lo que editaste. En el menú ⋯ puedes crear carpetas, duplicar, cambiar el nombre, borrar y <strong>ejecutar todas</strong> en orden. Se arrastran para cambiarlas de carpeta.</p>
+    <p>Una colección es una carpeta con un archivo por petición, la misma que abre Bruno. Créala con «+ Colección», por ejemplo en el repo de tu proyecto, o abre una que ya tengas con «Abrir…»: sirven el formato YAML (<code>opencollection.yml</code>, el de las nuevas) y el <code>.bru</code>. Si eliges una carpeta con varias colecciones adentro, se abren todas. <kbd>Ctrl+S</kbd> guarda la petición, y solo cambia en el archivo lo que editaste. En el menú ⋯ puedes crear carpetas, duplicar, cambiar el nombre, borrar y <strong>ejecutar todas</strong> en orden. Se arrastran para cambiarlas de carpeta.</p>
     <p>Los encabezados, la autenticación y las variables de una colección o de una carpeta los usan todas las peticiones de adentro.</p>
     <h3>Entornos y variables</h3>
     <p>Escribe <code>{{base}}/usuarios</code> y pon <code>base</code> en un entorno: uno para local y otro para staging, y los cambias arriba a la derecha. Marca como <strong>secreta</strong> una clave o un token: su valor se queda en tu equipo y en la colección solo va su nombre. También se leen las de un archivo <code>.env</code> de la colección, como <code>{{process.env.TOKEN}}</code>.</p>
@@ -265,7 +265,7 @@ argo dist/index.html       # un archivo de tu equipo</code></pre>
     <h3>Pruebas</h3>
     <p>Comprueba la respuesta sin escribir código: <code>res.status</code> con <code>eq 200</code>, o <code>res.body.items</code> con <code>isNotEmpty</code>.</p>
     <h3>Lo que no hace</h3>
-    <p>No ejecuta los scripts ni los tests en JavaScript de una colección de Bruno, aunque los conserva en el archivo. Tampoco admite OAuth 2, gRPC, WebSocket ni las colecciones en YAML.</p>
+    <p>No ejecuta los scripts ni los tests en JavaScript de una colección de Bruno, aunque los conserva en el archivo. Tampoco admite OAuth 2, la firma de AWS, gRPC ni WebSocket.</p>
   </section>
 
   <section id="visor">

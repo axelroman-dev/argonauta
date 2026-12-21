@@ -342,11 +342,11 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   - **Probar una API** (`Ctrl+Alt+H`, la paleta o la llave): un cliente al estilo de [Bruno](https://www.usebruno.com), con
     parámetros, encabezados, cuerpo (JSON, XML, formularios, archivos, GraphQL), autenticación y la respuesta como árbol.
     Pegar un comando curl rellena todo. Usa las cookies de esta ventana y los encabezados extra del host, y no hay CORS.
-    Los mocks no la afectan. Las peticiones se guardan en **colecciones**: carpetas con archivos `.bru`, las mismas que abre
-    Bruno, para tenerlas en el repo del proyecto. Con entornos y variables (`{{base}}`), variables tomadas de una respuesta,
+    Los mocks no la afectan. Las peticiones se guardan en **colecciones**: las mismas carpetas que abre Bruno
+    (en YAML, con `opencollection.yml`, o `.bru`), para tenerlas en el repo del proyecto; las nuevas se crean en YAML. Con entornos y variables (`{{base}}`), variables tomadas de una respuesta,
     pruebas sin código (`res.status` · `eq 200`) y «Ejecutar todas». El valor de una variable **secreta** se queda en
     `colecciones.json` de tu perfil, solo para tu usuario, y no va a la colección. No ejecuta los scripts de Bruno (los
-    conserva), ni admite OAuth 2, gRPC, WebSocket o las colecciones en YAML.
+    conserva), ni admite OAuth 2, la firma de AWS, gRPC o WebSocket.
   - **CORS:** cuando el navegador bloquea una petición a otro origen, dice cuál y por qué
     (`localhost:8080 no acepta peticiones desde localhost:5173 · falta Access-Control-Allow-Origin`, o que falló el
     preflight), una vez por origen y por página, con «Desactivar CORS» (como `Ctrl+Shift+X`).

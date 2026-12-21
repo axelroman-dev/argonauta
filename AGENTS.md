@@ -364,11 +364,14 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   Encendido por defecto; `ajustes.json` → `visor: false`, de la máquina. SOAP y otros `+xml` que Electron descargaría llegan como `application/xml` (`onHeadersReceived` en `descargas.js`: uno solo por sesión).
   También va **dentro de las vistas** (mismo día, `<!--visor-->` en `vistas.js`, `$visor(texto, mime)`): la misma función serializada, con `D`. Sus avisos `arg:visor:` los atiende `msg()` en `ventana.js`.
 - **Probar una API** (21 de diciembre de 2026, pedido del usuario; `api.js` + `api.html`, `Ctrl+Alt+H`): sale de main con `session.fetch` y la sesión que tendría esa URL en la ventana (sin CORS, y los
-  mocks no la tocan). Lee un curl pegado (`curl.js`). **Al estilo de Bruno** (mismo día, pedido del usuario; antes, «no es Postman: sin colecciones ni variables»): colecciones en **el formato .bru**, no uno propio, para
+  mocks no la tocan). Lee un curl pegado (`curl.js`). **Al estilo de Bruno** (mismo día, pedido del usuario; antes, «no es Postman: sin colecciones ni variables»): colecciones en **los formatos de Bruno**, no uno propio, para
   que la carpeta sirva en los dos y viva en el repo del proyecto. `bru.js` (leer y escribir, sin efectos: al guardar **solo se reescribe el bloque que cambió**), `colecciones.js` (el disco; `colecciones.json` por perfil, 600, sin sync:
   carpetas abiertas, entorno elegido y valores de las secretas, que nunca van a la colección) y `peticion.js` (variables, herencia, autenticación, cuerpo, pruebas). **No se ejecuta código de una colección** (viene de un repo ajeno): las
   expresiones son rutas (`res.body.x`), y los scripts se conservan y se avisan. Los archivos de un multipart, solo de su carpeta. La vista manda rutas: `suya()` las valida contra las colecciones abiertas. Si el archivo cambió por fuera, se pregunta (`vio`).
-  Una petición abierta a la vez, con las que tienen cambios marcadas; al cerrar la ventana se pregunta (`cambios`). Borrar va a la papelera. Fuera: OAuth 2, gRPC, WebSocket y el YAML de Bruno (`opencollection.yml`).
+  Una petición abierta a la vez, con las que tienen cambios marcadas; al cerrar la ventana se pregunta (`cambios`). Borrar va a la papelera. Fuera: OAuth 2, firma de AWS, gRPC y WebSocket.
+  **YAML de Bruno** (mismo día, pedido del usuario: sus colecciones son todas `opencollection.yml` y no le abría ninguna): es el de las nuevas; `.bru` sigue sirviendo. `oc.js` tiene la misma interfaz que `bru.js` (`formato()` en `colecciones.js` elige) y
+  el mismo modelo, con `o` en cada par para lo que no se edita. `yaml.js`, a mano por no sumar dependencias: `poner` cambia una clave y deja las demás líneas igual; sin anclas ni etiquetas (error con la línea). Se comparó con la librería `yaml` (150 000 casos al azar).
+  «Abrir…» acepta también una carpeta con varias colecciones, o una de adentro.
 - **Guardar como mock** (mismo día): una respuesta de Peticiones o de Probar una API pasa a ser la primera regla del host de la página (`mocks.deRespuesta`), con su query exacta. No las cortadas ni binarias.
 - **Errores de carga:** página de error propia; Ctrl+R reintenta la URL original. Sin reintento automático: se probó
   (cada 2 s en localhost) y se quitó, el usuario prefiere recargar a mano.

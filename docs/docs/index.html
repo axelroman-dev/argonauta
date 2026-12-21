@@ -257,7 +257,7 @@ argo dist/index.html       # a file on your computer</code></pre>
       <li>“Edit and send”, in Requests, brings any request from your page here.</li>
     </ul>
     <h3>Collections</h3>
-    <p>A collection is a folder with one <code>.bru</code> file per request. Create it with “+ Collection”, for example in your project’s repo, or open one you already have with “Open…”. <kbd>Ctrl+S</kbd> saves the request, and only what you edited changes in the file. The ⋯ menu lets you create folders, duplicate, rename, delete and <strong>run all</strong> in order. Drag requests to move them to another folder.</p>
+    <p>A collection is a folder with one file per request, the same one Bruno opens. Create it with “+ Collection”, for example in your project’s repo, or open one you already have with “Open…”: both the YAML format (<code>opencollection.yml</code>, the one used for new collections) and <code>.bru</code> work. If you choose a folder with several collections inside, all of them are opened. <kbd>Ctrl+S</kbd> saves the request, and only what you edited changes in the file. The ⋯ menu lets you create folders, duplicate, rename, delete and <strong>run all</strong> in order. Drag requests to move them to another folder.</p>
     <p>The headers, auth and variables of a collection or a folder are used by every request inside.</p>
     <h3>Environments and variables</h3>
     <p>Type <code>{{base}}/users</code> and set <code>base</code> in an environment: one for local and another for staging, switched at the top right. Mark a key or a token as <strong>secret</strong>: its value stays on your computer and only its name goes in the collection. Those in the collection’s <code>.env</code> file are read too, as <code>{{process.env.TOKEN}}</code>.</p>
@@ -265,7 +265,7 @@ argo dist/index.html       # a file on your computer</code></pre>
     <h3>Asserts</h3>
     <p>Check the response without writing code: <code>res.status</code> with <code>eq 200</code>, or <code>res.body.items</code> with <code>isNotEmpty</code>.</p>
     <h3>What it doesn’t do</h3>
-    <p>It doesn’t run the JavaScript scripts or tests of a Bruno collection, though it keeps them in the file. It doesn’t support OAuth 2, gRPC, WebSocket or YAML collections either.</p>
+    <p>It doesn’t run the JavaScript scripts or tests of a Bruno collection, though it keeps them in the file. It doesn’t support OAuth 2, AWS Signature, gRPC or WebSocket either.</p>
   </section>
 
   <section id="visor">

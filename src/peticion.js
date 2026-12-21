@@ -53,6 +53,9 @@ const armar = async (m, c = {}, tomadas = {}, extra = () => null) => {
     } else if (m.cuerpo === 'graphql') {
       let v = {}; const s = p(m.textos.gqlvars || '').trim(); if (s) try { v = JSON.parse(s) } catch (e) { throw new Error(t('Las variables de GraphQL no son JSON: {e}', { e: e.message })) }
       body = JSON.stringify({ query: p(m.textos.graphql || ''), variables: v })
+    } else if (m.cuerpo === 'file') {
+      const y = /^@file\((.*?)\)(?:\s*@contentType\((.*?)\))?\s*$/.exec(vale(m.file)[0]?.v || ''); if (!y?.[1]) throw new Error(t('Elige el archivo que se envía')); body = archivoDe(c.dir, p(y[1])); texto = `(${path.basename(p(y[1]))})`
+      if (!tiene('content-type')) h['Content-Type'] = p(y[2] || '') || 'application/octet-stream'
     } else if (m.cuerpo !== 'none') { if (!(m.cuerpo in { json: 1, text: 1, xml: 1, sparql: 1 })) throw new Error(t('argonauta no admite todavía el cuerpo «{m}»', { m: m.cuerpo })); body = p(m.textos[m.cuerpo] || '') }
     if (body.length && !tiene('content-type') && !h['Content-Type']) h['Content-Type'] = CT[m.cuerpo] || tipoDe(body)
   }

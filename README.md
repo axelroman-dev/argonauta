@@ -337,11 +337,11 @@ format, and the same in every language.
   - **Try an API** (`Ctrl+Alt+H`, the palette or the wrench): a client in the style of [Bruno](https://www.usebruno.com),
     with parameters, headers, body (JSON, XML, forms, files, GraphQL), auth and the response as a tree. Pasting a curl
     command fills everything in. It uses this window's cookies and the host's extra headers, and there is no CORS. Mocks
-    don't apply to it. Requests are saved in **collections**: folders with `.bru` files, the same ones Bruno opens, so you
-    can keep them in the project's repo. With environments and variables (`{{base}}`), variables taken from a response,
+    don't apply to it. Requests are saved in **collections**: the same folders Bruno opens (YAML,
+    with `opencollection.yml`, or `.bru`), so you can keep them in the project's repo; new ones are created in YAML. With environments and variables (`{{base}}`), variables taken from a response,
     asserts without code (`res.status` · `eq 200`) and "Run all". The value of a **secret** variable stays in your
     profile's `colecciones.json`, readable only by your user, and never goes in the collection. It doesn't run Bruno's
-    scripts (it keeps them), nor support OAuth 2, gRPC, WebSocket or YAML collections.
+    scripts (it keeps them), nor support OAuth 2, AWS Signature, gRPC or WebSocket.
   - **CORS:** when the browser blocks a request to another origin, it says which one and why
     (`localhost:8080 does not accept requests from localhost:5173 · Access-Control-Allow-Origin is missing`, or that
     the preflight failed), once per origin and page, with "Disable CORS" (like `Ctrl+Shift+X`).

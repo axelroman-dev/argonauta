@@ -45,10 +45,10 @@ const dePares = (l, libre) => l.filter(p => p.n).flatMap(p => {
 const VERBOS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options', 'trace', 'connect']
 const TEXTOS = { json: 'body:json', text: 'body:text', xml: 'body:xml', sparql: 'body:sparql', graphql: 'body:graphql', gqlvars: 'body:graphql:vars' }
 const AUTH = { basic: ['username', 'password'], bearer: ['token'], apikey: ['key', 'value', 'placement'] } // las que argonauta sabe enviar
-const LISTAS = { params: 'params:query', path: 'params:path', headers: 'headers', form: 'body:form-urlencoded', multi: 'body:multipart-form', vars: 'vars:pre-request', post: 'vars:post-response', asserts: 'assert' }
-const ORDEN = ['meta', ...VERBOS, 'http', 'params:query', 'params:path', 'headers', 'auth', 'auth:basic', 'auth:bearer', 'auth:apikey', ...Object.values(TEXTOS), 'body:form-urlencoded', 'body:multipart-form', 'vars:pre-request', 'vars:post-response', 'assert', 'script:pre-request', 'script:post-response', 'tests', 'docs']
+const LISTAS = { params: 'params:query', path: 'params:path', headers: 'headers', form: 'body:form-urlencoded', multi: 'body:multipart-form', file: 'body:file', vars: 'vars:pre-request', post: 'vars:post-response', asserts: 'assert' }
+const ORDEN = ['meta', ...VERBOS, 'http', 'params:query', 'params:path', 'headers', 'auth', 'auth:basic', 'auth:bearer', 'auth:apikey', ...Object.values(TEXTOS), 'body:form-urlencoded', 'body:multipart-form', 'body:file', 'vars:pre-request', 'vars:post-response', 'assert', 'script:pre-request', 'script:post-response', 'tests', 'docs']
 
-const vacio = () => ({ nombre: '', tipo: 'http', seq: 1, method: 'GET', url: '', cuerpo: 'none', auth: 'none', textos: {}, datosAuth: {}, params: [], path: [], headers: [], form: [], multi: [], vars: [], post: [], asserts: [], docs: '' })
+const vacio = () => ({ nombre: '', tipo: 'http', seq: 1, method: 'GET', url: '', cuerpo: 'none', auth: 'none', textos: {}, datosAuth: {}, params: [], path: [], headers: [], form: [], multi: [], file: [], vars: [], post: [], asserts: [], docs: '' })
 // Una petición (o collection.bru y folder.bru: con method vacío) como la edita la vista
 const leer = s => {
   const m = vacio(), bs = partir(s), de = n => bs.find(b => b.n === n), val = (l, n) => l.find(p => p.n === n)?.v
@@ -98,4 +98,7 @@ const escribirEntorno = (l, viejo = '') => {
   return unir([{ n: 'vars', abre: '{', raw: dePares(p) }, ...(s.length ? [{ n: 'vars:secret', abre: '[', raw: s.map((x, i) => `  ${x.on === false ? '~' : ''}${x.n}${i < s.length - 1 ? ',' : ''}`) }] : []), ...bs])
 }
 
-module.exports = { leer, escribir, vacio, sinEjecutar, leerEntorno, escribirEntorno, AUTH }
+// Lo que cambia con el formato (oc.js tiene lo mismo): los nombres de los archivos y cómo empieza cada uno
+const renombrar = (s, n) => { const m = leer(s); return m.method ? escribir({ ...m, nombre: n }, s) : s.replace(/^(\s*name:).*$/m, () => `  name: ${n}`) }
+const nombreDe = s => JSON.parse(s).name, nuevaColeccion = n => JSON.stringify({ version: '1', name: n, type: 'collection', ignore: ['node_modules', '.git'] }, null, 2) + '\n', nuevaCarpeta = n => `meta {\n  name: ${n}\n}\n`
+module.exports = { ext: '.bru', marca: 'bruno.json', raiz: 'collection.bru', carpeta: 'folder.bru', leer, escribir, vacio, sinEjecutar, renombrar, leerEntorno, escribirEntorno, extiende: () => '', nombreDe, nuevaColeccion, nuevaCarpeta, AUTH }

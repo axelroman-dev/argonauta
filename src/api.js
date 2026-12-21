@@ -1,11 +1,11 @@
 // Probar una API (Ctrl+Alt+H, la paleta, la llave o «Editar y enviar» en Peticiones; ventana.js crea uno por ventana con su
-// contexto x): un cliente al estilo de Bruno. La vista es api.html; las colecciones son carpetas con archivos .bru
-// (colecciones.js, bru.js), y peticion.js arma lo que se envía. Sale de main, con la sesión que tendría esa URL en esta
+// contexto x): un cliente al estilo de Bruno. La vista es api.html; las colecciones son las de Bruno, en YAML o .bru
+// (colecciones.js, oc.js, bru.js), y peticion.js arma lo que se envía. Sale de main, con la sesión que tendría esa URL en esta
 // ventana (sus cookies y su certificado propio) y los encabezados extra del perfil: por eso no hay CORS, y los mocks (que son
 // de la página) no la tocan. Solo se escribe en disco lo que el usuario guarda en una colección; las respuestas, nunca.
 // x: win, mem, bar, pal, mkv, front, over, layout, rest, onEsc, msg, note, wc, failed, blank, P, sesionDe, dv
 const { WebContentsView, clipboard, dialog, shell } = require('electron')
-const path = require('path'), os = require('os')
+const fs = require('fs'), path = require('path'), os = require('os')
 const { t } = require('./idioma')
 const { API, viva } = require('./vistas')
 const { fix } = require('./comun')
@@ -94,12 +94,12 @@ module.exports = x => {
     guardar: o => { const r = col.guardar(o.f, o.m, o.vio, o.forzar); if (r.cambio) return di('cambio', o.f); di('guardada', o.f, r.base, o.m); estado() },
     nueva: async o => { const f = col.nueva(o.dir, o.m); await estado({ foco: f }); abrir(f, { nueva: !o.suelta }) },
     carpeta: o => { const f = col.carpeta(o.dir, o.nombre); return estado({ foco: f }) },
-    renombrar: async o => { const f = col.renombrar(o.f, o.nombre); await di('movida', o.f, f, o.nombre, f.endsWith('.bru') ? col.leer(f).base : ''); return estado() },
+    renombrar: async o => { const f = col.renombrar(o.f, o.nombre); await di('movida', o.f, f, o.nombre, /\.(bru|yml)$/.test(f) && fs.statSync(f).isFile() ? col.leer(f).base : ''); return estado() },
     mover: async o => { const f = col.mover(o.f, o.dir); await di('movida', o.f, f); return estado() },
-    duplicar: async o => { const { m } = col.leer(o.f), f = col.nueva(path.dirname(o.f), { ...m, nombre: t('{n} (copia)', { n: m.nombre || path.basename(o.f, '.bru') }) }); await estado({ foco: f }); abrir(f) },
+    duplicar: async o => { const { m, base } = col.leer(o.f), f = col.nueva(path.dirname(o.f), { ...m, nombre: t('{n} (copia)', { n: m.nombre || path.parse(o.f).name }) }, base); await estado({ foco: f }); abrir(f) },
     borrar: async o => { await aLaPapelera(o.f); await di('borrada', o.f); return estado() },
     crear: async o => { const d = await carpeta(t('¿Dónde crear la colección «{n}»?', { n: o.nombre }), t('Crear aquí')); if (d) { col.crear(d, o.nombre); return estado() } },
-    coleccion: async () => { const d = await carpeta(t('Abrir la carpeta de una colección de Bruno'), t('Abrir')); if (d) { col.abrir(d); return estado() } },
+    coleccion: async () => { const d = await carpeta(t('Abrir la carpeta de una colección de Bruno'), t('Abrir')); if (d) { const l = col.abrir(d); if (l.length > 1) x.note(t('{n} colecciones abiertas', { n: l.length }), { tono: 'ok', id: 'api' }); return estado() } },
     quitar: async o => { col.quitar(o.dir); tom.delete(o.dir); await di('borrada', o.dir); return estado() },
     mostrar: o => shell.showItemInFolder(col.suya(o.f) && o.f),
     elegir: o => { col.elegir(o.dir, o.n); return estado() },
