@@ -2497,6 +2497,51 @@ web.on('listening', () => tls.on('listening', () => {
       } finally { A.captura = null; A.restablecer() }
       key(wc(), 'L', ['control']); await until(() => view('barra')?.getVisible(), 'Ctrl+L, de vuelta'); key(view('barra').webContents, 'Escape')
     })
+    await check('pestañas: apagadas, Ctrl+T las ofrece; encendidas, varias páginas en una ventana (tira, atajos, enlaces, mover, cerrar)', async () => {
+      const aj = require('./src/ajustes'), P_ = require('./src/pestanas'), { wins, abrir } = require('./src/comun'), { dialog } = require('electron'), pregunta = dialog.showMessageBoxSync, antes = new Set(wins)
+      await go(`${L}/dos`, 'Dos'); const n0 = BaseWindow.getAllWindows().length
+      key(wc(), 'T', ['control']); await until(() => view('toast')?.getVisible() && js(view('toast').webContents, '/pestañas están apagadas/.test(document.body.innerText)'), 'el aviso'); if (P_.marcos.length || BaseWindow.getAllWindows().length !== n0) throw new Error('abrió algo')
+      try {
+        aj.save({ pestanas: true }); abrir.open(`${L}/dos`); const m = await until(() => P_.marcos[0], 'el marco'), tira = m.tira.webContents, tj = c => js(tira, c), act = () => m.act, pag = p => p.contentView.children[1].webContents, v = (p, n) => p.contentView.children.find(c => c.webContents?.getURL().endsWith('#' + n))
+        const titulos = () => tj('[...document.querySelectorAll(".p")].map(e => (e.classList.contains("on") ? "*" : "") + e.children[1].textContent).join("|")'), son = async (s, q) => { try { await until(async () => await titulos() === s, q) } catch (e) { throw new Error(`${q}: ${await titulos()}`) } }
+        await son('*Dos', 'una pestaña'); if (BaseWindow.getAllWindows().length !== n0 + 1) throw new Error('ventanas'); const uno = act()
+        if (!await js(v(uno, 'titulo').webContents, 'cerr.hidden && maxi.hidden')) throw new Error('la barra repite los botones de la ventana')
+        // Ctrl+T: en blanco y con la barra; navega ahí mismo
+        key(pag(uno), 'T', ['control']); await son('Dos|*Pestaña nueva', 'Ctrl+T'); const dos = act(); await until(() => v(dos, 'barra')?.getVisible(), 'la barra')
+        if (await js(pag(uno), 'document.visibilityState') !== 'hidden') throw new Error('la otra sigue visible'); dos.me.url() === '' || (() => { throw new Error('no está en blanco') })()
+        await until(() => js(v(dos, 'barra').webContents, 'document.activeElement === i'), 'el foco'); await js(v(dos, 'barra').webContents, `i.value = ${JSON.stringify(L + '/editor')}, 1`); key(v(dos, 'barra').webContents, 'Return'); await son('Dos|*Editor', 'navegó en la suya')
+        await until(() => tj('/^data:image\\/png/.test(document.querySelector(".p.on img")?.src)'), 'su ícono'); if (BaseWindow.getAllWindows().length !== n0 + 1) throw new Error('abrió otra ventana')
+        // Ctrl+1, Ctrl+AvPág y clic en la tira
+        key(pag(dos), '1', ['control']); await son('*Dos|Editor', 'Ctrl+1'); key(pag(uno), 'PageDown', ['control']); await son('Dos|*Editor', 'Ctrl+AvPág'); await tj('document.querySelector(".p").onmousedown({ button: 0, target: document.querySelector(".p span") }), 1'); await son('*Dos|Editor', 'clic')
+        // window.open y target=_blank, al lado de la suya y a la vista; con la rueda, en segundo plano
+        await js(pag(uno), 'window.open("/sintitulo"), 1'); await until(() => m.l.length === 3 && act() === m.l[1], 'window.open'); await until(() => act().me.url().endsWith('/sintitulo'), 'cargada')
+        act().close(); await son('*Dos|Editor', 'al cerrarla, vuelve a la que la abrió')
+        const r = JSON.parse(await js(pag(uno), 'const c = a.getBoundingClientRect(); JSON.stringify({ x: Math.round(c.x + 30), y: Math.round(c.y + 25) })')); for (const type of ['mouseDown', 'mouseUp']) pag(uno).sendInputEvent({ type, button: 'middle', clickCount: 1, ...r })
+        await until(() => m.l.length === 3 && act() === uno, 'la rueda, en segundo plano'); const tres = m.l[1]; await until(() => tres.me.url().endsWith('/destino'), 'cargada detrás'); await until(() => js(pag(tres), 'document.visibilityState === "hidden"'), 'oculta')
+        // ordenar, y pasar una a otra ventana sin recargarla
+        m.op({ op: 'mover', id: tres.me.n, a: 2 }); await until(() => m.l[2] === tres, 'ordenada'); await js(pag(dos), 'window.sigo = 1'); m.aparte(dos); await until(() => P_.marcos.length === 2 && dos.marco !== m, 'otra ventana'); if (await js(pag(dos), 'window.sigo') !== 1) throw new Error('se recargó')
+        await until(async () => { const b = dos.real.getContentBounds(); return await js(pag(dos), 'innerWidth') === b.width }, 'su tamaño'); dos.close(); await until(() => P_.marcos.length === 1, 'la ventana se va con su última')
+        // la paleta y el tamaño de una que no se veía
+        m.win.setContentSize(900, 600); await until(async () => await js(pag(uno), 'innerWidth') === 900, 'uno'); m.activar(tres); await until(async () => await js(pag(tres), 'innerWidth') === 900, 'la otra, al verla')
+        if (process.env.FOTOS) { await wait(300); fs.writeFileSync(path.join(process.env.FOTOS, 'tira.png'), (await tira.capturePage()).toPNG()) }
+        key(pag(tres), 'P', ['control', 'shift']); await until(() => v(tres, 'paleta')?.getVisible() && js(v(tres, 'paleta').webContents, '/Ir a: 1 · Dos/.test(document.body.innerText)'), 'en la paleta'); key(v(tres, 'paleta').webContents, 'Escape')
+        // Ctrl+Tab, un toque: a la anterior, con el teclado en su página; F11 quita la tira y volver a otra la repone
+        key(pag(tres), 'Tab', ['control']); await until(() => v(tres, 'cambiar')?.getVisible(), 'el visor'); v(tres, 'cambiar').webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Control' }); await until(() => act() === uno, 'Ctrl+Tab'); if (m.win.isFocused()) await until(() => pag(uno).isFocused(), 'el foco en su página')
+        key(pag(uno), 'F11'); await until(() => uno.llena && !m.tira.getVisible(), 'F11'); await until(async () => await js(pag(uno), 'innerHeight') === m.win.getContentBounds().height, 'toda la ventana'); m.activar(tres); await until(() => m.tira.getVisible() && !uno.llena && !m.win.isFullScreen(), 'de vuelta'); m.win.setContentSize(900, 600)
+        // aislada: su propia ventana; y Ctrl+T en ella, en la misma sesión
+        tres.me.pestana(); await until(() => m.l.length === 3, 'otra'); act().close(); abrir.open(`${L}/dos`, false, { iso: true }); const mi = await until(() => P_.marcos.find(x => x !== m), 'la aislada'); mi.act.me.pestana(); await until(() => mi.l.length === 2 && mi.l[1].me.iso === mi.l[0].me.iso, 'la misma sesión'); mi.act.close(); mi.act.close(); await until(() => P_.marcos.length === 1, 'cerrada')
+        // cerrar la ventana entera: pregunta por la que tiene cambios, y si se queda sigue abierta; reabrir
+        uno.me.pestana(); const cam = act(); await until(() => v(cam, 'barra')?.getVisible(), 'barra'); await js(v(cam, 'barra').webContents, `i.value = ${JSON.stringify(L + '/cambios')}, 1`); key(v(cam, 'barra').webContents, 'Return'); await until(() => cam.me.title() === 'Cambios', 'cambios')
+        await until(() => js(pag(cam), 'document.activeElement === i'), 'foco'); await wait(200); key(pag(cam), 'x'); pag(cam).sendInputEvent({ type: 'char', keyCode: 'x' }); await until(() => js(pag(cam), 'i.value !== ""'), 'escrito')
+        let pr = 0, resp = 0; dialog.showMessageBoxSync = w => { pr++; if (w !== m.win) throw new Error('el diálogo no es de la ventana'); return resp }
+        m.activar(m.l[0]); m.win.close(); await until(() => pr === 1 && !m.cierre, 'preguntó'); await wait(100); if (cam.cerrada || act() !== cam || m.win.isDestroyed()) throw new Error('se cerró')
+        resp = 1; m.win.close(); await until(() => !P_.marcos.length, 'cerrada entera'); if (pr !== 2) throw new Error('preguntas: ' + pr)
+        key(wc(), 'T', ['control', 'shift']); await until(() => P_.marcos[0]?.act.me?.title() === 'Cambios', 'Ctrl+Shift+T la devuelve')
+      } finally {
+        dialog.showMessageBoxSync = pregunta; aj.save({ pestanas: undefined }); for (const w of [...wins]) if (!antes.has(w)) { w.win.removeAllListeners('close'); w.win.close() }
+        await until(() => !P_.marcos.length, 'todo cerrado')
+      }
+    })
     await check('ajustes que cambia otro argonauta: los botones, los atajos y la sección abierta, al día', async () => {
       const aj = require('./src/ajustes'), F = path.join(dir, 'argonauta', 'ajustes.json'), antes = fs.readFileSync(F, 'utf8'), tj = c => js(title.webContents, c)
       const otro = o => fs.writeFileSync(F, JSON.stringify({ ...JSON.parse(antes), ...o })) // como lo haría el otro proceso

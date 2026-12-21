@@ -25,7 +25,7 @@ module.exports = x => {
     x.msg(v, m => { const r = /^arg:cambiar:(\d+)$/.exec(m); if (r) { sel = +r[1]; go() } else if (m === 'arg:cambiar-fuera') cancel(); else if (/^arg:cambiar-cols:\d+$/.test(m)) cols = +m.slice(17) || 1 })
     return v
   }
-  const card = w => ({ n: w.n, t: w.title(), h: w.label(), img: w.thumb, cur: w === x.me, hijo: !!w.parent && wins.has(w.parent), pf: w.perfil?.() || null })
+  const card = w => ({ n: w.nDe(x.me), t: w.title(), h: w.label(), img: w.thumb, cur: w === x.me, hijo: !!w.parent && wins.has(w.parent), pf: w.perfil?.() || null })
   const paint = () => open() && v.webContents.executeJavaScript(`show(${JSON.stringify({ list: list.map(card), sel, ver: visto })})`).catch(() => {})
   const pick = n => { sel = n; v.webContents.executeJavaScript(`pick(${sel})`).catch(() => {}) }
   const move = d => pick((sel + d + list.length) % list.length)
@@ -39,7 +39,7 @@ module.exports = x => {
   const step = (d, rep) => {
     if (rep) return
     if (open()) return move(d)
-    list = recent().filter(w => wins.has(w)); if (list.length < 2) return x.note(t('No hay otra ventana'))
+    list = recent().filter(w => wins.has(w)); if (list.length < 2) return x.note(x.win.marco ? t('No hay otra pestaña') : t('No hay otra ventana'))
     sel = d > 0 ? 1 : list.length - 1
     visto = false; clearTimeout(reloj); reloj = setTimeout(() => { if (open()) { visto = true; paint() } }, T.ESPERA)
     view().setVisible(true); v.webContents.focus(); paint()
@@ -63,11 +63,11 @@ module.exports = x => {
     else if (i.key === 'ArrowUp') row(-1)
     else if (i.key === 'Enter') go()
     else if (i.key === 'Escape') cancel()
-    else if (/^Digit[1-9]$/.test(i.code)) { const j = list.findIndex(w => w.n === +i.code[5]); if (j >= 0) { sel = j; go() } }
+    else if (/^Digit[1-9]$/.test(i.code)) { const j = list.findIndex(w => w.nDe(x.me) === +i.code[5]); if (j >= 0) { sel = j; go() } }
   }
   x.win.on('blur', hide) // se fue a otra ventana (o al escritorio) con el visor abierto
   // Sin el visor (desde la paleta): directo a la anterior en uso, o a la última
-  const direct = d => { const l = recent(); if (l.length < 2) return x.note(t('No hay otra ventana')); (d > 0 ? l[1] : l.at(-1)).focus() }
+  const direct = d => { const l = recent(); if (l.length < 2) return x.note(x.win.marco ? t('No hay otra pestaña') : t('No hay otra ventana')); (d > 0 ? l[1] : l.at(-1)).focus() }
   // El Ctrl que se suelta puede llegarle a la página si el foco aún no pasó al visor: ventana.js lo reenvía aquí
   const keyUp = i => i.type === 'keyUp' && MOD.has(i.key) && open() && (go(), true)
   return { step, direct, keyUp, open, views: () => [v] }

@@ -51,7 +51,7 @@ module.exports = x => {
   const comandos = () => { const i = x.CMDS.findIndex(c => c[1] === 'ayuda'); return x.CMDS.toSpliced(i, 0, [t('Paleta de comandos'), 'paleta', null, '', x.CMDS[i][4]]) } // la paleta no se ofrece a sí misma
   let choque = null // Ajustes › Atajos: la combinación recién grabada ya es de otro comando
   const fill = (name, text = '', bad = false, busy = false) => ({ // le pasa a la sección sus datos (y un mensaje para el pie)
-    general: () => run(name, `load(${JSON.stringify({ idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })).map(a => ({ ...a, d: atajosM.en(a.d) })), botones: barra.lista(), orden: barra.orden(), propio: !!ajustes.prefs.barraOrden, casa: inicio.cfg(), restaurar: ajustes.prefs.restaurar === true, visor: ajustes.prefs.visor !== false, externos: ajustes.prefs.externos !== false, preguntas: ajustes.PREGUNTAS.map(([k, n, d]) => ({ k, n, d, on: ajustes.pregunta(k) })), dir: home(DIR), desk: desktopInstalled(), msg: text, bad })})`),
+    general: () => run(name, `load(${JSON.stringify({ idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })).map(a => ({ ...a, d: atajosM.en(a.d) })), botones: barra.lista(), orden: barra.orden(), propio: !!ajustes.prefs.barraOrden, casa: inicio.cfg(), restaurar: ajustes.prefs.restaurar === true, visor: ajustes.prefs.visor !== false, pestanas: ajustes.prefs.pestanas === true, externos: ajustes.prefs.externos !== false, preguntas: ajustes.PREGUNTAS.map(([k, n, d]) => ({ k, n, d, on: ajustes.pregunta(k) })), dir: home(DIR), desk: desktopInstalled(), msg: text, bad })})`),
     atajos: () => run(name, `load(${JSON.stringify({ l: comandos().map(([n, id, , , g]) => ({ id, n, g, c: atajosM.texto(id), fijo: id in atajosM.FIJOS, cambiado: atajosM.cambiado(id) })), hay: atajosM.hay(), choque, msg: text, bad })})`),
     credenciales: () => fileLoad(name, readUsers(), USERS),
     extensiones: () => run(name, `render(${JSON.stringify(extList())}, ${JSON.stringify(text)}, ${bad}, ${busy})`),
@@ -188,6 +188,7 @@ module.exports = x => {
       else if (o.op === 'pregunta') ajustes.setPregunta(o.k, o.on)
       else if (o.op === 'externos') await perfiles.recordarExternos(o.on)
       else if (o.op === 'restaurar') ajustes.save({ restaurar: !!o.on })
+      else if (o.op === 'pestanas') ajustes.save({ pestanas: !!o.on }) // vale para lo que se abra desde ahora
       else if (o.op === 'visor') ajustes.save({ visor: !!o.on }) // vale al recargar
       else if (o.op === 'carpeta') { fs.mkdirSync(DIR, { recursive: true }); text = await shell.openPath(DIR); bad = !!text }
       else if (o.op === 'escritorio') text = o.on ? installDesktop(app.isPackaged) : removeDesktop()

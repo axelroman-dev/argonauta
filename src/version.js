@@ -10,7 +10,7 @@
 const { app, net, shell, dialog } = require('electron')
 const { t } = require('./idioma')
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), { spawn } = require('child_process')
-const ajustes = require('./ajustes'), { wins } = require('./comun'), pkg = require('../package.json')
+const ajustes = require('./ajustes'), { wins, real } = require('./comun'), pkg = require('../package.json')
 
 const DIA = 864e5, CADA = 6 * 36e5
 const api = () => process.env.ARGONAUTA_RELEASES || pkg.homepage.replace('https://github.com/', 'https://api.github.com/repos/') + '/releases/latest'
@@ -61,7 +61,7 @@ const confirmar = async v => {
   const en = [...wins].some(w => w.ia?.trabajando()) || require('./descargas').activas().length
   const o = { type: 'warning', message: t('¿Actualizar a argonauta {v}?', { v }), buttons: [t('Después'), t('Actualizar y reiniciar')], defaultId: 0, cancelId: 0, noLink: true,
     detail: t('argonauta se va a cerrar, con todas sus ventanas, y se vuelve a abrir actualizado. Guarda antes lo que tengas a medias.') + (en ? '\n\n' + t('También se cancelan las descargas en curso y se detiene Claude Code.') : '') }
-  const w = win(); return (await (w ? dialog.showMessageBox(w.win, o) : dialog.showMessageBox(o))).response === 1
+  const w = win(); return (await (w ? dialog.showMessageBox(real(w.win), o) : dialog.showMessageBox(o))).response === 1
 }
 let busy = false, bajada = null // bajada: { url, digest, tmp }, la que se dejó para después (no se baja otra vez)
 process.on('exit', () => { if (bajada) try { fs.unlinkSync(bajada.tmp) } catch {} })

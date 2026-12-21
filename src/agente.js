@@ -7,7 +7,7 @@
 // x: win, mem, wc, failed, blank, note, twin, contexto (problemas.js), reload
 const { WebContentsView, dialog } = require('electron')
 const fs = require('fs'), os = require('os'), path = require('path'), { spawn } = require('child_process')
-const { t } = require('./idioma'), { home, local } = require('./comun'), { WIN } = require('./rutas')
+const { t } = require('./idioma'), { home, local, real } = require('./comun'), { WIN } = require('./rutas')
 const ajustes = require('./ajustes'), { AGENTE, viva } = require('./vistas')
 
 // El ejecutable: en el PATH o donde lo dejan sus instaladores (abierto desde el menú del escritorio, el PATH es más corto)
@@ -90,7 +90,7 @@ module.exports = x => {
     matar(); dir = d; if (host) ajustes.save({ ia: { ...ajustes.prefs.ia, carpetas: { ...guardadas(), [host]: d } } })
     run('limpiar'); pintar(); v.webContents.focus()
   }
-  const elegir = async () => { const r = await dialog.showOpenDialog(x.win, { defaultPath: dir || sugerida || os.homedir(), properties: ['openDirectory'] }); if (!r.canceled && !x.win.isDestroyed()) usar(r.filePaths[0]) }
+  const elegir = async () => { const r = await dialog.showOpenDialog(real(x.win), { defaultPath: dir || sugerida || os.homedir(), properties: ['openDirectory'] }); if (!r.canceled && !x.win.isDestroyed()) usar(r.filePaths[0]) }
 
   const enviar = o => { if (p?.stdin.writable) p.stdin.write(JSON.stringify(o) + '\n') }
   const control = request => enviar({ type: 'control_request', request_id: 'arg-' + ++n, request })

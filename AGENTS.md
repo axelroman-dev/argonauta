@@ -17,7 +17,13 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   quitó: lo hace la pastilla) y las tarjetas de marcadores. **El historial ya no sale al abrirla**: con un clic en la
   barra, ↓ o al escribir, y por encima de lo demás (no lo mueve). Si hay un dueño del perfil de localhost, la ventana se abre en ese proceso, para
   que al navegar a localhost use el perfil persistente.
-- **Sin pestañas:** Ctrl+N abre otra ventana en blanco (en el perfil de la ventana: antes, siempre el principal) y el gestor de ventanas hace el resto. Ctrl+Alt+N, el clic con
+- **Pestañas, opcionales** (21 de diciembre de 2026, se las pidieron al usuario; `pestanas.js` + `pestanas.html`): **apagadas por defecto** (`ajustes.json` → `pestanas`, de la máquina; Ajustes › General, la
+  bienvenida, o `Ctrl+T`, que las ofrece). Una pestaña **es una ventana entera** (el cierre de `open()`, su `me` en `wins`, su barra y sus herramientas) en un `View` de una `BaseWindow` compartida (`Marco`): su `win` es una `Pestana`,
+  que responde a lo mismo que una `BaseWindow`. Así `ventana.js` no se partió y todo vale igual en los dos modos; a cambio, una pestaña gasta parecido a una ventana. **Al usar algo nuevo de `win`**, agregarlo en `Pestana`; en los
+  diálogos y menús de Electron, `real(win)` (`comun.js`). El ajuste vale para lo que se abra desde entonces. `Ctrl+N`, Shift+clic, otro perfil y las aisladas: otra ventana (cada una de un solo perfil o sesión, `clave`); lo demás, pestaña
+  (`target=_blank` junto a la suya; rueda y Ctrl+clic, detrás: `fondo`). `Ctrl+1…9` es el lugar (`me.nDe(x)`), sin números en la barra. Cerrar la ventana pide permiso pestaña por pestaña (`Marco.cerrar`, `se-queda`) y guarda todas para la próxima vez.
+  La página de un `window.open` se cree a la vista aunque su `View` esté oculto: `esconder()`.
+- **Sin pestañas (por defecto):** Ctrl+N abre otra ventana en blanco (en el perfil de la ventana: antes, siempre el principal) y el gestor de ventanas hace el resto. Ctrl+Alt+N, el clic con
   la rueda, Ctrl+clic y Shift+clic en un enlace (`background-tab` o `new-window` sin tamaño) abren otra ventana con el
   mismo perfil. `target=_blank` y `window.open` sin tamaño también (antes iban a la misma ventana; se cambió por los
   reportes de Jasper de un proyecto Java, que abren un POST con `target=_blank`): la ventana nueva adopta la página
@@ -480,6 +486,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 - Método: un script que hace `require('./main.js')`, simula teclas con `sendInputEvent`, captura con `capturePage`
   y redirige `appData` a un directorio temporal para no tocar `~/.config`.
 - «Caída del proceso»: Electron avisa (`render-process-gone`) cuando el sistema terminó de guardar el volcado (systemd-coredump), y con carga son segundos: la prueba espera el evento, no un tiempo.
+- Con la sesión del escritorio bloqueada no hay foco ni `requestAnimationFrame`: fallan los toasts, `Ctrl+Tab`, las descargas y la versión nueva. Correrlas con `env -u WAYLAND_DISPLAY xvfb-run -n <número> …` y `--ozone-platform=x11` al final (cada corrida en paralelo, con su número).
 - Para buscar procesos no usar `pgrep -f` con la ruta del proyecto: también encuentra al propio shell.
 - `go()` en `pruebas.js` espera el evento de navegación, además del título y la URL: navegar a la misma URL que ya
   está abierta no cambia ninguno de los dos, y la prueba seguía con la página vieja.
@@ -494,10 +501,6 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 - `--perfil=nombre` falla en local con un `TMPDIR` largo (el del scratchpad): la ruta del socket pasa de 108 bytes (`listen EINVAL`).
 
 ## Pendiente
-- **Pestañas, como opción** (21 de diciembre de 2026, se las pidieron al usuario; **sin empezar**; cambia «Sin pestañas»): pestañas de verdad, varias páginas en una ventana, no una tira que
-  muestre las ventanas abiertas. **Apagadas por defecto**, o preguntando al inicio (en la bienvenida) cómo quiere manejarse cada quien, ventanas o pestañas, y también en Ajustes › General. Por etapas:
-  1. Separar en `ventana.js` lo de la página (sesión, `mount()`, CDP y emulación, mocks, DevTools, problemas, permisos, chips) de lo de la ventana (barra, paleta, ajustes, vistas superpuestas), sin que se note nada.
-  2. La tira de pestañas y lo que cambia con ella: `Ctrl+T`/`Ctrl+W`, `Ctrl+1…9`, `Ctrl+Tab`, `Ctrl+Shift+T`, `target=_blank` y la rueda, restaurar la última vez, las preguntas al cerrar, y las pruebas en los dos modos.
 - **argonauta-server, modo empresa** (plan del 21 de diciembre de 2026, pedido del usuario; **sin empezar**: el sync básico, puntos 1 a 3, está hecho; ver Decisiones):
   4. **Modo empresa**: login con Microsoft (Entra ID, OIDC) o equipo ya inscrito por TI; un solo perfil, el de trabajo, salvo permiso; configuración compartida de solo lectura.
   5. **Políticas** con panel web: sitios (lista de permitidos o de bloqueados) y funciones (DevTools, extensiones, descargas, IA, aislada, `--temp`,

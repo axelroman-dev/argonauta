@@ -3,7 +3,7 @@
   agrandando la vista solo si hay alguno. Se arrastra para mover la ventana. Avisa a main con console.log("arg:…"):
   arg:perfil (clic en la pastilla del perfil), arg:nombre (clic en la marca de localhost), arg:marcar (la estrella), arg:back y arg:fwd (las flechas), arg:reload, arg:hard (Shift+clic), arg:recmenu (clic derecho) y arg:stop (recargar/detener), arg:casa y arg:casamenu (la casa: clic y clic derecho; casa: { accion, url }, inicio.js), arg:info:<x> (el botón ⓘ, con su posición), arg:her:<x> (la llave: herramientas de desarrollo), arg:uti (las llaves: utilidades, también sin página), arg:bar (clic en la URL), arg:inspector (clic derecho en la URL), arg:chip:<acción> (clic en un chip), arg:ajustes, arg:min,
   arg:max, arg:close. main la pinta con state({ title, url, local, name (del puerto), mode, changed, chips, back, fwd, loading, page, mark });
-  oculto: los botones que el usuario ocultó, y orden, dónde va cada uno (barra.js); clic derecho en uno avisa arg:barramenu.
+  oculto: los botones que el usuario ocultó, y orden, dónde va cada uno (barra.js); pest: es una pestaña (los botones de la ventana van en la tira, pestanas.html); clic derecho en uno avisa arg:barramenu.
   loading: la página está cargando (barra animada abajo y el botón de recargar pasa a detener); page: hay página (si no, el botón se apaga);
   mark: null sin página, '' si no está en marcadores, o su carpeta; pf: el perfil con nombre ({ n, c: color, svg }), la ventana aislada ({ …, iso: true }: avisa arg:iso:<x>) o null (el principal no se marca); chips: [texto, clase, acción, ayuda, fila ('t': arriba)]. Los avisos van en toasts (toast.html).
 -->
@@ -123,7 +123,7 @@
 <span class=nv id=ajus title="{{Ajustes (Ctrl+,)}}" onclick="console.log('arg:ajustes')"><svg width=15 height=15 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.15 stroke-linejoin=round><path d="M6.66 3.18L6.95 1.38L9.05 1.38L9.34 3.18L11.50 4.43L13.21 3.78L14.25 5.60L12.84 6.76L12.84 9.24L14.25 10.40L13.21 12.22L11.50 11.57L9.34 12.82L9.05 14.62L6.95 14.62L6.66 12.82L4.50 11.57L2.79 12.22L1.75 10.40L3.16 9.24L3.16 6.76L1.75 5.60L2.79 3.78L4.50 4.43z"/><circle cx=8 cy=8 r=2.1 /></svg></span></span>
 <b id=mini title="{{Minimizar}}" onclick="console.log('arg:min')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 5h8"/></svg></b>
 <b id=maxi title="{{Maximizar}}" onclick="console.log('arg:max')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1.5 1.5h7v7h-7z"/></svg></b>
-<b title="{{Cerrar}}" onclick="console.log('arg:close')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 1l8 8M9 1l-8 8"/></svg></b>
+<b id=cerr title="{{Cerrar}}" onclick="console.log('arg:close')"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 1l8 8M9 1l-8 8"/></svg></b>
 <div id=pb></div>
 </div>
 <div id=r2></div>
@@ -141,7 +141,7 @@
     rec.title = o.loading ? '{{Detener la carga}}' : '{{Recargar (Ctrl+R). Sin caché: Shift+clic, clic derecho o Ctrl+Shift+R}}'
     pb.classList.toggle('on', !!o.loading); inf.classList.toggle('off', !o.page); her.classList.toggle('off', !o.page)
     atras.hidden = adelante.hidden = no('nav'); rec.hidden = no('rec'); ini.hidden = no('ini'); inf.hidden = no('inf'); her.hidden = no('her'); uti.hidden = no('uti')
-    ajus.hidden = no('ajus'); mini.hidden = maxi.hidden = no('mm'); des.hidden = no('des')
+    ajus.hidden = no('ajus'); mini.hidden = maxi.hidden = o.pest || no('mm'); cerr.hidden = !!o.pest; des.hidden = no('des')
     if (orden !== o.orden.join()) { // los botones, en el orden y el lado que eligió el usuario
       orden = o.orden.join(); let lado = nav
       for (const c of o.orden) c === '|' ? lado = der : lado.append(...(c === 'nav' ? [atras, adelante] : [{ rec, ini, inf, her, uti, ia, mk, des, ajus }[c]]))

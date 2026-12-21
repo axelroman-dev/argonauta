@@ -2,11 +2,11 @@
 // nada de ajustes ni opciones en él.
 const { Menu, clipboard } = require('electron')
 const { t } = require('./idioma')
-const atajosM = require('./atajos')
+const atajosM = require('./atajos'), { real } = require('./comun')
 
 // p: los parámetros del evento context-menu; hist(d): atrás/adelante; reload(): recargar (o reintentar si falló);
 // guardar(url): descargarla (sin ella, no se ofrece); twin(url): abrir en otra ventana con el mismo perfil; devtools(): abrirlas donde corresponda (dentro de la ventana o aparte)
-const contextMenu = (win, wc, p, { hist, reload, twin, devtools, guardar }) => {
+const contextMenu = (win, wc, p, { hist, reload, twin, devtools, guardar, pestana }) => {
   const baja = u => guardar && /^(https?|blob|data):/.test(u || '')
   const f = p.editFlags, h = wc.navigationHistory, items = []
   const copy = t => clipboard.writeText(t).catch(() => {}) // Electron 45: el portapapeles es asíncrono
@@ -14,7 +14,7 @@ const contextMenu = (win, wc, p, { hist, reload, twin, devtools, guardar }) => {
     { label: t('Copiar'), enabled: f.canCopy, click: () => wc.copy() }, { label: t('Pegar'), enabled: f.canPaste, click: () => wc.paste() },
     { label: t('Seleccionar todo'), click: () => wc.selectAll() })
   else if (p.selectionText) items.push({ label: t('Copiar'), click: () => wc.copy() })
-  if (/^https?:/.test(p.linkURL)) items.push({ label: t('Abrir enlace en otra ventana'), click: () => twin(p.linkURL) })
+  if (/^https?:/.test(p.linkURL)) items.push({ label: pestana ? t('Abrir enlace en otra pestaña') : t('Abrir enlace en otra ventana'), click: () => twin(p.linkURL) })
   if (baja(p.linkURL)) items.push({ label: t('Guardar enlace'), click: () => guardar(p.linkURL) })
   if (p.linkURL) items.push({ label: t('Copiar enlace'), click: () => copy(p.linkURL) })
   if (p.mediaType === 'image' && baja(p.srcURL)) items.push({ label: t('Guardar imagen'), click: () => guardar(p.srcURL) })
@@ -25,7 +25,7 @@ const contextMenu = (win, wc, p, { hist, reload, twin, devtools, guardar }) => {
   items.push({ type: 'separator' }, { label: t('Inspeccionar'), click: () => {
     devtools(); wc.inspectElement(p.x, p.y)
   } })
-  Menu.buildFromTemplate(items).popup({ window: win })
+  Menu.buildFromTemplate(items).popup({ window: real(win) })
 }
 
 // Solo para mostrarlo en el menú (si Electron lo entiende): las teclas las lee ventana.js
@@ -35,13 +35,13 @@ const acelera = id => { const c = atajosM.principal(id); return /^[\x21-\x7e]+$/
 const reloadMenu = (win, { reload, hard }) => Menu.buildFromTemplate([
   { label: t('Recargar'), ...acelera('recargar'), click: reload },
   { label: t('Recargar sin caché'), ...acelera('recargar-forzado'), click: hard },
-]).popup({ window: win })
+]).popup({ window: real(win) })
 
 // Clic derecho en el botón del chat con IA: ocultarlo, o ir a sus ajustes
 const chatMenu = (win, { ocultar, ajustes, barra }) => Menu.buildFromTemplate([
   { label: t('Ocultar este botón'), click: ocultar },
   { label: t('Ajustes del chat…'), click: ajustes },
   { label: t('Personalizar la barra…'), click: barra },
-]).popup({ window: win })
+]).popup({ window: real(win) })
 
 module.exports = { contextMenu, reloadMenu, chatMenu }

@@ -79,7 +79,7 @@ argo --escritorio</code></pre>
 argo localhost:5173        # http://localhost:5173
 argo github.com            # https://github.com
 argo dist/index.html       # un archivo de tu equipo</code></pre>
-    <p>argonauta muestra una página por ventana. No hay pestañas: <kbd>Ctrl+N</kbd> abre otra ventana y <kbd>Ctrl+Tab</kbd> cambia entre ellas.</p>
+    <p>argonauta muestra una página por ventana. <kbd>Ctrl+N</kbd> abre otra ventana y <kbd>Ctrl+Tab</kbd> cambia entre ellas.</p>
     <ul>
       <li><kbd>Ctrl+L</kbd> abre la barra de URL. Lo que no es una dirección se busca, con el buscador que elijas en Ajustes › Búsqueda. Nada se envía hasta pulsar Enter.</li>
       <li><kbd>Ctrl+Shift+P</kbd> abre la paleta de comandos: busca cualquier acción por su nombre y muestra su atajo.</li>
@@ -103,6 +103,8 @@ argo dist/index.html       # un archivo de tu equipo</code></pre>
       <tr><td><kbd>Ctrl+1 … Ctrl+9</kbd></td><td>Ir a la ventana con ese número (se ve en la barra si hay más de una)</td></tr>
       <tr><td><kbd>Rueda</kbd> / <kbd>Ctrl+clic</kbd></td><td>Abrir el enlace en otra ventana (también Shift+clic y el menú contextual)</td></tr>
       <tr><td><kbd>Ctrl+W</kbd></td><td>Cerrar la ventana</td></tr>
+      <tr><td><kbd>Ctrl+T</kbd></td><td>Pestaña nueva, si las enciendes en Ajustes › General (sin ellas, ofrece encenderlas)</td></tr>
+      <tr><td><kbd>Ctrl+PageUp / Ctrl+PageDown</kbd></td><td>Pestaña anterior o siguiente</td></tr>
       <tr><td><kbd>Ctrl+Shift+T</kbd></td><td>Reabrir la última ventana cerrada, con su historial</td></tr>
       <tr><td><kbd>Ctrl+R</kbd> / <kbd>F5</kbd></td><td>Recargar</td></tr>
       <tr><td><kbd>Ctrl+Shift+R</kbd> / <kbd>Ctrl+F5</kbd></td><td>Recargar sin caché</td></tr>
@@ -161,6 +163,14 @@ argo dist/index.html       # un archivo de tu equipo</code></pre>
       <li><strong>Reabrir:</strong> <kbd>Ctrl+Shift+T</kbd> recupera la última que cerraste, con su historial.</li>
       <li><strong>Ventana aislada</strong> (<kbd>Ctrl+Shift+N</kbd>): el modo incógnito. Tiene su propia sesión, no guarda nada y se borra al cerrarla. Se reconoce por su pastilla morada y la línea a rayas.</li>
       <li><strong>Inicio</strong> (<kbd>Alt+Inicio</kbd> o la casa): vuelve a la página de inicio en la misma ventana.</li>
+    </ul>
+    <h3>Pestañas, si las prefieres</h3>
+    <p>Por defecto cada página tiene su ventana. Si prefieres varias en una, enciende <strong>Ajustes › General › Pestañas</strong> (o presiona <kbd>Ctrl+T</kbd>, que lo ofrece). Vale para las ventanas que abras desde entonces.</p>
+    <ul>
+      <li><kbd>Ctrl+T</kbd> abre una pestaña y <kbd>Ctrl+N</kbd> una ventana. Los enlaces que abren otra página van en una pestaña junto a la tuya; con la rueda o <kbd>Ctrl</kbd>+clic, en segundo plano; con <kbd>Shift</kbd>+clic, en una ventana.</li>
+      <li><kbd>Ctrl+1</kbd> a <kbd>Ctrl+9</kbd> van a una pestaña por su lugar, <kbd>Ctrl+AvPág</kbd> y <kbd>Ctrl+RePág</kbd> a las de al lado, y <kbd>Ctrl+Tab</kbd> a la anterior que usaste.</li>
+      <li><kbd>Ctrl+W</kbd> cierra la pestaña y <kbd>Ctrl+Shift+W</kbd> la ventana entera. Se ordenan arrastrándolas; con clic derecho se duplican, se pasan a una ventana nueva o se cierran las otras.</li>
+      <li>Cada perfil y cada sesión aislada tiene su ventana: nunca comparten la tira.</li>
     </ul>
   </section>
 

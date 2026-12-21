@@ -3,7 +3,7 @@
 **English** · [Español](README.es.md)
 
 A minimal browser for Linux and Windows, built with Electron. Like argon: inert, no extras.
-A frameless window with a minimal title bar (the page title, minimize, maximize, close) and the page. No tabs (Ctrl+N opens another window), no menus (except a minimal context menu) and no telemetry; extensions, only the ones you install.
+A frameless window with a minimal title bar (the page title, minimize, maximize, close) and the page. One page per window (Ctrl+N opens another; tabs are optional), no menus (except a minimal context menu) and no telemetry; extensions, only the ones you install.
 
 **Documentation:** [argonauta.axelroman.dev/docs](https://argonauta.axelroman.dev/docs/), also from the home page, the palette and Settings › About.
 
@@ -78,6 +78,8 @@ In the URL bar, what isn't an address is searched: `weather tomorrow`, `node.js`
 | `Alt+←` / `Alt+→` | Back / forward (also the arrows in the title bar and the mouse side buttons) |
 | `Alt+Home`       | Back to the start page in this same window (also the house in the title bar); `Alt+←` returns to the page |
 | `Ctrl+W`         | Close the window                    |
+| `Ctrl+T`         | New tab, if you turn them on in Settings › General (without them, it offers to turn them on) |
+| `Ctrl+PageUp` / `Ctrl+PageDown` | Previous or next tab |
 | `Ctrl+Shift+T`   | Reopen the last closed window, with its history (back and forward); at startup, the windows from last time |
 | `Ctrl+R` / `F5`  | Reload (also the button next to the arrows, which stops while loading; right-click or Shift+click it to skip the cache). While the page loads, a strip runs under the title bar |
 | `Ctrl+Shift+R` / `Ctrl+F5` | Reload without cache (a toast at the bottom right says so; the normal one doesn't) |
@@ -172,6 +174,11 @@ in an earlier version gets, once, a card with what's new (also in the palette: "
 - **Another window:** middle click, `Ctrl`+click or `Shift`+click on a link, `target=_blank`, and "Open link in another
   window" from the context menu open it in another argonauta window with the same profile (the localhost session, the
   named profile or that window's isolated session); `Ctrl+Alt+N` does the same with the current page.
+- **Tabs, optional** (off by default; Settings › General, the welcome screen or `Ctrl+T`): several pages in one window,
+  each with all its tools. Links that open another page go in a tab next to yours; with the wheel or `Ctrl`+click, in the
+  background; with `Shift`+click, in a window. `Ctrl+1`…`Ctrl+9` go by position, `Ctrl+Tab` to the previous one you used,
+  `Ctrl+W` closes the tab and `Ctrl+Shift+W` the window. Drag to sort them; right click: duplicate, move to a new window
+  (without reloading), close the others. Each profile and each isolated session has its own window.
 - **Window switcher** (`Ctrl+Tab`): argonauta's windows as cards, with thumbnail, number, title and host, by recent
   use. A quick tap goes back to the previous one without showing it; keep `Ctrl` held and it appears: the arrows move around the grid (↑ and ↓ change row), `Tab` goes to the next
   one and releasing `Ctrl` takes you to the chosen one; a number goes straight to it and `Esc` cancels. With more than one window, each shows its number in

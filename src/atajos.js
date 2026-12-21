@@ -11,7 +11,7 @@ const DEF = { // comando -> su atajo de siempre; si hay más, los otros también
   url: ['Ctrl+L'], inicio: ['Alt+Home'], atras: ['Alt+Left'], adelante: ['Alt+Right'], recargar: ['Ctrl+R', 'F5'], 'recargar-forzado': ['Ctrl+Shift+R', 'Ctrl+F5'],
   buscar: ['Ctrl+F', 'Ctrl+Shift+F'], 'otro-host': ['Ctrl+Alt+O'], params: ['Ctrl+Alt+K'], descargas: ['Ctrl+J'], imprimir: ['Ctrl+P'], historial: ['Ctrl+H'],
   marcadores: ['Ctrl+Shift+B'], marcar: ['Ctrl+D'],
-  nueva: ['Ctrl+N'], aislada: ['Ctrl+Shift+N'], duplicar: ['Ctrl+Alt+N'], cerrar: ['Ctrl+W', 'Ctrl+Shift+W'], reabrir: ['Ctrl+Shift+T'], restaurar: [], encima: ['Ctrl+Shift+A'],
+  nueva: ['Ctrl+N'], pestana: ['Ctrl+T'], 'pest-siguiente': ['Ctrl+PageDown'], 'pest-anterior': ['Ctrl+PageUp'], 'pest-aparte': [], pestanas: [], aislada: ['Ctrl+Shift+N'], duplicar: ['Ctrl+Alt+N'], cerrar: ['Ctrl+W', 'Ctrl+Shift+W'], reabrir: ['Ctrl+Shift+T'], restaurar: [], encima: ['Ctrl+Shift+A'],
   perfil: ['Ctrl+Alt+P'], sesiones: ['Ctrl+Alt+U'], usuarios: ['Ctrl+U'], 'borrar-datos': ['Ctrl+Shift+Delete'],
   devtools: ['F12', 'Ctrl+Shift+I'], 'devtools-lado': ['Alt+F12', 'Ctrl+Shift+Alt+I'], info: ['Ctrl+Alt+I'], herramientas: [], utilidades: ['Ctrl+Alt+J'], ia: ['Ctrl+Alt+A'],
   agente: [], 'chat-web': [], peticiones: ['Ctrl+Alt+Q'], problemas: [], api: ['Ctrl+Alt+H'], inspector: ['Ctrl+Alt+L'], almacen: ['Ctrl+Alt+S'], reporte: ['Ctrl+Alt+R'],

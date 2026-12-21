@@ -3,7 +3,7 @@
 // siguen sus atajos y la paleta. Cerrar no se puede ocultar. Su orden y su lado, en barraOrden: ['nav', …, '|', 'mk', …] (lo de
 // antes de '|', a la izquierda); se arrastran en Ajustes › General. El título y minimizar/maximizar no se mueven.
 const { Menu } = require('electron')
-const { t } = require('./idioma'), ajustes = require('./ajustes'), ia = require('./ia'), { wins } = require('./comun')
+const { t } = require('./idioma'), ajustes = require('./ajustes'), ia = require('./ia'), { wins, real } = require('./comun')
 const atajosM = require('./atajos')
 
 const BOTONES = [ // [clave, nombre, atajo]
@@ -42,6 +42,6 @@ const ocultos = () => BOTONES.map(b => b[0]).filter(k => !ve(k))
 const menu = (win, abrirAjustes) => Menu.buildFromTemplate([
   ...lista().map(b => ({ label: b.n, type: 'checkbox', checked: b.on, click: () => poner(b.k, !ve(b.k)) })),
   { type: 'separator' }, { label: t('Personalizar la barra…'), click: abrirAjustes },
-]).popup({ window: win })
+]).popup({ window: real(win) })
 
 module.exports = { orden, ordenar, lista, poner, ve, ocultos, menu }

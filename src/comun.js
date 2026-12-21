@@ -62,6 +62,7 @@ const porPerfil = make => {
 // Las ventanas abiertas (una entrada por ventana: { paint(force), reload(origen) }) y open(), que define ventana.js:
 // los perfiles la necesitan para abrir las URLs que llegan por el socket, sin depender de ventana.js.
 const wins = new Set()
+const real = w => w?.real || w // la ventana del sistema: la de una pestaña es la que la contiene (pestanas.js); para los diálogos y los menús
 const abrir = { open: null }
 
 // El perfil de la línea de comandos: --perfil=nombre, o el de un .argonauta-perfil en la carpeta desde donde se corrió argo
@@ -95,4 +96,4 @@ const reiniciar = () => { require('./ventanas').reinicio(); app.relaunch(process
 // La documentación en la web, en el idioma de la interfaz (docs/docs/ y docs/es/docs/ del repo); ARGONAUTA_DOCS, en las pruebas
 const urlDocs = () => process.env.ARGONAUTA_DOCS || 'https://argonauta.axelroman.dev/' + (require('./idioma').actual === 'es' ? 'es/' : '') + 'docs/'
 
-module.exports = { urlDocs, reiniciar, DIR, TMP, PRINCIPAL, datos, porPerfil, perfilDeArgs, ARCHIVO_PERFIL, alCambiar, cambio, rm, wait, home, esc, fix, local, persist, lanIp, readJson, writeJson, wins, abrir }
+module.exports = { real, urlDocs, reiniciar, DIR, TMP, PRINCIPAL, datos, porPerfil, perfilDeArgs, ARCHIVO_PERFIL, alCambiar, cambio, rm, wait, home, esc, fix, local, persist, lanIp, readJson, writeJson, wins, abrir }

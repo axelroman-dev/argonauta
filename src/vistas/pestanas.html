@@ -1,0 +1,70 @@
+<!--
+  La tira de pestañas (pestanas.js), arriba de la barra de título; se arrastra para mover la ventana. main llama a
+  state({ l: [{ id, t: título, u: URL, carga, av (una pregunta esperando), ic: favicon (PNG) o '', pf: { n, c } o null, act, n: su número }], max, mm (minimizar y maximizar a la vista),
+  nueva, cerrar (sus atajos) }). Avisa arg:pest:{ op }: ir, cerrar, menu y mover ({ id, a: lugar }); nueva, min, max, salir y barramenu.
+-->
+<style>
+  body { margin: 0; height: 38px; overflow: hidden; display: flex; align-items: stretch; background: #111113; color: #9a9aa2; font: 12.5px system-ui; user-select: none; -webkit-app-region: drag }
+  #l { display: flex; align-items: flex-end; min-width: 0; flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; padding-left: 8px; gap: 2px }
+  .p { -webkit-app-region: no-drag; box-sizing: border-box; width: 210px; flex: 0 1 auto; min-width: 44px; height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 11px; border-radius: 9px 9px 0 0; position: relative; outline: 0; overflow: hidden }
+  .p:hover { background: #1c1c1f; color: #cfcfd6 } .p.on { background: #1b1b1b; color: #f0f0f3 }
+  .p:focus-visible { box-shadow: inset 0 0 0 1px #5a8dd6 }
+  .p span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent) }
+  .p img, .p svg.g, .p i { flex: none; width: 15px; height: 15px; border-radius: 3px } .p svg.g { color: #66666f }
+  .p i { box-sizing: border-box; border: 2px solid #3a3a40; border-top-color: #8ab4f8; border-radius: 50%; animation: g .8s linear infinite } @keyframes g { to { transform: rotate(1turn) } }
+  .p.av span::before { content: '● '; color: #e3c47d }
+  .p u { position: absolute; left: 10px; right: 10px; top: 0; height: 2px; border-radius: 0 0 2px 2px }
+  button { all: unset; -webkit-app-region: no-drag; display: grid; place-items: center; border-radius: 7px; color: inherit } button:focus-visible { box-shadow: 0 0 0 1px #5a8dd6 }
+  .p button { flex: none; width: 20px; height: 20px; opacity: 0 } .p:hover button, .p.on button, .p button:focus-visible { opacity: 1 } .p button:hover { background: #34343a; color: #fff }
+  #l.chicas .p:not(.on) button { display: none }
+  .p.va { opacity: .45 } .p.izq { box-shadow: -2px 0 #8ab4f8 } .p.der { box-shadow: 2px 0 #8ab4f8 }
+  #mas { flex: none; width: 28px; height: 28px; margin: 6px 4px 0 } #mas:hover { background: #26262a; color: #fff }
+  #aire { flex: 1; min-width: 30px }
+  #v { display: flex; flex: none } #v button { width: 46px; height: 100%; border-radius: 0; color: #bbb } #v button:hover { background: #333 } #v button:last-child:hover { background: #c42b1c; color: #fff }
+  @media (max-width: 520px) { #v button { width: 28px } #aire { min-width: 8px } }
+  [hidden] { display: none !important }
+</style>
+<div id=l role=tablist></div>
+<button id=mas><svg width=12 height=12 fill=none stroke=currentColor stroke-width=1.5 stroke-linecap=round><path d="M6 1.5v9M1.5 6h9"/></svg></button>
+<div id=aire></div>
+<div id=v>
+  <button id=mini title="{{Minimizar}}"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 5h8"/></svg></button>
+  <button id=maxi title="{{Maximizar}}"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1.5 1.5h7v7h-7z"/></svg></button>
+  <button id=sal title="{{Cerrar la ventana y sus pestañas}}"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 1l8 8M9 1l-8 8"/></svg></button>
+</div>
+<script>
+  const ask = o => console.log('arg:pest:' + JSON.stringify(o)), X = '<svg width=9 height=9 fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round><path d="M1.5 1.5l6 6M7.5 1.5l-6 6"/></svg>'
+  const MUNDO = '<svg class=g viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.3><circle cx=8 cy=8 r=6 /><path d="M2 8h12M8 2c2 2 2.6 4 2.6 6S10 12 8 14C6 12 5.4 10 5.4 8S6 4 8 2z"/></svg>'
+  const hechas = new Map(); let lleva = 0, cual = 0 // id -> su elemento; lleva: la que se arrastra; cual: la que estaba a la vista
+  const crea = id => {
+    const e = document.createElement('div'), s = document.createElement('span'), b = document.createElement('button'), u = document.createElement('u'); e.className = 'p'; e.dataset.id = id; e.setAttribute('role', 'tab'); e.tabIndex = -1; e.draggable = true
+    b.innerHTML = X; b.tabIndex = -1; b.onclick = v => { v.stopPropagation(); ask({ op: 'cerrar', id }) }; e.append(document.createElement('b'), s, b, u)
+    e.onmousedown = v => { if (v.button === 1) v.preventDefault(); if (v.button === 0 && !v.target.closest('button')) ask({ op: 'ir', id }) }
+    e.onauxclick = v => { if (v.button === 1) ask({ op: 'cerrar', id }) }
+    e.oncontextmenu = v => { v.preventDefault(); ask({ op: 'menu', id }) }
+    e.ondragstart = v => { lleva = id; v.dataTransfer.setData('text/x-pestana', String(id)); v.dataTransfer.effectAllowed = 'move'; e.classList.add('va') }
+    e.ondragend = () => { lleva = 0; e.classList.remove('va'); limpia() }
+    const antes = v => { const r = e.getBoundingClientRect(); return v.clientX < r.left + r.width / 2 }
+    e.ondragover = v => { if (!lleva || lleva === id) return; v.preventDefault(); limpia(); e.classList.add(antes(v) ? 'izq' : 'der') }
+    e.ondrop = v => { v.preventDefault(); if (!lleva || lleva === id) return; const l = [...document.querySelectorAll('.p')].map(x => +x.dataset.id).filter(x => x !== lleva); ask({ op: 'mover', id: lleva, a: l.indexOf(id) + (antes(v) ? 0 : 1) }); limpia() }
+    hechas.set(id, e); return e
+  }
+  const limpia = () => { for (const x of document.querySelectorAll('.izq, .der')) x.classList.remove('izq', 'der') }
+  function state(o) {
+    for (const [id, e] of hechas) if (!o.l.some(p => p.id === id)) { e.remove(); hechas.delete(id) }
+    o.l.forEach((p, i) => {
+      const e = hechas.get(p.id) || crea(p.id); if (l.children[i] !== e) l.insertBefore(e, l.children[i] || null)
+      e.classList.toggle('on', p.act); e.classList.toggle('av', p.av); e.setAttribute('aria-selected', p.act)
+      const ic = p.carga ? 'c' : p.ic || 'm'; if (e.dataset.ic !== ic) { e.dataset.ic = ic; const n = document.createElement(p.carga ? 'i' : 'img'); if (!p.carga && p.ic) n.src = p.ic; if (p.carga || p.ic) e.firstChild.replaceWith(n); else { const x = document.createElement('template'); x.innerHTML = MUNDO; e.firstChild.replaceWith(x.content.firstChild) } }
+      e.children[1].textContent = p.t; e.title = p.t + (p.u && p.u !== p.t ? '\n' + p.u : '') + (p.pf ? '\n' + p.pf.n : '') + (p.n ? '\nCtrl+' + p.n : '')
+      e.children[2].title = '{{Cerrar la pestaña}}' + (o.cerrar ? ` (${o.cerrar})` : ''); e.children[3].style.background = p.pf?.c || ''; e.children[3].hidden = !p.pf
+      if (p.act && cual !== p.id) { cual = p.id; requestAnimationFrame(() => e.scrollIntoView({ block: 'nearest', inline: 'nearest' })) }
+    })
+    mas.title = '{{Pestaña nueva}}' + (o.nueva ? ` (${o.nueva})` : ''); mini.hidden = maxi.hidden = !o.mm; medir()
+  }
+  const medir = () => l.classList.toggle('chicas', (l.firstElementChild?.offsetWidth || 200) < 90)
+  addEventListener('resize', medir)
+  l.onwheel = e => { l.scrollLeft += e.deltaY || e.deltaX }
+  mas.onclick = () => ask({ op: 'nueva' }); mini.onclick = () => ask({ op: 'min' }); maxi.onclick = () => ask({ op: 'max' }); sal.onclick = () => ask({ op: 'salir' })
+  v.oncontextmenu = e => { e.preventDefault(); ask({ op: 'barramenu' }) }
+</script>

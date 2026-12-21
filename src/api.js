@@ -8,7 +8,7 @@ const { WebContentsView, clipboard, dialog, shell } = require('electron')
 const fs = require('fs'), path = require('path'), os = require('os')
 const { t } = require('./idioma')
 const { API, viva } = require('./vistas')
-const { fix } = require('./comun')
+const { fix, real } = require('./comun')
 const red = require('./red'), { curl, fetchOpts } = require('./reporte')
 const { deCurl } = require('./curl'), { armar, comprobar, tomadas, variables } = require('./peticion'), { vacio } = require('./bru'), colecciones = require('./colecciones')
 
@@ -82,7 +82,7 @@ module.exports = x => {
     }
     enCurso = null; di('fin'); estado()
   }
-  const carpeta = async (title, boton) => { const r = await dialog.showOpenDialog(x.win, { title, buttonLabel: boton, defaultPath: os.homedir(), properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? '' : r.filePaths[0] }
+  const carpeta = async (title, boton) => { const r = await dialog.showOpenDialog(real(x.win), { title, buttonLabel: boton, defaultPath: os.homedir(), properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? '' : r.filePaths[0] }
   const abrir = (f, mas) => di('abre', { f, dir: col.suya(f), ...col.leer(f), ...mas })
   const aLaPapelera = async f => { if (!f || f === col.suya(f)) throw new Error(t('No se puede borrar')); await shell.trashItem(f) }
 

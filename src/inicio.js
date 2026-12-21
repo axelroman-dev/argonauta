@@ -2,7 +2,7 @@
 // misma ventana; también puede abrir una página elegida o una ventana nueva. Se elige con clic derecho en él o en Ajustes ›
 // General. ajustes.json → inicio: { accion, url }, de la máquina (no viaja con el sync). Alt+Inicio va siempre al inicio.
 const { Menu } = require('electron')
-const { t } = require('./idioma'), ajustes = require('./ajustes'), { fix, wins } = require('./comun')
+const { t } = require('./idioma'), ajustes = require('./ajustes'), { fix, wins, real } = require('./comun')
 const { busqueda } = require('./buscador')
 
 const ACCIONES = ['inicio', 'url', 'ventana']
@@ -26,7 +26,7 @@ const menu = (win, { barra, ocultar }) => {
     op('url', c.url ? t('Abrir {u}', { u: c.url.length > 50 ? c.url.slice(0, 49) + '…' : c.url }) : t('Abrir una página…'), c.url ? undefined : barra),
     op('ventana', t('Abrir una ventana nueva')),
     { type: 'separator' }, { label: t('Ocultar este botón'), click: ocultar }, { label: t('Personalizar la barra…'), click: barra },
-  ]).popup({ window: win })
+  ]).popup({ window: real(win) })
 }
 
 module.exports = { cfg, poner, menu }

@@ -22,7 +22,7 @@ module.exports = x => {
     palMode = ''; bar.setVisible(false); mkv.setVisible(false); x.panel.hide()
     const recent = used.slice(0, 5), order = [...recent, ...x.CMDS.keys()].filter((x, j, l) => l.indexOf(x) === j) // los 5 últimos usados, en «Recientes»
     const tr = tree().filter(([w]) => w !== x.me); others = tr.map(([w]) => w) // primero, para saltar rápido; en árbol
-    const go = tr.map(([w, d], j) => ({ i: 'w' + j, n: t('Ir a: {n} · {t}', { n: w.n, t: w.title() || t('ventana en blanco') }), k: w.n <= 9 ? `Ctrl+${w.n}` : '', a: `ventana window ${w.url()}`, d, g: t('Ventanas abiertas') }))
+    const go = tr.map(([w, d], j) => ({ i: 'w' + j, n: w.nDe(x.me) ? t('Ir a: {n} · {t}', { n: w.nDe(x.me), t: w.title() || t('ventana en blanco') }) : t('Ir a: {t}', { t: w.title() || t('ventana en blanco') }), k: w.nDe(x.me) && w.nDe(x.me) <= 9 ? `Ctrl+${w.nDe(x.me)}` : '', a: `ventana window pestaña tab ${w.url()}`, d, g: t('Ventanas abiertas') }))
     mkv.setVisible(false); pal.setVisible(true); pal.webContents.focus()
     pal.webContents.executeJavaScript(`open(${JSON.stringify([...go, ...order.map(j => ({ i: 'c' + j, n: x.CMDS[j][0], k: atajosM.texto(x.CMDS[j][1]), a: x.CMDS[j][3], g: x.CMDS[j][4], r: recent.includes(j) }))])})`).catch(() => {})
   }

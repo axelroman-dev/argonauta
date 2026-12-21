@@ -29,10 +29,11 @@
   .ks span { color: #aaa }
   kbd.a { color: #e3c47d; border-color: #4a4130; background: #2a2620 } kbd.e { color: #f28b82; border-color: #4a2f2f; background: #2b2020 } /* un aviso, ● de la barra */
   .nota { margin-top: 14px; font-size: 12px; color: #707078 }
-  .op { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: center; padding: 13px 0; border-bottom: 1px solid #26262a }
+  .op { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: center; padding: 10px 0; border-bottom: 1px solid #26262a }
   .op:last-child { border-bottom: 0 }
   .op small { grid-column: 1; color: #707078; font-size: 12px }
   .op .r { grid-row: 1 / 3; grid-column: 2; display: flex; gap: 6px; align-items: center }
+  .op:has(#ias) > * { grid-column: 1 / 3 } .op:has(#ias) .r { grid-row: auto; margin-top: 4px } /* son muchos: debajo del texto */
   button { all: unset; cursor: pointer; border-radius: 7px; height: 30px; padding: 0 14px; display: inline-grid; place-items: center; color: #aaa }
   button:hover { background: #2a2a2e; color: #fff }
   button:disabled { opacity: .45; pointer-events: none }
@@ -126,12 +127,16 @@
   <section class=paso id=p4>
     <h1>{{Configurar}}</h1>
     <p>{{Todo se puede cambiar después en los ajustes (<b>Ctrl+,</b>).}}</p>
+    <div class=op>
+      <b>{{Ventanas o pestañas}}</b><small>{{Cada página en su ventana, o varias en una con Ctrl+T}}</small>
+      <div class=r><div class=seg id=modo><button data-v=0>{{Ventanas}}</button><button data-v=1>{{Pestañas}}</button></div></div>
+    </div>
     <div class=op id=om>
       <b>{{Menú de aplicaciones}}</b><small>{{argonauta en el menú del escritorio, con su ícono en la barra de tareas}}</small>
       <div class=r><button class=b id=desk>{{Agregar}}</button></div>
     </div>
     <div class=op>
-      <b>{{DevTools de frameworks}}</b><small>{{Extensiones de la Chrome Web Store; sus paneles aparecen en F12}}</small>
+      <b>{{DevTools de frameworks}}</b><small>{{Extensiones de Chrome; sus paneles aparecen en F12}}</small>
       <div class=r id=exts><button class=b data-d=react>React</button><button class=b data-d=vue>Vue</button><button class=b data-d=redux>Redux</button></div>
     </div>
     <div class=op>
@@ -177,6 +182,7 @@
     om.hidden = o.desk === null; setDesk(o.desk)
     for (const b of exts.children) if (o.exts.includes(b.dataset.d)) b.className = 'b ok', b.textContent = '✓ ' + b.textContent
     for (const b of url.children) b.classList.toggle('on', b.dataset.v === o.url)
+    for (const b of modo.children) b.classList.toggle('on', !!+b.dataset.v === !!o.pestanas)
     ias.replaceChildren(...o.ias.map(s => { const b = document.createElement('button'); b.className = 'b'; b.textContent = b.dataset.n = s.n; b.dataset.k = s.k; b.dataset.q = s.q; b.onclick = () => { ask({ op: 'ia', k: s.k }); setIa([s.k, ...[...ias.children].filter(y => y.dataset.q !== s.q && y.classList.contains('ok')).map(y => y.dataset.k)]) }; return b })); setIa(o.ia)
     go(0)
   }
@@ -206,6 +212,7 @@
     ask({ op: 'ext', dir: b.dataset.d })
   }
   for (const b of url.children) b.onclick = () => { for (const x of url.children) x.classList.toggle('on', x === b); ask({ op: 'url', v: b.dataset.v }) }
+  for (const b of modo.children) b.onclick = () => { for (const x of modo.children) x.classList.toggle('on', x === b); ask({ op: 'pestanas', on: b.dataset.v === '1' }) }
   sig.onclick = () => go(n + 1); atras.onclick = () => go(n - 1); salir.onclick = () => ask({ op: 'fin' })
   addEventListener('keydown', e => {
     if (e.target.closest?.('.op, .sy')) return // en los botones de la configuración y el formulario, las teclas son suyas

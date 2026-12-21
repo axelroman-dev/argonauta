@@ -43,7 +43,7 @@
     items = o.list.map((w, i) => {
       const c = el('div', 'c'), im = el('div', 'im')
       if (w.img) { const g = el('img'); g.src = w.img; im.append(g) } else im.append(el('span', '', w.h ? '{{Sin miniatura}}' : '{{En blanco}}'))
-      im.append(el('span', 'n', w.n)); if (w.cur) im.append(el('span', 'yo', '{{esta}}'))
+      if (w.n) im.append(el('span', 'n', w.n)); if (w.cur) im.append(el('span', 'yo', '{{esta}}'))
       const tx = el('div', 'tx'), t = el('div', 't', w.t || w.h || '{{Ventana en blanco}}'); t.title = w.t
       if (w.hijo) t.prepend(el('span', 'hijo', '↖ '))
       const h = el('div', 'h', w.t ? w.h : '')

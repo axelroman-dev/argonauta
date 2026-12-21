@@ -19,6 +19,7 @@ const { contextMenu, reloadMenu, chatMenu } = require('./menu')
 const sesionesM = require('./sesiones'), ventanas = require('./ventanas'), marcadoresM = require('./marcadores'), iconosM = require('./iconos')
 const red = require('./red'), qr = require('./qr')
 const chatIA = require('./ia'), descargas = require('./descargas'), salirDe = require('./salir')
+const pestanas = require('./pestanas')
 const paletaDe = require('./paleta'), listasDe = require('./listas'), bienvenida = require('./bienvenida'), login = require('./login')
 const dialogo = require('./dialogo'), permisos = require('./permisos'), colgada = require('./colgada'), compartir = require('./compartir')
 const problemas = require('./problemas'), devtools = require('./devtools'), ajustesPanel = require('./panel'), almacen = require('./almacen'), cambiar = require('./cambiar'), inspector = require('./inspector'), probarApi = require('./api'), marcar = require('./marcar'), herramientas = require('./herramientas'), utilidades = require('./utilidades'), imprimir = require('./imprimir')
@@ -43,7 +44,9 @@ app.on('before-quit', () => {
 // window.open o un target=_blank (ya con su navegación, POST incluido, y window.opener) y la sesión de quien la abrió;
 // parent: la ventana (su `me`) cuya página la abrió, para el chip «↖» y el orden en árbol de Ctrl+Tab y la paleta;
 // restore: { entries, index } de una ventana cerrada (Ctrl+Shift+T), para volver con su historial
-function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = null, restore } = {}) {
+// Con pestañas (pestanas.js), win es una Pestana y no una BaseWindow. de: la ventana (su `me`) desde la que se pide; aparte: en otra
+// ventana; fondo: sin pasar a ella; junto: a la derecha de esa
+function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = null, restore, de, aparte, fondo, junto } = {}) {
   const iso = isolate && (isolate === true ? guard(temp(`aislada-${++isolated}`)) : isolate) // en el directorio temporal
   const own = perfil && profileSes(perfil) // --perfil=nombre (null si otro proceso lo tiene: entonces, lo de siempre)
   if (perfil && !own) console.error(t('argonauta: el perfil {p} está en uso por otro proceso; esta ventana no lo usa', { p: perfil }))
@@ -54,8 +57,9 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   // Tamaño (y posición, en la primera ventana) de la última que se cerró
   const v = ajustes.prefs.ventana, ok = n => Number.isFinite(n) && n >= 200
   const at = v && !wins.size && screen.getAllDisplays().some(({ workArea: a }) => v.x >= a.x && v.y >= a.y && v.x < a.x + a.width - 50 && v.y < a.y + a.height - 50)
-  const win = new BaseWindow({ width: 1280, height: 800, ...(ok(v?.width) && ok(v?.height) && { width: v.width, height: v.height }),
-    ...(at && { x: v.x, y: v.y }), icon: APP_ICON, frame: false, backgroundColor: '#666' })
+  const caja = { width: 1280, height: 800, ...(ok(v?.width) && ok(v?.height) && { width: v.width, height: v.height }),
+    ...(at && { x: v.x, y: v.y }), icon: APP_ICON, frame: false, backgroundColor: '#666' }
+  const win = pestanas.donde({ de, aparte, fondo, junto, clave: iso || P, o: caja }) || new BaseWindow(caja), tab = !!win.marco
   const mem = { session: session.fromPartition('vistas') } // las vistas internas, en memoria
   const title = new WebContentsView({ webPreferences: mem }); win.contentView.addChildView(title); title.webContents.loadURL(alMostrar(TITLE))
   // Las vistas superpuestas se crean la primera vez que se muestran: cada una es un proceso (~30 MB), y la mayoría de las
@@ -118,9 +122,10 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     get me() { return me }, snap: () => snap(), setups, sesiones, prefsP, visits, vistas, olvidar, world: c => world(c), portName: u => portName(u),
     get CMDS() { return CMDS }, get panel() { return panel }, get dv() { return dv }, get uti() { return uti }, get ia() { return ia }, get mk() { return mk } }
   const dv = problemas(ctx), dt = devtools(ctx), panel = ajustesPanel(ctx), alm = almacen(ctx), sw = cambiar(ctx), ins = inspector(ctx), api = probarApi(ctx), mk = marcar(ctx), her = herramientas(ctx), uti = utilidades(ctx), ia = chatIA(ctx), des = descargas({ win, mem, P, bar, pal, mkv, front: ctx.front, over: ctx.over, note: ctx.note, layout: ctx.layout, rest: ctx.rest, onEsc: ctx.onEsc, msg: ctx.msg, ajustes: () => panel.open('descargas'), get ses() { return ses }, get me() { return me } }), imp = imprimir(Object.assign(Object.create(ctx), { des })), com = compartir(ctx), col = colgada(Object.assign(Object.create(ctx), { ours: () => dv.ours(), quitar: id => quitarToast(id) }))
-  const fav = iconosM.deVentana({ iconos, privada: () => !!iso || process.argv.includes('--temp'), get ses() { return wc.session }, reducir: c => title.webContents.executeJavaScript(c) })
+  const fav = iconosM.deVentana({ iconos, privada: () => !!iso || process.argv.includes('--temp'), get ses() { return wc.session }, ...(tab && { pestana: png => win.ponerIcono(png) }), reducir: c => title.webContents.executeJavaScript(c) })
   const paleta = paletaDe(ctx), listas = listasDe(ctx), bien = bienvenida(ctx), log = login(ctx), per = permisos.deVentana(ctx), dlg = dialogo({ win, mem, per, log, get wc() { return wc }, over: () => over(null), encima: () => over(OVER.at(-1)), layout: () => layout(), rest: () => rest(), onEsc: (v, f) => onEsc(v, f), msg: (v, f) => msg(v, f), pausa: () => col.imprimiendo() })
   const layout = () => {
+    if (tab && wc && !wc.isDestroyed()) aLaTira()
     if (win.isDestroyed()) return // p. ej. la imagen de un toast que termina de cargar con la ventana ya cerrada
     const { width: w, height: h } = win.getContentBounds(), b = border && !full ? 1 : 0, top = full ? 0 : G + (two ? G2 : 0)
     title.setVisible(!full); title.setBounds({ x: b, y: b, width: w - 2 * b, height: G + (two ? G2 : 0) })
@@ -138,10 +143,13 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const fullscreen = () => { full = f11 || htmlFull; win.setFullScreen(full); layout() }
   const blank = () => /^(about:blank)?$/.test(wc.getURL())
   // Otra ventana con el mismo perfil (o la misma sesión aislada): Ctrl+Alt+N, clic con la rueda, Ctrl+clic, el menú contextual
-  const twin = u => open(u, u === 'about:blank', own ? { perfil } : iso ? { iso } : {})
+  const mio = { de: null, ...(own ? { perfil } : iso ? { iso } : {}) } // de: se pone con me
+  const twin = (u, o) => open(u, u === 'about:blank', { ...mio, junto: true, ...o })
   const dup = () => twin(failed || (blank() ? 'about:blank' : wc.getURL()))
+  // Ctrl+T, con las pestañas: otra en esta ventana. Sin ellas, se ofrece encenderlas
+  const pestana = () => tab ? open('about:blank', true, mio) : pestanas.activas() ? fresh() : note(t('Las pestañas están apagadas: cada página va en su ventana (Ctrl+N abre otra)'), { id: 'pest', ms: 8000, boton: t('Usar pestañas'), accion: () => { ajustes.save({ pestanas: true }); fresh() } })
   // Ctrl+N: en blanco, en el perfil de esta ventana (no en el principal); desde una aislada, una normal
-  const fresh = () => open('about:blank', true, own ? { perfil } : {})
+  const fresh = () => open('about:blank', true, { aparte: true, ...(own ? { perfil } : {}) })
 
   // Barra de título: título, URL y chips de estado
   let pageTitle = '', shownUrl = '' // pageTitle: el <title> de la página; sin él, vacío (no «argonauta»)
@@ -183,6 +191,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (win.isAlwaysOnTop()) c.push([t('Siempre encima') + ' ✕', '', 'top', t('Clic para quitarlo (Ctrl+Shift+A)')])
     return c
   }
+  const aLaTira = () => win.pinta({ t: idle() ? '' : pageTitle || me.title(), u: me.url(), carga: wc.isLoading() && !wc.getURL().startsWith('data:'), av: !!dlg.modal, pf: me.perfil() || null }) // su pestaña
   const topH = (c = chips()) => G + (c.some(x => x[4] !== 't') ? G2 : 0)
   const paintTitle = force => { // la URL que se muestra es la original si se ve la página de error
     if (win.isDestroyed() || title.webContents.isDestroyed()) return // un evento que llega con la ventana ya cerrada
@@ -193,10 +202,11 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const m = u && marcadores.find(u) // la estrella: ☆ o ★ (con la carpeta en la ayuda)
     const n = numShown(), shown = idle() ? 'argonauta' : pageTitle // «argonauta» solo en la ventana en blanco
     const ot = `${n ? n + ' · ' : ''}${shown || u.replace(/^https?:\/\//, '')}` // en la barra de tareas y el Alt+Tab: sin título, la URL
+    if (tab) aLaTira()
     if (ot !== osTitle) { osTitle = ot; win.setTitle(ot) }
     const ap = P && apariencia.de(P)
     const o = { pf: iso ? apariencia.iso() : ap ? { n: ap.n, c: ap.color, svg: ap.svg } : null, num: n, title: shown, url: u, local: local(u), cand: local(u) || !/^https?:/.test(u) ? '' : failed ? /^https:/.test(u) && certDe(ses, u)?.error ? 'mal' : '' : /^https:/.test(u) ? 'si' : 'no', name: local(u) ? portName(u) : '', mode: ajustes.urlMode, changed: changed && !!u, chips: c.map(([a, b, d, tip, ...r]) => [a, b, d, atajosM.en(tip), ...r]), back: h.canGoBack(), fwd: h.canGoForward(),
-      loading: wc.isLoading() && !wc.getURL().startsWith('data:'), page: !!u, des: descargas.estado(P) || { n: 0, pct: 0, nueva: false }, oculto: barraM.ocultos(), orden: barraM.orden(), casa: inicioM.cfg(), ia: chatIA.boton() ? ia.estado() : '',
+      loading: wc.isLoading() && !wc.getURL().startsWith('data:'), page: !!u, des: descargas.estado(P) || { n: 0, pct: 0, nueva: false }, oculto: barraM.ocultos(), orden: barraM.orden(), casa: inicioM.cfg(), pest: tab, ia: chatIA.boton() ? ia.estado() : '',
       mark: m ? m.f || t('Marcadores') : u ? '' : null }
     title.webContents.executeJavaScript(`state(${JSON.stringify(o)})`).catch(() => {})
     for (const w of wins) if (w.parent === me) w.soon() // su chip lleva este título
@@ -230,7 +240,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   // Número de la ventana (en este proceso): el más bajo libre, así quedan chicos y cada una conserva el suyo. Se muestra
   // (título del sistema, barra, paleta) solo si hay más de una; Ctrl+1…9 va a esa ventana
   const num = (() => { const used = new Set([...wins].map(w => w.n)); let n = 1; while (used.has(n)) n++; return n })()
-  const numShown = () => wins.size > 1 ? num : 0
+  const numShown = () => !tab && wins.size > 1 ? num : 0
   let osTitle = ''
   // Una descarga que empezó en esta ventana sin que cargara ninguna página: si la abrió otra (target=_blank, un reporte),
   // sobra y se cierra; si no, vuelve la barra de URL. Una que la página escribió a mano («generando…») se queda
@@ -259,7 +269,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (['general', 'atajos', 'busqueda', 'chatia', 'descargas'].includes(panel.shown) && !atajosM.captura) panel.fill(panel.shown)
     if (wc && !wc.isDestroyed()) campos()
   }
-  const me = { iso, atajos: () => alDia(), releer: () => releer(), ia, P, win, compartir: com, permisos: per, dialogo: dlg, campos: () => campos(), descargas: des, tiene: w => !!w && w === wc, descargo, cerrandose: () => cerrando, n: num, used: Date.now(), thumb: null, perfil: () => iso ? apariencia.iso() : P && (a => ({ n: a.n, c: a.color, svg: a.svg }))(apariencia.de(P)), label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (s, o) => note(s, o), ajustes: s => panel.open(s), focused: () => !win.isDestroyed() && win.isFocused(),
+  const me = { iso, atajos: () => alDia(), releer: () => releer(), ia, P, win, compartir: com, permisos: per, dialogo: dlg, campos: () => campos(), descargas: des, tiene: w => !!w && w === wc, descargo, cerrandose: () => cerrando, n: num, nDe: x => tab ? x.win.marco === win.marco ? win.lugar : 0 : x.win.marco ? 0 : num, // el número con que se va a ella desde x
+    teclas: (e, i) => keys(e, i), pestana: () => pestana(), duplicar: () => dup(), recargar: () => reload(), reabrir: () => reopen(), used: Date.now(), thumb: null, perfil: () => iso ? apariencia.iso() : P && (a => ({ n: a.n, c: a.color, svg: a.svg }))(apariencia.de(P)), label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (s, o) => note(s, o), ajustes: s => panel.open(s), focused: () => !win.isDestroyed() && win.isFocused(),
     state: () => { // para reabrirla: URL, perfil e historial (no las aisladas: su sesión se borra; ni las en blanco)
       if (iso || !wc || wc.isDestroyed() || (blank() && !failed)) return null
       const h = wc.navigationHistory
@@ -270,6 +281,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if ((blank() && !failed) || (o && u !== o && !u.startsWith(o + '/'))) return false
     if (failed) nav(failed); else { dv.ours(); wc.reload(); note(t('Recargada por `argo --reload`'), { icono: 'recargar', id: 'recarga', tipo: 'recargas' }) } return true
   } }
+  win.me = mio.de = me
   // Para el visor de ventanas (cambiar.js): el host (con el nombre del puerto) y una miniatura de la página, que se toma al
   // terminar de cargar, al perder el foco y al abrir el visor (de una ventana tapada o minimizada no se puede)
   const label = () => { const u = me.url(); if (!u) return ''; try { const { host } = new URL(u), nm = local(u) && portName(u); return nm ? `${nm} · ${host}` : host || u } catch { return u } }
@@ -485,9 +497,11 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const c = i.control || i.meta, k = atajosM.combo(i)
     if (inPage && k && k === pass) { pass = ''; return }
     if (c && i.key === 'Tab') sw.step(i.shift ? -1 : 1, i.isAutoRepeat)
+    else if (tab && k === 'Ctrl+Shift+W' && atajosM.de(i) === 'cerrar') win.real.close() // la ventana con todas sus pestañas
     else if (c && !i.shift && !i.alt && /^Digit[1-9]$/.test(i.code)) jump(+i.code[5]) // por la tecla, no el carácter
     else {
-      const id = atajosM.de(i), f = TECLA[id] || CMDS.find(x => x[1] === id)?.[2]; if (!f) return // sin atajo: para la página
+      const id = atajosM.de(i); if (!tab && /^pest-/.test(id)) return // sin pestañas, para la página
+      const f = TECLA[id] || CMDS.find(x => x[1] === id)?.[2]; if (!f) return // sin atajo: para la página
       if (!inPage || !EDITOR.has(k)) f()
       else editing().then(ed => { // en un editor (contenteditable o iframe) son negrita, subrayado, cursiva y enlace
         if (!ed) return f()
@@ -607,7 +621,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       // foreground-tab: la decidió la página (target=_blank, window.open); background-tab y new-window: rueda, Ctrl/Shift+clic
       const from = disposition === 'foreground-tab' ? me : null
       return { action: 'allow', createWindow: o => {
-        open('', false, { ...(own ? { perfil } : iso ? { iso } : {}), adopt: o.webContents, ses, parent: from })
+        open('', false, { ...mio, fondo: disposition === 'background-tab', aparte: disposition === 'new-window', junto: true, adopt: o.webContents, ses, parent: from })
         // Electron cierra la hija cuando la página madre se destruye (current-render-view-deleted): al cerrar la pantalla
         // del sistema se cerraba su reporte de Jasper. Se quita ese oyente, que agrega justo después de createWindow
         const keep = wc.listeners('current-render-view-deleted')
@@ -616,7 +630,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       } }
     })
     wc.on('did-create-window', p => win.once('closed', () => p.isDestroyed() || p.close()))
-    wc.on('context-menu', (e, p) => contextMenu(win, wc, p, { hist, reload, twin, devtools: () => dt.open(), guardar: u => des.guardar(wc, u) }))
+    wc.on('context-menu', (e, p) => contextMenu(win, wc, p, { hist, reload, pestana: tab, twin: u => twin(u, { fondo: true }), devtools: () => dt.open(), guardar: u => des.guardar(wc, u) }))
     wc.on('did-finish-load', () => setTimeout(snap, 800)) // la miniatura del visor de ventanas, ya pintada
     wc.on('page-title-updated', (e, ti, explicit) => { pageTitle = explicit ? ti : ''; keep(wc.getURL()); paintTitle() }) // sin <title>, Chromium da la URL
     layout(); if (had) dt.open(had)
@@ -671,8 +685,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
 
   // Paleta de comandos (Ctrl+Shift+P): [nombre, clave del atajo, acción, otras palabras para encontrarla]. Lo último usado, primero
   // Otras ventanas de argonauta (de este proceso): Ctrl+Tab / Ctrl+Shift+Tab, o «Ir a» en la paleta
-  const jump = n => { const w = [...wins].find(x => x.n === n); if (!w) return note(t('No hay ventana {n}', { n })); if (w !== me) w.focus() }
-  const isoWin = () => blank() && !failed ? open('about:blank', true, { iso: true }) : open(failed || wc.getURL(), false, { iso: true })
+  const jump = n => { const w = [...wins].find(x => x.nDe(me) === n); if (!w) return note(tab ? t('No hay pestaña {n}', { n }) : t('No hay ventana {n}', { n })); if (w !== me) w.focus() }
+  const isoWin = () => blank() && !failed ? open('about:blank', true, { iso: true, de: me }) : open(failed || wc.getURL(), false, { iso: true, de: me })
   // Paleta de comandos: [nombre, su clave en atajos.js, acción, otras palabras, categoría]. Sin buscar se ven por categoría, en este orden
   const CMDS = Object.entries({
     [t('Navegar')]: [
@@ -693,11 +707,16 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     ],
     [t('Ventanas')]: [
       [t('Ventana nueva en blanco (en este perfil)'), 'nueva', () => fresh(), ''],
+      [t('Pestaña nueva'), 'pestana', () => pestana(), 'tab pestañas abrir blanco'],
+      [t('Pestaña siguiente'), 'pest-siguiente', () => tab ? win.marco.ir(1) : pestana(), 'tab derecha cambiar'],
+      [t('Pestaña anterior'), 'pest-anterior', () => tab ? win.marco.ir(-1) : pestana(), 'tab izquierda cambiar'],
+      [t('Pasar esta pestaña a una ventana nueva'), 'pest-aparte', () => tab ? win.marco.aparte(win) : pestana(), 'tab separar sacar'],
+      [t('Pestañas: encenderlas o apagarlas'), 'pestanas', () => panel.open('general'), 'tabs ventanas modo configuracion'],
       [t('Ventana aislada con esta página'), 'aislada', isoWin, 'incognito privada sesion'],
-      [t('Otra ventana con esta página'), 'duplicar', dup, 'duplicar copia'],
+      [tab ? t('Otra pestaña con esta página') : t('Otra ventana con esta página'), 'duplicar', dup, 'duplicar copia'],
       [t('Siguiente ventana'), 'siguiente', () => sw.direct(1), 'cambiar alternar visor'],
       [t('Ventana anterior'), 'anterior', () => sw.direct(-1), 'cambiar alternar visor'],
-      [t('Cerrar la ventana'), 'cerrar', () => win.close(), 'salir'],
+      [tab ? t('Cerrar la pestaña') : t('Cerrar la ventana'), 'cerrar', () => win.close(), 'salir'],
       [t('Reabrir la última ventana cerrada'), 'reabrir', () => reopen(), 'deshacer recuperar restaurar'],
       [t('Restaurar las ventanas de la última vez'), 'restaurar', () => { restored = false; restoreLast() }, 'sesion anterior recuperar abrir'],
       [t('Siempre encima'), 'encima', top, 'fijar'],
@@ -808,7 +827,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const n = r.perfil || '', d = n ? path.join(PERFILES, n) : LOCAL
     if (n && !fs.existsSync(d)) { note(t('El perfil «{n}» ya no existe: no se reabrió {u}', { n, u: r.url }), 'warn'); return false }
     if ((n || persist(r.url)) && holder(d)) abrirEn(n, r.url)
-    else open(r.url, false, { ...(n ? { perfil: n } : {}), restore: r.entries && r })
+    else open(r.url, false, { de: me, ...(n ? { perfil: n } : {}), restore: r.entries && r })
     return true
   }
   const restoreLast = () => { // las ventanas de la última vez; la ventana en blanco desde la que se pidió, se cierra
@@ -842,11 +861,13 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   // Antes de cerrar se pregunta, de a una cosa: lo que está bajando (la última ventana cierra argonauta), Claude Code
   // trabajando y los cambios sin guardar de la página (salir.js). Al salir de argonauta entero (quitting), nada
   let salir = false, cerrandose = false, saliendo = false, muerta = false, ultimo = null // salir: ya se puede; saliendo: la página se está cerrando; muerta: ya se cerró; ultimo: su estado antes de cerrarse
-  const bajando = () => wins.size > 1 ? 0 : descargas.activas().length
+  const entera = () => win.marco?.cierre // se está cerrando la ventana con todas sus pestañas
+  const bajando = () => (entera() ? entera().si || [...wins].some(w => w.win.marco !== win.marco) : wins.size > 1) ? 0 : descargas.activas().length
   const viva = () => !muerta && !!wc && !wc.isDestroyed() && !failed && !blank()
   const despedir = async () => {
     const n = bajando()
     if (n && !await salirDe.preguntar(win, 'descargas', t(n === 1 ? 'Hay 1 descarga sin terminar' : 'Hay {n} descargas sin terminar', { n }), t('Si cierras argonauta, se cancela.'), t('Seguir descargando'), t('Cerrar y cancelar'))) return
+    if (n && entera()) entera().si = true // no volver a preguntarlo en las demás
     if (win.isDestroyed() || (ia.trabajando() && !await salirDe.preguntar(win, 'claude', t('Claude Code está trabajando'), t('Si cierras la ventana, se detiene y no termina lo que está haciendo.'), t('Dejarlo trabajar'), t('Cerrar y detener')))) return
     if (win.isDestroyed() || (api.sucias() && !await salirDe.preguntar(win, 'cambios', t('Hay peticiones sin guardar en Probar una API'), t('Si cierras la ventana, se pierden sus cambios.'), t('Quedarse'), t('Cerrar sin guardar')))) return
     if (win.isDestroyed()) return
@@ -859,17 +880,18 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   win.on('close', e => {
     if (salir || quitting || !(bajando() || ia.trabajando() || api.sucias() || viva())) return
     e.preventDefault(); if (cerrandose) return
-    cerrandose = true; despedir().finally(() => { cerrandose = saliendo = false })
+    cerrandose = true; despedir().finally(() => { cerrandose = saliendo = false; if (!salir) win.emit('se-queda') })
   })
   win.on('close', e => { // para Ctrl+Shift+T; y si es la última, para la próxima vez que se abra argonauta
     if (e.defaultPrevented) return
-    const st = ultimo || me.state(); if (!st) return
-    closedWins.push(st); if (closedWins.length > 10) closedWins.shift()
-    if (!quitting && wins.size === 1) try { ventanas.keep([st], ownsLocal()) } catch {}
+    const st = ultimo || me.state(), todas = entera()?.estados || (st ? [st] : [])
+    if (st) closedWins.push(st); if (closedWins.length > 10) closedWins.shift()
+    if (!quitting && wins.size === 1 && todas.length) try { ventanas.keep(todas, ownsLocal()) } catch {}
   })
   win.on('close', e => { // se recuerdan el tamaño y la posición (no los de móvil/tablet)
     if (!e.defaultPrevented && !device) ajustes.save({ ventana: { ...(win.isMaximized() || win.isFullScreen() ? win.getNormalBounds() : win.getBounds()), maximized: win.isMaximized() } })
   })
+  if (tab) win.on('medida', () => layout()) // cambió de tamaño mientras no se veía
   win.on('leave-full-screen', () => { if (full) { f11 = htmlFull = full = false; layout() } }) // salió por el gestor de ventanas
   win.on('app-command', (e, cmd) => cmd === 'browser-backward' ? hist(-1) : cmd === 'browser-forward' && hist(1)) // botones del ratón
   win.on('closed', () => { // BaseWindow no cierra sus vistas solo
@@ -885,8 +907,10 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     ready(ses).then(() => w.isDestroyed() || w.navigationHistory.restore({ entries: restore.entries, index: restore.index })).catch(() => w.isDestroyed() || nav(url))
   }
   else mount(url), url === 'about:blank' ? wc.loadURL(url) : nav(url) // about:blank se carga igual: sin documento no llegan las teclas
-  if (v?.maximized) win.maximize() // después de mount: en Windows maximizar emite resize en el acto, y layout() necesita la página
-  ask ? showBar() : wc.focus()
+  if (v?.maximized && (!tab || win.primera)) win.maximize() // después de mount: en Windows maximizar emite resize en el acto, y layout() necesita la página
+  if (win.fondo) layout(), win.esconder()
+  else ask ? showBar() : wc.focus()
+  if (tab && !win.fondo) win.real.show() // la que llega de otro programa (argo <url>) se ve
   if (!welcomed && (ajustes.firstRun || ajustes.novedades())) { welcomed = true; bien.show(!ajustes.firstRun) } // la primera vez, o con novedades
 }
 abrir.open = open

@@ -8,7 +8,7 @@
 //   pueden llevar tokens); lo de los sitios externos y las ventanas aisladas solo está en memoria.
 // x: win, front, mem, P, ses, bar, pal, mkv, note, layout, rest, onEsc, msg, over, me, ajustes
 const { app, dialog, shell, clipboard, WebContentsView } = require('electron'), fs = require('fs'), path = require('path'), crypto = require('crypto')
-const { t } = require('./idioma'), { wins, home, datos } = require('./comun'), ajustes = require('./ajustes')
+const { t } = require('./idioma'), { wins, home, datos, real } = require('./comun'), ajustes = require('./ajustes')
 const { LOCAL, isLocalSes, ownsLocal, sessionFor } = require('./perfiles'), { DESCARGAS, viva } = require('./vistas')
 
 const MAX = 200, VIVA = new Set(['baja', 'pausa', 'corte'])
@@ -24,7 +24,7 @@ const carpeta = () => cfg().carpeta || sistema()
 const sitioDe = h => h && Object.hasOwn(cfg().sitios || {}, h) ? cfg().sitios[h] : ''
 const ponerSitio = (h, dir) => { const s = { ...cfg().sitios }; if (dir) s[h] = dir; else delete s[h]; guardar({ sitios: s }) }
 const elegirCarpeta = async (win, desde) => {
-  const r = await dialog.showOpenDialog(win, { title: t('Carpeta para las descargas'), defaultPath: desde || carpeta(), properties: ['openDirectory', 'createDirectory'] })
+  const r = await dialog.showOpenDialog(real(win), { title: t('Carpeta para las descargas'), defaultPath: desde || carpeta(), properties: ['openDirectory', 'createDirectory'] })
   return r.canceled ? '' : r.filePaths[0] || ''
 }
 
@@ -108,7 +108,7 @@ const empezar = (ses, p, e, item, w) => {
   const destino = !ask ? Promise.resolve(null) : cola = cola.then(async () => {
     if (!VIVA.has(d.e)) return ''
     await cerrada; const v = ventana(), o = { title: t('Guardar como'), defaultPath: path.join(dir, n), properties: ['showOverwriteConfirmation', 'createDirectory'] }
-    const r = await (v ? dialog.showSaveDialog(v.win, o) : dialog.showSaveDialog(o)).catch(() => ({ canceled: true }))
+    const r = await (v ? dialog.showSaveDialog(real(v.win), o) : dialog.showSaveDialog(o)).catch(() => ({ canceled: true }))
     return r.canceled ? '' : r.filePath || ''
   })
   d.soltar = () => { d.e = 'fuera'; d.item = null; try { item.cancel() } catch {} borrar(); fuera() }
@@ -137,7 +137,7 @@ const guardarDatos = async (x, datosB, nombre, u) => {
   let dir = fijo || (ask && cfg().ultima) || carpeta(); if (!usable(dir)) { dir = sistema(); usable(dir) }
   let f = ''
   if (ask) {
-    const r = await (cola = cola.then(() => dialog.showSaveDialog(x.win, { title: t('Guardar como'), defaultPath: path.join(dir, n), properties: ['showOverwriteConfirmation', 'createDirectory'] }).catch(() => ({ canceled: true }))))
+    const r = await (cola = cola.then(() => dialog.showSaveDialog(real(x.win), { title: t('Guardar como'), defaultPath: path.join(dir, n), properties: ['showOverwriteConfirmation', 'createDirectory'] }).catch(() => ({ canceled: true }))))
     if (r.canceled || !r.filePath) return
     f = r.filePath; guardar({ ultima: path.dirname(f) })
   } else f = libre(dir, n)

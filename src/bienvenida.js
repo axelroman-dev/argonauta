@@ -21,7 +21,7 @@ module.exports = x => {
     bar.setVisible(false); pal.setVisible(false); mkv.setVisible(false); wel.setVisible(true); wel.webContents.focus()
   }
   const welLoad = () => wel.webContents.executeJavaScript(`load(${JSON.stringify({ version: require('../package.json').version, novedades: welNov, ias: chatIA.lista(), ia: [chatIA.pref().agente, chatIA.pref().web], desk: desktopInstalled(),
-    url: ajustes.urlMode, exts: extList().map(x => x.dir), repos: require('./sincronizar').S.repos() })})`).catch(() => {})
+    url: ajustes.urlMode, pestanas: ajustes.prefs.pestanas === true, exts: extList().map(x => x.dir), repos: require('./sincronizar').S.repos() })})`).catch(() => {})
   const hideWelcome = () => { if (!wel?.getVisible()) return; wel.setVisible(false); ajustes.save({ bienvenida: ajustes.vista(require('../package.json').version) }); rest() }
   const welDone = (k, m, ok) => wel.webContents.executeJavaScript(`done(${JSON.stringify(k)}, ${JSON.stringify(m)}, ${ok})`).catch(() => {})
   const welcomeMsg = async m => {
@@ -29,6 +29,7 @@ module.exports = x => {
     let o; try { o = JSON.parse(m.slice(15)) } catch { return }
     if (o.op === 'fin') return hideWelcome()
     if (o.op === 'url' && MODES.includes(o.v)) return ajustes.setUrlMode(o.v)
+    if (o.op === 'pestanas') return ajustes.save({ pestanas: !!o.on })
     if (o.op === 'ir' && o.s === 'utilidades') { hideWelcome(); return x.uti.toggle() }
     if (o.op === 'ir' && o.s === 'ia') { hideWelcome(); return x.ia.estado() === 'abierto' || x.ia.toggle() }
     if (o.op === 'ia' && chatIA.elegir(o.k)) return welDone('ia', atajosM.en(t('{n} encendido: Ctrl+Alt+A lo abre', { n: chatIA.SERVICIOS[o.k][0] })), true)
