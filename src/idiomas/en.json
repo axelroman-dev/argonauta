@@ -1518,11 +1518,6 @@
   "En Credenciales: el login de {h} los ofrecerá (Ctrl+U)": "In Credentials: the {h} login will offer them (Ctrl+U)",
   "No mostrar más mensajes de esta página": "Don’t show more messages from this page",
   "Ahora no": "Not now",
-  "<b>Las preguntas se ven</b>: los permisos y «¿guardar la clave?» salen en una tarjeta sobre la página, no en la barra.": "<b>Questions you can’t miss</b>: permissions and “save the password?” show in a card over the page, not in the bar.",
-  "<b>alert, confirm y prompt</b> con el estilo de argonauta; si una página insiste, puedes callarla.": "<b>alert, confirm and prompt</b> in argonauta’s style; if a page insists, you can silence it.",
-  "<b>Tus sesiones se recuerdan</b> también fuera de localhost: al cerrar argonauta sigues dentro de tus sitios. Se puede apagar.": "<b>Your logins are remembered</b> outside localhost too: after closing argonauta you stay signed in to your sites. You can turn it off.",
-  "<b>Permisos de a uno</b> en ⓘ (preguntar, permitir o bloquear), y las videollamadas ya encuentran el micrófono y las bocinas.": "<b>Permissions one by one</b> in ⓘ (ask, allow or block), and video calls now find the microphone and speakers.",
-  "<b>Marcadores con su ícono</b>, perfiles que se ordenan arrastrando y una barra de título con más espacio.": "<b>Bookmarks with their icon</b>, profiles you can drag to reorder and a roomier title bar.",
   "Abrir los ajustes": "Open the settings",
   "como incógnito: no guarda nada": "like incognito: saves nothing",
   "Ventana aislada, como incógnito: no guarda nada y se borra al cerrarla · clic: qué es": "Isolated window, like incognito: saves nothing and is deleted when it closes · click: what it is",
@@ -1578,5 +1573,10 @@
   "{c} es fijo: va a la ventana con ese número": "{c} is fixed: it goes to the window with that number",
   "{c} es para editar texto": "{c} is for editing text",
   "Un toque vuelve a la ventana anterior; sin soltar Ctrl, el visor: las flechas o Tab eligen, soltar Ctrl va, Esc cancela": "A tap goes back to the previous window; holding Ctrl, the switcher: the arrows or Tab choose, releasing Ctrl goes, Esc cancels",
-  "<span>Suelta <kbd>Ctrl</kbd> para ir a la elegida</span><span><kbd>← ↑ ↓ →</kbd> o <kbd>Tab</kbd> eligen</span><span><kbd>Esc</kbd> cancela</span>": "<span>Release <kbd>Ctrl</kbd> to go to the chosen one</span><span><kbd>← ↑ ↓ →</kbd> or <kbd>Tab</kbd> choose</span><span><kbd>Esc</kbd> cancels</span>"
+  "<span>Suelta <kbd>Ctrl</kbd> para ir a la elegida</span><span><kbd>← ↑ ↓ →</kbd> o <kbd>Tab</kbd> eligen</span><span><kbd>Esc</kbd> cancela</span>": "<span>Release <kbd>Ctrl</kbd> to go to the chosen one</span><span><kbd>← ↑ ↓ →</kbd> or <kbd>Tab</kbd> choose</span><span><kbd>Esc</kbd> cancels</span>",
+  "<b>Ctrl+Tab, sin soltar Ctrl</b>: muévete con las flechas o Tab y suelta para ir a esa ventana. Antes el visor se quedaba abierto.": "<b>Ctrl+Tab, holding Ctrl</b>: move with the arrows or Tab and release to go to that window. The switcher used to stay open.",
+  "<b>Volver al inicio</b> sin abrir otra ventana: la casa de la barra o Alt+Inicio. Con clic derecho eliges qué hace.": "<b>Back to the start page</b> without opening another window: the house in the bar or Alt+Home. Right-click it to choose what it does.",
+  "<b>Tus propios atajos</b>: cámbialos, quítalos o agrega otros.": "<b>Your own shortcuts</b>: change them, remove them or add others.",
+  "<b>La ventana aislada es el modo incógnito</b> (Ctrl+Shift+N): se distingue de lejos y al cerrarla no queda nada.": "<b>The isolated window is the incognito mode</b> (Ctrl+Shift+N): easy to spot, and nothing is left when you close it.",
+  "<b>F5 recarga</b>, y los ajustes que cambias llegan enseguida a las ventanas de otros perfiles.": "<b>F5 reloads</b>, and the settings you change reach the windows of other profiles right away."
 }

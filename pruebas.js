@@ -2031,7 +2031,7 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('bienvenida: cinco pasos (Tus máquinas conecta un repo), desde la paleta; Esc la cierra y queda anotada; las novedades', async () => {
       const ajustes = require('./src/ajustes')
-      if (!ajustes.novedades('0.7.2') || !ajustes.novedades('0.11.2') || !ajustes.novedades('0.14.0') || ajustes.novedades('0.15.0') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.15.0' || ajustes.vista('0.15.1') !== '0.15.1') throw new Error('novedades()')
+      if (!ajustes.novedades('0.7.2') || !ajustes.novedades('0.11.2') || !ajustes.novedades('0.16.0') || ajustes.novedades('0.17.0') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.17.0' || ajustes.vista('0.17.1') !== '0.17.1') throw new Error('novedades()')
       if (require('./src/ajustes').firstRun) throw new Error('con ajustes.json no es la primera vez')
       shift('P'); const pal = await until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta')
       await js(pal.webContents, 'i.value = "bienvenida"; i.oninput(), 1'); key(pal.webContents, 'Return')
@@ -2055,7 +2055,7 @@ web.on('listening', () => tls.on('listening', () => {
       key(w.webContents, 'Escape'); await until(() => !w.getVisible(), 'Esc la cierra')
       const b = JSON.parse(fs.readFileSync(path.join(dir, 'argonauta', 'ajustes.json'), 'utf8')).bienvenida
       if (b !== ajustes.vista(require('./package.json').version)) throw new Error(`bienvenida: ${b}`)
-      // Las novedades: una tarjeta; su enlace abre Ajustes › General
+      // Las novedades: una tarjeta; su enlace abre Ajustes › Atajos
       shift('P'); const pal2 = await until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta')
       await js(pal2.webContents, 'i.value = "novedades"; i.oninput(), 1'); key(pal2.webContents, 'Return')
       await until(() => w.getVisible(), 'novedades visibles')
@@ -2064,8 +2064,8 @@ web.on('listening', () => tls.on('listening', () => {
       const aire = () => ev('Math.round(document.querySelector("#nov h1").getBoundingClientRect().top - card.getBoundingClientRect().top)')
       if (await aire() < 24) throw new Error(`el título, a ${await aire()} px del borde`)
       await ev('card.style.height = "320px", 1'); if (await aire() < 24) throw new Error(`con poco alto, a ${await aire()} px`); await ev('card.style.height = "", 1')
-      await ev('document.querySelector("#nov a[data-s=general]").click(), 1')
-      const gen = await until(() => view('general')?.getVisible() && view('general'), 'General')
+      await ev('document.querySelector("#nov a[data-s=atajos]").click(), 1')
+      const gen = await until(() => view('atajos')?.getVisible() && view('atajos'), 'Atajos')
       if (w.getVisible()) throw new Error('las novedades siguen abiertas')
       key(gen.webContents, 'Escape'); await until(() => !gen.getVisible(), 'ajustes cerrados')
     })
