@@ -4,7 +4,7 @@
 // la paleta, reabrir, restaurar y target=_blank valen igual en los dos modos. Con las pestañas apagadas nada de esto se usa.
 // Un Marco es la ventana de verdad: la tira (pestanas.html), la pestaña a la vista y los eventos, que van solo a esa. Las de
 // una ventana son todas del mismo perfil (o de la misma sesión aislada: clave).
-// Cómo se ven y se comportan (Ajustes › Pestañas; ajustes.json → pest, de la máquina): estilo 'arriba' (la tira sobre la barra de
+// Cómo se ven y se comportan (Ajustes › Apariencia; ajustes.json → pest, de la máquina): estilo 'arriba' (la tira sobre la barra de
 // título), 'una' (las pestañas dentro de la barra de título de la que está a la vista: titulo.html, sin tira) o 'abajo' (la tira
 // debajo de la página); nueva: 'junto' a la que la abrió o al 'final'; cerrar: a la vista queda la de la 'derecha' o la 'ultima'
 // usada; x: la ✕ 'siempre' o al pasar ('hover'); ancho: 'fijo' o 'ajustar' (que quepan todas); avisar: al cerrar una ventana con varias.
@@ -129,7 +129,7 @@ class Marco {
     if (o.op === 'max') return this.win.isMaximized() ? this.win.unmaximize() : this.win.maximize()
     if (o.op === 'salir') return this.win.close()
     if (o.op === 'perfil') return this.act?.me?.pastilla(o.x | 0)
-    if (o.op === 'barramenu') return barraM.menu(this.win, () => this.act?.me?.ajustes('general'))
+    if (o.op === 'barramenu') return barraM.menu(this.win, () => this.act?.me?.ajustes('apariencia'))
     const p = this.l.find(p => p.me?.n === o.id); if (!p) return
     if (o.op === 'ir') { this.activar(p); if (this.win.isFocused()) p.emit('focus') } // también si ya estaba: el foco vuelve a la página
     else if (o.op === 'cerrar') p.close()
@@ -171,7 +171,7 @@ const donde = ({ de, aparte, fondo, junto, clave, o }) => {
   return (m || new Marco(o, clave)).nueva({ fondo, junto: junto ? de?.win : null })
 }
 
-// Cambió el estilo (Ajustes › Pestañas, aquí o en otro proceso): las ventanas abiertas, ya
+// Cambió el estilo (Ajustes › Apariencia, aquí o en otro proceso): las ventanas abiertas, ya
 const aplicar = () => { for (const m of marcos) { m.colocar(); for (const p of m.l) { if (!una()) p.me?.tira(null); p.me?.paint() } m.act?.emit('medida'); m.pintar() } }
 
 module.exports = { activas, donde, cfg, una, aplicar, OPC, ALTO, marcos }

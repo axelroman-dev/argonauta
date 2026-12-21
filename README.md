@@ -46,7 +46,7 @@ see the status, what it usually means and buttons to try again or inspect it; a 
 
 JSON and XML responses open as a tree with colors and collapsible sections: `Ctrl+F` also searches what is collapsed,
 hovering a row lets you copy its path or value, links can be clicked, large numbers keep all their digits, and
-“Original” goes back to the browser's plain view. Turn it off in Settings › General.
+“Original” goes back to the browser's plain view. Turn it off in Settings › Appearance.
 
 `argo --help` shows the usage and the shortcuts. If the URL has parameters, quote it:
 `argo 'localhost:8080/app?id=5&debug=true'`.
@@ -78,7 +78,7 @@ In the URL bar, what isn't an address is searched: `weather tomorrow`, `node.js`
 | `Alt+←` / `Alt+→` | Back / forward (also the arrows in the title bar and the mouse side buttons) |
 | `Alt+Home`       | Back to the start page in this same window (also the house in the title bar); `Alt+←` returns to the page |
 | `Ctrl+W`         | Close the window                    |
-| `Ctrl+T`         | New tab, if you turn them on in Settings › Tabs (without them, it offers to turn them on) |
+| `Ctrl+T`         | New tab, if you turn them on in Settings › Appearance › Tabs (without them, it offers to turn them on) |
 | `Ctrl+PageUp` / `Ctrl+PageDown` | Previous or next tab |
 | `Ctrl+Shift+T`   | Reopen the last closed window, with its history (back and forward); at startup, the windows from last time |
 | `Ctrl+R` / `F5`  | Reload (also the button next to the arrows, which stops while loading; right-click or Shift+click it to skip the cache). While the page loads, a strip runs under the title bar |
@@ -174,7 +174,7 @@ in an earlier version gets, once, a card with what's new (also in the palette: "
 - **Another window:** middle click, `Ctrl`+click or `Shift`+click on a link, `target=_blank`, and "Open link in another
   window" from the context menu open it in another argonauta window with the same profile (the localhost session, the
   named profile or that window's isolated session); `Ctrl+Alt+N` does the same with the current page.
-- **Tabs, optional** (off by default; Settings › Tabs, the welcome screen or `Ctrl+T`): several pages in one window,
+- **Tabs, optional** (off by default; Settings › Appearance › Tabs, the welcome screen or `Ctrl+T`): several pages in one window,
   each with all its tools. Links that open another page go in a tab next to yours; with the wheel or `Ctrl`+click, in the
   background; with `Shift`+click, in a window. `Ctrl+1`…`Ctrl+9` go by position, `Ctrl+Tab` to the previous one you used,
   `Ctrl+W` closes the tab and `Ctrl+Shift+W` the window. Drag to sort them; right click: duplicate, move to a new window
@@ -200,7 +200,7 @@ in an earlier version gets, once, a card with what's new (also in the palette: "
 - **HTTP authentication** (server or proxy username and password): asked in a dialog; Esc cancels.
 - **Unsaved changes:** if the page asks for it (`beforeunload`), it asks before reloading, leaving it or closing the window.
   It also asks when you close a window where Claude Code is working, or the last one with a download running. Each question can be
-  turned off with “… and don’t ask again”, and back on in Settings › General.
+  turned off with “… and don’t ask again”, and back on in Settings › Notifications and prompts.
 - If the page's process crashes (for example, out of memory), an error page shows; `Ctrl+R` reloads it.
 - **The page isn't responding:** if it doesn't answer within about 6 seconds of a click or a key, a notice offers "Reload" (ends its
   process and opens it again) or "Wait". It stays quiet with the DevTools open or an `alert` on screen.
@@ -209,12 +209,13 @@ in an earlier version gets, once, a card with what's new (also in the palette: "
 
 ## Settings
 
-`Ctrl+,` or the title bar button opens the settings panel, with a section for each thing:
+`Ctrl+,` or the title bar button opens the settings panel, with a section for each thing, grouped in the sidebar (Browser, Your data,
+Development, More). The search box above them looks inside every section: picking a result opens it and highlights the option.
 
 ![Settings panel, API mocks section: rules per host with method, path, status and delay, and the JSON body of one of them](docs/capturas/ajustes.png)
 
-- **General:** the language, the URL next to the title, the configuration folder, the applications menu (like
-  `argo --escritorio`) and the notifications that arrive by themselves.
+- **General:** the language, what opening argonauta offers, the sessions of other sites, the configuration folder and the
+  applications menu (like `argo --escritorio`).
 - **Search**: the URL bar's search engine. DuckDuckGo by default, Google, Bing, Brave Search, Ecosia or your own, with `%s` in its URL
   where the search goes (`https://example.com/search?q=%s`).
 - **Downloads**: always ask or save directly, the folder, a folder per site (without asking) and whether PDFs open in the viewer or are
@@ -223,10 +224,12 @@ in an earlier version gets, once, a card with what's new (also in the palette: "
   inside folders. Name and URL are edited in place, they are dragged by the handle (onto a folder they go inside; onto
   a bookmark, before it), and the open button opens them in the window (`Ctrl`+click or the wheel, in another one).
   The search filters by name, URL or folder.
-- **Title bar** (in General): which buttons show; also by right-clicking any of them. The shortcuts of hidden ones still work.
-  The page title is hidden by default (hover the URL to see it) and shows only when no URL is visible; turn it on here.
-- **Title bar buttons** (in General): which ones show, and their order: drag them, or `Shift+↑`/`Shift+↓`, also to the other side of the bar.
-- **Home button** (in General, or by right-clicking the house): what it does: go to the start page in that window (the default), open a page of
+- **Appearance:** the title bar editor, a sample bar with the real buttons: drag them to sort them or move them to the other side of
+  the URL, and to the tray below to hide them (their shortcuts still work); a click on one in the tray brings it back. With the keyboard,
+  `Shift+←`/`Shift+→` move them and `Delete` hides them; "Back to the default bar" undoes everything. Right-clicking any button
+  of the bar works too, and its last item opens this editor. The page title is hidden by default (hover the URL to see it) and shows only
+  when no URL is visible; turn it on here. Also the URL next to the title, JSON and XML, and the tabs (on or off, style and options).
+- **Home button** (in Appearance, or by right-clicking the house): what it does: go to the start page in that window (the default), open a page of
   yours or a new window. It can also be hidden; `Alt+Home` always goes to the start page.
 - **History**: the window's profile's, newest first (to search and open quickly, `Ctrl+H` shows it in its own view, like the
   bookmark search). Search by URL or title, a click opens the page in the window, and each entry or everything can be
@@ -237,6 +240,7 @@ in an earlier version gets, once, a card with what's new (also in the palette: "
   [Sync](#sync-between-machines-git)).
 - **Sessions:** the ones saved with `Ctrl+Alt+U`, per site (the window's first): rename (edit the name), use it in this
   window or delete it. Without the cookie values.
+- **Notifications and prompts:** the notifications that arrive by themselves, by type, and the questions before closing.
 - **About** (the last one): the version, the author, the repository and the Electron and Chromium versions.
 - **Credentials** (`Ctrl+Shift+U`), **Extensions** (`Ctrl+Shift+K`), **API mocks**, **Blocked URLs** and **Headers**:
   editors per host (the page's comes preselected; "Also in" leads to the others that have data).
@@ -371,7 +375,7 @@ format, and the same in every language.
     `Ctrl+Shift+R` ones do ("Reloaded without cache").
 
   The ones that arrive by themselves (the above, the reload without cache and the page size while resizing) can be
-  turned off by type in Settings › General › Notifications (`avisos` in `ajustes.json`). The ones that answer
+  turned off by type in Settings › Notifications and prompts (`avisos` in `ajustes.json`). The ones that answer
   something you did always show. They only appear on localhost: for a staging site in a named profile, turn on "Notify on
   other sites too" there.
 - **Isolated window** (`Ctrl+Shift+N`, argonauta's incognito mode): the same page in its own session (separate cookies
@@ -608,7 +612,7 @@ localhost profile, the URL goes to that one and `--cdp` does nothing.
 ## URL in the title bar
 
 The title bar shows `Page title | URL`, with the host highlighted; click the URL to edit it. `Ctrl+Shift+L` (or
-Settings › General) changes the mode, saved in `~/.config/argonauta/ajustes.json`; `argo --url=<mode>` sets it for
+Settings › Appearance) changes the mode, saved in `~/.config/argonauta/ajustes.json`; `argo --url=<mode>` sets it for
 that time only:
 
 - **siempre** (always, the default): title and URL.

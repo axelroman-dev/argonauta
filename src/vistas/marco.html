@@ -11,12 +11,20 @@
     position: relative; display: flex; width: min(980px, calc(100% - 48px)); height: min(640px, calc(100% - 48px));
     background: #1c1c1f; border: 1px solid #3a3a40; border-radius: 12px; box-shadow: 0 16px 40px #000a; overflow: hidden;
   }
-  nav { flex: none; width: 170px; display: flex; flex-direction: column; gap: 2px; padding: 14px 8px; background: #18181b; border-right: 1px solid #2a2a2e; overflow: auto; scrollbar-width: none }
+  nav { flex: none; width: 170px; display: flex; flex-direction: column; gap: 2px; padding: 14px 8px; background: #18181b; border-right: 1px solid #2a2a2e; overflow: auto; scrollbar-width: thin; scrollbar-color: #333 transparent }
   nav h2 { margin: 0 10px 12px; color: #fff; font-size: 15px; font-weight: 600 }
-  nav a { padding: 7px 10px; border-radius: 6px; color: #aaa; cursor: pointer; user-select: none }
+  nav a { padding: 5px 10px; border-radius: 6px; color: #aaa; cursor: pointer; user-select: none }
   nav a:hover { background: #242428; color: #fff }
   nav a.on { background: #2b4f80; color: #fff }
   nav kbd { font: 11px ui-monospace, monospace; color: #666; float: right; margin-top: 2px }
+  nav #secs, nav #res { display: flex; flex-direction: column; gap: 1px }
+  nav h3 { margin: 10px 10px 3px; color: #666; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em }
+  nav #secs h3:first-child { margin-top: 4px }
+  #busca { all: unset; box-sizing: border-box; margin: 0 2px 8px; padding: 6px 9px; border-radius: 7px; background: #111113; border: 1px solid #2f2f35; color: #eee; font: 12.5px system-ui }
+  #busca:focus { border-color: #5a8dd6 }
+  #res a { display: flex; flex-direction: column; gap: 1px } #res a b { color: #ddd; font-weight: 500; font-size: 12.5px } #res a span { color: #777; font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  #res a.sel { background: #2b4f80 } #res a.sel span { color: #c9d6ea } #res p { margin: 6px 10px; color: #666; font-size: 12px }
+  .resaltado { animation: resalta 1.8s ease-out; border-radius: 6px } @keyframes resalta { 0%, 35% { background: #2b4f8099; box-shadow: 0 0 0 4px #2b4f8099 } }
   nav small { margin-top: auto; padding: 0 10px; color: #555; font-size: 11px; line-height: 1.5 }
   #cerrar { position: absolute; top: 10px; right: 10px; z-index: 1 }
   #c { flex: 1; min-width: 0; display: flex; flex-direction: column }
@@ -96,24 +104,33 @@
 <div id=marco>
   <nav>
     <h2>{{Ajustes}}</h2>
-    <a data-s=general>{{General}}</a>
-    <a data-s=pestanas>{{Pestañas}}</a>
-    <a data-s=atajos>{{Atajos}}</a>
-    <a data-s=perfiles>{{Perfiles}}</a>
-    <a data-s=sync>{{Sincronización}}</a>
-    <a data-s=busqueda>{{Búsqueda}}</a>
-    <a data-s=historial>{{Historial}}</a>
-    <a data-s=marcadores>{{Marcadores}}</a>
-    <a data-s=credenciales>{{Credenciales}}</a>
-    <a data-s=sesiones>{{Sesiones}}</a>
-    <a data-s=campos>{{Autocompletado}}</a>
-    <a data-s=extensiones>{{Extensiones}}</a>
-    <a data-s=mocks>{{Mocks de API}}</a>
-    <a data-s=bloqueos>{{URLs bloqueadas}}</a>
-    <a data-s=encabezados>{{Encabezados}}</a>
-    <a data-s=descargas>{{Descargas}}</a>
-    <a data-s=chatia>{{IA}}</a>
-    <a data-s=acerca>{{Acerca de}}</a>
+    <input id=busca type=search placeholder="{{Buscar en los ajustes}}" spellcheck=false>
+    <div id=res hidden></div>
+    <div id=secs>
+      <h3>{{Navegador}}</h3>
+      <a data-s=general>{{General}}</a>
+      <a data-s=apariencia>{{Apariencia}}</a>
+      <a data-s=atajos>{{Atajos}}</a>
+      <a data-s=busqueda>{{Búsqueda}}</a>
+      <a data-s=descargas>{{Descargas}}</a>
+      <h3>{{Tus datos}}</h3>
+      <a data-s=perfiles>{{Perfiles}}</a>
+      <a data-s=sync>{{Sincronización}}</a>
+      <a data-s=historial>{{Historial}}</a>
+      <a data-s=marcadores>{{Marcadores}}</a>
+      <a data-s=sesiones>{{Sesiones}}</a>
+      <a data-s=campos>{{Autocompletado}}</a>
+      <h3>{{Desarrollo}}</h3>
+      <a data-s=credenciales>{{Credenciales}}</a>
+      <a data-s=mocks>{{Mocks de API}}</a>
+      <a data-s=bloqueos>{{URLs bloqueadas}}</a>
+      <a data-s=encabezados>{{Encabezados}}</a>
+      <a data-s=extensiones>{{Extensiones}}</a>
+      <h3>{{Más}}</h3>
+      <a data-s=chatia>{{IA}}</a>
+      <a data-s=avisos>{{Avisos y preguntas}}</a>
+      <a data-s=acerca>{{Acerca de}}</a>
+    </div>
     <small>{{Se guarda solo.}}<br>{{Esc o Ctrl+, cierra.}}</small>
   </nav>
   <button id=cerrar title="{{Cerrar (Esc)}}"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 1l8 8M9 1l-8 8"/></svg></button>
@@ -125,4 +142,40 @@
     else a.onclick = () => console.log('arg:ajustes:' + a.dataset.s)
   }
   cerrar.onclick = () => console.log('arg:ajustes-close')
+  // El buscador: los textos de todas las secciones (main los manda al empezar a escribir: arg:ajustes-indice → indice());
+  // elegir uno abre su sección y lo resalta (arg:ajustes-ir:{ s, q } → marcar(q) en esa sección)
+  let INDICE = null, sel = 0
+  const norm = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const nombres = Object.fromEntries([...document.querySelectorAll('#secs a')].map(a => [a.dataset.s, a.textContent]))
+  function indice(l) { INDICE = l; buscar() }
+  const buscar = () => {
+    const q = norm(busca.value.trim()); secs.hidden = !!q; res.hidden = !q; if (!q) return
+    if (!INDICE) return console.log('arg:ajustes-indice')
+    const ws = q.split(/\s+/), vistos = new Set(), r = []
+    for (const [s, l] of Object.entries(INDICE)) for (const x of [nombres[s] || '', ...l]) {
+      const n = norm(x), k = s + '\n' + x
+      if (!vistos.has(k) && ws.every(w => n.includes(w) || norm(nombres[s] || '').includes(w))) { vistos.add(k); r.push({ s, x, p: (n.includes(ws[0]) ? (n.startsWith(ws[0]) ? 0 : 1) : 2) + (s === 'atajos' && x !== nombres[s] ? 1.5 : 0) }) } // los comandos de Atajos, después: son muchos
+    }
+    r.sort((a, b) => a.p - b.p); sel = 0
+    res.replaceChildren(...r.slice(0, 40).map(({ s, x }, i) => {
+      const a = el('a', { className: i ? '' : 'sel', onclick: () => ir(s, x) }); a.append(el('b', { textContent: nombres[s] || s }), el('span', { textContent: x === nombres[s] ? '' : x.replace(/<[^>]+>/g, '') })); return a
+    }))
+    if (!r.length) res.append(el('p', { textContent: '{{Nada con eso}}' }))
+  }
+  const ir = (s, x) => console.log('arg:ajustes-ir:' + JSON.stringify({ s, q: x.replace(/<[^>]+>/g, '') }))
+  busca.oninput = buscar
+  busca.onkeydown = e => {
+    const l = [...res.querySelectorAll('a')]
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!l.length) return; l[sel].className = ''; sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + l.length) % l.length; l[sel].className = 'sel'; l[sel].scrollIntoView({ block: 'nearest' }) }
+    else if (e.key === 'Enter') { e.preventDefault(); l[sel]?.click() }
+  }
+  // Lo que se eligió en el buscador, a la vista: el elemento más chico que lo dice
+  function marcar(q, b) {
+    if (typeof b === 'string') { busca.value = b; buscar() } // la búsqueda sigue en la barra lateral de esta sección
+    const n = norm(q).trim(); if (!n) return
+    const e = [...document.querySelectorAll('#c *')].filter(e => e.offsetParent && norm(e.textContent).includes(n)).sort((a, b) => a.textContent.length - b.textContent.length)[0]
+      || [...document.querySelectorAll('#c [title], #c [placeholder]')].find(e => norm(e.title || e.placeholder || '').includes(n))
+    if (!e) return
+    const f = e.closest('.f, label, .ed, tr, .a') || e; f.scrollIntoView({ block: 'center' }); f.classList.remove('resaltado'); void f.offsetWidth; f.classList.add('resaltado')
+  }
 </script>

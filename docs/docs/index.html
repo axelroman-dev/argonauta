@@ -103,7 +103,7 @@ argo dist/index.html       # a file on your computer</code></pre>
       <tr><td><kbd>Ctrl+1 … Ctrl+9</kbd></td><td>Go to the window with that number (shown in the bar when there is more than one)</td></tr>
       <tr><td><kbd>Wheel</kbd> / <kbd>Ctrl+click</kbd></td><td>Open the link in another window (also Shift+click and the context menu)</td></tr>
       <tr><td><kbd>Ctrl+W</kbd></td><td>Close the window</td></tr>
-      <tr><td><kbd>Ctrl+T</kbd></td><td>New tab, if you turn them on in Settings › Tabs (without them, it offers to turn them on)</td></tr>
+      <tr><td><kbd>Ctrl+T</kbd></td><td>New tab, if you turn them on in Settings › Appearance › Tabs (without them, it offers to turn them on)</td></tr>
       <tr><td><kbd>Ctrl+PageUp / Ctrl+PageDown</kbd></td><td>Previous or next tab</td></tr>
       <tr><td><kbd>Ctrl+Shift+T</kbd></td><td>Reopen the last closed window, with its history</td></tr>
       <tr><td><kbd>Ctrl+R</kbd> / <kbd>F5</kbd></td><td>Reload</td></tr>
@@ -165,13 +165,13 @@ argo dist/index.html       # a file on your computer</code></pre>
       <li><strong>Home</strong> (<kbd>Alt+Home</kbd> or the house): goes back to the home page in the same window.</li>
     </ul>
     <h3>Tabs, if you want them</h3>
-    <p>By default each page has its own window. If you prefer several in one, turn on <strong>Settings › Tabs</strong> (or press <kbd>Ctrl+T</kbd>, which offers it). It applies to the windows you open from then on.</p>
+    <p>By default each page has its own window. If you prefer several in one, turn on <strong>Settings › Appearance › Tabs</strong> (or press <kbd>Ctrl+T</kbd>, which offers it). It applies to the windows you open from then on.</p>
     <ul>
       <li><kbd>Ctrl+T</kbd> opens a tab and <kbd>Ctrl+N</kbd> a window. Links that open another page go in a tab next to yours; with the wheel or <kbd>Ctrl</kbd>+click, in the background; with <kbd>Shift</kbd>+click, in a window.</li>
       <li><kbd>Ctrl+1</kbd> to <kbd>Ctrl+9</kbd> go to a tab by its position, <kbd>Ctrl+PageUp</kbd> and <kbd>Ctrl+PageDown</kbd> to the ones beside it, and <kbd>Ctrl+Tab</kbd> to the previous one you used.</li>
       <li><kbd>Ctrl+W</kbd> closes the tab and <kbd>Ctrl+Shift+W</kbd> the whole window. Drag them to sort them; right click has duplicate, move to a new window and close the others.</li>
       <li>Each profile and each isolated session has its own window: they never share a strip.</li>
-      <li>Three styles in Settings › Tabs: <strong>top</strong> (the strip above the bar), <strong>single bar</strong> (inside the usual bar: the visible tab shows the URL, the others are chips beside it) and <strong>bottom</strong> (below the page). There you also choose where new tabs open, which one to show after closing one, the ✕, the width and whether to ask before closing a window with several.</li>
+      <li>Three styles in Settings › Appearance › Tabs: <strong>top</strong> (the strip above the bar), <strong>single bar</strong> (inside the usual bar: the visible tab shows the URL, the others are chips beside it) and <strong>bottom</strong> (below the page). There you also choose where new tabs open, which one to show after closing one, the ✕, the width and whether to ask before closing a window with several.</li>
     </ul>
   </section>
 
@@ -253,7 +253,7 @@ argo dist/index.html       # a file on your computer</code></pre>
       <li>the page redirects or reloads itself;</li>
       <li>the connection to the dev server drops, and when it is back.</li>
     </ul>
-    <p>The <code>● 3</code> counter in the bar is the console’s errors: a click opens the list, with their stack. If the document responds with an error, its status (<code>500</code>) shows in the bar too. Turn notices off by type in Settings › General.</p>
+    <p>The <code>● 3</code> counter in the bar is the console’s errors: a click opens the list, with their stack. If the document responds with an error, its status (<code>500</code>) shows in the bar too. Turn notices off by type in Settings › Notifications and prompts.</p>
   </section>
 
   <section id="api">
@@ -282,7 +282,7 @@ argo dist/index.html       # a file on your computer</code></pre>
   <section id="visor">
     <h2><a href="#visor">JSON, XML and empty responses</a></h2>
     <p>A JSON, XML, RSS or SOAP response opens as a collapsible tree. <kbd>Ctrl+F</kbd> also searches what is collapsed, and hovering a row lets you copy its path or value. “Original” goes back to the plain view. The same tree shows in Requests and in Try an API.</p>
-    <p>If the server responds with no body, such as the 404 of an API that is down, you see the status and what it usually means instead of a blank page. Turn the tree off in Settings › General.</p>
+    <p>If the server responds with no body, such as the 404 of an API that is down, you see the status and what it usually means instead of a blank page. Turn the tree off in Settings › Appearance.</p>
     <img class="foto" src="../capturas/json.png" alt="A JSON response as a tree, with its search and the buttons to expand, collapse and copy" width="1282" height="802" loading="lazy">
   </section>
 
@@ -368,9 +368,11 @@ argo dist/index.html       # a file on your computer</code></pre>
     <img class="foto" src="../capturas/ajustes.png" alt="The settings panel" width="1282" height="802" loading="lazy">
     <p><kbd>Ctrl+,</kbd> opens them. Everything saves itself, in JSON files you can also edit by hand: in <code>~/.config/argonauta</code> or, on Windows, <code>%APPDATA%\argonauta</code>.</p>
     <ul>
-      <li><strong>The bar:</strong> in General, choose which buttons show and sort them by dragging. Right-clicking any of them works too.</li>
+      <li><strong>Find an option:</strong> the box above the sections searches inside all of them; picking a result opens its section and highlights it.</li>
+      <li><strong>The bar:</strong> Settings › Appearance has a sample of it with the real buttons. Drag them to sort them or move them to the other side of the URL, and to the tray below to hide them. Right-clicking any of them works too.</li>
       <li><strong>The home button</strong> can go home, open a page of yours or a new window.</li>
       <li><strong>The language</strong> is in General: Spanish or English. It applies on restart.</li>
+      <li><strong>Notifications and prompts:</strong> turn notices off by type, and the questions before closing back on.</li>
     </ul>
   </section>
 

@@ -11,7 +11,7 @@ const comun = require('./comun'), { DIR, home, fix, readJson } = comun, idioma =
 const camposM = require('./campos'), ia = require('./ia'), descargas = require('./descargas'), buscador = require('./buscador')
 const ajustes = require('./ajustes'), { MODES } = ajustes, salir = require('./salir')
 const pestanasM = require('./pestanas')
-const { SECTIONS, SECTION, viva } = require('./vistas')
+const { SECTIONS, SECTION, viva, textos } = require('./vistas')
 const perfiles = require('./perfiles'), apariencia = require('./apariencia')
 const historialM = require('./historial'), barra = require('./barra'), inicio = require('./inicio')
 const { extList, extOp } = require('./extensiones')
@@ -26,6 +26,9 @@ const saveIf = (o, save, file) => { // { host: [...] } desde una sección
 
 // Los únicos enlaces que abren las secciones (en el navegador del sistema): los del repositorio
 const repoLink = u => typeof u === 'string' && (u === pkg.homepage || u.startsWith(pkg.homepage + '/'))
+
+const GEN = ['general', 'apariencia', 'avisos'] // comparten datos y avisos (general())
+const ALIAS = { pestanas: 'apariencia' } // secciones que pasaron a otra
 
 module.exports = x => {
   // Los datos del perfil de la ventana (x.P: '' el principal)
@@ -51,8 +54,12 @@ module.exports = x => {
   }
   const comandos = () => { const i = x.CMDS.findIndex(c => c[1] === 'ayuda'); return x.CMDS.toSpliced(i, 0, [t('Paleta de comandos'), 'paleta', null, '', x.CMDS[i][4]]) } // la paleta no se ofrece a sí misma
   let choque = null // Ajustes › Atajos: la combinación recién grabada ya es de otro comando
+  // General, Apariencia y Avisos y preguntas: los mismos datos (cada una muestra lo suyo) y la misma función para lo que avisan
+  const datosGen = (text, bad) => { const mio = !!ajustes.prefs.barraOrden || Object.entries(ajustes.prefs.barra || {}).some(([k, v]) => v !== (k !== 'tit')) || !ia.boton()
+    return { idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })).map(a => ({ ...a, d: atajosM.en(a.d) })), botones: barra.lista(), orden: barra.orden(), casa: inicio.cfg(), restaurar: ajustes.prefs.restaurar === true, visor: ajustes.prefs.visor !== false, externos: ajustes.prefs.externos !== false, preguntas: ajustes.PREGUNTAS.map(([k, n, d]) => ({ k, n, d, on: ajustes.pregunta(k) })), dir: home(DIR), desk: desktopInstalled(), propio: mio, pest: { on: pestanasM.activas(), ...pestanasM.cfg() }, msg: text, bad }
+  }
   const fill = (name, text = '', bad = false, busy = false) => ({ // le pasa a la sección sus datos (y un mensaje para el pie)
-    general: () => run(name, `load(${JSON.stringify({ idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })).map(a => ({ ...a, d: atajosM.en(a.d) })), botones: barra.lista(), orden: barra.orden(), propio: !!ajustes.prefs.barraOrden, casa: inicio.cfg(), restaurar: ajustes.prefs.restaurar === true, visor: ajustes.prefs.visor !== false, externos: ajustes.prefs.externos !== false, preguntas: ajustes.PREGUNTAS.map(([k, n, d]) => ({ k, n, d, on: ajustes.pregunta(k) })), dir: home(DIR), desk: desktopInstalled(), msg: text, bad })})`),
+    general: () => run(name, `load(${JSON.stringify(datosGen(text, bad))})`), apariencia: () => run(name, `load(${JSON.stringify(datosGen(text, bad))})`), avisos: () => run(name, `load(${JSON.stringify(datosGen(text, bad))})`),
     atajos: () => run(name, `load(${JSON.stringify({ l: comandos().map(([n, id, , , g]) => ({ id, n, g, c: atajosM.texto(id), fijo: id in atajosM.FIJOS, cambiado: atajosM.cambiado(id) })), hay: atajosM.hay(), choque, msg: text, bad })})`),
     credenciales: () => fileLoad(name, readUsers(), USERS),
     extensiones: () => run(name, `render(${JSON.stringify(extList())}, ${JSON.stringify(text)}, ${bad}, ${busy})`),
@@ -61,7 +68,6 @@ module.exports = x => {
     chatia: () => { const { agente, web } = ia.pref()
       return run(name, `load(${JSON.stringify({ agente, web, lista: ia.lista(), usado: !!ajustes.prefs.ia?.webUsada || !!web, boton: ia.boton(), msg: text, bad })})`) },
     busqueda: () => run(name, `load(${JSON.stringify({ motor: buscador.actual().k, lista: buscador.lista(), msg: text, bad, limpiar: !!text && !bad })})`),
-    pestanas: () => run(name, `load(${JSON.stringify({ on: pestanasM.activas(), ...pestanasM.cfg(), msg: text, bad })})`),
     descargas: () => { const c = descargas.cfg()
       return run(name, `load(${JSON.stringify({ preguntar: descargas.preguntar(), carpeta: home(descargas.carpeta()), propia: !!c.carpeta, pdf: c.pdf === 'descargar', sitios: Object.entries(c.sitios || {}).map(([h, d]) => [h, home(d)]), host: hostOf(), msg: text, bad })})`) },
     encabezados: () => fileLoad(name, readJson(HEADERS), HEADERS),
@@ -91,6 +97,7 @@ module.exports = x => {
   })[name]()
   const soltar = () => { if (atajosM.captura?.x === x) atajosM.captura = null } // dejar de grabar un atajo
   const open = async name => {
+    name = ALIAS[name] || name
     soltar(); choque = null // muestra la nueva antes de ocultar la anterior: sin parpadeo
     const prev = shown && shown !== name && secs[shown]; shown = last = name
     const s = secView(name); await s.ready
@@ -176,7 +183,7 @@ module.exports = x => {
     } catch (e) { text = e.message[0].toUpperCase() + e.message.slice(1); bad = true }
     fill('sync', text, bad)
   }
-  const general = async o => {
+  const general = async (o, name = 'general') => {
     let text = '', bad = false
     try {
       if (o.op === 'idioma' && idioma.OPCIONES.includes(o.v)) ajustes.save({ idioma: o.v }) // vale al reiniciar
@@ -186,6 +193,7 @@ module.exports = x => {
       else if (o.op === 'aviso') ajustes.setAviso(o.k, o.on)
       else if (o.op === 'boton') barra.poner(o.k, o.on)
       else if (o.op === 'orden') barra.ordenar(o.l)
+      else if (o.op === 'restablecer') barra.restablecer()
       else if (o.op === 'casa') inicio.poner(o.v, o.u)
       else if (o.op === 'pregunta') ajustes.setPregunta(o.k, o.on)
       else if (o.op === 'externos') await perfiles.recordarExternos(o.on)
@@ -194,7 +202,7 @@ module.exports = x => {
       else if (o.op === 'carpeta') { fs.mkdirSync(DIR, { recursive: true }); text = await shell.openPath(DIR); bad = !!text }
       else if (o.op === 'escritorio') text = o.on ? installDesktop(app.isPackaged) : removeDesktop()
     } catch (e) { text = e.message; bad = true }
-    fill('general', text && text[0].toUpperCase() + text.slice(1), bad)
+    fill(name, text && text[0].toUpperCase() + text.slice(1), bad)
   }
   const atajosOp = o => { // Ajustes › Atajos. Mientras graba, las teclas de esta vista llegan aquí (ventana.js, onEsc)
     let text = '', bad = false; soltar(); choque = null
@@ -259,8 +267,20 @@ module.exports = x => {
     } catch (e) { text = e.message; bad = true }
     fill('descargas', text, bad)
   }
+  // El buscador de la barra lateral: los textos de cada sección (los marcados en su HTML y los que llegan de main)
+  const indice = () => {
+    const o = Object.fromEntries(SECTIONS.map(s => [s, textos(s)]))
+    o.avisos.push(...ajustes.AVISOS.flatMap(([, n, d]) => [n, atajosM.en(d)]), ...ajustes.PREGUNTAS.flatMap(([, n, d]) => [n, d]))
+    o.apariencia.push(...barra.lista().map(b => b.n)); o.atajos.push(...comandos().map(c => c[0])); o.chatia.push(...ia.lista().map(s => s.n))
+    for (const s in o) o[s] = [...new Set(o[s].filter(x => x.length > 2 && !/^[\W\d]+$/.test(x)))]
+    return o
+  }
   const onSection = (name, m) => {
     if (m === 'arg:ajustes-close') return close()
+    if (m === 'arg:ajustes-indice') return run(name, `indice(${JSON.stringify(indice())})`)
+    if (m.startsWith('arg:ajustes-ir:')) { let o; try { o = JSON.parse(m.slice(15)) } catch { return } // abrir esa sección y señalar lo que se buscó
+      const b = secs[name] && run(name, 'busca.value'); if (!SECTIONS.includes(o.s)) return
+      return Promise.resolve(b).then(async q => { await open(o.s); run(o.s, `marcar(${JSON.stringify(String(o.q || ''))}, ${JSON.stringify(q || '')})`) }) }
     const s = /^arg:ajustes:(\w+)$/.exec(m)
     if (s) return SECTIONS.includes(s[1]) && open(s[1])
     const j = /^arg:(\w+):([\s\S]*)$/.exec(m); if (!j) return
@@ -271,7 +291,7 @@ module.exports = x => {
     else if (name === 'mocks' && j[1] === 'mocks') saveIf(o, saveMocks, MOCKS) && x.rules(here) // en esta página, ya
     else if (name === 'bloqueos' && j[1] === 'bloqueos') saveIf(o, saveBlocks, BLOCKS) && x.rules(here)
     else if (name === 'encabezados' && j[1] === 'encabezados') saveIf(o, all => red.saveHeaders(all, x.P), HEADERS) && x.paintTitle() // valen desde la próxima petición
-    else if (name === 'general' && j[1] === 'general') general(o)
+    else if (GEN.includes(name) && j[1] === name) general(o, name)
     else if (name === 'atajos' && j[1] === 'atajos') atajosOp(o)
     else if (name === 'chatia' && j[1] === 'chatia') chatia(o)
     else if (name === 'campos' && j[1] === 'campos') camposOp(o)
@@ -285,12 +305,12 @@ module.exports = x => {
       fill('busqueda', text, bad)
     }
     else if (name === 'descargas' && j[1] === 'descargas') descargasOp(o)
-    else if (name === 'pestanas' && j[1] === 'pestanas') { // Ajustes › Pestañas: el estilo cambia ya las ventanas abiertas
+    else if (name === 'apariencia' && j[1] === 'pestanas') { // Las pestañas (en Apariencia): el estilo cambia ya las ventanas abiertas
       const p = ajustes.prefs.pest || {}
       if (o.op === 'on') ajustes.save({ pestanas: !!o.on })
       else if (o.op === 'avisar') ajustes.save({ pest: { ...p, avisar: !!o.on } })
       else if (pestanasM.OPC[o.op]?.includes(o.v)) { ajustes.save({ pest: { ...p, [o.op]: o.v } }); pestanasM.aplicar() }
-      fill('pestanas', '', false)
+      fill('apariencia', '', false)
     }
     else if (name === 'perfiles' && j[1] === 'perfiles') perfilOp(o)
     else if (name === 'sync' && j[1] === 'sync') syncOp(o)

@@ -11,7 +11,7 @@ const KEYS = [
   ['Ctrl+1 … Ctrl+9', t('Ir a la ventana con ese número (se ve en la barra si hay más de una)')],
   [t('Rueda / Ctrl+clic'), t('Abrir el enlace en otra ventana (también Shift+clic y el menú contextual)')],
   ['Ctrl+W', t('Cerrar la ventana')],
-  ['Ctrl+T', t('Pestaña nueva, si las enciendes en Ajustes › Pestañas (sin ellas, ofrece encenderlas)')],
+  ['Ctrl+T', t('Pestaña nueva, si las enciendes en Ajustes › Apariencia › Pestañas (sin ellas, ofrece encenderlas)')],
   ['Ctrl+PageUp / Ctrl+PageDown', t('Pestaña anterior o siguiente')],
   ['Ctrl+Shift+T', t('Reabrir la última ventana cerrada, con su historial')],
   ['Ctrl+R / F5', t('Recargar')],

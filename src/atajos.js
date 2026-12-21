@@ -20,7 +20,7 @@ const DEF = { // comando -> su atajo de siempre; si hay más, los otros también
   captura: ['Ctrl+Shift+S'], 'captura-entera': ['Ctrl+Shift+Alt+S'], capturas: ['Ctrl+Alt+M'],
   acercar: ['Ctrl+=', 'Ctrl++'], alejar: ['Ctrl+-'], 'zoom-100': ['Ctrl+0'], pantalla: ['F11'], borde: ['Ctrl+B'], 'url-modo': ['Ctrl+Shift+L'],
   paleta: ['Ctrl+Shift+P'], ajustes: ['Ctrl+,'], credenciales: ['Ctrl+Shift+U'], extensiones: ['Ctrl+Shift+K'],
-  'aj-general': [], 'aj-perfiles': [], 'aj-barra': [], 'aj-atajos': [], 'aj-busqueda': [], 'aj-historial': [], 'aj-marcadores': [], 'aj-campos': [], 'aj-sesiones': [], 'aj-mocks': [],
+  'aj-general': [], 'aj-apariencia': [], 'aj-avisos': [], 'aj-perfiles': [], 'aj-barra': [], 'aj-atajos': [], 'aj-busqueda': [], 'aj-historial': [], 'aj-marcadores': [], 'aj-campos': [], 'aj-sesiones': [], 'aj-mocks': [],
   'aj-bloqueos': [], 'aj-descargas': [], 'aj-ia': [], 'aj-encabezados': [], 'aj-acerca': [],
   ayuda: ['F1'], docs: [], bienvenida: [], novedades: [],
 }

@@ -1,6 +1,6 @@
 // El botón de la casa de la barra de título: qué hace al pulsarlo. Por defecto, la página de inicio de argonauta en esta
 // misma ventana; también puede abrir una página elegida o una ventana nueva. Se elige con clic derecho en él o en Ajustes ›
-// General. ajustes.json → inicio: { accion, url }, de la máquina (no viaja con el sync). Alt+Inicio va siempre al inicio.
+// Apariencia. ajustes.json → inicio: { accion, url }, de la máquina (no viaja con el sync). Alt+Inicio va siempre al inicio.
 const { Menu } = require('electron')
 const { t } = require('./idioma'), ajustes = require('./ajustes'), { fix, wins, real } = require('./comun')
 const { busqueda } = require('./buscador')

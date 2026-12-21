@@ -33,7 +33,7 @@ module.exports = x => {
     if (o.op === 'ir' && o.s === 'utilidades') { hideWelcome(); return x.uti.toggle() }
     if (o.op === 'ir' && o.s === 'ia') { hideWelcome(); return x.ia.estado() === 'abierto' || x.ia.toggle() }
     if (o.op === 'ia' && chatIA.elegir(o.k)) return welDone('ia', atajosM.en(t('{n} encendido: Ctrl+Alt+A lo abre', { n: chatIA.SERVICIOS[o.k][0] })), true)
-    if (o.op === 'ir' && ['perfiles', 'sync', 'general', 'atajos', 'marcadores', 'descargas', 'campos', 'busqueda', 'historial', 'mocks'].includes(o.s)) { hideWelcome(); return x.panel.open(o.s) }
+    if (o.op === 'ir' && ['perfiles', 'sync', 'general', 'apariencia', 'avisos', 'atajos', 'marcadores', 'descargas', 'campos', 'busqueda', 'historial', 'mocks'].includes(o.s)) { hideWelcome(); return x.panel.open(o.s) }
     try {
       if (o.op === 'sync' && typeof o.remoto === 'string') { // conecta el principal (o trae los perfiles que ya tenga el repo)
         const sx = require('./sincronizar'), r = await sx.S.conectar(o.remoto.trim(), 'personal', null, typeof o.frase === 'string' ? o.frase : '')

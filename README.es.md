@@ -47,7 +47,7 @@ estado, qué suele significar y botones para reintentar o inspeccionarla; un 204
 
 Las respuestas JSON y XML se abren como un árbol con colores y secciones que se pliegan: `Ctrl+F` busca también en lo
 plegado, al pasar por una fila se copia su ruta o su valor, los enlaces se pueden abrir, los números grandes conservan
-todos sus dígitos y «Original» vuelve a la vista simple del navegador. Se apaga en Ajustes › General.
+todos sus dígitos y «Original» vuelve a la vista simple del navegador. Se apaga en Ajustes › Apariencia.
 
 `argo --help` muestra el uso y los atajos. Si la URL lleva parámetros, ponla entre comillas:
 `argo 'localhost:8080/app?id=5&debug=true'`.
@@ -79,7 +79,7 @@ En la barra de URL, lo que no es una dirección se busca: `clima mañana`, `node
 | `Alt+←` / `Alt+→` | Atrás / adelante (también las flechas de la barra de título y los botones laterales del ratón) |
 | `Alt+Inicio`     | Volver a la página de inicio en esta misma ventana (también la casa de la barra de título); `Alt+←` regresa a la página |
 | `Ctrl+W`         | Cerrar la ventana                   |
-| `Ctrl+T`         | Pestaña nueva, si las enciendes en Ajustes › Pestañas (sin ellas, ofrece encenderlas) |
+| `Ctrl+T`         | Pestaña nueva, si las enciendes en Ajustes › Apariencia › Pestañas (sin ellas, ofrece encenderlas) |
 | `Ctrl+RePág` / `Ctrl+AvPág` | Pestaña anterior o siguiente |
 | `Ctrl+Shift+T`   | Reabrir la última ventana cerrada, con su historial (atrás y adelante); al empezar, las ventanas de la última vez |
 | `Ctrl+R` / `F5`  | Recargar (también el botón junto a las flechas, que mientras carga detiene; su clic derecho o Shift+clic, sin caché). Mientras la página carga, una franja corre bajo la barra de título |
@@ -177,7 +177,7 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
 - **Otra ventana:** el clic con la rueda, `Ctrl`+clic o `Shift`+clic en un enlace, `target=_blank`, y «Abrir enlace
   en otra ventana» del menú contextual, lo abren en otra ventana de argonauta con el mismo perfil (la sesión de localhost, el perfil
   con nombre o la sesión aislada de esa ventana); `Ctrl+Alt+N` hace lo mismo con la página actual.
-- **Pestañas, opcionales** (apagadas por defecto; Ajustes › Pestañas, la bienvenida o `Ctrl+T`): varias páginas en una
+- **Pestañas, opcionales** (apagadas por defecto; Ajustes › Apariencia › Pestañas, la bienvenida o `Ctrl+T`): varias páginas en una
   ventana, cada una con todas sus herramientas. Los enlaces que abren otra página van en una pestaña junto a la tuya; con
   la rueda o `Ctrl`+clic, en segundo plano; con `Shift`+clic, en una ventana. `Ctrl+1`…`Ctrl+9` van por su lugar,
   `Ctrl+Tab` a la anterior que usaste, `Ctrl+W` cierra la pestaña y `Ctrl+Shift+W` la ventana. Se ordenan arrastrándolas;
@@ -203,7 +203,7 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
 - **Autenticación HTTP** (usuario y clave del servidor, o de un proxy): se piden en un diálogo; Esc cancela.
 - **Cambios sin guardar:** si la página lo pide (`beforeunload`), pregunta antes de recargar, salir de ella o cerrar la ventana.
   También pregunta al cerrar una ventana donde Claude Code está trabajando, o la última con algo bajando. Cada pregunta se puede
-  apagar con «…y no volver a preguntar», y se enciende otra vez en Ajustes › General.
+  apagar con «…y no volver a preguntar», y se enciende otra vez en Ajustes › Avisos y preguntas.
 - Si el proceso de la página se cae (por ejemplo, sin memoria), se muestra una página de error; `Ctrl+R` la recarga.
 - **La página no responde:** si tras un clic o una tecla no contesta en unos 6 segundos, un aviso ofrece «Recargar» (termina su
   proceso y la vuelve a abrir) o «Esperar». No avisa con las DevTools abiertas ni con un `alert` en pantalla.
@@ -212,11 +212,13 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
 
 ## Ajustes
 
-`Ctrl+,` o el botón de la barra de título abre el panel de ajustes, con una sección para cada cosa:
+`Ctrl+,` o el botón de la barra de título abre el panel de ajustes, con una sección para cada cosa, por grupos en la barra lateral
+(Navegador, Tus datos, Desarrollo, Más). El buscador de arriba busca dentro de todas: elegir un resultado abre su sección y marca la opción.
 
 ![Panel de ajustes, sección Mocks de API: reglas por host con método, ruta, estado y retraso, y el cuerpo JSON de una de ellas](docs/capturas/es/ajustes.png)
 
-- **General:** la URL junto al título, la carpeta de configuración y el menú de aplicaciones (como `argo --escritorio`).
+- **General:** el idioma, lo que se ofrece al abrir argonauta, las sesiones de otros sitios, la carpeta de configuración y el menú de
+  aplicaciones (como `argo --escritorio`).
 - **Búsqueda**: el buscador de la barra de URL. DuckDuckGo por defecto, Google, Bing, Brave Search, Ecosia o uno tuyo, con `%s` en su URL
   donde va lo que se busca (`https://ejemplo.com/buscar?q=%s`).
 - **Descargas**: preguntar siempre o guardar directo, la carpeta, una carpeta por sitio (sin preguntar) y si los PDF se ven en el visor o se
@@ -224,10 +226,12 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
 - **Marcadores** (desde el buscador, `Ctrl+Shift+B` › «Organizar en carpetas…», o la paleta): en árbol, con carpetas dentro de otras. Se edita el nombre y la URL en el lugar,
   se arrastran por el asa (sobre una carpeta van dentro; sobre un marcador, antes de él), y el botón de abrir los
   abre en la ventana (`Ctrl`+clic o la rueda, en otra). El buscador filtra por nombre, URL o carpeta.
-- **Barra de título** (en General): qué botones se ven; también con clic derecho en cualquiera de ellos. Los atajos de los ocultos siguen.
-  El título de la página viene oculto (al pasar el ratón por la URL se ve) y sale solo si no hay URL a la vista; aquí se enciende.
-- **Botones de la barra** (en General): cuáles se ven y su orden: se arrastran, o `Shift+↑`/`Shift+↓`, también al otro lado de la barra.
-- **Botón de inicio** (en General, o con clic derecho en la casa): qué hace: ir al inicio en esa ventana (por defecto), abrir una página tuya o una
+- **Apariencia:** el editor de la barra de título, una barra de muestra con los botones de verdad: se arrastran para ordenarlos o pasarlos
+  al otro lado de la URL, y a la bandeja de abajo para ocultarlos (sus atajos siguen); un clic en uno de la bandeja lo trae de vuelta. Con el
+  teclado, `Shift+←`/`Shift+→` los mueven y `Supr` los oculta; «Volver a la barra de siempre» lo deshace todo. También con clic derecho en
+  cualquier botón de la barra, y su último ítem abre este editor. El título de la página viene oculto (al pasar el ratón por la URL se ve) y
+  sale solo si no hay URL a la vista; aquí se enciende. Además, la URL junto al título, JSON y XML, y las pestañas (encenderlas, estilo y opciones).
+- **Botón de inicio** (en Apariencia, o con clic derecho en la casa): qué hace: ir al inicio en esa ventana (por defecto), abrir una página tuya o una
   ventana nueva. También se puede ocultar; `Alt+Inicio` va siempre al inicio.
 - **Historial**: el del perfil de la ventana, lo último primero (para buscar y abrir rápido, `Ctrl+H` lo muestra en su propia
   vista, como el buscador de marcadores). Se busca por URL o título, un clic abre la página en
@@ -238,6 +242,7 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
   desconectarlo (ver [Sync](#sync-entre-máquinas-git)).
 - **Sesiones:** las guardadas con `Ctrl+Alt+U`, por sitio (el de la ventana, primero): renombrar (se edita el nombre),
   usarla en esta ventana o borrarla. Sin los valores de las cookies.
+- **Avisos y preguntas:** los avisos que llegan solos, por tipo, y las preguntas antes de cerrar.
 - **Acerca de** (la última): la versión, el autor, el repositorio y las versiones de Electron y Chromium.
 - **Credenciales** (`Ctrl+Shift+U`), **Extensiones** (`Ctrl+Shift+K`), **Mocks de API** y **URLs bloqueadas**: editores
   por host (viene puesto el de la página; «También en» lleva a los otros que tienen datos).
@@ -376,7 +381,7 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
     las de `Ctrl+Shift+R`, sí («Recargada sin caché»).
 
   Los que llegan solos (los de arriba, la recarga sin caché y el tamaño de la página al redimensionar) se apagan por
-  tipo en Ajustes › General › Avisos (`avisos` en `ajustes.json`). Los que responden a algo que hiciste se ven siempre.
+  tipo en Ajustes › Avisos y preguntas (`avisos` en `ajustes.json`). Los que responden a algo que hiciste se ven siempre.
   Salen solo en localhost: para un staging en un perfil con nombre, enciende ahí «Avisar también en otros sitios».
 - **Ventana aislada** (`Ctrl+Shift+N`, el modo incógnito de argonauta): la misma página en una sesión propia (cookies
   y storage aparte), para tener dos usuarios logueados a la vez. Cada ventana aislada tiene la suya; se borra al
@@ -612,7 +617,7 @@ uno con el perfil de localhost, la URL va a ese y `--cdp` no hace nada.
 ## URL en la barra de título
 
 La barra de título muestra `Título de la página | URL`, con el host resaltado; clic en la URL para editarla.
-`Ctrl+Shift+L` (o Ajustes › General) cambia el modo, que se guarda en `~/.config/argonauta/ajustes.json`; `argo --url=<modo>` lo fija solo esa vez:
+`Ctrl+Shift+L` (o Ajustes › Apariencia) cambia el modo, que se guarda en `~/.config/argonauta/ajustes.json`; `argo --url=<modo>` lo fija solo esa vez:
 
 - **siempre** (por defecto): título y URL.
 - **cambio**: solo el título; cada vez que cambia la URL (también rutas de SPA y `#hash`) se ve `| URL` durante 3 s.

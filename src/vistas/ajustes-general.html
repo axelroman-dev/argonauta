@@ -1,9 +1,9 @@
 <!--
-  Ajustes › General. Va dentro de marco.html. main llama a load({ idioma, url, avisos, dir, desk, msg, bad }); avisa
-  arg:general:{ op, … }: { op: 'idioma', v } (auto, es o en; idioma: { eleccion, destino, actual, repo }: destino es el
-  que tendría al reiniciar), { op: 'reiniciar' }, { op: 'link', u } (los del repo, en el navegador del sistema),
-  { op: 'url', v } (siempre, cambio o nunca), { op: 'aviso', k, on } (avisos: [{ k, n, d, on }]), { op: 'pregunta', k, on } (preguntas: igual), { op: 'boton', k, on } (botones de la barra: igual), { op: 'orden', l } (el de los botones, con '|' entre los dos lados; null, el de siempre), { op: 'casa', v, u } (qué hace el de inicio: inicio, url o ventana; casa: { accion, url }), { op: 'restaurar', on }, { op: 'visor', on }, { op: 'externos', on } (recordar las sesiones de los sitios externos), { op: 'carpeta' } y
-  { op: 'escritorio', on }.
+  Ajustes › General: idioma, al abrir, sesiones, carpeta y menú de aplicaciones. Va dentro de marco.html. Comparte con Apariencia y
+  Avisos y preguntas los datos y lo que avisa (panel.js, general()): load({ idioma: { eleccion, destino, actual, repo }, restaurar,
+  externos, dir, desk, msg, bad, … }); arg:general:{ op, … }: { op: 'idioma', v } (auto, es o en; destino es el que tendría al
+  reiniciar), { op: 'reiniciar' }, { op: 'link', u } (los del repo, en el navegador del sistema), { op: 'restaurar' o 'externos', on },
+  { op: 'carpeta' }, { op: 'escritorio', on }.
 -->
 <style>
   .f { display: grid; grid-template-columns: minmax(120px, 220px) minmax(0, 1fr); gap: 6px 20px; align-items: center; padding: 14px 0; border-bottom: 1px solid #242428 }
@@ -23,9 +23,6 @@
   .ops .sw { grid-row: span 2 }
   .ops span { color: #ddd } .ops small { color: #777; font-size: 12px }
   .f p a { color: #8ab4f8; cursor: pointer } .f p a:hover { text-decoration: underline }
-  #botones { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); align-items: start } #botones .gr { display: grid; gap: 8px; min-height: 40px; align-content: start }
-  #botones h4 { margin: 0; color: #8b8b92; font-size: 11px; font-weight: 400 } #botones label[draggable] { cursor: grab } #botones .arr { opacity: .4 } #botones .an { box-shadow: 0 -2px #8ab4f8 } #botones .de { box-shadow: 0 2px #8ab4f8 } #botones .gr.an { box-shadow: 0 2px #8ab4f8 }
-  #casaf { display: flex; gap: 8px } #casau { width: 210px }
   #pend { color: #e5c07b; font-size: 12px }
 </style>
 <header><h1>General</h1></header>
@@ -39,16 +36,6 @@
     <p>{{«Automático» usa el idioma del sistema. Se aplica al reiniciar.}}</p>
     <p id=trad>{{¿Quieres argonauta en tu idioma? Copia <a data-u=en>en.json</a>, tradúcelo y <a data-u=pr>abre un PR</a> en el repositorio, o <a data-u=issue>pídelo en un issue</a>.}}</p>
   </div>
-  <div class=f>
-    <b>{{URL junto al título}}</b>
-    <div class=seg id=url><button data-v=siempre>{{Siempre}}</button><button data-v=cambio>{{Al cambiar}}</button><button data-v=nunca>{{Nunca}}</button></div>
-    <p>{{«Al cambiar» la muestra unos segundos cada vez que cambia. También con Ctrl+Shift+L.}}</p>
-  </div>
-  <div class='f av'>
-    <b>{{JSON y XML}}</b>
-    <div id=visor class=ops></div>
-    <p>{{Lo que responde una API al abrirla. Vale al recargar la página.}}</p>
-  </div>
   <div class='f av'>
     <b>{{Al abrir argonauta}}</b>
     <div id=alabrir class=ops></div>
@@ -58,29 +45,6 @@
     <b>{{Sesiones}}</b>
     <div id=sesiones class=ops></div>
     <p>{{En el perfil principal. Al apagarlo se borran sus sesiones y datos, y esos sitios pasan a ser temporales; lo de localhost no se toca. Las ventanas aisladas nunca guardan nada.}}</p>
-  </div>
-  <div class='f av'>
-    <b>{{Barra de título}}</b>
-    <div id=botones class=ops></div>
-    <p>{{Los botones que se ven. También con clic derecho en cualquiera de ellos. Ocultos, siguen sus atajos. Arrástralos (o Shift+↑ y Shift+↓) para ordenarlos o pasarlos al otro lado.}} <a id=ordn hidden>{{Volver al orden de siempre}}</a></p>
-  </div>
-  <div class=f>
-    <b>{{Botón de inicio}}</b>
-    <div class=v>
-      <div class=seg id=casa><button data-v=inicio>{{Ir al inicio}}</button><button data-v=url>{{Abrir una página}}</button><button data-v=ventana>{{Ventana nueva}}</button></div>
-      <form id=casaf hidden><input id=casau spellcheck=false placeholder="localhost:5173"><button class=pri>{{Guardar}}</button></form>
-    </div>
-    <p>{{Qué hace la casa de la barra. Alt+Inicio va siempre al inicio, en esta misma ventana.}}</p>
-  </div>
-  <div class='f av'>
-    <b>{{Avisos}}</b>
-    <div id=avisos class=ops></div>
-    <p>{{Los que llegan solos, abajo a la derecha. Los que responden a algo que hiciste (captura, sesión, errores) se ven siempre.}}</p>
-  </div>
-  <div class='f av'>
-    <b>{{Preguntar antes de}}</b>
-    <div id=preguntas class=ops></div>
-    <p>{{Lo que elegiste no volver a preguntar se enciende aquí.}}</p>
   </div>
   <div class=f>
     <b>{{Carpeta de configuración}}</b>
@@ -104,69 +68,21 @@
     for (const b of idioma.children) b.className = b.dataset.v === i.eleccion ? 'on' : ''
     pend.hidden = reini.hidden = i.destino === i.actual // otro idioma al reiniciar
     repo = i.repo
-    for (const b of url.children) b.className = b.dataset.v === o.url ? 'on' : ''
-    casaVe(o.casa.accion); if (!o.bad) casau.value = o.casa.url // con un error, conserva lo escrito
-    else if (casau.value !== o.casa.url) casaVe('url')
     const ops = (en, l, op) => en.replaceChildren(...l.map(a => { // un interruptor por tipo
       const b = el('button', { className: 'sw' + (a.on ? ' on' : ''), title: a.on ? '{{Apagar}}' : '{{Encender}}', onclick: () => ask({ op, k: a.k, on: !a.on }) })
       b.dataset.k = a.k
       const l = el('label'); l.append(b, el('span', { textContent: a.n }), el('small', { textContent: a.d })); return l // el clic en el texto también
     }))
-    ops(visor, [{ k: 'visor', n: '{{Mostrarlos con formato}}', d: '{{Un árbol con colores y búsqueda; «Original» sigue a un clic}}', on: o.visor }], 'visor')
-    ops(alabrir, [{ k: 'restaurar', n: '{{Ofrecer las ventanas de la última vez}}', d: '{{Un botón en la ventana en blanco}}', on: o.restaurar }], 'restaurar'); ops(sesiones, [{ k: 'externos', n: '{{Recordar las sesiones de otros sitios}}', d: '{{Sigues dentro al volver a abrir argonauta}}', on: o.externos }], 'externos'); barra(o); ops(avisos, o.avisos, 'aviso'); ops(preguntas, o.preguntas, 'pregunta')
+    ops(alabrir, [{ k: 'restaurar', n: '{{Ofrecer las ventanas de la última vez}}', d: '{{Un botón en la ventana en blanco}}', on: o.restaurar }], 'restaurar'); ops(sesiones, [{ k: 'externos', n: '{{Recordar las sesiones de otros sitios}}', d: '{{Sigues dentro al volver a abrir argonauta}}', on: o.externos }], 'externos');
     dir.textContent = o.dir; desk = o.desk; menu.hidden = desk === null // null: Windows (el acceso directo es del instalador)
     document.getElementById('desk').textContent = desk ? '{{Instalado}}' : '{{No instalado}}'
     deskb.textContent = desk ? '{{Quitar}}' : '{{Instalar}}'
     status(o.msg || '', o.bad)
   }
 
-  // Los botones de la barra, en sus dos lados; lo que no se mueve (el título, minimizar y maximizar), aparte
-  let orden = [], lleva = '', foco = ''
-  ordn.onclick = () => ask({ op: 'orden', l: null })
-  const mover = (k, junto, despues) => { // junto: otro botón, o '|' + despues: al principio de la derecha; '' al final de la izquierda
-    if (k === junto) return
-    const l = orden.filter(x => x !== k), i = junto === '' ? l.indexOf('|') : l.indexOf(junto) + (despues ? 1 : 0); l.splice(i, 0, k)
-    if (l.join() !== orden.join()) ask({ op: 'orden', l })
-  }
-  function barra(o) {
-    orden = o.orden; ordn.hidden = !o.propio
-    const por = Object.fromEntries(o.botones.map(b => [b.k, b])), corte = orden.indexOf('|'), limpia = () => { for (const x of botones.querySelectorAll('.an, .de')) x.classList.remove('an', 'de') }
-    const fila = (a, mueve) => {
-      const b = el('button', { className: 'sw' + (a.on ? ' on' : ''), title: a.on ? '{{Apagar}}' : '{{Encender}}', onclick: () => { foco = a.k; ask({ op: 'boton', k: a.k, on: !a.on }) } }); b.dataset.k = a.k
-      const l = el('label'); l.append(b, el('span', { textContent: a.n }), el('small', { textContent: a.d })); if (!mueve) return l
-      l.draggable = true
-      l.ondragstart = e => { lleva = a.k; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', a.k); setTimeout(() => l.classList.add('arr')) }
-      l.ondragend = () => { lleva = ''; l.classList.remove('arr'); limpia() }
-      const abajo = e => { const r = l.getBoundingClientRect(); return e.clientY > r.top + r.height / 2 }
-      l.ondragover = e => { if (!lleva) return; e.preventDefault(); e.stopPropagation(); limpia(); if (lleva !== a.k) l.classList.add(abajo(e) ? 'de' : 'an') }
-      l.ondrop = e => { e.preventDefault(); e.stopPropagation(); if (lleva) { foco = lleva; mover(lleva, a.k, abajo(e)) } }
-      b.onkeydown = e => { // Shift+↑ y ↓: un lugar, también de un lado al otro
-        if (!e.shiftKey || !['ArrowUp', 'ArrowDown'].includes(e.key)) return
-        e.preventDefault(); const i = orden.indexOf(a.k), v = orden[i + (e.key === 'ArrowUp' ? -1 : 1)]; if (v) { foco = a.k; mover(a.k, v, e.key === 'ArrowDown') }
-      }
-      return l
-    }
-    const lado = (n, ks, der) => {
-      const g = el('div', { className: 'gr' }); g.append(el('h4', { textContent: n }), ...ks.map(k => fila(por[k], true)))
-      g.ondragover = e => { if (lleva) { e.preventDefault(); limpia(); g.classList.add('an') } } // en lo vacío: al final de ese lado
-      g.ondrop = e => { e.preventDefault(); if (!lleva) return; foco = lleva; const u = ks.filter(k => k !== lleva).at(-1); u ? mover(lleva, u, true) : der ? mover(lleva, '|', true) : mover(lleva, '') }
-      return g
-    }
-    const fijos = el('div', { className: 'gr' }); fijos.append(el('h4', { textContent: '{{Fijos}}' }), ...o.botones.filter(b => !orden.includes(b.k)).map(b => fila(b)))
-    botones.replaceChildren(lado('{{A la izquierda}}', orden.slice(0, corte)), lado('{{A la derecha}}', orden.slice(corte + 1), true), fijos)
-    if (foco) botones.querySelector(`[data-k=${foco}]`)?.focus(); foco = ''
-  }
-
   for (const b of idioma.children) b.onclick = () => ask({ op: 'idioma', v: b.dataset.v })
   reini.onclick = () => ask({ op: 'reiniciar' })
   for (const a of trad.querySelectorAll('[data-u]')) a.onclick = () => repo && ask({ op: 'link', u: repo + (RUTA[a.dataset.u] || '') })
-  for (const b of url.children) b.onclick = () => ask({ op: 'url', v: b.dataset.v })
-  const casaVe = v => { for (const b of casa.children) b.className = b.dataset.v === v ? 'on' : ''; casaf.hidden = v !== 'url' }
-  for (const b of casa.children) b.onclick = () => { // sin una página guardada, primero se escribe
-    if (b.dataset.v === 'url' && !casau.value) { casaVe('url'); return casau.focus() }
-    ask({ op: 'casa', v: b.dataset.v, u: b.dataset.v === 'url' ? casau.value : undefined })
-  }
-  casaf.onsubmit = e => { e.preventDefault(); ask({ op: 'casa', v: 'url', u: casau.value }) }
   abrir.onclick = () => ask({ op: 'carpeta' })
   deskb.onclick = () => ask({ op: 'escritorio', on: !desk })
 </script>

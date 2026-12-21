@@ -1,5 +1,5 @@
 // Preguntar antes de perder algo: cambios sin guardar, Claude Code trabajando, descargas, reiniciar. Cada pregunta tiene un
-// «…y no volver a preguntar» (ajustes.PREGUNTAS; se vuelve a encender en Ajustes › General). Es un tercer botón y no una
+// «…y no volver a preguntar» (ajustes.PREGUNTAS; se vuelve a encender en Ajustes › Avisos y preguntas). Es un tercer botón y no una
 // casilla porque el diálogo síncrono de Electron no la admite.
 // beforeunload: Electron no muestra el diálogo de Chrome, y sin atender will-prevent-unload la recarga o el enlace no hacían
 // nada, sin avisar. Se pregunta en cualquier página (también los popups y el chat web), con un diálogo síncrono porque Electron

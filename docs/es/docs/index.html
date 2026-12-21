@@ -103,7 +103,7 @@ argo dist/index.html       # un archivo de tu equipo</code></pre>
       <tr><td><kbd>Ctrl+1 … Ctrl+9</kbd></td><td>Ir a la ventana con ese número (se ve en la barra si hay más de una)</td></tr>
       <tr><td><kbd>Rueda</kbd> / <kbd>Ctrl+clic</kbd></td><td>Abrir el enlace en otra ventana (también Shift+clic y el menú contextual)</td></tr>
       <tr><td><kbd>Ctrl+W</kbd></td><td>Cerrar la ventana</td></tr>
-      <tr><td><kbd>Ctrl+T</kbd></td><td>Pestaña nueva, si las enciendes en Ajustes › Pestañas (sin ellas, ofrece encenderlas)</td></tr>
+      <tr><td><kbd>Ctrl+T</kbd></td><td>Pestaña nueva, si las enciendes en Ajustes › Apariencia › Pestañas (sin ellas, ofrece encenderlas)</td></tr>
       <tr><td><kbd>Ctrl+PageUp / Ctrl+PageDown</kbd></td><td>Pestaña anterior o siguiente</td></tr>
       <tr><td><kbd>Ctrl+Shift+T</kbd></td><td>Reabrir la última ventana cerrada, con su historial</td></tr>
       <tr><td><kbd>Ctrl+R</kbd> / <kbd>F5</kbd></td><td>Recargar</td></tr>
@@ -165,13 +165,13 @@ argo dist/index.html       # un archivo de tu equipo</code></pre>
       <li><strong>Inicio</strong> (<kbd>Alt+Inicio</kbd> o la casa): vuelve a la página de inicio en la misma ventana.</li>
     </ul>
     <h3>Pestañas, si las prefieres</h3>
-    <p>Por defecto cada página tiene su ventana. Si prefieres varias en una, enciende <strong>Ajustes › Pestañas</strong> (o presiona <kbd>Ctrl+T</kbd>, que lo ofrece). Vale para las ventanas que abras desde entonces.</p>
+    <p>Por defecto cada página tiene su ventana. Si prefieres varias en una, enciende <strong>Ajustes › Apariencia › Pestañas</strong> (o presiona <kbd>Ctrl+T</kbd>, que lo ofrece). Vale para las ventanas que abras desde entonces.</p>
     <ul>
       <li><kbd>Ctrl+T</kbd> abre una pestaña y <kbd>Ctrl+N</kbd> una ventana. Los enlaces que abren otra página van en una pestaña junto a la tuya; con la rueda o <kbd>Ctrl</kbd>+clic, en segundo plano; con <kbd>Shift</kbd>+clic, en una ventana.</li>
       <li><kbd>Ctrl+1</kbd> a <kbd>Ctrl+9</kbd> van a una pestaña por su lugar, <kbd>Ctrl+AvPág</kbd> y <kbd>Ctrl+RePág</kbd> a las de al lado, y <kbd>Ctrl+Tab</kbd> a la anterior que usaste.</li>
       <li><kbd>Ctrl+W</kbd> cierra la pestaña y <kbd>Ctrl+Shift+W</kbd> la ventana entera. Se ordenan arrastrándolas; con clic derecho se duplican, se pasan a una ventana nueva o se cierran las otras.</li>
       <li>Cada perfil y cada sesión aislada tiene su ventana: nunca comparten la tira.</li>
-      <li>Tres estilos en Ajustes › Pestañas: <strong>arriba</strong> (la tira sobre la barra), <strong>una sola barra</strong> (dentro de la barra de siempre: la de la vista muestra la URL y las demás son chips a sus lados) y <strong>abajo</strong> (debajo de la página). Ahí también eliges dónde se abren las nuevas, a cuál ir al cerrar una, la ✕, el ancho y si preguntar al cerrar una ventana con varias.</li>
+      <li>Tres estilos en Ajustes › Apariencia › Pestañas: <strong>arriba</strong> (la tira sobre la barra), <strong>una sola barra</strong> (dentro de la barra de siempre: la de la vista muestra la URL y las demás son chips a sus lados) y <strong>abajo</strong> (debajo de la página). Ahí también eliges dónde se abren las nuevas, a cuál ir al cerrar una, la ✕, el ancho y si preguntar al cerrar una ventana con varias.</li>
     </ul>
   </section>
 
@@ -253,7 +253,7 @@ argo dist/index.html       # un archivo de tu equipo</code></pre>
       <li>la página redirige o se recarga sola;</li>
       <li>se corta la conexión con el servidor de desarrollo, y cuando vuelve.</li>
     </ul>
-    <p>El contador <code>● 3</code> de la barra son los errores de la consola: un clic abre la lista, con su stack. Si el documento responde con un error, su estado (<code>500</code>) también sale en la barra. Los avisos se apagan por tipo en Ajustes › General.</p>
+    <p>El contador <code>● 3</code> de la barra son los errores de la consola: un clic abre la lista, con su stack. Si el documento responde con un error, su estado (<code>500</code>) también sale en la barra. Los avisos se apagan por tipo en Ajustes › Avisos y preguntas.</p>
   </section>
 
   <section id="api">
@@ -282,7 +282,7 @@ argo dist/index.html       # un archivo de tu equipo</code></pre>
   <section id="visor">
     <h2><a href="#visor">JSON, XML y respuestas vacías</a></h2>
     <p>Una respuesta JSON, XML, RSS o SOAP se abre como un árbol que se pliega. <kbd>Ctrl+F</kbd> busca también en lo plegado, y al pasar por una fila puedes copiar su ruta o su valor. «Original» vuelve a la vista simple. El mismo árbol sale en Peticiones y en Probar una API.</p>
-    <p>Si el servidor responde sin cuerpo, como el 404 de una API apagada, verás el estado y qué suele significar en lugar de una página en blanco. El árbol se apaga en Ajustes › General.</p>
+    <p>Si el servidor responde sin cuerpo, como el 404 de una API apagada, verás el estado y qué suele significar en lugar de una página en blanco. El árbol se apaga en Ajustes › Apariencia.</p>
     <img class="foto" src="../../capturas/es/json.png" alt="Una respuesta JSON como árbol, con su búsqueda y los botones para expandir, contraer y copiar" width="1282" height="802" loading="lazy">
   </section>
 
@@ -368,9 +368,11 @@ argo dist/index.html       # un archivo de tu equipo</code></pre>
     <img class="foto" src="../../capturas/es/ajustes.png" alt="El panel de ajustes" width="1282" height="802" loading="lazy">
     <p><kbd>Ctrl+,</kbd> los abre. Todo se guarda solo, en archivos JSON que también puedes editar a mano: en <code>~/.config/argonauta</code> o, en Windows, <code>%APPDATA%\argonauta</code>.</p>
     <ul>
-      <li><strong>La barra:</strong> en General eliges qué botones se ven y los ordenas arrastrándolos. También con clic derecho en cualquiera.</li>
+      <li><strong>Encontrar una opción:</strong> el buscador de arriba de las secciones busca dentro de todas; elegir un resultado abre su sección y la marca.</li>
+      <li><strong>La barra:</strong> Ajustes › Apariencia tiene una de muestra con los botones de verdad. Arrástralos para ordenarlos o pasarlos al otro lado de la URL, y a la bandeja de abajo para ocultarlos. También con clic derecho en cualquiera.</li>
       <li><strong>El botón de inicio</strong> puede ir al inicio, abrir una página tuya o una ventana nueva.</li>
       <li><strong>El idioma</strong> está en General: español o inglés. Se aplica al reiniciar.</li>
+      <li><strong>Avisos y preguntas:</strong> apagar los avisos por tipo, y volver a encender las preguntas antes de cerrar.</li>
     </ul>
   </section>
 

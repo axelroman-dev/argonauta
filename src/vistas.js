@@ -30,11 +30,20 @@ const PESTANAS = data(read('pestanas'), 'pestanas')
 const AUTH = data(read('auth'), 'auth'), PALETTE = data(read('paleta'), 'paleta'), MARKS = data(conFavicon(read('marcadores-buscar')), 'marcadores-buscar'), MARCAR = data(read('marcar'), 'marcar')
 const HELP = data(read('ayuda').replace('<!--teclas-->', KEYS.map(([k, d]) => `<tr><td>${esc(k)}<td>${esc(d)}`).join('')), 'ayuda')
 
+// Los íconos de los botones de la barra de título (para el editor de Ajustes › Apariencia), sacados de titulo.html: así son los mismos
+const ICB = (() => {
+  const h = read('titulo'), de = id => new RegExp(`id=${id}\\b[^>]*>\\s*(<svg[\\s\\S]*?</svg>)`).exec(h)?.[1] || ''
+  const o = { nav: [de('atras'), de('adelante')] }; for (const k of ['rec', 'ini', 'inf', 'her', 'uti', 'ia', 'mk', 'des', 'ajus']) o[k] = de(k)
+  return `<script>const ICB = ${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`
+})()
+// Los textos de cada sección, para el buscador de los ajustes (panel.js agrega los que llegan de main)
+const textos = n => [...fs.readFileSync(path.join(__dirname, 'vistas', `ajustes-${n}.html`), 'utf8').matchAll(idioma.MARCA)].map(m => t(m[1]))
+
 // Panel de ajustes (Ctrl+,): cada sección es una vista, con el marco común (tarjeta y barra lateral) alrededor
 const MARCO = read('marco')
-const SECTIONS = ['general', 'pestanas', 'atajos', 'perfiles', 'sync', 'busqueda', 'historial', 'marcadores', 'credenciales', 'sesiones', 'extensiones', 'mocks', 'bloqueos', 'encabezados', 'descargas', 'campos', 'chatia', 'acerca']
+const SECTIONS = ['general', 'apariencia', 'avisos', 'atajos', 'perfiles', 'sync', 'busqueda', 'historial', 'marcadores', 'credenciales', 'sesiones', 'extensiones', 'mocks', 'bloqueos', 'encabezados', 'descargas', 'campos', 'chatia', 'acerca']
 const SECTION = Object.fromEntries(SECTIONS.map(n =>
-  [n, data(MARCO.replace('<!--seccion-->', () => conFavicon(read('ajustes-' + n))).replaceAll('{{=seccion}}', n)
+  [n, data(MARCO.replace('<!--seccion-->', () => conFavicon(read('ajustes-' + n)).replace('<!--iconos-barra-->', () => ICB)).replaceAll('{{=seccion}}', n)
     .replace('<!--icono-->', () => ICON), n)]))
 
 // Página de error propia (Electron, a diferencia de Chrome, deja la vista en blanco). Ctrl+R reintenta la URL original.
@@ -54,4 +63,4 @@ const WHY = {
 }
 const why = code => WHY[code] || (code <= -200 && code > -300 ? t('El certificado del sitio no es válido.') : t('Falló la carga.'))
 
-module.exports = { PESTANAS, API, IA, AGENTE, TITLE, HELP, BAR, FIND, TOAST, DETAILS, INFO, HERRAMIENTAS, DESCARGAS, COMPARTIR, IMPRIMIR, DIALOGO, UTILIDADES, ALMACEN, INSPECTOR, SWITCHER, AUTH, PALETTE, MARKS, MARCAR, WELCOME, SECTIONS, SECTION, errorPage, why, viva, PASIVAS }
+module.exports = { textos, PESTANAS, API, IA, AGENTE, TITLE, HELP, BAR, FIND, TOAST, DETAILS, INFO, HERRAMIENTAS, DESCARGAS, COMPARTIR, IMPRIMIR, DIALOGO, UTILIDADES, ALMACEN, INSPECTOR, SWITCHER, AUTH, PALETTE, MARKS, MARCAR, WELCOME, SECTIONS, SECTION, errorPage, why, viva, PASIVAS }

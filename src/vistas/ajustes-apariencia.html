@@ -1,0 +1,228 @@
+<!--
+  Ajustes › Apariencia: la barra de título (un editor: arrastrar para ordenar, a la bandeja para ocultar), la URL junto al título,
+  el botón de inicio, JSON y XML, y las pestañas. Va dentro de marco.html. Comparte con General y Avisos y preguntas los datos y lo
+  que avisa (panel.js, general()): load({ botones: [{ k, n, d, on }], orden (con '|' entre los lados), propio, url, casa, visor,
+  pest: { on, estilo, nueva, cerrar, x, ancho, avisar }, msg, bad }). Avisa arg:apariencia:{ op }: boton ({ k, on }), orden ({ l }),
+  restablecer, url ({ v }), casa ({ v, u }), visor ({ k, on }); y las de las pestañas, arg:pestanas:{ op } (on, estilo, nueva, cerrar, x,
+  ancho, avisar). ICB: los íconos de la barra, sacados de titulo.html (vistas.js).
+-->
+<style>
+  .f { display: grid; grid-template-columns: minmax(120px, 220px) minmax(0, 1fr); gap: 6px 20px; align-items: center; padding: 14px 0; border-bottom: 1px solid #242428 }
+  .f:last-child { border-bottom: 0 }
+  .f b { color: #eee; font-weight: 500 }
+  .f p { grid-column: 2; margin: 0; color: #777; font-size: 12px }
+  .seg { display: flex; gap: 2px; background: #141416; border: 1px solid #2f2f35; border-radius: 7px; padding: 2px; justify-self: start }
+  .seg button { height: 26px; padding: 0 12px; color: #aaa }
+  .seg button.on { background: #2b4f80; color: #fff }
+  .v { display: flex; flex-wrap: wrap; align-items: center; gap: 10px } /* con el chat al lado, la ventana queda angosta */
+  code { font: 12px ui-monospace, monospace; color: #bbb }
+  .v button:not(.sw) { padding: 0 10px; height: 28px }
+  [hidden] { display: none !important }
+  .f.av { align-items: start; grid-template-rows: auto 1fr } .f.av > p { grid-column: 1; grid-row: 2 } /* el título y su explicación, arriba a la izquierda */
+  .ops { display: grid; gap: 10px; padding: 2px 0; grid-row: span 2 }
+  .ops label { display: grid; grid-template-columns: auto 1fr; gap: 1px 12px; align-items: center; cursor: pointer }
+  .ops .sw { grid-row: span 2 }
+  .ops span { color: #ddd } .ops small { color: #777; font-size: 12px }
+  .f p a { color: #8ab4f8; cursor: pointer } .f p a:hover { text-decoration: underline }
+  #casaf { display: flex; gap: 8px } #casau { width: 210px }
+
+  #estilos { display: grid; grid-template-columns: repeat(3, minmax(0, 170px)); gap: 10px }
+  .es { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid #2f2f35; border-radius: 9px; cursor: pointer; background: #17171a }
+  .es:hover { border-color: #46464e } .es.on { border-color: #5a8dd6; box-shadow: 0 0 0 1px #5a8dd6 } .es:focus-visible { box-shadow: 0 0 0 2px #5a8dd6 }
+  .es svg { width: 100%; height: auto; display: block; border-radius: 5px }
+  .es span { color: #ddd; font-size: 12.5px } .es small { color: #777; font-size: 11.5px; line-height: 1.35 }
+  .apagado .es, .apagado .seg, .apagado .ops { opacity: .45 }
+  label.ops { display: grid; grid-template-columns: auto 1fr; gap: 1px 12px; align-items: center; cursor: pointer }
+  label.ops .sw { grid-row: span 2 } label.ops span { color: #ddd } label.ops small { color: #777; font-size: 12px }
+
+  h2 { margin: 22px 0 2px; color: #fff; font-size: 13.5px; font-weight: 600 }
+  /* El editor de la barra: una muestra con los botones de verdad y, abajo, la bandeja de los ocultos */
+  .ed { padding: 6px 0 16px; border-bottom: 1px solid #242428 }
+  .ed > b { color: #eee; font-weight: 500 } .ed > p { margin: 4px 0 12px; color: #777; font-size: 12px }
+  #bar { position: relative; display: flex; align-items: center; height: 40px; padding: 0 0 0 6px; background: #1b1b1b; border: 1px solid #333338; border-radius: 9px; overflow: hidden }
+  .lado { display: flex; align-items: center; gap: 2px; min-width: 34px; height: 100% }
+  #medio { flex: 1; min-width: 60px; display: flex; align-items: center; gap: 8px; height: 26px; margin: 0 10px; padding: 0 10px; border-radius: 7px; color: #888; font: 12px ui-monospace, monospace; overflow: hidden; white-space: nowrap }
+  #medio i { font-style: normal; padding: 2px 7px; border-radius: 6px; color: #81c995; background: #1e3325 }
+  .it { all: unset; flex: none; display: flex; align-items: center; justify-content: center; gap: 2px; min-width: 30px; height: 28px; padding: 0 2px; box-sizing: border-box; border-radius: 8px; color: #bbb; cursor: grab }
+  .it:hover { background: #2c2c30; color: #fff } .it:focus-visible { box-shadow: 0 0 0 2px #5a8dd6 } .it.va { opacity: .3 }
+  .it svg { flex: none } .it.nv2 svg { margin: 0 4px }
+  #mmv { display: flex; height: 100%; color: #666 } #mmv span { width: 40px; display: grid; place-items: center }
+  #marca { position: absolute; top: 6px; bottom: 6px; width: 2px; border-radius: 1px; background: #8ab4f8; pointer-events: none }
+  #bandeja { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 40px; margin-top: 10px; padding: 6px 10px; box-sizing: border-box; border: 1px dashed #3a3a40; border-radius: 9px }
+  #bandeja.sobre { border-color: #8ab4f8; background: #8ab4f80d } #bandeja > small { color: #777; font-size: 12px; margin-right: 4px }
+  #bandeja .it { gap: 7px; padding: 0 10px 0 8px; background: #232327; color: #999; font-size: 12px } #bandeja .it:hover { color: #fff }
+  #vacia { color: #555; font-size: 12px }
+  .pie { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; margin-top: 14px }
+  .pie a { color: #8ab4f8; cursor: pointer; font-size: 12px; margin-left: auto } .pie a:hover { text-decoration: underline }
+</style>
+<header><h1>{{Apariencia}}</h1></header>
+<div id=rows>
+  <div class=ed>
+    <b>{{Barra de título}}</b>
+    <p>{{Arrastra los botones para ordenarlos o pasarlos al otro lado de la URL, y a la bandeja para ocultarlos: siguen sus atajos. Con el teclado, Shift+← y Shift+→ los mueven y Supr los oculta.}}</p>
+    <div id=bar><div class=lado id=izq></div><div id=medio><i>localhost:5173</i><span>/pedidos</span></div><div class=lado id=der></div><div id=mmv></div><div id=marca hidden></div></div>
+    <div id=bandeja><small>{{Ocultos}}</small><span id=vacia>{{Arrastra aquí los que no quieras ver}}</span></div>
+    <div class=pie><div id=fijos class=ops></div><a id=ordn hidden>{{Volver a la barra de siempre}}</a></div>
+  </div>
+  <div class=f>
+    <b>{{URL junto al título}}</b>
+    <div class=seg id=url><button data-v=siempre>{{Siempre}}</button><button data-v=cambio>{{Al cambiar}}</button><button data-v=nunca>{{Nunca}}</button></div>
+    <p>{{«Al cambiar» la muestra unos segundos cada vez que cambia. También con Ctrl+Shift+L.}}</p>
+  </div>
+  <div class=f>
+    <b>{{Botón de inicio}}</b>
+    <div class=v>
+      <div class=seg id=casa><button data-v=inicio>{{Ir al inicio}}</button><button data-v=url>{{Abrir una página}}</button><button data-v=ventana>{{Ventana nueva}}</button></div>
+      <form id=casaf hidden><input id=casau spellcheck=false placeholder="localhost:5173"><button class=pri>{{Guardar}}</button></form>
+    </div>
+    <p>{{Qué hace la casa de la barra. Alt+Inicio va siempre al inicio, en esta misma ventana.}}</p>
+  </div>
+  <div class='f av'>
+    <b>{{JSON y XML}}</b>
+    <div id=visor class=ops></div>
+    <p>{{Lo que responde una API al abrirla. Vale al recargar la página.}}</p>
+  </div>
+  <h2>{{Pestañas}}</h2>
+  <div class=f>
+    <b>{{Las páginas}}</b>
+    <div class=seg id=on><button data-v="">{{En ventanas}}</button><button data-v=1>{{En pestañas}}</button></div>
+    <p>{{En pestañas, varias en una sola ventana: Ctrl+T abre otra. Vale para las ventanas que abras desde ahora.}}</p>
+  </div>
+  <div id=resto>
+    <div class=f>
+      <b>{{Estilo}}</b>
+      <div id=estilos></div>
+      <p>{{Cambia también las ventanas que ya están abiertas.}}</p>
+    </div>
+    <div class=f>
+      <b>{{Las nuevas}}</b>
+      <div class=seg data-k=nueva><button data-v=junto>{{Junto a la actual}}</button><button data-v=final>{{Al final}}</button></div>
+      <p>{{Las que abre un enlace. Ctrl+T siempre va al final.}}</p>
+    </div>
+    <div class=f>
+      <b>{{Al cerrar una}}</b>
+      <div class=seg data-k=cerrar><button data-v=derecha>{{Ir a la de al lado}}</button><button data-v=ultima>{{Ir a la última usada}}</button></div>
+    </div>
+    <div class=f>
+      <b>{{Botón para cerrar}}</b>
+      <div class=seg data-k=x><button data-v=siempre>{{Siempre}}</button><button data-v=hover>{{Al pasar el ratón}}</button></div>
+    </div>
+    <div class=f>
+      <b>{{Ancho}}</b>
+      <div class=seg data-k=ancho><button data-v=fijo>{{Fijo}}</button><button data-v=ajustar>{{Que quepan todas}}</button></div>
+      <p>{{Fijo: con muchas, se achican hasta dejar el ícono.}}</p>
+    </div>
+    <div class=f>
+      <b>{{Al cerrar la ventana}}</b>
+      <label class=ops><button class=sw id=avisar></button><span>{{Preguntar si tiene varias pestañas}}</span><small>{{«¿Cerrar 5 pestañas?» antes de cerrarlas todas}}</small></label>
+    </div>
+  </div>
+</div>
+<footer><span id=st></span></footer>
+<!--iconos-barra-->
+<script>
+  const ask = o => console.log('arg:apariencia:' + JSON.stringify(o))
+  const ops = (en, l, op) => en.replaceChildren(...l.map(a => { // un interruptor por tipo
+    const b = el('button', { className: 'sw' + (a.on ? ' on' : ''), title: a.on ? '{{Apagar}}' : '{{Encender}}', onclick: () => ask({ op, k: a.k, on: !a.on }) })
+    b.dataset.k = a.k
+    const l = el('label'); l.append(b, el('span', { textContent: a.n }), el('small', { textContent: a.d })); return l // el clic en el texto también
+  }))
+
+  // La barra: orden tiene todos los botones que se mueven (también los ocultos), con '|' entre los dos lados
+  let orden = [], por = {}, lleva = '', foco = '', donde = null
+  const VACIA = vacia // fuera de la página, su id ya no la nombra
+  const visible = k => k === '|' || por[k]?.on
+  const icono = k => (k === 'nav' ? ICB.nav : [ICB[k]]).join('')
+  const item = (b, enBarra) => {
+    const e = el('button', { className: 'it' + (b.k === 'nav' ? ' nv2' : ''), title: b.n + (b.d ? ` · ${b.d}` : ''), draggable: true }); e.dataset.k = b.k
+    e.innerHTML = icono(b.k); if (!enBarra) e.append(el('span', { textContent: b.n }))
+    e.ondragstart = v => { lleva = b.k; v.dataTransfer.effectAllowed = 'move'; v.dataTransfer.setData('text/plain', b.k); setTimeout(() => e.classList.add('va')) }
+    e.ondragend = () => { lleva = ''; e.classList.remove('va'); fin() }
+    e.onkeydown = v => {
+      if (enBarra && v.shiftKey && (v.key === 'ArrowLeft' || v.key === 'ArrowRight')) { v.preventDefault(); paso(b.k, v.key === 'ArrowLeft' ? -1 : 1) }
+      else if (enBarra && (v.key === 'Delete' || v.key === 'Backspace')) { v.preventDefault(); foco = b.k; ask({ op: 'boton', k: b.k, on: false }) }
+      else if (enBarra && (v.key === 'ArrowLeft' || v.key === 'ArrowRight')) { const l = [...bar.querySelectorAll('.it')], i = l.indexOf(e); l[i + (v.key === 'ArrowLeft' ? -1 : 1)]?.focus() }
+    }
+    if (!enBarra) e.onclick = () => { foco = b.k; ask({ op: 'boton', k: b.k, on: true }) } // de la bandeja a la barra, en su lugar
+    return e
+  }
+  // Un lugar a la izquierda o a la derecha entre los visibles (el '|' cuenta: así pasa al otro lado)
+  const paso = (k, d) => {
+    const l = orden.filter(x => x !== k), i = orden.indexOf(k)
+    let j = i + d; while (orden[j] !== undefined && !visible(orden[j])) j += d
+    if (orden[j] === undefined) return
+    const n = l.indexOf(orden[j]) + (d > 0 ? 1 : 0); l.splice(n, 0, k); foco = k; ask({ op: 'orden', l })
+  }
+  // Dónde caería lo que se arrastra: antes de un botón visible, al final de la izquierda ('|') o al final de la derecha (null)
+  const lugar = v => {
+    const r = medio.getBoundingClientRect(), lado = der.contains(v.target) ? der : izq.contains(v.target) ? izq : v.clientX < r.left + r.width / 2 ? izq : der
+    const its = [...lado.querySelectorAll('.it')].filter(e => e.dataset.k !== lleva), sig = its.find(e => { const q = e.getBoundingClientRect(); return v.clientX < q.left + q.width / 2 })
+    const x = sig ? sig.getBoundingClientRect().left - 2 : its.length ? its.at(-1).getBoundingClientRect().right + 1 : lado.getBoundingClientRect().left + (lado === der ? 2 : 4)
+    return { antes: sig ? sig.dataset.k : lado === izq ? '|' : null, x: x - bar.getBoundingClientRect().left }
+  }
+  const fin = () => { marca.hidden = true; bandeja.classList.remove('sobre'); donde = null }
+  bar.ondragover = v => { if (!lleva) return; v.preventDefault(); donde = lugar(v); marca.hidden = false; marca.style.left = donde.x + 'px' }
+  bar.ondragleave = v => { if (!bar.contains(v.relatedTarget)) marca.hidden = true }
+  bar.ondrop = v => {
+    v.preventDefault(); if (!lleva || !donde) return fin()
+    const k = lleva, l = orden.filter(x => x !== k), i = donde.antes ? l.indexOf(donde.antes) : l.length; l.splice(i, 0, k)
+    foco = k; if (l.join() !== orden.join()) ask({ op: 'orden', l }); if (!por[k].on) ask({ op: 'boton', k, on: true }); fin()
+  }
+  bandeja.ondragover = v => { if (!lleva || !por[lleva]?.on) return; v.preventDefault(); bandeja.classList.add('sobre') }
+  bandeja.ondragleave = v => { if (!bandeja.contains(v.relatedTarget)) bandeja.classList.remove('sobre') }
+  bandeja.ondrop = v => { v.preventDefault(); const k = lleva; fin(); if (k && por[k]?.on) ask({ op: 'boton', k, on: false }) }
+  ordn.onclick = () => ask({ op: 'restablecer' })
+  mmv.innerHTML = ['<path d="M1 5h8"/>', '<path d="M1.5 1.5h7v7h-7z"/>', '<path d="M1 1l8 8M9 1l-8 8"/>'].map(p => `<span><svg width=10 height=10 fill=none stroke=currentColor>${p}</svg></span>`).join('')
+  function barra(o) {
+    orden = o.orden; por = Object.fromEntries(o.botones.map(b => [b.k, b])); ordn.hidden = !o.propio
+    const corte = orden.indexOf('|'), de = ks => ks.filter(k => por[k]?.on).map(k => item(por[k], true))
+    izq.replaceChildren(...de(orden.slice(0, corte))); der.replaceChildren(...de(orden.slice(corte + 1)))
+    const ocultos = orden.filter(k => k !== '|' && !por[k]?.on).map(k => item(por[k], false))
+    bandeja.replaceChildren(bandeja.firstElementChild, ...(ocultos.length ? ocultos : [VACIA]))
+    mmv.style.visibility = por.mm?.on ? '' : 'hidden'
+    ops(fijos, o.botones.filter(b => !orden.includes(b.k)), 'boton')
+    if (foco) document.querySelector(`#bar [data-k=${foco}], #bandeja [data-k=${foco}]`)?.focus(); foco = ''
+  }
+
+  for (const b of url.children) b.onclick = () => ask({ op: 'url', v: b.dataset.v })
+  const casaVe = v => { for (const b of casa.children) b.className = b.dataset.v === v ? 'on' : ''; casaf.hidden = v !== 'url' }
+  for (const b of casa.children) b.onclick = () => { // sin una página guardada, primero se escribe
+    if (b.dataset.v === 'url' && !casau.value) { casaVe('url'); return casau.focus() }
+    ask({ op: 'casa', v: b.dataset.v, u: b.dataset.v === 'url' ? casau.value : undefined })
+  }
+  casaf.onsubmit = e => { e.preventDefault(); ask({ op: 'casa', v: 'url', u: casau.value }) }
+  const pask = o => console.log('arg:pestanas:' + JSON.stringify(o))
+  // Un dibujo de cada estilo: la tira (gris claro), la barra con la URL (azul) y la página (blanco)
+  const T = (x, y, w, on) => `<rect x=${x} y=${y} width=${w} height=7 rx=2 fill=${on ? '#4a4a52' : '#2c2c31'} />`
+  const DIBUJO = {
+    arriba: `${T(4, 3, 26, 1)}${T(32, 3, 26)}${T(60, 3, 26)}<rect y=12 width=120 height=11 fill=#232327 /><rect x=24 y=14.5 width=60 height=6 rx=3 fill=#2b4f80 /><rect y=23 width=120 height=47 fill=#e9e9ee />`,
+    una: `<rect width=120 height=13 fill=#232327 />${T(18, 3, 14)}<rect x=34 y=2.5 width=50 height=8 rx=2 fill=#2b4f80 />${T(86, 3, 14)}<rect y=13 width=120 height=57 fill=#e9e9ee />`,
+    abajo: `<rect width=120 height=11 fill=#232327 /><rect x=24 y=2.5 width=60 height=6 rx=3 fill=#2b4f80 /><rect y=11 width=120 height=48 fill=#e9e9ee /><rect y=59 width=120 height=11 fill=#151517 />${T(4, 61, 26, 1)}${T(32, 61, 26)}${T(60, 61, 26)}`,
+  }
+  const ESTILOS = [['arriba', '{{Arriba}}', '{{La tira de pestañas sobre la barra, como en Chrome}}'], ['una', '{{Una sola barra}}', '{{Dentro de la barra de siempre: la de la vista muestra la URL}}'], ['abajo', '{{Abajo}}', '{{Debajo de la página; arriba, la barra de siempre}}']]
+  estilos.replaceChildren(...ESTILOS.map(([k, n, d]) => {
+    const b = el('button', { className: 'es', onclick: () => pask({ op: 'estilo', v: k }) }); b.dataset.v = k
+    b.innerHTML = `<svg viewBox="0 0 120 70">${DIBUJO[k]}</svg>`; b.append(el('span', { textContent: n }), el('small', { textContent: d })); return b
+  }))
+  on.onclick = e => { const b = e.target.closest('button'); if (b) pask({ op: 'on', on: !!b.dataset.v }) }
+  const SEG = [...document.querySelectorAll('.seg[data-k]')]
+  for (const s of SEG) s.onclick = e => { const b = e.target.closest('button'); if (b) pask({ op: s.dataset.k, v: b.dataset.v }) }
+  avisar.onclick = () => pask({ op: 'avisar', on: !avisar.classList.contains('on') })
+  function pload(o) {
+    for (const b of on.children) b.classList.toggle('on', !!b.dataset.v === o.on)
+    resto.classList.toggle('apagado', !o.on)
+    for (const b of estilos.children) b.classList.toggle('on', b.dataset.v === o.estilo)
+    for (const s of SEG) for (const b of s.children) b.classList.toggle('on', b.dataset.v === o[s.dataset.k])
+    avisar.classList.toggle('on', o.avisar)
+  }
+
+  function load(o) {
+    barra(o)
+    for (const b of url.children) b.className = b.dataset.v === o.url ? 'on' : ''
+    casaVe(o.casa.accion); if (!o.bad) casau.value = o.casa.url // con un error, conserva lo escrito
+    else if (casau.value !== o.casa.url) casaVe('url')
+    ops(visor, [{ k: 'visor', n: '{{Mostrarlos con formato}}', d: '{{Un árbol con colores y búsqueda; «Original» sigue a un clic}}', on: o.visor }], 'visor')
+    pload(o.pest)
+    status(o.msg || '', o.bad)
+  }
+</script>

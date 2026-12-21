@@ -1,0 +1,50 @@
+<!--
+  Ajustes › Avisos y preguntas: qué avisos llegan solos y qué se pregunta antes de cerrar. Va dentro de marco.html. Comparte con
+  General y Apariencia los datos y lo que avisa (panel.js, general()): load({ avisos, preguntas, … }); arg:avisos:{ op: 'aviso' o 'pregunta', k, on }.
+-->
+<style>
+  .f { display: grid; grid-template-columns: minmax(120px, 220px) minmax(0, 1fr); gap: 6px 20px; align-items: center; padding: 14px 0; border-bottom: 1px solid #242428 }
+  .f:last-child { border-bottom: 0 }
+  .f b { color: #eee; font-weight: 500 }
+  .f p { grid-column: 2; margin: 0; color: #777; font-size: 12px }
+  .seg { display: flex; gap: 2px; background: #141416; border: 1px solid #2f2f35; border-radius: 7px; padding: 2px; justify-self: start }
+  .seg button { height: 26px; padding: 0 12px; color: #aaa }
+  .seg button.on { background: #2b4f80; color: #fff }
+  .v { display: flex; flex-wrap: wrap; align-items: center; gap: 10px } /* con el chat al lado, la ventana queda angosta */
+  code { font: 12px ui-monospace, monospace; color: #bbb }
+  .v button:not(.sw) { padding: 0 10px; height: 28px }
+  [hidden] { display: none !important }
+  .f.av { align-items: start; grid-template-rows: auto 1fr } .f.av > p { grid-column: 1; grid-row: 2 } /* el título y su explicación, arriba a la izquierda */
+  .ops { display: grid; gap: 10px; padding: 2px 0; grid-row: span 2 }
+  .ops label { display: grid; grid-template-columns: auto 1fr; gap: 1px 12px; align-items: center; cursor: pointer }
+  .ops .sw { grid-row: span 2 }
+  .ops span { color: #ddd } .ops small { color: #777; font-size: 12px }
+  .f p a { color: #8ab4f8; cursor: pointer } .f p a:hover { text-decoration: underline }
+  #botones { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); align-items: start } #botones .gr { display: grid; gap: 8px; min-height: 40px; align-content: start }
+  #botones h4 { margin: 0; color: #8b8b92; font-size: 11px; font-weight: 400 } #botones label[draggable] { cursor: grab } #botones .arr { opacity: .4 } #botones .an { box-shadow: 0 -2px #8ab4f8 } #botones .de { box-shadow: 0 2px #8ab4f8 } #botones .gr.an { box-shadow: 0 2px #8ab4f8 }
+  #casaf { display: flex; gap: 8px } #casau { width: 210px }
+  #pend { color: #e5c07b; font-size: 12px }
+</style>
+<header><h1>{{Avisos y preguntas}}</h1></header>
+<div id=rows>
+  <div class='f av'>
+    <b>{{Avisos}}</b>
+    <div id=avisos class=ops></div>
+    <p>{{Los que llegan solos, abajo a la derecha. Los que responden a algo que hiciste (captura, sesión, errores) se ven siempre.}}</p>
+  </div>
+  <div class='f av'>
+    <b>{{Preguntar antes de}}</b>
+    <div id=preguntas class=ops></div>
+    <p>{{Lo que elegiste no volver a preguntar se enciende aquí.}}</p>
+  </div>
+</div>
+<footer><span id=st></span></footer>
+<script>
+  const ask = o => console.log('arg:avisos:' + JSON.stringify(o))
+  const ops = (en, l, op) => en.replaceChildren(...l.map(a => { // un interruptor por tipo
+    const b = el('button', { className: 'sw' + (a.on ? ' on' : ''), title: a.on ? '{{Apagar}}' : '{{Encender}}', onclick: () => ask({ op, k: a.k, on: !a.on }) })
+    b.dataset.k = a.k
+    const l = el('label'); l.append(b, el('span', { textContent: a.n }), el('small', { textContent: a.d })); return l // el clic en el texto también
+  }))
+  function load(o) { ops(avisos, o.avisos, 'aviso'); ops(preguntas, o.preguntas, 'pregunta'); status(o.msg || '', o.bad) }
+</script>

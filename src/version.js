@@ -1,6 +1,6 @@
 // ¿Hay una versión nueva? Cada 6 horas (al arrancar y mientras está abierto: CADA) pide el último release de GitHub (el repo de package.json) y, si es más nuevo,
 // avisa con un toast. Siempre pregunta a GitHub (sin caché), también al pulsar el botón: el aviso pudo quedar viejo. Solo en la versión instalada (AppImage o instalador): desde el repo se desarrolla. Si el aviso
-// está apagado (Ajustes › General › Avisos), no se pide nada. ARGONAUTA_RELEASES cambia la URL (las pruebas).
+// está apagado (Ajustes › Avisos y preguntas), no se pide nada. ARGONAUTA_RELEASES cambia la URL (las pruebas).
 // Cada versión se avisa como mucho una vez al día (una que sale después sí avisa enseguida).
 // En ajustes.json: actualizacion: { ultima, pagina, avisada, avisadaV, archivo } (fechas en ms).
 // «Actualizar y reiniciar» (update): en Windows baja el instalador (NSIS, por usuario) y lo corre en silencio, que vuelve

@@ -17,8 +17,8 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   quitó: lo hace la pastilla) y las tarjetas de marcadores. **El historial ya no sale al abrirla**: con un clic en la
   barra, ↓ o al escribir, y por encima de lo demás (no lo mueve). Si hay un dueño del perfil de localhost, la ventana se abre en ese proceso, para
   que al navegar a localhost use el perfil persistente.
-- **Pestañas, opcionales** (21 de diciembre de 2026, se las pidieron al usuario; `pestanas.js` + `pestanas.html`): **apagadas por defecto** (`ajustes.json` → `pestanas`, de la máquina; Ajustes › Pestañas, la
-  bienvenida, o `Ctrl+T`, que las ofrece). **Ajustes › Pestañas** (mismo día, pedido del usuario: «así parece un navegador normal»; `ajustes-pestanas.html`, `pest` en `ajustes.json`, de la máquina): tres estilos,
+- **Pestañas, opcionales** (21 de diciembre de 2026, se las pidieron al usuario; `pestanas.js` + `pestanas.html`): **apagadas por defecto** (`ajustes.json` → `pestanas`, de la máquina; Ajustes › Apariencia, la
+  bienvenida, o `Ctrl+T`, que las ofrece). **Sus opciones** (mismo día, pedido del usuario: «así parece un navegador normal»; hoy en Ajustes › Apariencia, `pest` en `ajustes.json`, de la máquina): tres estilos,
   **arriba**, **una sola barra** (recomendada: las pestañas van en `titulo.html` de la que está a la vista, `me.tira()`, sin la vista de la tira; la activa es `#t` con la URL, las demás chips; el perfil, a la izquierda de todas) y **abajo**; y como Chrome por defecto: nuevas junto a la actual, al cerrar la de al lado, ✕ siempre, ancho fijo, sin preguntar. El estilo cambia ya las abiertas (`aplicar()`). «Al costado» quedó para después, si alguien lo pide.  La pastilla del perfil (o «Aislada») va en la tira, a la izquierda de todas y fija; las pestañas no llevan color (pedidos suyos). Una pestaña **es una ventana entera** (el cierre de `open()`, su `me` en `wins`, su barra y sus herramientas) en un `View` de una `BaseWindow` compartida (`Marco`): su `win` es una `Pestana`,
   que responde a lo mismo que una `BaseWindow`. Así `ventana.js` no se partió y todo vale igual en los dos modos; a cambio, una pestaña gasta parecido a una ventana. **Al usar algo nuevo de `win`**, agregarlo en `Pestana`; en los
   diálogos y menús de Electron, `real(win)` (`comun.js`). El ajuste vale para lo que se abra desde entonces. `Ctrl+N`, Shift+clic, otro perfil y las aisladas: otra ventana (cada una de un solo perfil o sesión, `clave`); lo demás, pestaña
@@ -278,8 +278,17 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   En `ajustes.json` va solo lo cambiado (`atajos: { url: 'Ctrl+K', imprimir: '' }`; '' = sin atajo, la tecla le llega a la página), global, **viaja con el sync**. Lo elegido le gana a los de siempre.
   Los textos siguen escritos con el atajo de siempre: `en()` los cambia al mostrarlos (en las vistas, `viva(URL)` al cargarlas; en main, `atajosM.en(t('…'))`), y al cambiar uno `me.atajos()` recarga las vistas
   ocultas. Fijos: `Ctrl+Tab`, `Ctrl+1…9`, los de editar texto y los de dentro de cada vista. Sin secuencias ni esquemas (Vim, Firefox): descartados.
+- **Ajustes reorganizados y editor de la barra** (21 de diciembre de 2026, pedido del usuario: «settings cada vez es más grande», y ordenar
+  la barra de forma visual). General se partió en **General** (idioma, al abrir, sesiones, carpeta, menú), **Apariencia** (`ajustes-apariencia.html`: el
+  editor de la barra, la URL junto al título, el botón de inicio, JSON y XML y las pestañas, que dejaron de ser sección: `open('pestanas')` va a Apariencia, `ALIAS`)
+  y **Avisos y preguntas** (`ajustes-avisos.html`); las tres comparten datos y `general(o, name)` en `panel.js` (`GEN`). La barra lateral va por grupos (Navegador,
+  Tus datos, Desarrollo, Más) con un **buscador** arriba que busca dentro de todas las secciones: `indice()` junta los textos marcados de cada una
+  (`vistas.textos`) y los que llegan de main (avisos, botones, comandos, servicios); elegir uno abre su sección y `marcar(q)` (marco.html) señala el
+  elemento más chico que lo dice. Sin `Ctrl+F` ahí: lo toma la ventana. El **editor** (estilo Firefox): una barra de muestra con los íconos de verdad
+  (`ICB`, sacados de `titulo.html` por `vistas.js`) y una bandeja de ocultos; arrastrar, `Shift+←/→`, `Supr`, clic en la bandeja y «Volver a la barra de
+  siempre» (`barra.restablecer()`, también el botón del chat). Se guarda igual que antes (`barra`, `barraOrden`).
 - **Ajustes entre procesos** (20 de diciembre de 2026): `ajustes.vigilar()` mira `ajustes.json`: lo que guarda otro argonauta (cada `--perfil` es un proceso) llega enseguida a las ventanas (`me.releer()`); las extensiones, al reiniciar.
-- **Barra personalizable** (mismo día, pedido del usuario; `barra.js`): clic derecho en un botón o Ajustes › General; `ajustes.json` →
+- **Barra personalizable** (mismo día, pedido del usuario; `barra.js`): clic derecho en un botón o Ajustes › Apariencia; `ajustes.json` →
   `barra`, de la máquina (el del chat, en `ia.boton`). Se **ordenan** y cambian de lado arrastrándolos en Ajustes (21 de diciembre; `barraOrden`, con `'|'` entre los lados). El de descargas se ve siempre, también sin nada en la lista; si terminó algo que no se vio, blanco con un punto azul (en verde no le gustó).
   En la lista, las acciones de cada archivo terminado van en un menú ⋯ con su nombre (eran demasiados íconos); pausar y cancelar, a la vista. Cerrar no se oculta.
 - **La barra del inicio y la de `Ctrl+L`, más cuidadas** (18 de diciembre de 2026, pedido del usuario: «más bonito»; `barra.html`): la caja y la
