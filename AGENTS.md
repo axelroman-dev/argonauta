@@ -33,9 +33,9 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   **Visor de ventanas** (`Ctrl+Tab`, diciembre de 2026, `cambiar.js` + `cambiar.html`; antes, la siguiente en orden de
   árbol): grid elegido frente a una lista, en orden de **uso reciente** (`me.used`, al tomar el foco o al ir con
   `me.focus()`). Miniaturas en `me.thumb` (JPEG de 320 px: al terminar de cargar, al perder el foco y al abrir el visor).
-  **Dos gestos** (18 de diciembre de 2026, pedido del usuario): un toque rápido vuelve a la anterior sin que se vea; con las teclas
-  apretadas 250 ms (`T.ESPERA`) aparece el grid y **se queda abierto** al soltar (antes, soltar iba a la elegida): flechas (↑ y ↓ cambian de fila: la vista avisa sus columnas, `arg:cambiar-cols`), Enter va, y otro
-  `Ctrl+Tab` o Esc lo cierran; sin haber soltado Ctrl, Tab sigue avanzando (`suelto`, por el `keyUp`). El número de la barra se
+  **Mientras Ctrl está apretado** (20 de diciembre de 2026, pedido del usuario; el 18 había pedido que quedara abierto al soltar, y no le convenció): un toque rápido
+  vuelve a la anterior sin que se vea; a los 250 ms (`T.ESPERA`) aparece el grid, con las teclas escritas abajo (`#pie`): flechas (↑ y ↓ cambian de fila: la vista
+  avisa sus columnas, `arg:cambiar-cols`) o Tab eligen, **soltar Ctrl va** a la elegida y Esc cancela. El número de la barra se
   enciende (invertido: fondo blanco; azul no le gustó) en la ventana con el foco (`.foco #nu`). **Sin `preventDefault`** en el `before-input-event` del visor:
   si main consume un `keyDown`, Chromium descarta los `keyUp` hasta la próxima tecla, y el Ctrl que se suelta no llegaba.
   La paleta sigue en árbol («Ir a»), y sus comandos de ventana siguiente/anterior van directo, sin el visor.
@@ -271,6 +271,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   En `ajustes.json` va solo lo cambiado (`atajos: { url: 'Ctrl+K', imprimir: '' }`; '' = sin atajo, la tecla le llega a la página), global, **viaja con el sync**. Lo elegido le gana a los de siempre.
   Los textos siguen escritos con el atajo de siempre: `en()` los cambia al mostrarlos (en las vistas, `viva(URL)` al cargarlas; en main, `atajosM.en(t('…'))`), y al cambiar uno `me.atajos()` recarga las vistas
   ocultas. Fijos: `Ctrl+Tab`, `Ctrl+1…9`, los de editar texto y los de dentro de cada vista. Sin secuencias ni esquemas (Vim, Firefox): descartados.
+- **Ajustes entre procesos** (20 de diciembre de 2026): `ajustes.vigilar()` mira `ajustes.json`: lo que guarda otro argonauta (cada `--perfil` es un proceso) llega enseguida a las ventanas (`me.releer()`); las extensiones, al reiniciar.
 - **Barra personalizable** (mismo día, pedido del usuario; `barra.js`): clic derecho en un botón o Ajustes › General; `ajustes.json` →
   `barra`, de la máquina (el del chat, en `ia.boton`). El de descargas se ve siempre, también sin nada en la lista; si terminó algo que no se vio, blanco con un punto azul (en verde no le gustó).
   En la lista, las acciones de cada archivo terminado van en un menú ⋯ con su nombre (eran demasiados íconos); pausar y cancelar, a la vista. Cerrar no se oculta.
@@ -437,6 +438,8 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 - **Correr solo las pruebas que tocan los cambios**, con `SOLO=<regex>` (p. ej. `SOLO='marcadores|historial'`), no la
   batería entera: tarda varios minutos. Elegirlas por lo que se cambió (la función, la vista y las que la usan, como
   las listas de secciones de los ajustes). La batería completa la corre CI en cada push, o si el usuario la pide.
+- **La batería entera**: `bun run prueba:todo` (`pruebas-todas.js`, con los flags del sandbox detrás): la parte en tramos seguidos (`GRUPO=i/n`), en paralelo, y repite de a una las que
+  fallan (los tramos se disputan el foco y el portapapeles del escritorio). CI sigue con `pruebas.js` de corrido.
 - En el sandbox de Claude, Electron solo arranca con `--no-sandbox --no-zygote --disable-gpu --in-process-gpu`.
   Los flags van **después** del script (`electron pruebas.js --no-sandbox …`): antes, el script se toma como la URL
   de inicio (con los archivos locales, `pruebas.js` se abriría como `file://`) y la batería falla al arrancar.

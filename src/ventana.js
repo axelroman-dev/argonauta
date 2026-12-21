@@ -255,7 +255,11 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       puestas.set(v, u); w.loadURL(u); if (inicio) showBar()
     }
   }
-  const me = { iso, atajos: () => alDia(), ia, P, win, compartir: com, permisos: per, dialogo: dlg, campos: () => campos(), descargas: des, tiene: w => !!w && w === wc, descargo, cerrandose: () => cerrando, n: num, used: Date.now(), thumb: null, perfil: () => iso ? apariencia.iso() : P && (a => ({ n: a.n, c: a.color, svg: a.svg }))(apariencia.de(P)), label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (s, o) => note(s, o), ajustes: s => panel.open(s), focused: () => !win.isDestroyed() && win.isFocused(),
+  const releer = () => { // los ajustes cambiaron en otro proceso: la sección abierta y el autocompletado de la página
+    if (['general', 'atajos', 'busqueda', 'chatia', 'descargas'].includes(panel.shown) && !atajosM.captura) panel.fill(panel.shown)
+    if (wc && !wc.isDestroyed()) campos()
+  }
+  const me = { iso, atajos: () => alDia(), releer: () => releer(), ia, P, win, compartir: com, permisos: per, dialogo: dlg, campos: () => campos(), descargas: des, tiene: w => !!w && w === wc, descargo, cerrandose: () => cerrando, n: num, used: Date.now(), thumb: null, perfil: () => iso ? apariencia.iso() : P && (a => ({ n: a.n, c: a.color, svg: a.svg }))(apariencia.de(P)), label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (s, o) => note(s, o), ajustes: s => panel.open(s), focused: () => !win.isDestroyed() && win.isFocused(),
     state: () => { // para reabrirla: URL, perfil e historial (no las aisladas: su sesión se borra; ni las en blanco)
       if (iso || !wc || wc.isDestroyed() || (blank() && !failed)) return null
       const h = wc.navigationHistory

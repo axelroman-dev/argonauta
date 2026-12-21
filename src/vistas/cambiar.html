@@ -8,13 +8,15 @@
 -->
 <style>
   body { margin: 0; height: 100vh; overflow: hidden; background: #0000; font: 13px system-ui; color: #ddd; user-select: none }
-  #f { position: fixed; inset: 0; display: grid; place-items: center; background: #0009; opacity: 0 }
+  #f { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #0009; opacity: 0 }
   body.on #f { animation: ver .12s forwards }
   @keyframes ver { to { opacity: 1 } }
   #g {
     display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 240px)); justify-content: center; gap: 14px;
-    width: 100%; max-height: 100%; overflow: auto; padding: 40px; box-sizing: border-box /* el margen deja ver las sombras */
+    width: 100%; min-height: 0; overflow: auto; padding: 40px; box-sizing: border-box /* el margen deja ver las sombras */
   }
+  #pie { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin: 0 16px 20px; padding: 9px 16px; border-radius: 10px; background: #1c1c1f; border: 1px solid #3a3a40; color: #aaa; font-size: 12.5px }
+  #pie kbd { font: 11.5px ui-monospace, monospace; color: #ddd; background: #2a2a2e; border: 1px solid #44444a; border-radius: 4px; padding: 1px 6px }
   .c { border-radius: 10px; background: #1c1c1f; border: 2px solid #3a3a40; overflow: hidden; cursor: pointer; box-shadow: 0 8px 24px #0008 }
   .c:hover { border-color: #5a5a62 }
   .c.sel { border-color: #8ab4f8; box-shadow: 0 0 0 3px #8ab4f855, 0 8px 24px #0008 }
@@ -33,7 +35,7 @@
   .t, .h { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
   .t { color: #eee } .h { margin-top: 2px; font-size: 12px; color: #8b8b92 } .hijo { color: #8ab4f8 }
 </style>
-<div id=f><div id=g></div></div>
+<div id=f><div id=g></div><div id=pie>{{<span>Suelta <kbd>Ctrl</kbd> para ir a la elegida</span><span><kbd>← ↑ ↓ →</kbd> o <kbd>Tab</kbd> eligen</span><span><kbd>Esc</kbd> cancela</span>}}</div></div>
 <script>
   let items = []
   const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e }

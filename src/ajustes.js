@@ -52,6 +52,22 @@ const A = module.exports = {
     if (Object.keys(patch).some(k => COMPARTIDOS.includes(k))) cambio(PREFS)
   },
   reload() { A.prefs = read(A.prefs); A.urlMode = MODES.includes(once) ? once : MODES.includes(A.prefs.url) ? A.prefs.url : 'siempre' }, // lo cambió el sync
+  // Otro argonauta (cada perfil abierto con --perfil es un proceso) guardó un ajuste: se relee y las ventanas quedan al día.
+  // Lo que guarda este proceso ya está en prefs, así que no cuenta. Las extensiones, al reiniciar
+  vigilar() {
+    let pronto = null
+    const mirar = () => {
+      const p = read(null); if (!p || JSON.stringify(p) === JSON.stringify(A.prefs)) return // a medio escribir: llega otro evento
+      const antes = A.prefs, modo = A.urlMode; A.reload(); if (antes.url === A.prefs.url) A.urlMode = modo // el de --url= sigue
+      for (const w of wins) { w.paint(antes.url !== A.prefs.url); w.releer() }
+      if (JSON.stringify(antes.atajos) !== JSON.stringify(A.prefs.atajos)) require('./atajos').aplicar()
+    }
+    try { // la carpeta y no el archivo: puede no existir todavía
+      fs.mkdirSync(DIR, { recursive: true })
+      const w = fs.watch(DIR, (e, f) => { if (f && String(f) !== 'ajustes.json') return; clearTimeout(pronto); pronto = setTimeout(mirar, 150) })
+      w.on('error', () => {}); w.unref()
+    } catch {} // sin inotify (el límite del sistema): como antes, al guardar algo o al reiniciar
+  },
   aviso: k => A.prefs.avisos?.[k] ?? k !== 'otros', // ¿se muestra ese tipo de aviso? (avisos: { cors: false } en ajustes.json); sin elegir sí, menos los de desarrollo fuera de localhost
   setAviso(k, on) { if (AVISOS.some(x => x[0] === k)) A.save({ avisos: { ...A.prefs.avisos, [k]: !!on } }) },
   pregunta: k => A.prefs.preguntas?.[k] !== false,

@@ -1355,7 +1355,6 @@
   "Ofrece lo que ya escribiste en ese campo, con una ✕ para quitarlo. Solo en localhost y en los perfiles con nombre, en esta máquina; nunca contraseñas ni tarjetas.": "Offers what you already typed in that field, with a ✕ to remove it. Only on localhost and in named profiles, on this machine; never passwords or cards.",
   "¿Guardar el usuario y la clave de «{u}»?": "Save the username and password for «{u}»?",
   "¿Guardar la clave?": "Save the password?",
-  "Un toque vuelve a la ventana anterior; si lo dejas presionado, el visor: las flechas eligen, Enter va, Esc lo cierra": "A quick tap goes back to the previous window; keep it pressed for the switcher: arrows pick, Enter goes, Esc closes it",
   "Autocompletado": "Autofill",
   "Buscar valor, campo o sitio": "Search value, field or site",
   "Recordar lo que escribo": "Remember what I type",
@@ -1577,5 +1576,7 @@
   "Esa tecla no sirve para un atajo": "That key can’t be a shortcut",
   "Tiene que llevar Ctrl o Alt, o ser una tecla F1 a F12": "It needs Ctrl or Alt, or to be a key from F1 to F12",
   "{c} es fijo: va a la ventana con ese número": "{c} is fixed: it goes to the window with that number",
-  "{c} es para editar texto": "{c} is for editing text"
+  "{c} es para editar texto": "{c} is for editing text",
+  "Un toque vuelve a la ventana anterior; sin soltar Ctrl, el visor: las flechas o Tab eligen, soltar Ctrl va, Esc cancela": "A tap goes back to the previous window; holding Ctrl, the switcher: the arrows or Tab choose, releasing Ctrl goes, Esc cancels",
+  "<span>Suelta <kbd>Ctrl</kbd> para ir a la elegida</span><span><kbd>← ↑ ↓ →</kbd> o <kbd>Tab</kbd> eligen</span><span><kbd>Esc</kbd> cancela</span>": "<span>Release <kbd>Ctrl</kbd> to go to the chosen one</span><span><kbd>← ↑ ↓ →</kbd> or <kbd>Tab</kbd> choose</span><span><kbd>Esc</kbd> cancels</span>"
 }

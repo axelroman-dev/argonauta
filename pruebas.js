@@ -4,9 +4,12 @@
 const { app, BaseWindow, BrowserWindow, Menu, clipboard } = require('electron')
 let shown = null; Menu.prototype.popup = function () { shown = this } // el menú contextual no se abre: se revisa y se usa a mano
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), https = require('https')
-for (const d of fs.readdirSync(os.tmpdir())) if (d.startsWith('argonauta-prueba-')) // restos: Chromium escribe después de borrarlo
-  fs.rmSync(path.join(os.tmpdir(), d), { recursive: true, force: true })
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'argonauta-prueba-'))
+// Si algo falla al cargar este archivo, Electron lo muestra y se queda abierto: así, sale con error
+let cargado = false; setTimeout(() => { if (!cargado) { console.log('✗ las pruebas no arrancaron'); app.exit(1) } }, 0)
+const viva = pid => { try { return process.kill(pid, 0) } catch (e) { return e.code === 'EPERM' } }
+for (const d of fs.readdirSync(os.tmpdir())) if (d.startsWith('argonauta-prueba-') && !viva(+/^argonauta-prueba-(\d+)-/.exec(d)?.[1] || 1e9)) // restos (Chromium escribe después de borrarlo), no los de otra corrida en marcha
+  try { fs.rmSync(path.join(os.tmpdir(), d), { recursive: true, force: true }) } catch {}
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), `argonauta-prueba-${process.pid}-`))
 app.setPath('appData', dir); app.setPath('pictures', dir); app.setPath('downloads', path.join(dir, 'Descargas'))
 process.env.ARGONAUTA_IDIOMA = 'es' // las pruebas miran los textos en español, sea cual sea el idioma del sistema
 process.env.ARGONAUTA_SYNC_MS = '300' // el sync tras guardar, enseguida // las capturas también van al directorio temporal
@@ -106,13 +109,17 @@ const until = async (f, what, ms = 5000) => {
 const key = (w, keyCode, modifiers = []) => { for (const type of ['keyDown', 'keyUp']) w.sendInputEvent({ type, keyCode, modifiers }) }
 let fails = 0
 const only = process.env.SOLO && new RegExp(process.env.SOLO, 'i') // SOLO=zoom bun run prueba: solo las que coinciden
+// GRUPO=2/5: solo ese tramo de las pruebas, seguidas (algunas usan lo que dejó la anterior). Lo usa pruebas-todas.js
+const [grupo, grupos] = (process.env.GRUPO || '1/1').split('/').map(Number), total = fs.readFileSync(__filename, 'utf8').match(/^ +await check\(/gm).length
+let turno = 0, limpiar = async () => {}
 const check = async (name, f) => { // cada prueba, como mucho 60 s: una trabada no detiene a las demás
-  if (only && !only.test(name)) return
+  if (Math.min(grupos, Math.floor(turno++ * grupos / total) + 1) !== grupo || (only && !only.test(name))) return
   let t; const limit = new Promise((r, no) => t = setTimeout(() => no(new Error('más de 60 s')), 60000))
   const antes = new Set(BaseWindow.getAllWindows())
   try { await Promise.race([f(), limit]); console.log(`✓ ${name}`) } catch (e) {
     fails++; console.log(`✗ ${name}: ${e.message}`); if (process.env.PILA) console.log(e.stack)
     for (const w of BaseWindow.getAllWindows()) if (!antes.has(w) && !w.isDestroyed()) w.destroy() // las que abrió: que no arrastren a las siguientes
+    await limpiar().catch(() => {})
   }
   clearTimeout(t)
 }
@@ -150,6 +157,13 @@ web.on('listening', () => tls.on('listening', () => {
       const w = wc(); let end; const done = new Promise(r => { end = r; w.on('did-navigate', r).on('did-fail-load', r) }) // con la misma URL, también
       w.loadURL(u).catch(() => {}); await Promise.race([done, wait(5000)]); w.off('did-navigate', end).off('did-fail-load', end); await titled(t)
       await until(() => [u, 'data:'].some(x => wc().getURL().startsWith(x)), `URL ${u} (hay ${wc().getURL().slice(0, 60)})`)
+    }
+    // Tras un fallo, si la página quedó bloqueada (un bucle, un diálogo), se termina: si no, arrastra a las que siguen
+    limpiar = async () => {
+      if (win.isDestroyed()) return; const w = wc()
+      if (await Promise.race([w.mainFrame.executeJavaScript('1').catch(() => 0), wait(1500)])) return
+      const caida = new Promise(r => w.once('render-process-gone', r)); w.forcefullyCrashRenderer(); await Promise.race([caida, wait(2000)]); await wait(300)
+      wc().loadURL(`${L}/`).catch(() => {}); await titled('Inicio'); console.log('  (la página había quedado bloqueada: se recargó)')
     }
     await titled('Inicio'); await wait(300)
     title = await until(() => view('titulo'), 'barra de título')
@@ -481,6 +495,7 @@ web.on('listening', () => tls.on('listening', () => {
       await go(`https://externo.test:${S}/seguro`, 'No se pudo abrir la página')
     })
     await check('atrás desde una página de error no vuelve a fallar', async () => {
+      await go(`https://localhost:${S}/seguro`, 'Seguro'); await go(`https://externo.test:${S}/seguro`, 'No se pudo abrir la página')
       key(wc(), 'Left', ['alt']); await titled('Seguro'); await wait(300)
       key(wc(), 'Right', ['alt']); await titled('No se pudo abrir la página')
       await until(async () => (await js(title.webContents, 'u.textContent')).includes('externo.test'), 'URL original en la barra')
@@ -988,20 +1003,20 @@ web.on('listening', () => tls.on('listening', () => {
       const suelta = () => sw.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Control' })
       const V = require('./src/cambiar').T, visto = () => until(() => js(sw.webContents, 'document.body.classList.contains("on")'), 'el grid aparece al dejarlo presionado')
       await visto(); sw.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Tab', modifiers: ['control', 'isAutoRepeat'] }); await wait(150); if (!(await cards()).includes('*1:')) throw new Error('la tecla mantenida avanzó')
-      suelta(); key(sw.webContents, 'Tab'); await until(async () => (await cards()).includes('*2:'), 'tras soltar Ctrl sigue abierto y Tab avanza'); if (!sw.getVisible()) throw new Error('soltar Ctrl lo cerró')
-      key(sw.webContents, 'Tab', ['control']); await until(() => !sw.getVisible() && bar.getVisible(), 'otro Ctrl+Tab lo cierra')
+      if (!await js(sw.webContents, '/Suelta Ctrl para ir/.test(pie.textContent) && pie.getBoundingClientRect().bottom <= innerHeight')) throw new Error('sin el mensaje de cómo salir')
+      key(sw.webContents, 'Tab', ['control']); await until(async () => (await cards()).includes('*2:'), 'Tab avanza'); suelta(); await until(() => !sw.getVisible() && bar.getVisible(), 'soltar Ctrl va a la elegida (esta misma)')
       // las flechas, por el grid: tres tarjetas en dos columnas
       const aqui = async () => { w2.focus(); await until(() => w2.isFocused(), 'foco').catch(() => {}); await wait(100) } // sin el foco, el visor se cierra (algún entorno no lo da)
       const antes = new Set(BaseWindow.getAllWindows()), tam = w2.getContentSize(); key(bar.webContents, 'N', ['control']); const w3 = await until(() => BaseWindow.getAllWindows().find(w => !antes.has(w)), 'tercera')
       await until(() => view('barra', w3)?.getVisible(), 'la tercera, lista'); w2.setContentSize(620, 700); await aqui(); key(bar.webContents, 'Tab', ['control']); await until(() => sw.getVisible(), 'con tres')
-      await until(() => js(sw.webContents, 'items.length === 3 && items[0].offsetTop === items[1].offsetTop && items[2].offsetTop > items[1].offsetTop'), 'dos columnas'); await visto(); suelta()
-      const elegida = () => js(sw.webContents, 'items.findIndex(c => c.classList.contains("sel"))'), flecha = async (k, n) => { key(sw.webContents, k); await until(async () => await elegida() === n, `${k} → ${n} (está en ${await elegida()})`) }
+      await until(() => js(sw.webContents, 'items.length === 3 && items[0].offsetTop === items[1].offsetTop && items[2].offsetTop > items[1].offsetTop'), 'dos columnas'); await visto()
+      const elegida = () => js(sw.webContents, 'items.findIndex(c => c.classList.contains("sel"))'), flecha = async (k, n) => { key(sw.webContents, k, ['control']); await until(async () => await elegida() === n, `${k} → ${n} (está en ${await elegida()})`) }
       await until(async () => await elegida() === 1, 'la anterior, elegida')
       await flecha('Left', 0); await flecha('Down', 2); await flecha('Up', 0); await flecha('Right', 1); await flecha('Down', 2); await flecha('Right', 0)
       key(sw.webContents, 'Up'); await wait(150); if (await elegida() !== 0) throw new Error('↑ en la primera fila la movió')
       key(sw.webContents, 'Escape'); w3.close(); await until(() => w3.isDestroyed(), 'tercera cerrada'); w2.setContentSize(...tam); await aqui()
       key(bar.webContents, 'Tab', ['control']); await until(() => sw.getVisible(), 'abierto para ir'); await until(async () => (await cards()).includes('*1:Dos'), 'la otra, elegida otra vez')
-      await visto(); key(sw.webContents, 'Enter'); await until(() => !sw.getVisible(), 'Enter va y lo cierra')
+      await visto(); suelta(); await until(() => !sw.getVisible(), 'soltar Ctrl va y lo cierra')
       // un toque rápido: soltar Ctrl antes de que aparezca va a la anterior
       const { wins } = require('./src/comun'), me2 = [...wins].find(w => w.n === 2); V.ESPERA = 10000; await aqui(); me2.used = Date.now(); await wait(5)
       try { key(bar.webContents, 'Tab', ['control']); await until(() => sw.getVisible(), 'toque'); if (await js(sw.webContents, 'document.body.classList.contains("on")')) throw new Error('se vio en un toque rápido'); suelta(); await until(() => !sw.getVisible(), 'soltar enseguida va a la anterior') } finally { V.ESPERA = 250 }
@@ -1012,7 +1027,8 @@ web.on('listening', () => tls.on('listening', () => {
       // ir y volver: el foco queda en lo de adentro (no en la barra de título ni en el visor oculto), para otro Ctrl+Tab
       const foco = w => w.contentView.children.find(v => v.webContents.isFocused())
       if (process.platform === 'linux') for (const [w, v] of [[win, () => win.contentView.children[1]], [w2, () => bar], [win, () => win.contentView.children[1]]]) {
-        w.focus(); await until(() => w.isFocused() && foco(w) === v(), `el foco al volver a la ventana (está en «${foco(w)?.webContents.getURL().slice(-20)}»)`)
+        w.focus(); if (!await until(() => w.isFocused(), 'foco').catch(() => 0)) { console.log('  (el escritorio no le da el foco a la ventana: esa parte no se comprobó)'); break }
+        await until(() => foco(w) === v(), `el foco al volver a la ventana (está en «${foco(w)?.webContents.getURL().slice(-20)}»)`)
         const luz = x => js(x.contentView.children[0].webContents, 'document.body.classList.contains("foco")'), otra = w === win ? w2 : win
         await until(async () => await luz(w) && !await luz(otra), 'el número encendido solo en la que tiene el foco')
       }
@@ -2199,6 +2215,21 @@ web.on('listening', () => tls.on('listening', () => {
       } finally { A.captura = null; A.restablecer() }
       key(wc(), 'L', ['control']); await until(() => view('barra')?.getVisible(), 'Ctrl+L, de vuelta'); key(view('barra').webContents, 'Escape')
     })
+    await check('ajustes que cambia otro argonauta: los botones, los atajos y la sección abierta, al día', async () => {
+      const aj = require('./src/ajustes'), F = path.join(dir, 'argonauta', 'ajustes.json'), antes = fs.readFileSync(F, 'utf8'), tj = c => js(title.webContents, c)
+      const otro = o => fs.writeFileSync(F, JSON.stringify({ ...JSON.parse(antes), ...o })) // como lo haría el otro proceso
+      await go(`${L}/dos`, 'Dos')
+      try {
+        otro({ barra: { her: false }, atajos: { url: 'Ctrl+K' }, url: 'nunca' }); await until(() => tj('her.hidden && u.hidden'), 'la barra'); if (aj.urlMode !== 'nunca') throw new Error('modo de la URL')
+        key(wc(), 'K', ['control']); await until(() => view('barra')?.getVisible(), 'Ctrl+K abre la barra'); key(view('barra').webContents, 'Escape'); await until(() => !view('barra').getVisible(), 'cerrada')
+        fs.writeFileSync(F, '{ "barra": '); await wait(400); if (!aj.prefs.atajos) throw new Error('se perdió lo que había con el archivo a medias')
+        ;[...require('./src/comun').wins].find(w => w.win === win).ajustes('general'); await until(async () => view('general')?.getVisible() && await js(view('general').webContents, '!!document.querySelector("#botones [data-k=her]")'), 'General')
+        otro({}); await until(() => js(view('general').webContents, 'document.querySelector("#botones [data-k=her]").classList.contains("on")'), 'la sección abierta'); await until(() => tj('!her.hidden && !u.hidden'), 'la barra, de vuelta')
+        key(view('general').webContents, 'Escape'); await until(() => !view('general').getVisible(), 'cerrado')
+      } finally { fs.writeFileSync(F, antes); aj.reload(); require('./src/atajos').aplicar() }
+      // F5 y Ctrl+F5 también recargan
+      for (const m of [[], ['control']]) { await js(wc(), 'window.vieja = 1'); key(wc(), 'F5', m); await until(() => js(wc(), 'typeof vieja === "undefined"'), 'F5 ' + m); await titled('Dos') }
+    })
     await check('gestor de extensiones: desactivar, activar y quitar en caliente', async () => {
       const exts = () => view('extensiones'), ev = c => exts().webContents.executeJavaScript(c), row = 'document.querySelector(".r")'
       const ext = async () => { key(wc(), 'R', ['control']); await wait(400); await titled('Dos'); return js(wc(), 'document.documentElement.dataset.ext') }
@@ -2477,5 +2508,6 @@ web.on('listening', () => tls.on('listening', () => {
     console.log(fails ? `\n${fails} prueba(s) fallaron` : '\ntodo bien')
     try { fs.rmSync(dir, { recursive: true, force: true }) } catch {} // en Windows puede seguir abierto algún archivo
     app.exit(fails ? 1 : 0) // app.exit no emite el exit de Node
-  })
+  }).catch(e => { console.log(`✗ las pruebas se cortaron: ${e.stack}`); app.exit(1) })
 }))
+cargado = true

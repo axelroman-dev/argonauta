@@ -25,6 +25,7 @@ app.on('window-all-closed', () => app.quit())
 
 require('./sincronizar').iniciar() // sync con git (argo --sync <remoto>): al arrancar y al salir
 app.whenReady().then(() => { // sin URL: ventana en blanco con la barra lista (y el historial de localhost)
+  require('./ajustes').vigilar() // lo que cambia otro argonauta
   require('./version').vigilar() // ¿hay una versión nueva? (cada 6 horas, solo la instalada)
   const { perfil, error } = perfilDeArgs(process.argv) // --perfil=, o el .argonauta-perfil del proyecto
   if (error) { console.error(`argonauta: ${error}`); return app.exit(2) }

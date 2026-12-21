@@ -58,7 +58,7 @@ En la barra de URL, lo que no es una dirección se busca: `clima mañana`, `node
 | `Ctrl+N`         | Ventana nueva en blanco, en el mismo perfil, con la barra lista (en una ventana sin página, la barra no se cierra: `Esc` la vacía) |
 | `Ctrl+Shift+N`   | Ventana aislada (como incógnito) con esta página |
 | `Ctrl+Alt+N`     | Otra ventana con esta página, con el mismo perfil (o la misma sesión aislada) |
-| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Visor de ventanas: un grid con miniatura, número, título y host, por uso reciente. Un toque rápido vuelve a la ventana anterior sin mostrarlo; si lo dejas presionado, aparece y se queda abierto: las flechas o `Tab` eligen, `Enter` o un número van a esa ventana, y otro `Ctrl+Tab` o `Esc` lo cierran. En la paleta, «Ir a: …» las lista en árbol (cada una seguida de las que abrió su página), con sangría |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Visor de ventanas: un grid con miniatura, número, título y host, por uso reciente. Un toque rápido vuelve a la ventana anterior sin mostrarlo; sin soltar `Ctrl`, aparece: las flechas o `Tab` eligen, soltar `Ctrl` va a la elegida (un número va directo) y `Esc` cancela. En la paleta, «Ir a: …» las lista en árbol (cada una seguida de las que abrió su página), con sangría |
 | `Ctrl+1` … `Ctrl+9` | Ir a la ventana con ese número. Con más de una ventana, cada una lleva su número en la barra y en el título del sistema (barra de tareas, Alt+Tab); al cerrar una, su número queda libre para la próxima |
 | Rueda / `Ctrl`+clic | Abrir el enlace en otra ventana (también `Shift`+clic y el menú contextual) |
 | `Ctrl+H`         | Historial del perfil: buscar y abrir (`Shift+Supr` borra una; borrar todo, en Ajustes › Historial) |
@@ -72,8 +72,8 @@ En la barra de URL, lo que no es una dirección se busca: `clima mañana`, `node
 | `Alt+Inicio`     | Volver a la página de inicio en esta misma ventana (también la casa de la barra de título); `Alt+←` regresa a la página |
 | `Ctrl+W`         | Cerrar la ventana                   |
 | `Ctrl+Shift+T`   | Reabrir la última ventana cerrada, con su historial (atrás y adelante); al empezar, las ventanas de la última vez |
-| `Ctrl+R`         | Recargar (también el botón junto a las flechas, que mientras carga detiene; su clic derecho o Shift+clic, sin caché). Mientras la página carga, una franja corre bajo la barra de título |
-| `Ctrl+Shift+R`   | Recargar sin caché (avisa con un toast abajo a la derecha; la normal no avisa) |
+| `Ctrl+R` / `F5`  | Recargar (también el botón junto a las flechas, que mientras carga detiene; su clic derecho o Shift+clic, sin caché). Mientras la página carga, una franja corre bajo la barra de título |
+| `Ctrl+Shift+R` / `Ctrl+F5` | Recargar sin caché (avisa con un toast abajo a la derecha; la normal no avisa) |
 | `Ctrl+Alt+L`     | Inspector de la URL: partes, parámetros, JWT decodificados y copiar como curl o fetch |
 | `Ctrl+Alt+K`     | Parámetros guardados de este host (`?debug=true`, `?lang=en`): prenderlos o apagarlos en la URL |
 | `Ctrl+Alt+O`     | Abrir esta ruta en otro host o puerto (la misma ruta, query y hash) |
@@ -167,8 +167,8 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
   en otra ventana» del menú contextual, lo abren en otra ventana de argonauta con el mismo perfil (la sesión de localhost, el perfil
   con nombre o la sesión aislada de esa ventana); `Ctrl+Alt+N` hace lo mismo con la página actual.
 - **Visor de ventanas** (`Ctrl+Tab`): las ventanas de argonauta como tarjetas, con su miniatura, número, título y host,
-  por uso reciente. Un toque rápido vuelve a la anterior sin mostrarlo; si lo dejas presionado, aparece y se queda abierto al soltar: las flechas se mueven por el grid (↑ y ↓ cambian de fila), `Tab`
-  pasa a la siguiente y `Enter` va a la elegida; un número va directo. Otro `Ctrl+Tab` o `Esc` lo cierran. Con más de una ventana, cada una lleva su número en la barra
+  por uso reciente. Un toque rápido vuelve a la anterior sin mostrarlo; sin soltar `Ctrl`, aparece: las flechas se mueven por el grid (↑ y ↓ cambian de fila), `Tab`
+  pasa a la siguiente y soltar `Ctrl` va a la elegida; un número va directo y `Esc` cancela. Con más de una ventana, cada una lleva su número en la barra
   (encendido en la que tiene el foco) y en el título del sistema, y `Ctrl+1`…`Ctrl+9` va a ella.
 
   ![Visor de ventanas (Ctrl+Tab): tres ventanas del mismo panel como tarjetas con su miniatura, número, título y host; la elegida, resaltada](docs/capturas/es/ventanas.png)
@@ -643,6 +643,7 @@ entrar y reemplázala.
 ```sh
 bun run prueba               # abre una ventana unos segundos y prueba atajos, permisos, popups, etc.
 SOLO=zoom bun run prueba     # solo las pruebas cuyo nombre coincide
+bun run prueba:todo          # todas, en paralelo (GRUPOS=3 para menos procesos)
 ```
 
 No toca `~/.config`: usa un directorio temporal y un servidor local propio.

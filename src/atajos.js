@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path')
 const idioma = require('./idioma'), { t } = idioma
 
 const DEF = { // comando -> su atajo de siempre; si hay más, los otros también valen pero no se muestran
-  url: ['Ctrl+L'], inicio: ['Alt+Home'], atras: ['Alt+Left'], adelante: ['Alt+Right'], recargar: ['Ctrl+R'], 'recargar-forzado': ['Ctrl+Shift+R'],
+  url: ['Ctrl+L'], inicio: ['Alt+Home'], atras: ['Alt+Left'], adelante: ['Alt+Right'], recargar: ['Ctrl+R', 'F5'], 'recargar-forzado': ['Ctrl+Shift+R', 'Ctrl+F5'],
   buscar: ['Ctrl+F', 'Ctrl+Shift+F'], 'otro-host': ['Ctrl+Alt+O'], params: ['Ctrl+Alt+K'], descargas: ['Ctrl+J'], imprimir: ['Ctrl+P'], historial: ['Ctrl+H'],
   marcadores: ['Ctrl+Shift+B'], marcar: ['Ctrl+D'],
   nueva: ['Ctrl+N'], aislada: ['Ctrl+Shift+N'], duplicar: ['Ctrl+Alt+N'], cerrar: ['Ctrl+W', 'Ctrl+Shift+W'], reabrir: ['Ctrl+Shift+T'], restaurar: [], encima: ['Ctrl+Shift+A'],

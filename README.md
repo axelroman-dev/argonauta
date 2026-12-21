@@ -58,7 +58,7 @@ In the URL bar, what isn't an address is searched: `weather tomorrow`, `node.js`
 | `Ctrl+N`         | New blank window, in the same profile, with the bar ready (in a window without a page, the bar doesn't close: `Esc` clears it) |
 | `Ctrl+Shift+N`   | Isolated window (like incognito) with this page |
 | `Ctrl+Alt+N`     | Another window with this page, in the same profile (or the same isolated session) |
-| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Window switcher: a grid with thumbnail, number, title and host, by recent use. A quick tap goes back to the previous window without showing it; keep it pressed and it appears and stays open: the arrows or `Tab` pick one, `Enter` or a number go to that window, and `Ctrl+Tab` again or `Esc` close it. In the palette, "Go to: …" lists them as a tree (each followed by the ones its page opened), indented |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Window switcher: a grid with thumbnail, number, title and host, by recent use. A quick tap goes back to the previous window without showing it; keep `Ctrl` held and it appears: the arrows or `Tab` pick one, releasing `Ctrl` goes to it (a number goes straight) and `Esc` cancels. In the palette, "Go to: …" lists them as a tree (each followed by the ones its page opened), indented |
 | `Ctrl+1` … `Ctrl+9` | Go to the window with that number. With more than one window, each shows its number in the bar and in the system title (taskbar, Alt+Tab); when one closes, its number is free for the next |
 | Wheel / `Ctrl`+click | Open the link in another window (also `Shift`+click and the context menu) |
 | `Ctrl+H`         | The profile's history: search and open (`Shift+Del` deletes one; delete everything in Settings › History) |
@@ -72,8 +72,8 @@ In the URL bar, what isn't an address is searched: `weather tomorrow`, `node.js`
 | `Alt+Home`       | Back to the start page in this same window (also the house in the title bar); `Alt+←` returns to the page |
 | `Ctrl+W`         | Close the window                    |
 | `Ctrl+Shift+T`   | Reopen the last closed window, with its history (back and forward); at startup, the windows from last time |
-| `Ctrl+R`         | Reload (also the button next to the arrows, which stops while loading; right-click or Shift+click it to skip the cache). While the page loads, a strip runs under the title bar |
-| `Ctrl+Shift+R`   | Reload without cache (a toast at the bottom right says so; the normal one doesn't) |
+| `Ctrl+R` / `F5`  | Reload (also the button next to the arrows, which stops while loading; right-click or Shift+click it to skip the cache). While the page loads, a strip runs under the title bar |
+| `Ctrl+Shift+R` / `Ctrl+F5` | Reload without cache (a toast at the bottom right says so; the normal one doesn't) |
 | `Ctrl+Alt+L`     | URL inspector: parts, parameters, decoded JWTs and copy as curl or fetch |
 | `Ctrl+Alt+K`     | Saved parameters of this host (`?debug=true`, `?lang=en`): turn them on or off in the URL |
 | `Ctrl+Alt+O`     | Open this path on another host or port (same path, query and hash) |
@@ -165,8 +165,8 @@ in an earlier version gets, once, a card with what's new (also in the palette: "
   window" from the context menu open it in another argonauta window with the same profile (the localhost session, the
   named profile or that window's isolated session); `Ctrl+Alt+N` does the same with the current page.
 - **Window switcher** (`Ctrl+Tab`): argonauta's windows as cards, with thumbnail, number, title and host, by recent
-  use. A quick tap goes back to the previous one without showing it; keep it pressed and it appears and stays open when you release: the arrows move around the grid (↑ and ↓ change row), `Tab` goes to the next
-  one and `Enter` takes you to the chosen one; a number goes straight to it. `Ctrl+Tab` again or `Esc` close it. With more than one window, each shows its number in
+  use. A quick tap goes back to the previous one without showing it; keep `Ctrl` held and it appears: the arrows move around the grid (↑ and ↓ change row), `Tab` goes to the next
+  one and releasing `Ctrl` takes you to the chosen one; a number goes straight to it and `Esc` cancels. With more than one window, each shows its number in
   the bar (lit in the one with the focus) and in the system title, and `Ctrl+1`…`Ctrl+9` goes to it.
 
   ![Window switcher (Ctrl+Tab): three windows of the same dashboard as cards with thumbnail, number, title and host; the chosen one highlighted](docs/capturas/ventanas.png)
@@ -641,6 +641,7 @@ again and replace it.
 ```sh
 bun run prueba               # opens a window for a few seconds and tests shortcuts, permissions, popups, etc.
 SOLO=zoom bun run prueba     # only the tests whose name matches
+bun run prueba:todo          # all of them, in parallel (GRUPOS=3 for fewer processes)
 ```
 
 It doesn't touch `~/.config`: it uses a temporary directory and its own local server. The tests run in Spanish.
