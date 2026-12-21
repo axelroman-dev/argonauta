@@ -8,6 +8,7 @@ const BOTONES = [ // [clave, nombre, atajo]
   ['tit', t('Título de la página'), t('Junto a la URL')], // apagado por defecto: sin URL a la vista, sale igual
   ['nav', t('Atrás y adelante'), 'Alt+← / Alt+→'],
   ['rec', t('Recargar'), 'Ctrl+R'],
+  ['ini', t('Inicio (la casa)'), t('Alt+Inicio')],
   ['inf', t('Información de la página'), 'Ctrl+Alt+I'],
   ['her', t('Herramientas de desarrollo'), t('También en la paleta')],
   ['uti', t('Utilidades'), 'Ctrl+Alt+J'],

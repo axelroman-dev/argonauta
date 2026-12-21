@@ -675,6 +675,33 @@ web.on('listening', () => tls.on('listening', () => {
       await btn('Más detalles'); if (!/Clave\s+RSA 2048/.test(await txt()) || !/autofirmado/.test(await txt()) || !/SHA-256\s+([0-9A-F]{2}:){31}/.test(await txt())) throw new Error('detalles: ' + await txt())
       await btn('Copiar el certificado (PEM)'); await until(async () => /^-----BEGIN CERTIFICATE-----/.test(await clipboard.readText()), 'PEM copiado'); clipboard.writeText(antes); await cerrar(); await go(`${L}/dos`, 'Dos')
     })
+    await check('inicio en la misma ventana: Alt+Inicio, la casa de la barra y lo que se elige que haga', async () => {
+      const aj = require('./src/ajustes'), I = require('./src/inicio'), tj = c => js(title.webContents, c), bar = () => view('barra'), N = BaseWindow.getAllWindows().length
+      const enInicio = () => until(async () => wc().getURL() === 'about:blank' && bar()?.getVisible() && await js(bar().webContents, 'document.body.classList.contains("inicio") && i.value === ""'), 'el inicio')
+      try {
+        await go(`${L}/dos`, 'Dos'); key(wc(), 'Home', ['alt']); await enInicio()
+        await until(() => tj('ti.textContent === "argonauta" && u.hidden && !atras.classList.contains("off")'), 'barra de título del inicio')
+        key(bar().webContents, 'Left', ['alt']); await titled('Dos'); await until(() => !bar().getVisible() && wc().getURL() === `${L}/dos`, 'atrás vuelve a la página, sin la barra')
+        key(wc(), 'Right', ['alt']); await enInicio(); key(bar().webContents, 'Left', ['alt']); await titled('Dos')
+        key(wc(), 'J', ['control', 'alt']); await until(() => view('utilidades')?.getVisible(), 'utilidades'); await tj('ini.click(), 1'); await enInicio(); if (view('utilidades').getVisible()) throw new Error('las utilidades siguen abiertas')
+        if (BaseWindow.getAllWindows().length !== N) throw new Error('abrió otra ventana')
+        if (require('./src/historial').visits().some(x => x.u.startsWith('about:'))) throw new Error('about:blank en el historial')
+        // desde el inicio se navega como siempre; una página que no cargó también vuelve al inicio
+        await js(bar().webContents, `i.value = '${L}/dos', 1`); key(bar().webContents, 'Enter'); await titled('Dos'); await until(() => !bar().getVisible(), 'sin la barra')
+        wc().loadURL('http://localhost:1/').catch(() => {}); await until(() => wc().getURL().startsWith('data:'), 'página de error'); key(wc(), 'Home', ['alt']); await enInicio(); await go(`${L}/dos`, 'Dos')
+        // Ajustes › General: una página
+        key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => v.getVisible() && require('./src/vistas').SECTIONS.includes(v.webContents.getURL().split('#').pop())), 'ajustes')
+        await js(any.webContents, 'document.querySelector("nav [data-s=general]")?.click(), 1'); const g = await until(() => view('general')?.getVisible() && view('general'), 'general'), gj = c => js(g.webContents, c)
+        await until(() => gj('casa.querySelector(".on")?.dataset.v === "inicio" && casaf.hidden'), 'por defecto, el inicio')
+        await gj('casa.children[1].click(), casau.value = "hola mundo", casaf.requestSubmit(), 1'); await until(() => gj('st.className === "err" && !casaf.hidden && casau.value === "hola mundo"'), 'no es una dirección: lo dice')
+        await gj(`casau.value = 'localhost:${P}/', casaf.requestSubmit(), 1`); await until(() => I.cfg().accion === 'url' && I.cfg().url === `${L}/`, 'guardada')
+        key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'ajustes cerrados')
+        await until(() => tj(`ini.title.includes('${L}/')`), 'su ayuda'); await tj('ini.click(), 1'); await titled('Inicio')
+        I.poner('ventana'); await tj('ini.click(), 1'); const w2 = await until(() => BaseWindow.getAllWindows().length === N + 1 && BaseWindow.getAllWindows().find(w => w !== win && view('barra', w)?.getVisible()), 'ventana nueva'); w2.close(); win.focus()
+        require('./src/barra').poner('ini', false); await until(() => tj('ini.hidden'), 'oculto')
+      } finally { aj.save({ barra: undefined, inicio: undefined }); [...require('./src/comun').wins].find(w => w.win === win)?.paint() }
+      await until(() => tj('!ini.hidden'), 'otra vez a la vista')
+    })
     await check('título de la página: oculto si se ve la URL; sale sin URL, o si se enciende en la barra', async () => {
       const aj = require('./src/ajustes'), B = require('./src/barra'), tj = c => js(title.webContents, c), ve = e => `${e}.getClientRects().length > 0`
       await go(`${L}/dos`, 'Dos'); await until(() => tj(`!(${ve('ti')}) && !(${ve('s')}) && ${ve('u')} && u.title.startsWith("Dos\\n")`), 'solo la URL, con el título en su ayuda')
@@ -844,16 +871,16 @@ web.on('listening', () => tls.on('listening', () => {
       await go(`${L}/dos`, 'Dos')
       try {
         shown = null; await T('inf.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })), 1'); const m = await until(() => shown, 'menú')
-        if (m.items.filter(i => i.type === 'checkbox').length !== 11 || !m.items.every(i => i.type !== 'checkbox' || i.checked === (i.label !== 'Título de la página'))) throw new Error('casillas')
+        if (m.items.filter(i => i.type === 'checkbox').length !== 12 || !m.items.every(i => i.type !== 'checkbox' || i.checked === (i.label !== 'Título de la página'))) throw new Error('casillas')
         m.items.find(i => i.label === 'Herramientas de desarrollo').click(); await until(() => T('her.hidden && !inf.hidden && !des.hidden'), 'la llave, oculta')
         m.items.find(i => i.label === 'Chat con IA').click(); await until(() => T('ia.hidden'), 'el chat, oculto')
         if (aj.prefs.barra?.her !== false || aj.prefs.ia?.boton !== false) throw new Error('sin guardar')
         shown.items.at(-1).click(); const g = await until(() => view('general')?.getVisible() && view('general'), 'Ajustes › General'), ev = c => js(g.webContents, c)
-        await until(() => ev('document.querySelectorAll("#botones .sw").length === 11 && !document.querySelector("#botones [data-k=her]").classList.contains("on")'), 'interruptores')
+        await until(() => ev('document.querySelectorAll("#botones .sw").length === 12 && !document.querySelector("#botones [data-k=her]").classList.contains("on")'), 'interruptores')
         for (const k of ['her', 'ia']) await ev(`document.querySelector("#botones [data-k=${k}]").click()`)
         await until(() => T('!her.hidden && !ia.hidden'), 'de vuelta')
-        for (const k of ['nav', 'rec', 'inf', 'uti', 'mk', 'des', 'ajus', 'mm']) await ev(`document.querySelector("#botones [data-k=${k}]").click()`)
-        await until(() => T('[atras, adelante, rec, inf, uti, mk, des, ajus, mini, maxi].every(e => e.hidden)'), 'todos ocultos')
+        for (const k of ['nav', 'rec', 'ini', 'inf', 'uti', 'mk', 'des', 'ajus', 'mm']) await ev(`document.querySelector("#botones [data-k=${k}]").click()`)
+        await until(() => T('[atras, adelante, rec, ini, inf, uti, mk, des, ajus, mini, maxi].every(e => e.hidden)'), 'todos ocultos')
         key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'cerrado')
       } finally { const { ia } = aj.prefs; aj.save({ barra: undefined, ia: { ...ia, boton: undefined } }); for (const w of require('./src/comun').wins) w.paint() }
       await until(() => T('!ajus.hidden && !ia.hidden'), 'como al principio')

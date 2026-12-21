@@ -3,6 +3,7 @@ const { t } = require('./idioma')
 const KEYS = [
   ['Ctrl+L', t('Barra de URL (Enter confirma, Esc cierra)')],
   ['Alt+← / Alt+→', t('Atrás / adelante (también el ratón)')],
+  [t('Alt+Inicio'), t('Volver a la página de inicio en esta misma ventana (también la casa de la barra; Alt+← regresa)')],
   ['Ctrl+N', t('Ventana nueva en blanco, en el mismo perfil')],
   ['Ctrl+Shift+N', t('Ventana aislada (como incógnito: sesión propia, no guarda nada) con esta página')],
   ['Ctrl+Alt+N', t('Otra ventana con esta página (mismo perfil)')],

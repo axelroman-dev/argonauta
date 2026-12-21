@@ -69,6 +69,7 @@ En la barra de URL, lo que no es una dirección se busca: `clima mañana`, `node
 | `Ctrl+Shift+P`   | Paleta de comandos: busca cualquier acción por su nombre (sin tildes) y la ejecuta, con su atajo al lado |
 | `Ctrl+L`         | Barra de URL (Enter confirma; Esc o clic fuera cierra) |
 | `Alt+←` / `Alt+→` | Atrás / adelante (también las flechas de la barra de título y los botones laterales del ratón) |
+| `Alt+Inicio`     | Volver a la página de inicio en esta misma ventana (también la casa de la barra de título); `Alt+←` regresa a la página |
 | `Ctrl+W`         | Cerrar la ventana                   |
 | `Ctrl+Shift+T`   | Reabrir la última ventana cerrada, con su historial (atrás y adelante); al empezar, las ventanas de la última vez |
 | `Ctrl+R`         | Recargar (también el botón junto a las flechas, que mientras carga detiene; su clic derecho o Shift+clic, sin caché). Mientras la página carga, una franja corre bajo la barra de título |
@@ -202,6 +203,8 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
   abre en la ventana (`Ctrl`+clic o la rueda, en otra). El buscador filtra por nombre, URL o carpeta.
 - **Barra de título** (en General): qué botones se ven; también con clic derecho en cualquiera de ellos. Los atajos de los ocultos siguen.
   El título de la página viene oculto (al pasar el ratón por la URL se ve) y sale solo si no hay URL a la vista; aquí se enciende.
+- **Botón de inicio** (en General, o con clic derecho en la casa): qué hace: ir al inicio en esa ventana (por defecto), abrir una página tuya o una
+  ventana nueva. También se puede ocultar; `Alt+Inicio` va siempre al inicio.
 - **Historial**: el del perfil de la ventana, lo último primero (para buscar y abrir rápido, `Ctrl+H` lo muestra en su propia
   vista, como el buscador de marcadores). Se busca por URL o título, un clic abre la página en
   la ventana y se puede borrar cada entrada o todo.

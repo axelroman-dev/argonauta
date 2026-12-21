@@ -8,7 +8,7 @@ const { persist, home, fix, local, lanIp, wins, abrir } = require('./comun')
 const ajustes = require('./ajustes'), { MODES } = ajustes, apariencia = require('./apariencia')
 const { TITLE, HELP, BAR, FIND, TOAST, AUTH, PALETTE, MARKS, errorPage, why } = require('./vistas')
 const { certDe, LOCAL, holder, PERFILES, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, abrirEn } = require('./perfiles')
-const historialM = require('./historial'), barraM = require('./barra'), buscador = require('./buscador')
+const historialM = require('./historial'), barraM = require('./barra'), inicioM = require('./inicio'), buscador = require('./buscador')
 const { ready } = require('./extensiones')
 const camposM = require('./campos')
 const mocksM = require('./mocks'), { mockHit, fulfill } = mocksM, usuariosM = require('./usuarios')
@@ -196,7 +196,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (ot !== osTitle) { osTitle = ot; win.setTitle(ot) }
     const ap = P && apariencia.de(P)
     const o = { pf: iso ? apariencia.iso() : ap ? { n: ap.n, c: ap.color, svg: ap.svg } : null, num: n, title: shown, url: u, local: local(u), cand: local(u) || !/^https?:/.test(u) ? '' : failed ? /^https:/.test(u) && certDe(ses, u)?.error ? 'mal' : '' : /^https:/.test(u) ? 'si' : 'no', name: local(u) ? portName(u) : '', mode: ajustes.urlMode, changed: changed && !!u, chips: c, back: h.canGoBack(), fwd: h.canGoForward(),
-      loading: wc.isLoading() && !wc.getURL().startsWith('data:'), page: !!u, des: descargas.estado(P) || { n: 0, pct: 0, nueva: false }, oculto: barraM.ocultos(), ia: chatIA.boton() ? ia.estado() : '',
+      loading: wc.isLoading() && !wc.getURL().startsWith('data:'), page: !!u, des: descargas.estado(P) || { n: 0, pct: 0, nueva: false }, oculto: barraM.ocultos(), casa: inicioM.cfg(), ia: chatIA.boton() ? ia.estado() : '',
       mark: m ? m.f || t('Marcadores') : u ? '' : null }
     title.webContents.executeJavaScript(`state(${JSON.stringify(o)})`).catch(() => {})
     for (const w of wins) if (w.parent === me) w.soon() // su chip lleva este título
@@ -279,7 +279,9 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const hist = d => { // atrás/adelante, saltando la entrada del intento fallido (volvería a fallar y cortaría el historial)
     const h = wc.navigationHistory; let j = h.getActiveIndex() + d
     while (failed && h.getEntryAtIndex(j)?.url === failed) j += d
-    if (j >= 0 && j < h.length()) h.goToIndex(j)
+    if (j < 0 || j >= h.length()) return
+    if (idle()) { bar.setVisible(false); page.setBackgroundColor('#fff'); wc.focus() } // desde el inicio: la barra taparía la página
+    h.goToIndex(j)
   }
   const reload = () => { col.mirar(); settled(() => { if (failed) return nav(failed); dv.ours(); wc.reload() }) }
   const hard = () => settled(() => hard1())
@@ -311,6 +313,15 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   // Los hosts de una palabra que ya se visitaron o están en marcadores (http://backend/): se abren, no se buscan
   const cortos = () => [...new Set([...visits(), ...marcadores.flat()].map(x => { try { return new URL(x.u).hostname } catch { return '' } }).filter(h => h && !/[.:]/.test(h)))]
   const go = () => bar.webContents.executeJavaScript('ir()').then(u => { if (u) nav(buscador.destino(u, cortos())), hideBar(true) })
+  // Alt+Inicio, la casa de la barra o la paleta: el inicio en esta misma ventana. La página queda en el historial (Alt+←
+  // vuelve a ella); la barra aparece al llegar a about:blank (did-navigate)
+  const inicio = () => {
+    panel.hide(); pal.setVisible(false); mkv.setVisible(false); help.setVisible(helping = false); if (finding) hideFind()
+    for (const v of deHerramienta()) if (v?.getVisible()) v.setVisible(false)
+    if (idle()) return showBar()
+    col.mirar(); wc.loadURL('about:blank').catch(() => {}) // si la página pregunta por cambios sin guardar y se queda, no pasa nada
+  }
+  const casa = () => { const c = inicioM.cfg(); c.accion === 'ventana' ? fresh() : c.accion === 'url' ? nav(c.url) : inicio() } // lo que se eligió para el botón
   let finding = false, findText = ''
   const showFind = () => { finding = true; find.setVisible(true); find.webContents.focus(); find.webContents.executeJavaScript('i.focus(); i.select()') }
   const hideFind = () => { finding = false; find.setVisible(false); wc.stopFindInPage('keepSelection'); wc.focus() }
@@ -484,6 +495,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     else if (c && k === ',') panel.toggle()
     else if (c && !i.shift && k === 'h') listas.toggle('historial')
     else if (i.alt && !c && (i.key === 'ArrowLeft' || i.key === 'ArrowRight')) hist(i.key === 'ArrowLeft' ? -1 : 1)
+    else if (i.alt && !c && i.key === 'Home') inicio()
     else if (c && k === 'r') i.shift ? hard() : reload()
     else if (c && !i.shift && (k === 'b' || k === 'u')) { // en un editor (contenteditable o iframe) son negrita y subrayado
       const act = () => k === 'b' ? (border = !border, layout()) : users(true)
@@ -558,6 +570,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       pageTitle = '' // si la página nueva tiene <title>, llega después (page-title-updated)
       status = data ? 0 : code; statusText = text || ''; keep(u); ia.navego()
       per.fuera(); dlg.fuera(); fav.fuera(); if (!data) log.fuera(u)
+      if (u === 'about:blank' && cargo) { page.setBackgroundColor('#161618'); showBar() } // volvió al inicio (inicio(), o atrás hasta la ventana en blanco)
       paintTitle()
     })
     wc.on('page-favicon-updated', (e, l) => { if (w === wc && !failed && !w.getURL().startsWith('data:')) fav.anuncia(w.getURL(), l) })
@@ -659,6 +672,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const CMDS = Object.entries({
     [t('Navegar')]: [
       [t('Abrir una URL'), 'Ctrl+L', showBar, 'barra direccion ir navegar'],
+      [t('Ir al inicio en esta ventana'), t('Alt+Inicio'), () => inicio(), 'casa home pagina principal volver regresar'],
       [t('Atrás'), 'Alt+←', () => hist(-1), 'volver'],
       [t('Adelante'), 'Alt+→', () => hist(1), ''],
       [t('Recargar'), 'Ctrl+R', reload, 'refrescar'],
@@ -804,7 +818,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const r = closedWins.pop(); if (!r) return note(t('No hay ventanas cerradas para reabrir'))
     devolver(r)
   }
-  const ctl = { perfil: () => panel.open('perfiles'), marcar: () => listas.marcar(), nombre: () => paleta.nombre(), back: () => hist(-1), fwd: () => hist(1), reload: () => reload(), hard, barramenu: () => barraM.menu(win, () => panel.open('general')), recmenu: () => (!blank() || failed) && reloadMenu(win, { reload, hard }), stop: () => wc.stop(), bar: () => showBar(), inspector: () => ins.toggle(), ajustes: () => panel.toggle(), min: () => win.minimize(),
+  const ctl = { perfil: () => panel.open('perfiles'), marcar: () => listas.marcar(), nombre: () => paleta.nombre(), back: () => hist(-1), fwd: () => hist(1), reload: () => reload(), hard, barramenu: () => barraM.menu(win, () => panel.open('general')), recmenu: () => (!blank() || failed) && reloadMenu(win, { reload, hard }), stop: () => wc.stop(), casa: () => casa(), casamenu: () => inicioM.menu(win, { barra: () => panel.open('general'), ocultar: () => barraM.poner('ini', false) }), bar: () => showBar(), inspector: () => ins.toggle(), ajustes: () => panel.toggle(), min: () => win.minimize(),
     max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => win.close() }
   const chip = { opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => panel.open('mocks'), device: () => setDevice(''), errs: () => dv.showErrors(),
     zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => panel.open('bloqueos'), headers: () => panel.open('encabezados'), theme: () => theme('system'), top }
@@ -812,7 +826,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (m === 'arg:iamenu') return chatMenu(win, { barra: () => panel.open('general'), ajustes: () => panel.open('chatia'), ocultar: () => { chatIA.ponerBoton(false)
       note(t('Botón oculto: Ctrl+Alt+A sigue abriendo el chat; vuelve a mostrarlo en Ajustes › IA'), { id: 'ia', ms: 6000 }) } })
     const x = /^arg:(info|her|cand|iso):(\d+)$/.exec(m); if (x) return x[1] === 'her' ? her.toggle(+x[2]) : dv.toggleInfo(+x[2], x[1] === 'info' ? false : x[1])
-    const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(ajustes|perfil|bar|errs|mocks|blocks|headers|opener|nombre|marcar|recmenu|barramenu|inspector)$/.test(r[2]) || wc.focus() })
+    const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(ajustes|perfil|bar|errs|mocks|blocks|headers|opener|nombre|marcar|recmenu|barramenu|casa|casamenu|inspector)$/.test(r[2]) || wc.focus() })
 
   // La ventana
   win.on('resize', () => { layout(); if (!page) return; const b = page.getBounds(); note(`${b.width} × ${b.height}${device ? ` · ${device === 'móvil' ? t('móvil') : t('tablet')}` : ''}`, { id: 'tam', tipo: 'tam' }) }) // de la página

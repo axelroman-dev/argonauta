@@ -69,6 +69,7 @@ In the URL bar, what isn't an address is searched: `weather tomorrow`, `node.js`
 | `Ctrl+Shift+P`   | Command palette: find any action by its name (accents optional) and run it, with its shortcut next to it |
 | `Ctrl+L`         | URL bar (Enter confirms; Esc or clicking outside closes it) |
 | `Alt+←` / `Alt+→` | Back / forward (also the arrows in the title bar and the mouse side buttons) |
+| `Alt+Home`       | Back to the start page in this same window (also the house in the title bar); `Alt+←` returns to the page |
 | `Ctrl+W`         | Close the window                    |
 | `Ctrl+Shift+T`   | Reopen the last closed window, with its history (back and forward); at startup, the windows from last time |
 | `Ctrl+R`         | Reload (also the button next to the arrows, which stops while loading; right-click or Shift+click it to skip the cache). While the page loads, a strip runs under the title bar |
@@ -202,6 +203,8 @@ in an earlier version gets, once, a card with what's new (also in the palette: "
   The search filters by name, URL or folder.
 - **Title bar** (in General): which buttons show; also by right-clicking any of them. The shortcuts of hidden ones still work.
   The page title is hidden by default (hover the URL to see it) and shows only when no URL is visible; turn it on here.
+- **Home button** (in General, or by right-clicking the house): what it does: go to the start page in that window (the default), open a page of
+  yours or a new window. It can also be hidden; `Alt+Home` always goes to the start page.
 - **History**: the window's profile's, newest first (to search and open quickly, `Ctrl+H` shows it in its own view, like the
   bookmark search). Search by URL or title, a click opens the page in the window, and each entry or everything can be
   deleted.

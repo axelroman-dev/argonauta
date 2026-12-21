@@ -2,7 +2,7 @@
   Ajustes › General. Va dentro de marco.html. main llama a load({ idioma, url, avisos, dir, desk, msg, bad }); avisa
   arg:general:{ op, … }: { op: 'idioma', v } (auto, es o en; idioma: { eleccion, destino, actual, repo }: destino es el
   que tendría al reiniciar), { op: 'reiniciar' }, { op: 'link', u } (los del repo, en el navegador del sistema),
-  { op: 'url', v } (siempre, cambio o nunca), { op: 'aviso', k, on } (avisos: [{ k, n, d, on }]), { op: 'pregunta', k, on } (preguntas: igual), { op: 'boton', k, on } (botones de la barra: igual), { op: 'restaurar', on }, { op: 'externos', on } (recordar las sesiones de los sitios externos), { op: 'carpeta' } y
+  { op: 'url', v } (siempre, cambio o nunca), { op: 'aviso', k, on } (avisos: [{ k, n, d, on }]), { op: 'pregunta', k, on } (preguntas: igual), { op: 'boton', k, on } (botones de la barra: igual), { op: 'casa', v, u } (qué hace el de inicio: inicio, url o ventana; casa: { accion, url }), { op: 'restaurar', on }, { op: 'externos', on } (recordar las sesiones de los sitios externos), { op: 'carpeta' } y
   { op: 'escritorio', on }.
 -->
 <style>
@@ -24,6 +24,7 @@
   .ops span { color: #ddd } .ops small { color: #777; font-size: 12px }
   .f p a { color: #8ab4f8; cursor: pointer } .f p a:hover { text-decoration: underline }
   #botones { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)) }
+  #casaf { display: flex; gap: 8px } #casau { width: 210px }
   #pend { color: #e5c07b; font-size: 12px }
 </style>
 <header><h1>General</h1></header>
@@ -56,6 +57,14 @@
     <b>{{Barra de título}}</b>
     <div id=botones class=ops></div>
     <p>{{Los botones que se ven. También con clic derecho en cualquiera de ellos. Ocultos, siguen sus atajos.}}</p>
+  </div>
+  <div class=f>
+    <b>{{Botón de inicio}}</b>
+    <div class=v>
+      <div class=seg id=casa><button data-v=inicio>{{Ir al inicio}}</button><button data-v=url>{{Abrir una página}}</button><button data-v=ventana>{{Ventana nueva}}</button></div>
+      <form id=casaf hidden><input id=casau spellcheck=false placeholder="localhost:5173"><button class=pri>{{Guardar}}</button></form>
+    </div>
+    <p>{{Qué hace la casa de la barra. Alt+Inicio va siempre al inicio, en esta misma ventana.}}</p>
   </div>
   <div class='f av'>
     <b>{{Avisos}}</b>
@@ -90,6 +99,8 @@
     pend.hidden = reini.hidden = i.destino === i.actual // otro idioma al reiniciar
     repo = i.repo
     for (const b of url.children) b.className = b.dataset.v === o.url ? 'on' : ''
+    casaVe(o.casa.accion); if (!o.bad) casau.value = o.casa.url // con un error, conserva lo escrito
+    else if (casau.value !== o.casa.url) casaVe('url')
     const ops = (en, l, op) => en.replaceChildren(...l.map(a => { // un interruptor por tipo
       const b = el('button', { className: 'sw' + (a.on ? ' on' : ''), title: a.on ? '{{Apagar}}' : '{{Encender}}', onclick: () => ask({ op, k: a.k, on: !a.on }) })
       b.dataset.k = a.k
@@ -106,6 +117,12 @@
   reini.onclick = () => ask({ op: 'reiniciar' })
   for (const a of trad.querySelectorAll('[data-u]')) a.onclick = () => repo && ask({ op: 'link', u: repo + (RUTA[a.dataset.u] || '') })
   for (const b of url.children) b.onclick = () => ask({ op: 'url', v: b.dataset.v })
+  const casaVe = v => { for (const b of casa.children) b.className = b.dataset.v === v ? 'on' : ''; casaf.hidden = v !== 'url' }
+  for (const b of casa.children) b.onclick = () => { // sin una página guardada, primero se escribe
+    if (b.dataset.v === 'url' && !casau.value) { casaVe('url'); return casau.focus() }
+    ask({ op: 'casa', v: b.dataset.v, u: b.dataset.v === 'url' ? casau.value : undefined })
+  }
+  casaf.onsubmit = e => { e.preventDefault(); ask({ op: 'casa', v: 'url', u: casau.value }) }
   abrir.onclick = () => ask({ op: 'carpeta' })
   deskb.onclick = () => ask({ op: 'escritorio', on: !desk })
 </script>

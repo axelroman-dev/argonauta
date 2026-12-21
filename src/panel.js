@@ -11,7 +11,7 @@ const camposM = require('./campos'), ia = require('./ia'), descargas = require('
 const ajustes = require('./ajustes'), { MODES } = ajustes, salir = require('./salir')
 const { SECTIONS, SECTION } = require('./vistas')
 const perfiles = require('./perfiles'), apariencia = require('./apariencia')
-const historialM = require('./historial'), barra = require('./barra')
+const historialM = require('./historial'), barra = require('./barra'), inicio = require('./inicio')
 const { extList, extOp } = require('./extensiones')
 const mocksM = require('./mocks'), usuariosM = require('./usuarios'), bloqueosM = require('./bloqueos')
 const { desktopInstalled, installDesktop, removeDesktop } = require('./comandos')
@@ -48,7 +48,7 @@ module.exports = x => {
     return run(name, `load(${[all, hostOf(), short, notFixed(err, file, short) || ''].map(v => JSON.stringify(v))})`)
   }
   const fill = (name, text = '', bad = false, busy = false) => ({ // le pasa a la sección sus datos (y un mensaje para el pie)
-    general: () => run(name, `load(${JSON.stringify({ idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })), botones: barra.lista(), restaurar: ajustes.prefs.restaurar === true, externos: ajustes.prefs.externos !== false, preguntas: ajustes.PREGUNTAS.map(([k, n, d]) => ({ k, n, d, on: ajustes.pregunta(k) })), dir: home(DIR), desk: desktopInstalled(), msg: text, bad })})`),
+    general: () => run(name, `load(${JSON.stringify({ idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })), botones: barra.lista(), casa: inicio.cfg(), restaurar: ajustes.prefs.restaurar === true, externos: ajustes.prefs.externos !== false, preguntas: ajustes.PREGUNTAS.map(([k, n, d]) => ({ k, n, d, on: ajustes.pregunta(k) })), dir: home(DIR), desk: desktopInstalled(), msg: text, bad })})`),
     credenciales: () => fileLoad(name, readUsers(), USERS),
     extensiones: () => run(name, `render(${JSON.stringify(extList())}, ${JSON.stringify(text)}, ${bad}, ${busy})`),
     mocks: () => fileLoad(name, readJson(MOCKS), MOCKS),
@@ -162,6 +162,7 @@ module.exports = x => {
       else if (o.op === 'url' && MODES.includes(o.v)) ajustes.setUrlMode(o.v)
       else if (o.op === 'aviso') ajustes.setAviso(o.k, o.on)
       else if (o.op === 'boton') barra.poner(o.k, o.on)
+      else if (o.op === 'casa') inicio.poner(o.v, o.u)
       else if (o.op === 'pregunta') ajustes.setPregunta(o.k, o.on)
       else if (o.op === 'externos') await perfiles.recordarExternos(o.on)
       else if (o.op === 'restaurar') ajustes.save({ restaurar: !!o.on })

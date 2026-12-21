@@ -1541,5 +1541,19 @@
   "Los marcadores y los archivos que descargues": "Bookmarks and the files you download",
   "Comparten su sesión": "Share its session",
   "Las ventanas que abre (enlaces, Ctrl+Alt+N)": "The windows it opens (links, Ctrl+Alt+N)",
-  "Cargadas, como React DevTools": "Loaded, like React DevTools"
+  "Cargadas, como React DevTools": "Loaded, like React DevTools",
+  "Inicio (la casa)": "Home (the house)",
+  "Alt+Inicio": "Alt+Home",
+  "Volver a la página de inicio en esta misma ventana (también la casa de la barra; Alt+← regresa)": "Go to the start page in this same window (also the house in the bar; Alt+← goes back)",
+  "Escribe una dirección, como localhost:5173 o ejemplo.com": "Type an address, like localhost:5173 or example.com",
+  "Ir al inicio en esta ventana": "Go to the start page in this window",
+  "Abrir {u}": "Open {u}",
+  "Abrir una página…": "Open a page…",
+  "Abrir una ventana nueva": "Open a new window",
+  "clic derecho, elegir qué hace": "right-click to choose what it does",
+  "Botón de inicio": "Home button",
+  "Ir al inicio": "Start page",
+  "Abrir una página": "Open a page",
+  "Ventana nueva": "New window",
+  "Qué hace la casa de la barra. Alt+Inicio va siempre al inicio, en esta misma ventana.": "What the house in the bar does. Alt+Home always goes to the start page, in this same window."
 }

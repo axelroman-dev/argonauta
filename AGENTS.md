@@ -263,6 +263,9 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   pidió separarlo); usa la vista de ⓘ (`info.candado`). «Más detalles» agrega ahí mismo lo que cubre, la clave, la cadena y la huella. El certificado sale de `setCertificateVerifyProc`, que solo anota (`perfiles.certDe`, por host, sin puerto).
 - **Título de la página, oculto por defecto** (mismo día: «ocupa mucho espacio»): con la URL a la vista no sale (está en la ayuda de la URL, la barra de
   tareas y `Ctrl+Tab`); sin URL (modo «nunca», ventana angosta o en blanco), sí. Se enciende como un botón más (`barra.tit`).
+- **Volver al inicio en la misma ventana** (20 de diciembre de 2026, pedido del usuario; `inicio.js`): `Alt+Inicio`, la paleta y la casa de la barra (`ini`, tras
+  recargar). Es navegar a `about:blank`: la página queda en el historial, y `did-navigate` muestra la barra (también al llegar con atrás). Lo que hace el
+  **botón** se elige (clic derecho en él o Ajustes › General): inicio, una página o una ventana nueva; `ajustes.json` → `inicio`, de la máquina. El atajo y la paleta, siempre al inicio.
 - **Barra personalizable** (mismo día, pedido del usuario; `barra.js`): clic derecho en un botón o Ajustes › General; `ajustes.json` →
   `barra`, de la máquina (el del chat, en `ia.boton`). El de descargas se ve siempre, también sin nada en la lista; si terminó algo que no se vio, blanco con un punto azul (en verde no le gustó).
   En la lista, las acciones de cada archivo terminado van en un menú ⋯ con su nombre (eran demasiados íconos); pausar y cancelar, a la vista. Cerrar no se oculta.
