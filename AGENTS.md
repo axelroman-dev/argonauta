@@ -139,7 +139,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   todas). El dueño del perfil principal las guarda en `ventanas.json`, y **las de cada perfil con nombre van además a sus datos**, sea cual sea el proceso
   (18 de diciembre de 2026: lo cerrado con `--perfil` no se guardaba y se ofrecía lo viejo del principal). Un perfil ofrece las suyas; el principal, las más
   recientes. `devolver()` abre cada una en su perfil, o se la pasa a quien lo tiene; nunca en otro. El botón del inicio está **apagado por defecto** (pedido
-  del usuario; `restaurar` en `ajustes.json`, de la máquina), salvo tras reiniciar o actualizar (`reinicio`); `Ctrl+Shift+T` en blanco y la paleta siguen.
+  del usuario; `restaurar` en `ajustes.json`, de la máquina), salvo tras reiniciar o actualizar (`reinicio`); `Ctrl+Shift+T` en blanco y la paleta siguen. **Seguir donde lo dejaste** (21 de diciembre de 2026, se lo pidieron al usuario: «como los navegadores»): tercera opción de General › Al abrir argonauta (`restaurar: 'seguir'`; `true` es ofrecer): la primera ventana en blanco del proceso (`ask`, sin URL) llama a `restoreLast()` sola.
 - **¿Guardar el inicio de sesión?** (diciembre de 2026, `guardar.js`): un vigilante en el mundo aislado 1001 captura
   usuario y clave al enviar (submit, clic en un botón o Enter; no con dos claves: registro) y avisa `arg:enviado` **sin
   la clave** (main la lee del mundo aislado: así no aparece en la consola). Pregunta si el formulario desaparece en

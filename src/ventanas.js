@@ -1,8 +1,8 @@
 // Las ventanas de la última vez: { fecha, list: [{ url, perfil, entries, index }], reinicio }. Las del proceso dueño del
 // perfil principal, en ~/.config/argonauta/ventanas.json; y las de cada perfil con nombre, además, entre sus datos (antes
 // solo lo primero: lo que se cerraba en un argonauta abierto con --perfil no quedaba, y se ofrecía lo viejo del principal).
-// La ventana en blanco las ofrece si se enciende en Ajustes › General (ajustes.json → restaurar) o tras reiniciar o
-// actualizar (reinicio: no las cerró el usuario). Con permisos 600: el historial puede llevar datos de formularios.
+// La ventana en blanco las ofrece si se elige en Ajustes › General (ajustes.json → restaurar: true) o tras reiniciar o
+// actualizar (reinicio: no las cerró el usuario); con restaurar: 'seguir', la primera del proceso las abre sola. Con permisos 600: el historial puede llevar datos de formularios.
 const fs = require('fs'), path = require('path')
 const { DIR, datos, readJson, writeJson } = require('./comun')
 

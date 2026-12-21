@@ -404,8 +404,9 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   la paleta), que se guarda en `ajustes.json` para todas sus ventanas: sale como una marca verde antes de la URL, y un clic lo
   cambia. Si la URL no está a la vista, la marca dice el host y el puerto (`Panel · 5173`).
 - **Ventanas de la última vez:** al salir se guardan las ventanas abiertas con su historial (si se cierran de a una, la última), y cada
-  una vuelve a su perfil. `Ctrl+Shift+T` en la ventana en blanco, o «Restaurar las ventanas» en la paleta, las reabre. El botón que las
-  ofrece al abrir `argo` está apagado; se enciende en Ajustes › General (tras actualizar o reiniciar sale siempre). Se guardan en
+  una vuelve a su perfil. `Ctrl+Shift+T` en la ventana en blanco, o «Restaurar las ventanas» en la paleta, las reabre. En Ajustes ›
+  General, al abrir argonauta puede salir la ventana en blanco (por defecto), ofrecerlas con un botón o **seguir donde lo dejaste**: como
+  en otros navegadores, las vuelve a abrir solo (con una URL, solo esa). Tras actualizar o reiniciar se ofrecen siempre. Se guardan en
   `ventanas.json` (permisos `600`), y las de un perfil con nombre, entre sus datos.
 - **Siempre encima:** en Wayland una aplicación no puede ponerse encima de las demás, así que `Ctrl+Shift+A` solo
   avisa: usa el menú de la ventana de tu escritorio (en GNOME, `Alt+Espacio` → «Siempre encima»; en KDE, `Alt+F3` →

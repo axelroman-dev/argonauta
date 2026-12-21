@@ -398,8 +398,9 @@ format, and the same in every language.
   the palette), saved in `ajustes.json` for all its windows: it shows as a green badge before the URL, and a click changes it.
   When the URL isn't visible, the badge says host and port (`Dashboard · 5173`).
 - **Windows from last time:** on exit the open windows are saved with their history (if they're closed one by one, the last one), and each
-  goes back to its profile. `Ctrl+Shift+T` in the blank window, or "Restore the windows from last time" in the palette, reopens them. The
-  button that offers them when you open `argo` is off; turn it on in Settings › General (after updating or restarting it always shows).
+  goes back to its profile. `Ctrl+Shift+T` in the blank window, or "Restore the windows from last time" in the palette, reopens them. In Settings
+  › General, opening argonauta can show a blank window (the default), offer them with a button, or **continue where you left off**: like
+  other browsers, it reopens them on its own (with a URL, only that one). After updating or restarting they're always offered.
   They are saved in `ventanas.json` (permissions `600`), and those of a named profile, among its data.
 - **Always on top:** on Wayland an application can't put itself above the others, so `Ctrl+Shift+A` only says so: use
   your desktop's window menu (on GNOME, `Alt+Space` → "Always on Top"; on KDE, `Alt+F3` → "More Actions" → "Keep

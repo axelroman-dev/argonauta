@@ -1795,10 +1795,12 @@ web.on('listening', () => tls.on('listening', () => {
       await until(async () => (await titles()) === 'Dos,Errores,Inicio', 'las tres ventanas restauradas')
       if ([...require('./src/comun').wins].map(w => `${w.P}:${w.title()}`).filter(x => /Errores/.test(x)).join() !== 'quedo:Errores' || fs.existsSync(path.join(dir, 'argonauta', 'perfiles', 'borrado'))) throw new Error('cada una en su perfil')
       for (const w of others()) w.close(); await until(() => !others().length, 'cerradas')
-      // el botón del inicio, apagado por defecto; el interruptor en Ajustes › General
+      // el botón del inicio, apagado por defecto; la elección en Ajustes › General: en blanco, ofrecerlas o seguir donde lo dejaste
       const aj = require('./src/ajustes'), [yo] = require('./src/comun').wins; if (aj.prefs.restaurar) throw new Error('encendido por defecto')
-      yo.ajustes('general'); const g = await until(() => view('general')?.getVisible() && view('general'), 'General'), sw = () => js(g.webContents, 'document.querySelector("#alabrir [data-k=restaurar]").classList.contains("on")')
-      await until(async () => await sw() === false, 'apagado'); await js(g.webContents, 'document.querySelector("#alabrir [data-k=restaurar]").click(), 1'); await until(async () => aj.prefs.restaurar === true && await sw(), 'encendido')
+      yo.ajustes('general'); const g = await until(() => view('general')?.getVisible() && view('general'), 'General'), sel = () => js(g.webContents, 'alab.querySelector(".on")?.dataset.v')
+      await until(async () => await sel() === 'blanco', 'en blanco'); await js(g.webContents, 'alab.querySelector("[data-v=ofrecer]").click(), 1'); await until(async () => aj.prefs.restaurar === true && await sel() === 'ofrecer', 'ofrecerlas')
+      await js(g.webContents, 'alab.querySelector("[data-v=seguir]").click(), 1'); await until(async () => aj.prefs.restaurar === 'seguir' && await sel() === 'seguir', 'seguir donde lo dejaste')
+      await js(g.webContents, 'alab.querySelector("[data-v=blanco]").click(), 1'); await until(async () => aj.prefs.restaurar === undefined && await sel() === 'blanco', 'de vuelta')
       aj.save({ restaurar: undefined }); key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'cerrado')
     })
     await check('marcadores: Ctrl+D (nombre, URL y carpeta: nueva, anidada; editar y mover), la estrella, el buscador con ✎, las tarjetas y Ajustes › Marcadores', async () => {

@@ -302,6 +302,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     setTimeout(() => { if (!win.isDestroyed() && win.isFocused() && (dlg.modal ? !dlg.modal.webContents.isFocused() : !win.contentView.children.some(v => v !== title && v.webContents?.isFocused()))) rest({ abrir: false }) }, 50) // sin abrir la barra: al arrancar, la página aún no navegó
   }); win.on('blur', () => { snap(); if (!title.webContents.isDestroyed()) foco(false) })
   wins.add(me); for (const w of wins) if (w !== me) w.paint() // las otras muestran su número desde que hay dos
+  // «Seguir donde lo dejaste» (Ajustes › General): la ventana en blanco con la que arranca el proceso abre las de la última vez
+  if (ask && ajustes.prefs.restaurar === 'seguir') setTimeout(() => { if (!win.isDestroyed() && ultimas()) restoreLast() })
   title.webContents.on('did-finish-load', () => { if (win.isDestroyed()) return; paintTitle(); if (tiraS) me.tira(tiraS); foco(win.isFocused()) }) // por si la página navegó antes de que cargara la barra; o si ya se cerró la ventana
 
   const zoom = d => { // d: +1, -1 o 0 (100 %)
@@ -844,7 +846,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   }
   const ultimas = () => restored || !idle() || wins.size !== 1 ? null : ventanas.last(P) // en la ventana en blanco, si es la única y aún no se restauró
   const lastOffer = () => { // el botón del inicio: si se encendió en los ajustes, o tras reiniciar. perfil: el de todas, si no es este
-    const s = ultimas(); if (!s || !(ajustes.prefs.restaurar === true || s.reinicio)) return null
+    const s = ultimas(); if (!s || !(ajustes.prefs.restaurar || s.reinicio)) return null
     const p = s.list[0].perfil || ''; return { n: s.list.length, fecha: s.fecha, perfil: p !== P && s.list.every(r => (r.perfil || '') === p) ? p : '' }
   }
   const reopen = () => {

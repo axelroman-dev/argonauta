@@ -1,8 +1,8 @@
 <!--
   Ajustes › General: idioma, al abrir, sesiones, carpeta y menú de aplicaciones. Va dentro de marco.html. Comparte con Apariencia y
-  Avisos y preguntas los datos y lo que avisa (panel.js, general()): load({ idioma: { eleccion, destino, actual, repo }, restaurar,
+  Avisos y preguntas los datos y lo que avisa (panel.js, general()): load({ idioma: { eleccion, destino, actual, repo }, restaurar ('blanco', 'ofrecer' o 'seguir'), ultimo,
   externos, dir, desk, msg, bad, … }); arg:general:{ op, … }: { op: 'idioma', v } (auto, es o en; destino es el que tendría al
-  reiniciar), { op: 'reiniciar' }, { op: 'link', u } (los del repo, en el navegador del sistema), { op: 'restaurar' o 'externos', on },
+  reiniciar), { op: 'reiniciar' }, { op: 'link', u } (los del repo, en el navegador del sistema), { op: 'alabrir', v } (restaurar), { op: 'restaurar' (k: 'ultimo') o 'externos', on },
   { op: 'carpeta' }, { op: 'escritorio', on }.
 -->
 <style>
@@ -24,6 +24,7 @@
   .ops span { color: #ddd } .ops small { color: #777; font-size: 12px }
   .f p a { color: #8ab4f8; cursor: pointer } .f p a:hover { text-decoration: underline }
   #pend { color: #e5c07b; font-size: 12px }
+  .dos { display: grid; gap: 14px; grid-row: span 2; align-content: start } .dos .seg { flex-wrap: wrap }
 </style>
 <header><h1>General</h1></header>
 <div id=rows>
@@ -38,8 +39,11 @@
   </div>
   <div class='f av'>
     <b>{{Al abrir argonauta}}</b>
-    <div id=alabrir class=ops></div>
-    <p>{{Apagado, también puedes volver a ellas con Ctrl+Shift+T en la ventana en blanco. Tras actualizar o reiniciar se ofrecen siempre.}}</p>
+    <div class=dos>
+      <div class=seg id=alab><button data-v=blanco>{{Ventana en blanco}}</button><button data-v=ofrecer>{{Ofrecer las de la última vez}}</button><button data-v=seguir>{{Seguir donde lo dejaste}}</button></div>
+      <div id=alabrir class=ops></div>
+    </div>
+    <p>{{«Seguir donde lo dejaste» vuelve a abrir las ventanas de la última vez, con su historial; con una URL, solo esa. Si no, Ctrl+Shift+T las reabre desde la ventana en blanco, y tras actualizar o reiniciar se ofrecen siempre.}}</p>
   </div>
   <div class='f av'>
     <b>{{Sesiones}}</b>
@@ -73,7 +77,8 @@
       b.dataset.k = a.k
       const l = el('label'); l.append(b, el('span', { textContent: a.n }), el('small', { textContent: a.d })); return l // el clic en el texto también
     }))
-    ops(alabrir, [{ k: 'ultimo', n: '{{Abrir en el último perfil usado}}', d: '{{Sin --perfil ni .argonauta-perfil; con una URL, el de siempre}}', on: o.ultimo }, { k: 'restaurar', n: '{{Ofrecer las ventanas de la última vez}}', d: '{{Un botón en la ventana en blanco}}', on: o.restaurar }], 'restaurar'); ops(sesiones, [{ k: 'externos', n: '{{Recordar las sesiones de otros sitios}}', d: '{{Sigues dentro al volver a abrir argonauta}}', on: o.externos }], 'externos');
+    for (const b of alab.children) b.className = b.dataset.v === o.restaurar ? 'on' : ''
+    ops(alabrir, [{ k: 'ultimo', n: '{{Abrir en el último perfil usado}}', d: '{{Sin --perfil ni .argonauta-perfil; con una URL, el de siempre}}', on: o.ultimo }], 'restaurar'); ops(sesiones, [{ k: 'externos', n: '{{Recordar las sesiones de otros sitios}}', d: '{{Sigues dentro al volver a abrir argonauta}}', on: o.externos }], 'externos');
     dir.textContent = o.dir; desk = o.desk; menu.hidden = desk === null // null: Windows (el acceso directo es del instalador)
     document.getElementById('desk').textContent = desk ? '{{Instalado}}' : '{{No instalado}}'
     deskb.textContent = desk ? '{{Quitar}}' : '{{Instalar}}'
@@ -84,5 +89,6 @@
   reini.onclick = () => ask({ op: 'reiniciar' })
   for (const a of trad.querySelectorAll('[data-u]')) a.onclick = () => repo && ask({ op: 'link', u: repo + (RUTA[a.dataset.u] || '') })
   abrir.onclick = () => ask({ op: 'carpeta' })
+  for (const b of alab.children) b.onclick = () => ask({ op: 'alabrir', v: b.dataset.v })
   deskb.onclick = () => ask({ op: 'escritorio', on: !desk })
 </script>
