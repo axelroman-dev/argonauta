@@ -46,7 +46,7 @@ app.on('before-quit', () => {
 // restore: { entries, index } de una ventana cerrada (Ctrl+Shift+T), para volver con su historial
 // Con pestañas (pestanas.js), win es una Pestana y no una BaseWindow. de: la ventana (su `me`) desde la que se pide; aparte: en otra
 // ventana; fondo: sin pasar a ella; junto: a la derecha de esa
-function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = null, restore, de, aparte, fondo, junto } = {}) {
+function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = null, restore, de, aparte, fondo, junto, ajustesPag, desde } = {}) {
   const iso = isolate && (isolate === true ? guard(temp(`aislada-${++isolated}`)) : isolate) // en el directorio temporal
   const own = perfil && profileSes(perfil) // --perfil=nombre (null si otro proceso lo tiene: entonces, lo de siempre)
   if (perfil && !own) console.error(t('argonauta: el perfil {p} está en uso por otro proceso; esta ventana no lo usa', { p: perfil }))
@@ -60,6 +60,17 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const caja = { width: 1280, height: 800, ...(ok(v?.width) && ok(v?.height) && { width: v.width, height: v.height }),
     ...(at && { x: v.x, y: v.y }), icon: APP_ICON, frame: false, backgroundColor: '#666' }
   const win = pestanas.donde({ de, aparte, fondo, junto, clave: iso || P, o: caja }) || new BaseWindow(caja), tab = !!win.marco
+  // Con pestañas, los ajustes son una pestaña más (ajustesPag: la sección): el panel a todo el tamaño, sin Esc. Lo que depende de
+  // «esta página» (el host de Mocks o Credenciales, usar una sesión, abrir del historial) va a la pestaña desde la que se abrió
+  // (desde) o, si se cerró, a la última usada de esta ventana. Si la pestaña navega a otra cosa, deja de ser la de los ajustes
+  let pag = !!(tab && ajustesPag)
+  const origen = () => desde && wins.has(desde) && desde.win.marco === win.marco ? desde : [...wins].filter(w => w !== me && w.win.marco === win.marco && !w.esAjustes()).sort((a, b) => b.used - a.used)[0] || null
+  const aPagina = name => { // abrir los ajustes: con pestañas, en la suya (la que haya en esta ventana, o una nueva junto a esta)
+    if (!tab || pag) return false
+    const ya = [...wins].find(w => w.esAjustes() && w.win.marco === win.marco)
+    if (ya) { ya.ajustes(name); ya.focus() } else open('about:blank', false, { ...mio, junto: true, ajustesPag: name, desde: me })
+    return true
+  }
   const mem = { session: session.fromPartition('vistas') } // las vistas internas, en memoria
   const title = new WebContentsView({ webPreferences: mem }); win.contentView.addChildView(title); title.webContents.loadURL(alMostrar(TITLE))
   // Las vistas superpuestas se crean la primera vez que se muestran: cada una es un proceso (~30 MB), y la mayoría de las
@@ -117,6 +128,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     isLocal: () => isLocalSes(ses), blank: () => blank(), chips: () => chips(), note: (s, o) => note(s, o), paintSoon: () => paintSoon(),
     paintTitle: () => paintTitle(), paintAll: () => paintAll(), layout: () => layout(), rest: () => rest(), onEsc: (v, f) => onEsc(v, f),
     msg: (v, f) => msg(v, f), wipe: () => wipe(), cors: () => cors(), users: show => users(show), rules: u => rules(u), twin: u => twin(u), nombrar: () => paleta.nombre(), nombreDe: u => portName(u),
+    get pagina() { return pag }, origen: () => origen(), aPagina: n => aPagina(n),
     nav: u => nav(u), docs: () => verDocs(), useSession: n => paleta.usarSesion(n), reload: () => reload(), storage: () => alm.toggle(), inspector: () => ins.toggle(), get api() { return api }, sesionDe: u => iso || own || sessionFor(u), otro: () => paleta.otro(), params: () => params, marcadores: () => marcadores, marksChanged: () => listas.marksChanged(), iconos, favicon: () => fav.tomar(), tools: () => TOOLS,
     get htmlFull() { return htmlFull }, keys: (e, i) => keys(e, i), contexto: () => dv.contexto(), verChat: () => ia.ver('agente'),
     get me() { return me }, snap: () => snap(), setups, sesiones, prefsP, visits, vistas, olvidar, world: c => world(c), portName: u => portName(u),
@@ -192,7 +204,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     return c
   }
   let tiraS = null // las pestañas, si van en la barra de título (estilo «una sola barra»)
-  const aLaTira = () => win.pinta({ t: idle() ? '' : pageTitle || me.title(), u: me.url(), carga: wc.isLoading() && !wc.getURL().startsWith('data:'), av: !!dlg.modal, pf: me.perfil() || null }) // su pestaña
+  const aLaTira = () => win.pinta({ t: pag ? t('Ajustes') : idle() ? '' : pageTitle || me.title(), u: me.url(), carga: wc.isLoading() && !wc.getURL().startsWith('data:'), av: !!dlg.modal, pf: me.perfil() || null }) // su pestaña
   const topH = (c = chips()) => G() + (c.some(x => x[4] !== 't') ? G2 : 0)
   let altoV = G()
   const cmds = () => { try { return CMDS } catch { return [] } } // antes de declararse, al abrir
@@ -203,7 +215,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const c = chips(), t2 = topH(c) > G(); if (t2 !== two || G() !== altoV) { two = t2; altoV = G(); layout() }
     dlg.paint() // la pregunta que haya, en su tarjeta
     const m = u && marcadores.find(u) // la estrella: ☆ o ★ (con la carpeta en la ayuda)
-    const n = numShown(), shown = idle() ? 'argonauta' : pageTitle // «argonauta» solo en la ventana en blanco
+    const n = numShown(), shown = pag ? t('Ajustes') : idle() ? 'argonauta' : pageTitle // «argonauta» solo en la ventana en blanco
     const ot = `${n ? n + ' · ' : ''}${shown || u.replace(/^https?:\/\//, '')}` // en la barra de tareas y el Alt+Tab: sin título, la URL
     if (tab) aLaTira()
     if (ot !== osTitle) { osTitle = ot; win.setTitle(ot) }
@@ -273,7 +285,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (wc && !wc.isDestroyed()) campos()
   }
   const me = { iso, atajos: () => alDia(), releer: () => releer(), ia, P, win, compartir: com, permisos: per, dialogo: dlg, campos: () => campos(), descargas: des, tiene: w => !!w && w === wc, descargo, cerrandose: () => cerrando, n: num, nDe: x => tab ? x.win.marco === win.marco ? win.lugar : 0 : x.win.marco ? 0 : num, // el número con que se va a ella desde x
-    teclas: (e, i) => keys(e, i), pestana: () => pestana(), tira: s => { tiraS = s; if (!title.webContents.isLoading()) title.webContents.executeJavaScript(`tabs(${JSON.stringify(s)})`).catch(() => {}) }, pastilla: x => iso ? dv.toggleInfo(x, 'iso') : panel.open('perfiles'), duplicar: () => dup(), recargar: () => reload(), reabrir: () => reopen(), used: Date.now(), thumb: null, perfil: () => iso ? apariencia.iso() : P && (a => ({ n: a.n, c: a.color, svg: a.svg }))(apariencia.de(P)), label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (s, o) => note(s, o), ajustes: s => panel.open(s), focused: () => !win.isDestroyed() && win.isFocused(),
+    teclas: (e, i) => keys(e, i), pestana: () => pestana(), tira: s => { tiraS = s; if (!title.webContents.isLoading()) title.webContents.executeJavaScript(`tabs(${JSON.stringify(s)})`).catch(() => {}) }, pastilla: x => iso ? dv.toggleInfo(x, 'iso') : panel.open('perfiles'), duplicar: () => dup(), recargar: () => reload(), reabrir: () => reopen(), used: Date.now(), thumb: null, perfil: () => iso ? apariencia.iso() : P && (a => ({ n: a.n, c: a.color, svg: a.svg }))(apariencia.de(P)), label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (s, o) => note(s, o), ajustes: s => panel.open(s), esAjustes: () => pag, irA: u => nav(u), usarSesion: n => paleta.usarSesion(n), users: s => users(s), rules: u => rules(u), focused: () => !win.isDestroyed() && win.isFocused(),
     state: () => { // para reabrirla: URL, perfil e historial (no las aisladas: su sesión se borra; ni las en blanco)
       if (iso || !wc || wc.isDestroyed() || (blank() && !failed)) return null
       const h = wc.navigationHistory
@@ -304,7 +316,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   wins.add(me); for (const w of wins) if (w !== me) w.paint() // las otras muestran su número desde que hay dos
   // «Seguir donde lo dejaste» (Ajustes › General): la ventana en blanco con la que arranca el proceso abre las de la última vez
   if (ask && ajustes.prefs.restaurar === 'seguir') setTimeout(() => { if (!win.isDestroyed() && ultimas()) restoreLast() })
-  title.webContents.on('did-finish-load', () => { if (win.isDestroyed()) return; paintTitle(); if (tiraS) me.tira(tiraS); foco(win.isFocused()) }) // por si la página navegó antes de que cargara la barra; o si ya se cerró la ventana
+  title.webContents.on('did-finish-load', () => { if (win.isDestroyed()) return; paintTitle(); if (tiraS) title.webContents.executeJavaScript(`tabs(${JSON.stringify(tiraS)})`).catch(() => {}); /* directo: aquí isLoading() todavía puede decir que sí */ foco(win.isFocused()) }) // por si la página navegó antes de que cargara la barra; o si ya se cerró la ventana
 
   const zoom = d => { // d: +1, -1 o 0 (100 %)
     const z = Math.round(wc.getZoomFactor() * 100), f = d > 0 ? ZF.find(f => f > z) : d < 0 ? ZF.findLast(f => f < z) : 100
@@ -578,6 +590,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       const ti = wc.getTitle(); remember(u, corta(u).startsWith(corta(ti)) ? '' : ti)
     }
     wc.on('did-navigate', (e, u, code, text) => {
+      if (pag && u !== 'about:blank') { pag = false; panel.dejar() } // la pestaña de los ajustes fue a otra página: una pestaña común
       const data = u.startsWith('data:'); if (u !== 'about:blank') cargo = true; failed = data ? errs.get(u) ?? failed : null; dv.navigated(u, data)
       conVisor = false; pageTitle = '' // si la página nueva tiene <title>, llega después (page-title-updated)
       status = data ? 0 : code; statusText = text || ''; keep(u); ia.navego()
@@ -917,7 +930,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   else mount(url), url === 'about:blank' ? wc.loadURL(url) : nav(url) // about:blank se carga igual: sin documento no llegan las teclas
   if (v?.maximized && (!tab || win.primera)) win.maximize() // después de mount: en Windows maximizar emite resize en el acto, y layout() necesita la página
   if (win.fondo) layout(), win.esconder()
-  else ask ? showBar() : wc.focus()
+  else ask ? showBar() : pag ? panel.open(ajustesPag) : wc.focus()
   if (tab && !win.fondo) win.real.show() // la que llega de otro programa (argo <url>) se ve
   if (!welcomed && (ajustes.firstRun || ajustes.novedades())) { welcomed = true; bien.show(!ajustes.firstRun) } // la primera vez, o con novedades
 }

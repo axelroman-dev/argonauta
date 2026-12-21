@@ -299,6 +299,10 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   que toma el foco (no las aisladas ni `--temp`); `navegador.js` lo usa solo sin URL, sin `--perfil`, sin `--temp` y sin `.argonauta-perfil`, y si
   el perfil todavía existe (con una URL, lo de siempre: localhost no cambia de sesión por haber usado otro perfil). Se apaga en General › Al abrir
   argonauta (`perfilUltimo: false`).
+- **Con pestañas, los ajustes son una pestaña** (21 de diciembre de 2026, pedido del usuario: «como página completa»; sin pestañas, el panel de siempre): `aPagina()` en
+  `ventana.js` abre una pestaña en blanco con `ajustesPag` (una sola por ventana: si ya está, va a ella con la sección) y su panel va a todo el tamaño (`body.pagina` en
+  `marco.html`, sin ✕ ni fondo; Esc y `Ctrl+,` no la cierran: es la pestaña). Lo que depende de «esta página» (el host de Mocks o Credenciales, aplicar las reglas,
+  usar una sesión, abrir del historial o los marcadores) va a la de origen (`desde`) o, si se cerró, a la última usada (`origen()`). Si navega, vuelve a ser común (`panel.dejar()`).
 - **Ajustes entre procesos** (20 de diciembre de 2026): `ajustes.vigilar()` mira `ajustes.json`: lo que guarda otro argonauta (cada `--perfil` es un proceso) llega enseguida a las ventanas (`me.releer()`); las extensiones, al reiniciar.
 - **Barra personalizable** (mismo día, pedido del usuario; `barra.js`): clic derecho en un botón o Ajustes › Apariencia; `ajustes.json` →
   `barra`, de la máquina (el del chat, en `ia.boton`). Se **ordenan** y cambian de lado arrastrándolos en Ajustes (21 de diciembre; `barraOrden`, con `'|'` entre los lados). El de descargas se ve siempre, también sin nada en la lista; si terminó algo que no se vio, blanco con un punto azul (en verde no le gustó).

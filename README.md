@@ -214,6 +214,7 @@ Development, More). The search box above them looks inside every section: pickin
 
 ![Settings panel, API mocks section: rules per host with method, path, status and delay, and the JSON body of one of them](docs/capturas/ajustes.png)
 
+- With tabs on, Settings opens in its own tab, full size (only one: `Ctrl+,` or the gear go to it); without tabs, as a panel over the page.
 - **General:** the language, what opening argonauta offers (also opening in the last profile used, on: without a URL, `--perfil` or
   `.argonauta-perfil`), the sessions of other sites, the configuration folder and the
   applications menu (like `argo --escritorio`).

@@ -217,6 +217,8 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
 
 ![Panel de ajustes, sección Mocks de API: reglas por host con método, ruta, estado y retraso, y el cuerpo JSON de una de ellas](docs/capturas/es/ajustes.png)
 
+- Con las pestañas encendidas, los ajustes se abren en su propia pestaña, a todo el tamaño (una sola: `Ctrl+,` o el engranaje van a ella); sin pestañas,
+  como un panel encima de la página.
 - **General:** el idioma, lo que se ofrece al abrir argonauta (también abrir en el último perfil usado, encendido: sin URL ni `--perfil` ni
   `.argonauta-perfil`), las sesiones de otros sitios, la carpeta de configuración y el menú de
   aplicaciones (como `argo --escritorio`).

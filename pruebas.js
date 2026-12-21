@@ -2624,6 +2624,27 @@ web.on('listening', () => tls.on('listening', () => {
         await until(() => !P_.marcos.length, 'todo cerrado')
       }
     })
+    await check('pestañas: los ajustes en su propia pestaña (a todo el tamaño, una sola, Esc no la cierra); lo de la página va a la de origen', async () => {
+      const aj = require('./src/ajustes'), P_ = require('./src/pestanas'), { wins, abrir } = require('./src/comun'), { SECTIONS } = require('./src/vistas'), antes = new Set(wins)
+      const sec = (p, n) => p.contentView.children.find(c => c.getVisible() && (n ? c.webContents.getURL().endsWith('#' + n) : SECTIONS.includes(c.webContents.getURL().split('#').pop())))
+      try {
+        aj.save({ pestanas: true }); abrir.open(`${L}/dos`); const m = await until(() => P_.marcos[0], 'el marco'), pag = p => p.contentView.children[1].webContents
+        const uno = await until(() => m.act?.me?.url().endsWith('/dos') && m.act, 'cargada')
+        key(pag(uno), ',', ['control']); const pa = await until(() => m.l.length === 2 && m.act !== uno && m.act.me.esAjustes() && m.act, 'la pestaña de los ajustes')
+        const s = await until(() => sec(pa), 'la sección'); await until(() => js(s.webContents, 'document.body.classList.contains("pagina") && cerrar.offsetParent === null'), 'a todo el tamaño, sin ✕')
+        if (sec(uno)) throw new Error('también en la de la página')
+        await until(async () => await js(m.tira.webContents, 'document.querySelector(".p.on").children[1].textContent') === 'Ajustes', 'su título en la tira')
+        key(s.webContents, 'Escape'); await wait(300); if (!s.getVisible()) throw new Error('Esc la cerró')
+        // desde la de la página, otra sección: a la misma pestaña, con el host de la página
+        m.activar(uno); uno.me.ajustes('mocks'); const mk = await until(() => m.act === pa && sec(pa, 'mocks'), 'Mocks en la misma pestaña')
+        if (m.l.length !== 2) throw new Error('otra pestaña de ajustes'); await until(async () => await js(mk.webContents, 'host.value') === new URL(L).host, 'el host de la página de origen')
+        // si navega a otra página, deja de ser la de los ajustes
+        pa.me.irA(`${L}/editor`); await until(() => !pa.me.esAjustes() && !sec(pa) && pa.me.title() === 'Editor', 'una pestaña común')
+      } finally {
+        aj.save({ pestanas: undefined }); for (const w of [...wins]) if (!antes.has(w)) { w.win.removeAllListeners('close'); w.win.close() }
+        await until(() => !P_.marcos.length, 'todo cerrado')
+      }
+    })
     await check('pestañas: Ajustes › Pestañas, los estilos (arriba, una sola barra, abajo) y las opciones', async () => {
       const aj = require('./src/ajustes'), P_ = require('./src/pestanas'), { wins, abrir } = require('./src/comun'), { dialog } = require('electron'), caja = dialog.showMessageBox, antes = new Set(wins)
       const S = () => view('apariencia'), ev = c => S().webContents.executeJavaScript(c)

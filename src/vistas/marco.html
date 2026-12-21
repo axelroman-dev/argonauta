@@ -2,7 +2,7 @@
   Marco del panel de ajustes (Ctrl+,): la tarjeta, la barra lateral y lo común a las secciones (estilos, el() y svg()).
   vistas.js lo junta con cada sección (src/vistas/ajustes-*.html) en lugar del comentario «seccion»; cada sección es una
   vista aparte, del mismo tamaño y en el mismo lugar, así que cambiar de sección es mostrar otra. Avisa arg:ajustes:<sección>
-  al elegir otra en la barra lateral y arg:ajustes-close al cerrar (Esc lo maneja main).
+  al elegir otra en la barra lateral y arg:ajustes-close al cerrar (Esc lo maneja main). Con pestañas va en una propia (body.pagina).
 -->
 <style>
   :root { color-scheme: dark } /* barras de scroll y menús de los select, oscuros */
@@ -27,6 +27,11 @@
   .resaltado { animation: resalta 1.8s ease-out; border-radius: 6px } @keyframes resalta { 0%, 35% { background: #2b4f8099; box-shadow: 0 0 0 4px #2b4f8099 } }
   nav small { margin-top: auto; padding: 0 10px; color: #555; font-size: 11px; line-height: 1.5 }
   #cerrar { position: absolute; top: 10px; right: 10px; z-index: 1 }
+  /* Con pestañas, en su propia pestaña (body.pagina, lo pone main): a todo el tamaño, sin tarjeta, fondo ni ✕ (se cierra como pestaña) */
+  body.pagina { background: #1c1c1f; place-items: stretch }
+  body.pagina #marco { width: 100%; height: 100%; border: 0; border-radius: 0; box-shadow: none }
+  body.pagina nav { width: 220px; padding: 18px 12px } body.pagina #cerrar, body.pagina .esc { display: none } body.pagina header { padding-right: 16px }
+  body.pagina #c > * { padding-left: max(16px, calc(50% - 480px)) !important; padding-right: max(16px, calc(50% - 480px)) !important } /* el contenido, centrado y sin estirarse en pantallas anchas */
   #c { flex: 1; min-width: 0; display: flex; flex-direction: column }
 
   /* Común a las secciones */
@@ -131,7 +136,7 @@
       <a data-s=avisos>{{Avisos y preguntas}}</a>
       <a data-s=acerca>{{Acerca de}}</a>
     </div>
-    <small>{{Se guarda solo.}}<br>{{Esc o Ctrl+, cierra.}}</small>
+    <small>{{Se guarda solo.}}<span class=esc><br>{{Esc o Ctrl+, cierra.}}</span></small>
   </nav>
   <button id=cerrar title="{{Cerrar (Esc)}}"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 1l8 8M9 1l-8 8"/></svg></button>
   <div id=c><!--seccion--></div>

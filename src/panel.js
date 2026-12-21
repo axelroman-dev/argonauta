@@ -40,13 +40,15 @@ module.exports = x => {
   const secView = name => secs[name] ||= (() => {
     const v = new WebContentsView({ webPreferences: x.mem }); v.setBackgroundColor('#0000'); v.setVisible(false)
     x.win.contentView.addChildView(v, x.over()) // sobre la página; debajo de la ayuda, buscar, auth y la barra (las que existan)
-    const ready = new Promise(r => v.webContents.once('did-finish-load', r))
+    const ready = new Promise(r => v.webContents.once('did-finish-load', r)).then(() => x.pagina && v.webContents.executeJavaScript("document.body.classList.add('pagina')").catch(() => {}))
     v.webContents.loadURL(viva(SECTION[name])); x.onEsc(v, close); x.msg(v, m => onSection(name, m))
     secs[name] = { v, ready }; x.layout()
     return secs[name]
   })()
   const run = (name, code) => secs[name]?.v.webContents.executeJavaScript(code).catch(() => {})
-  const hostOf = () => { const u = x.failed || x.wc.getURL(); return /^https?:/.test(u) ? new URL(u).host : '' } // la sección abre con este host
+  const aqui = () => x.pagina ? x.origen()?.url() || '' : x.failed || x.wc.getURL() // la página de la que se habla: en la pestaña de los ajustes, la de origen
+  const ir = u => { const o = x.pagina && x.origen(); if (o) { o.irA(u); o.focus() } else x.nav(u) }
+  const hostOf = () => { const u = aqui(); return /^https?:/.test(u) ? new URL(u).host : '' } // la sección abre con este host
   const notFixed = (err, file, short) => err && t('{e}. Corrígelo a mano: así no se sobrescribe', { e: err.replace(file, short) })
   const fileLoad = (name, { all, err }, file) => { // credenciales, mocks, bloqueos y encabezados: load(datos, host, archivo, error)
     const short = home(file)
@@ -98,6 +100,7 @@ module.exports = x => {
   const soltar = () => { if (atajosM.captura?.x === x) atajosM.captura = null } // dejar de grabar un atajo
   const open = async name => {
     name = ALIAS[name] || name
+    if (x.aPagina(name)) return // con pestañas, en la de los ajustes
     soltar(); choque = null // muestra la nueva antes de ocultar la anterior: sin parpadeo
     const prev = shown && shown !== name && secs[shown]; shown = last = name
     const s = secView(name); await s.ready
@@ -106,10 +109,12 @@ module.exports = x => {
     await fill(name); x.front(s.v); s.v.setVisible(true); s.v.webContents.focus()
     if (prev) prev.v.setVisible(false)
   }
-  const hide = () => { if (!shown) return false; soltar(); secs[shown].v.setVisible(false); shown = ''; return true } // sin volver a la página (algo la tapa)
+  const hide = () => { if (!shown || x.pagina) return false; soltar(); secs[shown].v.setVisible(false); shown = ''; return true } // sin volver a la página (algo la tapa)
   const close = () => hide() && x.rest()
   // Ctrl+, abre la última sección; Ctrl+Shift+U y Ctrl+Shift+K, la suya. Con el panel abierto en esa sección (o con Ctrl+,), lo cierran
-  const toggle = name => shown && (!name || name === shown) ? close() : open(name || last)
+  const toggle = name => shown && !x.pagina && (!name || name === shown) ? close() : open(name || last) // en la pestaña de los ajustes no se cierran: es la pestaña
+  // La pestaña de los ajustes navegó a otra página: el panel se va y vuelve a ser el modal
+  const dejar = () => { soltar(); for (const s of Object.values(secs)) { s.v.setVisible(false); s.v.webContents.executeJavaScript("document.body.classList.remove('pagina')").catch(() => {}) } shown = '' }
   const extDo = async o => { // una operación del gestor de extensiones; mientras tanto, los botones quedan desactivados
     const name = o.dir; fill('extensiones', { install: t('Instalando {n}…', { n: name }), update: t('Actualizando {n}…', { n: name }) }[o.op] || '', false, true)
     try { fill('extensiones', await extOp(o)) } catch (e) { fill('extensiones', `${name}: ${e.message}`, true) }
@@ -288,11 +293,11 @@ module.exports = x => {
     if (s) return SECTIONS.includes(s[1]) && open(s[1])
     const j = /^arg:(\w+):([\s\S]*)$/.exec(m); if (!j) return
     let o; try { o = JSON.parse(j[2]) } catch { return }
-    const here = x.failed || x.wc.getURL()
-    if (name === 'credenciales' && j[1] === 'creds') saveIf(o, saveUsers, USERS) && x.users(false)
+    const here = aqui(), donde = (x.pagina && x.origen()) || x // users y rules: en la pestaña de la página
+    if (name === 'credenciales' && j[1] === 'creds') saveIf(o, saveUsers, USERS) && donde.users(false)
     else if (name === 'extensiones' && j[1] === 'ext') extDo(o)
-    else if (name === 'mocks' && j[1] === 'mocks') saveIf(o, saveMocks, MOCKS) && x.rules(here) // en esta página, ya
-    else if (name === 'bloqueos' && j[1] === 'bloqueos') saveIf(o, saveBlocks, BLOCKS) && x.rules(here)
+    else if (name === 'mocks' && j[1] === 'mocks') saveIf(o, saveMocks, MOCKS) && donde.rules(here) // en esta página, ya
+    else if (name === 'bloqueos' && j[1] === 'bloqueos') saveIf(o, saveBlocks, BLOCKS) && donde.rules(here)
     else if (name === 'encabezados' && j[1] === 'encabezados') saveIf(o, all => red.saveHeaders(all, x.P), HEADERS) && x.paintTitle() // valen desde la próxima petición
     else if (GEN.includes(name) && j[1] === name) general(o, name)
     else if (name === 'atajos' && j[1] === 'atajos') atajosOp(o)
@@ -318,7 +323,7 @@ module.exports = x => {
     else if (name === 'perfiles' && j[1] === 'perfiles') perfilOp(o)
     else if (name === 'sync' && j[1] === 'sync') syncOp(o)
     else if (name === 'sesiones' && j[1] === 'sesiones') { // renombrar, borrar o usarla en esta ventana
-      if (o.op === 'use' && typeof o.n === 'string') { close(); return x.useSession(o.n) }
+      if (o.op === 'use' && typeof o.n === 'string') { close(); const d = x.pagina && x.origen(); if (d) { d.usarSesion(o.n); return d.focus() } return x.useSession(o.n) }
       let text = '', bad = false
       try {
         if (o.op === 'rename' && typeof o.to === 'string' && o.to.trim()) { sesiones.rename(o.h, o.from, o.to.trim()); text = t('«{a}» ahora es «{b}»', { a: o.from, b: o.to.trim() }) }
@@ -333,15 +338,15 @@ module.exports = x => {
       else if (o.op === 'instalar') require('./version').instalar().finally(() => run('acerca', 'libre()'))
     }
     else if (name === 'marcadores' && j[1] === 'marcadores') { // abrir uno (aquí, o en otra ventana) o guardar el árbol entero
-      if (o.op === 'go' && typeof o.u === 'string' && o.u.trim()) return o.nueva ? x.twin(fix(o.u.trim())) : (close(), x.nav(o.u.trim()))
+      if (o.op === 'go' && typeof o.u === 'string' && o.u.trim()) return o.nueva ? x.twin(fix(o.u.trim())) : (close(), ir(o.u.trim()))
       if (o.op === 'save' && Array.isArray(o.list)) try { marcadores.write(o.list); x.paintAll() } catch (e) { fill('marcadores', t('No se pudo guardar: {e}', { e: e.message }), true) }
     }
     else if (name === 'historial' && j[1] === 'historial') { // abrir una entrada, borrarla o vaciarlo
-      if (o.op === 'go' && typeof o.u === 'string') return close(), x.nav(o.u)
+      if (o.op === 'go' && typeof o.u === 'string') return close(), ir(o.u)
       if (o.op === 'del' && typeof o.u === 'string') olvidar(o.u)
       else if (o.op === 'clear') clear()
       fill('historial')
     }
   }
-  return { open, close, hide, toggle, fill, get shown() { return shown }, get last() { return last }, views: () => Object.values(secs).map(s => s.v) }
+  return { open, close, hide, toggle, fill, dejar, get shown() { return shown }, get last() { return last }, views: () => Object.values(secs).map(s => s.v) }
 }
