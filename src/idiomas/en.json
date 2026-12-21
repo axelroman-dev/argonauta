@@ -1504,7 +1504,6 @@
   "En Credenciales: el login de {h} los ofrecerá (Ctrl+U)": "In Credentials: the {h} login will offer them (Ctrl+U)",
   "No mostrar más mensajes de esta página": "Don’t show more messages from this page",
   "Ahora no": "Not now",
-  "Abrir los ajustes": "Open the settings",
   "como incógnito: no guarda nada": "like incognito: saves nothing",
   "Ventana aislada, como incógnito: no guarda nada y se borra al cerrarla · clic: qué es": "Isolated window, like incognito: saves nothing and is deleted when it closes · click: what it is",
   "Aislada": "Isolated",
@@ -1629,7 +1628,6 @@
   "Cambiar a un repo de git…": "Switch to a git repo…",
   "Cambiar a un servidor…": "Switch to a server…",
   "Los perfiles de «{n}» pasan aquí y «{n}» se desconecta. Lo que ya tiene guardado no se borra.": "The profiles of “{n}” move here and “{n}” is disconnected. What it already stores isn’t deleted.",
-  "<b>Tus propios atajos</b> y el botón de inicio: cámbialos en los ajustes.": "<b>Your own shortcuts</b> and the start button: change them in the settings.",
   "ese argonauta-server es de una versión anterior: actualízalo": "that argonauta-server is an older version: update it",
   "la contraseña actual no es correcta": "the current password is wrong",
   "Sin guardar de IndexedDB: {l}": "Not saved from IndexedDB: {l}",
@@ -1695,10 +1693,6 @@
   "No se entendió ese curl": "Couldn’t understand that curl",
   "Documentación": "Documentation",
   "Documentación: cómo se usa todo, en la web": "Documentation: how to use everything, on the web",
-  "<b>Prueba una API con tus colecciones de Bruno</b> (Ctrl+Alt+H): ábrelas o crea una nueva, con entornos, variables, pruebas y Ejecutar todas.": "<b>Try an API with your Bruno collections</b> (Ctrl+Alt+H): open them or create a new one, with environments, variables, asserts and Run all.",
-  "<b>Guarda una respuesta como mock</b> desde Peticiones (Ctrl+Alt+Q) y sigue trabajando con la API apagada.": "<b>Save a response as a mock</b> from Requests (Ctrl+Alt+Q) and keep working with the API down.",
-  "<b>JSON, XML y SOAP con formato</b>: un árbol con colores, también en Peticiones. Si el servidor responde vacío, ves por qué.": "<b>JSON, XML and SOAP, formatted</b>: a tree with colors, in Requests too. If the server responds empty, you see why.",
-  "<b>Documentación</b> de todo lo que hace argonauta: ábrela desde el inicio o la paleta.": "<b>Documentation</b> for everything argonauta does: open it from the home page or the palette.",
   "No se pudo copiar: {e}": "Couldn’t copy: {e}",
   "Mostrar u ocultar las colecciones": "Show or hide the collections",
   "Entorno": "Environment",
@@ -1913,5 +1907,10 @@
   "Darle un nombre…": "Give it a name…",
   "Cambiar su nombre…": "Change its name…",
   "Escribe un nombre corto: se ve en verde antes de la URL": "Type a short name: it shows in green before the URL",
-  "Nombre de este puerto de localhost (se ve antes de la URL)": "Name for this localhost port (shows before the URL)"
+  "Nombre de este puerto de localhost (se ve antes de la URL)": "Name for this localhost port (shows before the URL)",
+  "<b>Pestañas, si las quieres</b>: apagadas por defecto; Ctrl+T las ofrece. Arriba, abajo o en una sola barra.": "<b>Tabs, if you want them</b>: off by default; Ctrl+T offers them. On top, at the bottom or in a single bar.",
+  "Elegir el estilo": "Choose the style",
+  "<b>Tu barra, a tu manera</b>: arrastra los botones, agrega cualquier comando, separadores y espacios, cambia el tamaño o pon los botones de la ventana a la izquierda.": "<b>Your bar, your way</b>: drag the buttons, add any command, separators and spaces, change its size or put the window buttons on the left.",
+  "<b>Ajustes más ordenados</b>: por grupos, con un buscador que te lleva a la opción.": "<b>Tidier settings</b>: in groups, with a search that takes you to the option.",
+  "<b>localhost, en la URL</b>: entera, con el puerto resaltado. Si le das un nombre al puerto, sale antes.": "<b>localhost, in the URL</b>: whole, with the port highlighted. If you name the port, the name shows before it."
 }
