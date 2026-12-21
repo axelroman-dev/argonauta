@@ -1904,11 +1904,6 @@
   "Cambiar su nombre…": "Change its name…",
   "Escribe un nombre corto: se ve en verde antes de la URL": "Type a short name: it shows in green before the URL",
   "Nombre de este puerto de localhost (se ve antes de la URL)": "Name for this localhost port (shows before the URL)",
-  "<b>Pestañas, si las quieres</b>: apagadas por defecto; Ctrl+T las ofrece. Arriba, abajo o en una sola barra.": "<b>Tabs, if you want them</b>: off by default; Ctrl+T offers them. On top, at the bottom or in a single bar.",
-  "Elegir el estilo": "Choose the style",
-  "<b>Tu barra, a tu manera</b>: arrastra los botones, agrega cualquier comando, separadores y espacios, cambia el tamaño o pon los botones de la ventana a la izquierda.": "<b>Your bar, your way</b>: drag the buttons, add any command, separators and spaces, change its size or put the window buttons on the left.",
-  "<b>Ajustes más ordenados</b>: por grupos, con un buscador que te lleva a la opción.": "<b>Tidier settings</b>: in groups, with a search that takes you to the option.",
-  "<b>localhost, en la URL</b>: entera, con el puerto resaltado. Si le das un nombre al puerto, sale antes.": "<b>localhost, in the URL</b>: whole, with the port highlighted. If you name the port, the name shows before it.",
   "Abrir en el último perfil usado": "Open in the last profile used",
   "Sin --perfil ni .argonauta-perfil; con una URL, el de siempre": "Without --perfil or .argonauta-perfil; with a URL, the usual one",
   "Arrastra para cambiar el ancho de la URL · doble clic: que ocupe lo libre": "Drag to change the URL’s width · double-click: fill the free space",
@@ -1920,5 +1915,9 @@
   "Las ventanas se cierran y vuelven a abrirse donde estaban; lo que no hayas guardado en una página se pierde.": "Windows close and reopen where they were; anything unsaved in a page is lost.",
   "El idioma cambia al reiniciar argonauta. ¿Reiniciar ahora?": "The language changes when argonauta restarts. Restart now?",
   "Las pestañas valen para las ventanas que se abran desde ahora. ¿Reiniciar para verlas ya?": "Tabs apply to windows opened from now on. Restart to see them now?",
-  "Las ventanas abiertas siguen con pestañas hasta cerrarlas. ¿Reiniciar para quitarlas ya?": "Open windows keep their tabs until you close them. Restart to remove them now?"
+  "Las ventanas abiertas siguen con pestañas hasta cerrarlas. ¿Reiniciar para quitarlas ya?": "Open windows keep their tabs until you close them. Restart to remove them now?",
+  "<b>Sigue donde lo dejaste</b>: al abrir argonauta, tus ventanas vuelven solas, en el último perfil que usaste.": "<b>Continue where you left off</b>: when argonauta opens, your windows come back on their own, in the last profile you used.",
+  "<b>Los ajustes, en su propia ventana</b>: o en su pestaña, si usas pestañas. Si un cambio necesita reiniciar, te lo pregunta.": "<b>Settings in their own window</b>: or in their own tab, if you use tabs. If a change needs a restart, it asks you.",
+  "<b>La URL, del ancho que quieras</b>: arrastra su borde en el editor de la barra.": "<b>The URL, as wide as you like</b>: drag its edge in the bar editor.",
+  "Editar la barra": "Edit the bar"
 }
