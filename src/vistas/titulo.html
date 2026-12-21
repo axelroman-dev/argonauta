@@ -100,6 +100,9 @@
   [hidden] { display: none !important }
   b { -webkit-app-region: no-drag; width: 46px; height: 100%; display: grid; place-items: center }
   b:hover { background: #333 }
+  @media (max-width: 520px) { /* angosta (móvil): todos los botones más juntos, para que cerrar nunca quede afuera */
+    .nv { width: 25px } #nav, #der { gap: 0 } #nav { padding-left: 4px } #der { margin: 0 } #t { padding: 0 4px } b { width: 25px }
+  }
   b:last-of-type:hover { background: #c42b1c; color: #fff }
 </style>
 <div id=r1>
