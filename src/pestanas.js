@@ -34,7 +34,7 @@ class Pestana extends EventEmitter {
     if (no || this.cerrada) return
     this.cerrada = true; const m = this.marco; m.soltar(this); this.emit('closed'); m.vacio()
   }
-  pinta(d) { if (JSON.stringify(d) === JSON.stringify(this.d)) return; this.d = d; this.marco.pintar() } // { t: título, carga, pf: { n, c }, iso }
+  pinta(d) { if (JSON.stringify(d) === JSON.stringify(this.d)) return; this.d = d; this.marco.pintar() } // { t: título, carga, av: una pregunta esperando, pf: el perfil }
   ponerIcono(png) { if (png === this.icono) return; this.icono = png; this.marco.pintar() }
 }
 for (const k of ['show', 'restore', 'minimize', 'maximize', 'unmaximize', 'isMinimized', 'isMaximized', 'isFullScreen', 'isAlwaysOnTop', 'setAlwaysOnTop', 'getBounds', 'getNormalBounds'])
@@ -112,6 +112,7 @@ class Marco {
     if (o.op === 'min') return this.win.minimize()
     if (o.op === 'max') return this.win.isMaximized() ? this.win.unmaximize() : this.win.maximize()
     if (o.op === 'salir') return this.win.close()
+    if (o.op === 'perfil') return this.act?.me?.pastilla(o.x | 0)
     if (o.op === 'barramenu') return barraM.menu(this.win, () => this.act?.me?.ajustes('general'))
     const p = this.l.find(p => p.me?.n === o.id); if (!p) return
     if (o.op === 'ir') { this.activar(p); if (this.win.isFocused()) p.emit('focus') } // también si ya estaba: el foco vuelve a la página
@@ -137,8 +138,8 @@ class Marco {
     if (this.pronto) return
     this.pronto = setImmediate(() => {
       this.pronto = null; const w = this.tira.webContents; if (this.win.isDestroyed() || w.isDestroyed() || w.isLoading()) return
-      const l = this.l.filter(p => p.me).map((p, i) => ({ id: p.me.n, t: p.d.t || t('Pestaña nueva'), u: p.d.u || '', carga: !!p.d.carga, av: !!p.d.av && !p.visible, ic: p.icono, pf: p.d.pf || null, act: p.visible, n: i < 9 ? i + 1 : 0 }))
-      w.executeJavaScript(`state(${JSON.stringify({ l, max: this.win.isMaximized(), mm: !barraM.ocultos().includes('mm'), nueva: atajosM.texto('pestana'), cerrar: atajosM.texto('cerrar') })})`).catch(() => {})
+      const l = this.l.filter(p => p.me).map((p, i) => ({ id: p.me.n, t: p.d.t || t('Pestaña nueva'), u: p.d.u || '', carga: !!p.d.carga, av: !!p.d.av && !p.visible, ic: p.icono, act: p.visible, n: i < 9 ? i + 1 : 0 }))
+      w.executeJavaScript(`state(${JSON.stringify({ l, pf: this.act?.d.pf || null, max: this.win.isMaximized(), mm: !barraM.ocultos().includes('mm'), nueva: atajosM.texto('pestana'), cerrar: atajosM.texto('cerrar') })})`).catch(() => {})
     })
   }
 }

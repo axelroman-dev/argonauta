@@ -171,7 +171,7 @@
       ca.innerHTML = `<svg width=11 height=12 viewBox="0 0 11 12" fill=none stroke=currentColor stroke-width=1.2 stroke-linecap=round stroke-linejoin=round><rect x=1.5 y=5.5 width=8 height=5.5 rx=1.2 /><path d="${o.cand === 'si' ? 'M3.2 5.5V3.6a2.3 2.3 0 0 1 4.6 0v1.9' : 'M3.2 5.5V3.3a2.3 2.3 0 0 1 4.4-.9'}"/></svg>`
     }
     lo.hidden = !o.local
-    pf.hidden = pl.hidden = !o.pf
+    pl.hidden = !o.pf; pf.hidden = !o.pf || o.pest // con pestañas, la pastilla va en la tira
     pf.classList.toggle('iso', !!o.pf?.iso); pl.classList.toggle('iso', !!o.pf?.iso)
     if (o.pf) { pf.innerHTML = o.pf.svg + '<span></span>' + (o.pf.iso ? '<i>ⓘ</i>' : ''); pf.children[1].textContent = o.pf.n; pf.style.color = o.pf.c; pf.style.background = o.pf.c + '26'
       pf.title = o.pf.iso ? '{{Ventana aislada, como incógnito: no guarda nada y se borra al cerrarla · clic: qué es}}'
