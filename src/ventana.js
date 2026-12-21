@@ -59,7 +59,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const v = ajustes.prefs.ventana, ok = n => Number.isFinite(n) && n >= 200
   const at = v && !wins.size && screen.getAllDisplays().some(({ workArea: a }) => v.x >= a.x && v.y >= a.y && v.x < a.x + a.width - 50 && v.y < a.y + a.height - 50)
   const caja = { width: 1280, height: 800, ...(ok(v?.width) && ok(v?.height) && { width: v.width, height: v.height }),
-    ...(at && { x: v.x, y: v.y }), ...(ajustesPag && { width: 1100, height: 760 }), icon: APP_ICON, frame: false, backgroundColor: '#666' } // los ajustes, en una ventana de su tamaño
+    ...(at && { x: v.x, y: v.y }), ...(ajustesPag && (a => ({ width: Math.min(1100, a.width - 40), height: Math.min(760, a.height - 40) }))(screen.getPrimaryDisplay().workAreaSize)), icon: APP_ICON, frame: false, backgroundColor: '#666' } // los ajustes, en una ventana de su tamaño
   const win = pestanas.donde({ de, aparte, fondo, junto, clave: iso || P, o: caja }) || new BaseWindow(caja), tab = !!win.marco
   // Los ajustes van en su propia pestaña (con pestañas) o en su propia ventana (sin ellas); ajustesPag: la sección. El panel, a todo
   // el tamaño y sin Esc. Lo que depende de «esta página» (el host de Mocks o Credenciales, usar una sesión, abrir del historial) va a

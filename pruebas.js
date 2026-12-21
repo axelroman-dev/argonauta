@@ -2634,7 +2634,7 @@ web.on('listening', () => tls.on('listening', () => {
       try {
         await go(`${L}/dos`, 'Dos'); yo.ajustes('general'); const va = await until(() => otras().length === 1 && otras()[0].esAjustes() && otras()[0], 'la ventana de los ajustes')
         const s = await until(() => sec(va.win, 'general'), 'General'); await until(() => js(s.webContents, 'document.body.classList.contains("pagina")'), 'a todo el tamaño')
-        if (sec(win, 'general')) throw new Error('también encima de la página'); if (Math.abs(va.win.getBounds().width - 1100) > 60) throw new Error('su tamaño: ' + va.win.getBounds().width) // Windows redondea con la escala
+        if (sec(win, 'general')) throw new Error('también encima de la página'); { const a = require('electron').screen.getPrimaryDisplay().workAreaSize, w = va.win.getBounds().width; if (w > 1160 || w < Math.min(1100, a.width - 40) - 60) throw new Error('su tamaño: ' + w) } // 1100, o lo que quepa (Windows redondea con la escala)
         key(s.webContents, 'Escape'); await wait(300); if (!s.getVisible() || va.win.isDestroyed()) throw new Error('Esc la cerró')
         yo.ajustes('mocks'); const mk = await until(() => sec(va.win, 'mocks'), 'Mocks en la misma ventana'); if (otras().length !== 1) throw new Error('otra ventana de ajustes')
         await until(async () => await js(mk.webContents, 'host.value') === new URL(L).host, 'el host de la página de origen')
