@@ -962,6 +962,8 @@ web.on('listening', () => tls.on('listening', () => {
         const hay = () => ev('[...document.querySelectorAll("#bar .it")].map(e => e.dataset.k).join() + " / " + [...document.querySelectorAll("#bandeja .it")].map(e => e.dataset.k).join()')
         await until(async () => await hay() === 'nav,rec,ini,inf,uti,mk,des,ajus / her,ia' && await ev('!ordn.hidden && document.querySelectorAll("#fijos .sw").length === 2'), 'la barra y la bandeja')
         if (!await ev('/Herramientas/.test(document.querySelector("#bandeja [data-k=her]").textContent) && !!document.querySelector("#bar [data-k=nav] svg + svg")')) throw new Error('íconos o nombres')
+        // que se puedan arrastrar de verdad: Chromium no arrastra un <button>, ni nada con all: unset sin -webkit-user-drag (las pruebas mandan los eventos a mano)
+        if (!await ev('[...document.querySelectorAll(".it")].every(e => e.tagName !== "BUTTON" && e.draggable && getComputedStyle(e).webkitUserDrag === "element")')) throw new Error('los botones no se pueden arrastrar')
         for (const k of ['her', 'ia']) { await until(() => ev(`!!document.querySelector("#bandeja [data-k=${k}]")`), k); await ev(`document.querySelector("#bandeja [data-k=${k}]").click(), 1`); await until(() => ev(`!!document.querySelector("#bar [data-k=${k}]")`), k + ' en la barra') }
         await until(() => T('!her.hidden && !ia.hidden'), 'de vuelta, con un clic en la bandeja'); await until(async () => (await hay()).endsWith(' / '), 'la bandeja vacía')
         // a la bandeja: arrastrando, o con Supr
