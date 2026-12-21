@@ -147,7 +147,7 @@ app.on('will-quit', () => { console.log('✗ argonauta se cerró antes de termin
 web.on('listening', () => tls.on('listening', () => {
   const P = web.address().port, S = tls.address().port, L = `http://localhost:${P}`
   process.argv.push(`${L}/`)
-  require('./main.js')
+  require('./main.js'); require('./src/ventana').opciones.ajustesEncima = true // los ajustes, como panel en la ventana de la prueba (la ventana aparte tiene su prueba)
   app.whenReady().then(async () => {
     const win = await until(() => BaseWindow.getAllWindows()[0], 'ventana')
     // Las vistas internas, por el nombre en el fragmento de su URL (data:…#barra); la página es la 1
@@ -2468,7 +2468,9 @@ web.on('listening', () => tls.on('listening', () => {
         if (await estado() !== 'en reiniciar') throw new Error(`al empezar: ${await estado()}`) // sin elegir, inglés (aquí está forzado el español)
         await ev('idioma.querySelector("[data-v=es]").click()'); await until(() => read().idioma === 'es', 'idioma es en ajustes.json')
         await until(async () => await estado() === 'es', 'español, sin reiniciar (es el actual)')
-        await ev('idioma.querySelector("[data-v=en]").click()'); await until(() => read().idioma === 'en', 'idioma en en ajustes.json')
+        { const { dialog } = require('electron'), caja = dialog.showMessageBox; let ofrecio = ''; dialog.showMessageBox = async (w, o) => { ofrecio = o.message + '|' + o.buttons.join(); return { response: 0 } } // «Después»
+          try { await ev('idioma.querySelector("[data-v=en]").click()'); await until(() => read().idioma === 'en', 'idioma en en ajustes.json')
+            await until(() => /^El idioma cambia al reiniciar argonauta.*\|Después,Reiniciar ahora$/.test(ofrecio), 'ofrece reiniciar'); await wait(100); if (reinicios) throw new Error('reinició con «Después»') } finally { dialog.showMessageBox = caja } }
         await until(async () => await estado() === 'en reiniciar', 'English, con «Reiniciar ahora»')
         const { dialog } = require('electron'), caja = dialog.showMessageBox; let preg = 0, r = 0 // pregunta, con «no volver a preguntar»
         try {
@@ -2624,6 +2626,21 @@ web.on('listening', () => tls.on('listening', () => {
         await until(() => !P_.marcos.length, 'todo cerrado')
       }
     })
+    await check('sin pestañas, los ajustes en su propia ventana (una sola, sin Esc); lo de la página va a la de origen', async () => {
+      const V = require('./src/ventana'), { wins } = require('./src/comun'), antes = new Set(wins), yo = [...wins].find(w => w.win === win), otras = () => [...wins].filter(w => !antes.has(w))
+      const sec = (w, n) => w.contentView.children.find(c => c.getVisible() && c.webContents.getURL().endsWith('#' + n))
+      V.opciones.ajustesEncima = false
+      try {
+        await go(`${L}/dos`, 'Dos'); yo.ajustes('general'); const va = await until(() => otras().length === 1 && otras()[0].esAjustes() && otras()[0], 'la ventana de los ajustes')
+        const s = await until(() => sec(va.win, 'general'), 'General'); await until(() => js(s.webContents, 'document.body.classList.contains("pagina")'), 'a todo el tamaño')
+        if (sec(win, 'general')) throw new Error('también encima de la página'); if (va.win.getBounds().width !== 1100) throw new Error('su tamaño')
+        key(s.webContents, 'Escape'); await wait(300); if (!s.getVisible() || va.win.isDestroyed()) throw new Error('Esc la cerró')
+        yo.ajustes('mocks'); const mk = await until(() => sec(va.win, 'mocks'), 'Mocks en la misma ventana'); if (otras().length !== 1) throw new Error('otra ventana de ajustes')
+        await until(async () => await js(mk.webContents, 'host.value') === new URL(L).host, 'el host de la página de origen')
+        const tam = require('./src/ajustes').prefs.ventana; va.win.close(); await until(() => !otras().length, 'cerrada')
+        if (JSON.stringify(require('./src/ajustes').prefs.ventana) !== JSON.stringify(tam)) throw new Error('guardó su tamaño como el de las ventanas')
+      } finally { V.opciones.ajustesEncima = true; for (const w of otras()) w.win.close() }
+    })
     await check('pestañas: los ajustes en su propia pestaña (a todo el tamaño, una sola, Esc no la cierra); lo de la página va a la de origen', async () => {
       const aj = require('./src/ajustes'), P_ = require('./src/pestanas'), { wins, abrir } = require('./src/comun'), { SECTIONS } = require('./src/vistas'), antes = new Set(wins)
       const sec = (p, n) => p.contentView.children.find(c => c.getVisible() && (n ? c.webContents.getURL().endsWith('#' + n) : SECTIONS.includes(c.webContents.getURL().split('#').pop())))
@@ -2650,7 +2667,9 @@ web.on('listening', () => tls.on('listening', () => {
       const S = () => view('apariencia'), ev = c => S().webContents.executeJavaScript(c)
       try {
         [...wins].find(w => w.win === win).ajustes('pestanas'); await until(() => S()?.getVisible(), 'la sección')
+        let reini = ''; dialog.showMessageBox = async (w, o) => { reini = o.message; return { response: 0 } } // «Después»
         await until(() => ev('resto.classList.contains("apagado") && document.querySelectorAll(".es").length === 3'), 'apagadas'); await ev('on.children[1].click(), 1'); await until(() => aj.prefs.pestanas === true, 'encendidas')
+        await until(() => /Reiniciar para verlas ya/.test(reini), 'ofrece reiniciar'); dialog.showMessageBox = caja
         await ev('document.querySelector(".es[data-v=una]").click(), 1'); await until(() => aj.prefs.pest?.estilo === 'una' && ev('document.querySelector(".es.on").dataset.v === "una"'), 'una sola barra')
         key(S().webContents, 'Escape'); await until(() => !S().getVisible(), 'cerrada')
         abrir.open(`${L}/dos`); const m = await until(() => P_.marcos[0], 'el marco'); await until(() => m.act?.me?.title() === 'Dos', 'cargada')

@@ -34,6 +34,7 @@ const closedWins = [] // las últimas ventanas cerradas (URL, historial, perfil)
 // Las ventanas de la última vez (ventanas.js): al salir, todas; si se cierran de a una, la última que quedaba. Solo el
 // dueño del perfil de localhost. quitting: ya se guardaron todas, que no las pise la última al cerrarse
 let welcomed = false // la bienvenida ya se mostró en este proceso (la primera vez, en la primera ventana)
+const opciones = { ajustesEncima: false } // las pruebas: los ajustes como panel encima de la página también sin pestañas (la mayoría los busca ahí)
 let quitting = false, restored = false // restored: ya se restauraron (o se ofreció y se eligió otra cosa) en este proceso
 app.on('before-quit', () => {
   if (quitting) return; quitting = true
@@ -58,17 +59,19 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const v = ajustes.prefs.ventana, ok = n => Number.isFinite(n) && n >= 200
   const at = v && !wins.size && screen.getAllDisplays().some(({ workArea: a }) => v.x >= a.x && v.y >= a.y && v.x < a.x + a.width - 50 && v.y < a.y + a.height - 50)
   const caja = { width: 1280, height: 800, ...(ok(v?.width) && ok(v?.height) && { width: v.width, height: v.height }),
-    ...(at && { x: v.x, y: v.y }), icon: APP_ICON, frame: false, backgroundColor: '#666' }
+    ...(at && { x: v.x, y: v.y }), ...(ajustesPag && { width: 1100, height: 760 }), icon: APP_ICON, frame: false, backgroundColor: '#666' } // los ajustes, en una ventana de su tamaño
   const win = pestanas.donde({ de, aparte, fondo, junto, clave: iso || P, o: caja }) || new BaseWindow(caja), tab = !!win.marco
-  // Con pestañas, los ajustes son una pestaña más (ajustesPag: la sección): el panel a todo el tamaño, sin Esc. Lo que depende de
-  // «esta página» (el host de Mocks o Credenciales, usar una sesión, abrir del historial) va a la pestaña desde la que se abrió
-  // (desde) o, si se cerró, a la última usada de esta ventana. Si la pestaña navega a otra cosa, deja de ser la de los ajustes
-  let pag = !!(tab && ajustesPag)
-  const origen = () => desde && wins.has(desde) && desde.win.marco === win.marco ? desde : [...wins].filter(w => w !== me && w.win.marco === win.marco && !w.esAjustes()).sort((a, b) => b.used - a.used)[0] || null
-  const aPagina = name => { // abrir los ajustes: con pestañas, en la suya (la que haya en esta ventana, o una nueva junto a esta)
-    if (!tab || pag) return false
-    const ya = [...wins].find(w => w.esAjustes() && w.win.marco === win.marco)
-    if (ya) { ya.ajustes(name); ya.focus() } else open('about:blank', false, { ...mio, junto: true, ajustesPag: name, desde: me })
+  // Los ajustes van en su propia pestaña (con pestañas) o en su propia ventana (sin ellas); ajustesPag: la sección. El panel, a todo
+  // el tamaño y sin Esc. Lo que depende de «esta página» (el host de Mocks o Credenciales, usar una sesión, abrir del historial) va a
+  // la ventana desde la que se abrieron (desde) o, si se cerró, a la última usada (de esta ventana con pestañas; si no, del perfil).
+  // Si navega a otra cosa, deja de ser la de los ajustes
+  let pag = !!ajustesPag, desdeV = desde
+  const mismo = w => tab ? w.win.marco === win.marco : !w.win.marco && w.P === P
+  const origen = () => desdeV && wins.has(desdeV) ? desdeV : [...wins].filter(w => w !== me && mismo(w) && !w.esAjustes()).sort((a, b) => b.used - a.used)[0] || null
+  const aPagina = name => { // abrir los ajustes: en la pestaña o la ventana que ya los tenga, o en una nueva
+    if (pag || (!tab && opciones.ajustesEncima)) return false
+    const ya = [...wins].find(w => w.esAjustes() && mismo(w))
+    if (ya) { ya.desde(me); ya.ajustes(name); ya.focus() } else open('about:blank', false, { ...mio, ...(tab ? { junto: true } : { aparte: true }), ajustesPag: name, desde: me })
     return true
   }
   const mem = { session: session.fromPartition('vistas') } // las vistas internas, en memoria
@@ -285,7 +288,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (wc && !wc.isDestroyed()) campos()
   }
   const me = { iso, atajos: () => alDia(), releer: () => releer(), ia, P, win, compartir: com, permisos: per, dialogo: dlg, campos: () => campos(), descargas: des, tiene: w => !!w && w === wc, descargo, cerrandose: () => cerrando, n: num, nDe: x => tab ? x.win.marco === win.marco ? win.lugar : 0 : x.win.marco ? 0 : num, // el número con que se va a ella desde x
-    teclas: (e, i) => keys(e, i), pestana: () => pestana(), tira: s => { tiraS = s; if (!title.webContents.isLoading()) title.webContents.executeJavaScript(`tabs(${JSON.stringify(s)})`).catch(() => {}) }, pastilla: x => iso ? dv.toggleInfo(x, 'iso') : panel.open('perfiles'), duplicar: () => dup(), recargar: () => reload(), reabrir: () => reopen(), used: Date.now(), thumb: null, perfil: () => iso ? apariencia.iso() : P && (a => ({ n: a.n, c: a.color, svg: a.svg }))(apariencia.de(P)), label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (s, o) => note(s, o), ajustes: s => panel.open(s), esAjustes: () => pag, irA: u => nav(u), usarSesion: n => paleta.usarSesion(n), users: s => users(s), rules: u => rules(u), focused: () => !win.isDestroyed() && win.isFocused(),
+    teclas: (e, i) => keys(e, i), pestana: () => pestana(), tira: s => { tiraS = s; if (!title.webContents.isLoading()) title.webContents.executeJavaScript(`tabs(${JSON.stringify(s)})`).catch(() => {}) }, pastilla: x => iso ? dv.toggleInfo(x, 'iso') : panel.open('perfiles'), duplicar: () => dup(), recargar: () => reload(), reabrir: () => reopen(), used: Date.now(), thumb: null, perfil: () => iso ? apariencia.iso() : P && (a => ({ n: a.n, c: a.color, svg: a.svg }))(apariencia.de(P)), label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (s, o) => note(s, o), ajustes: s => panel.open(s), esAjustes: () => pag, desde: w => { desdeV = w }, irA: u => nav(u), usarSesion: n => paleta.usarSesion(n), users: s => users(s), rules: u => rules(u), focused: () => !win.isDestroyed() && win.isFocused(),
     state: () => { // para reabrirla: URL, perfil e historial (no las aisladas: su sesión se borra; ni las en blanco)
       if (iso || !wc || wc.isDestroyed() || (blank() && !failed)) return null
       const h = wc.navigationHistory
@@ -315,7 +318,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   }); win.on('blur', () => { snap(); if (!title.webContents.isDestroyed()) foco(false) })
   wins.add(me); for (const w of wins) if (w !== me) w.paint() // las otras muestran su número desde que hay dos
   // «Seguir donde lo dejaste» (Ajustes › General): la ventana en blanco con la que arranca el proceso abre las de la última vez
-  if (ask && ajustes.prefs.restaurar === 'seguir') setTimeout(() => { if (!win.isDestroyed() && ultimas()) restoreLast() })
+  if (ask && (ajustes.prefs.restaurar === 'seguir' || ventanas.last(P)?.reinicio)) setTimeout(() => { if (!win.isDestroyed() && ultimas()) restoreLast() }) // o tras reiniciar o actualizar: donde estaban
   title.webContents.on('did-finish-load', () => { if (win.isDestroyed()) return; paintTitle(); if (tiraS) title.webContents.executeJavaScript(`tabs(${JSON.stringify(tiraS)})`).catch(() => {}); /* directo: aquí isLoading() todavía puede decir que sí */ foco(win.isFocused()) }) // por si la página navegó antes de que cargara la barra; o si ya se cerró la ventana
 
   const zoom = d => { // d: +1, -1 o 0 (100 %)
@@ -907,10 +910,10 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (e.defaultPrevented) return
     const st = ultimo || me.state(), todas = entera()?.estados || (st ? [st] : [])
     if (st) closedWins.push(st); if (closedWins.length > 10) closedWins.shift()
-    if (!quitting && wins.size === 1 && todas.length) try { ventanas.keep(todas, ownsLocal()) } catch {}
+    if (!quitting && ![...wins].some(w => w !== me && !w.esAjustes()) && todas.length) try { ventanas.keep(todas, ownsLocal()) } catch {} // la de los ajustes no cuenta
   })
   win.on('close', e => { // se recuerdan el tamaño y la posición (no los de móvil/tablet)
-    if (!e.defaultPrevented && !device) ajustes.save({ ventana: { ...(win.isMaximized() || win.isFullScreen() ? win.getNormalBounds() : win.getBounds()), maximized: win.isMaximized() } })
+    if (!e.defaultPrevented && !device && !pag) ajustes.save({ ventana: { ...(win.isMaximized() || win.isFullScreen() ? win.getNormalBounds() : win.getBounds()), maximized: win.isMaximized() } })
   })
   if (tab) win.on('medida', () => layout()) // cambió de tamaño mientras no se veía
   win.on('leave-full-screen', () => { if (full) { f11 = htmlFull = full = false; layout() } }) // salió por el gestor de ventanas
@@ -936,4 +939,4 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
 }
 abrir.open = open
 
-module.exports = { open }
+module.exports = { open, opciones }

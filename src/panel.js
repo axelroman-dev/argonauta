@@ -191,7 +191,8 @@ module.exports = x => {
   const general = async (o, name = 'general') => {
     let text = '', bad = false
     try {
-      if (o.op === 'idioma' && idioma.OPCIONES.includes(o.v)) ajustes.save({ idioma: o.v }) // vale al reiniciar
+      if (o.op === 'idioma' && idioma.OPCIONES.includes(o.v)) { ajustes.save({ idioma: o.v }); fill(name) // vale al reiniciar: se ofrece ya
+        if (idioma.resolver() !== idioma.actual && await salir.ofrecerReinicio(x.win, t('El idioma cambia al reiniciar argonauta. ¿Reiniciar ahora?'))) return comun.reiniciar() }
       else if (o.op === 'reiniciar') { if (await salir.reiniciar(x.win)) return comun.reiniciar() }
       else if (o.op === 'link') { if (repoLink(o.u)) shell.openExternal(o.u).catch(() => {}); return }
       else if (o.op === 'url' && MODES.includes(o.v)) ajustes.setUrlMode(o.v)
@@ -315,7 +316,8 @@ module.exports = x => {
     else if (name === 'descargas' && j[1] === 'descargas') descargasOp(o)
     else if (name === 'apariencia' && j[1] === 'pestanas') { // Las pestañas (en Apariencia): el estilo cambia ya las ventanas abiertas
       const p = ajustes.prefs.pest || {}
-      if (o.op === 'on') ajustes.save({ pestanas: !!o.on })
+      if (o.op === 'on') { ajustes.save({ pestanas: !!o.on }); fill(name) // valen para lo que se abra: reiniciando, también para las abiertas
+        if ([...comun.wins].some(w => !w.esAjustes() && !!w.win.marco !== !!o.on)) salir.ofrecerReinicio(x.win, o.on ? t('Las pestañas valen para las ventanas que se abran desde ahora. ¿Reiniciar para verlas ya?') : t('Las ventanas abiertas siguen con pestañas hasta cerrarlas. ¿Reiniciar para quitarlas ya?')).then(si => si && comun.reiniciar()) }
       else if (o.op === 'avisar') ajustes.save({ pest: { ...p, avisar: !!o.on } })
       else if (pestanasM.OPC[o.op]?.includes(o.v)) { ajustes.save({ pest: { ...p, [o.op]: o.v } }); pestanasM.aplicar() }
       fill('apariencia', '', false)

@@ -299,6 +299,10 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   que toma el foco (no las aisladas ni `--temp`); `navegador.js` lo usa solo sin URL, sin `--perfil`, sin `--temp` y sin `.argonauta-perfil`, y si
   el perfil todavía existe (con una URL, lo de siempre: localhost no cambia de sesión por haber usado otro perfil). Se apaga en General › Al abrir
   argonauta (`perfilUltimo: false`).
+- **Los ajustes, en su propia ventana sin pestañas** (21 de diciembre de 2026, pedido del usuario; reemplaza al panel encima de la página): la misma mecánica que la
+  pestaña de abajo (`ajustesPag`, `aparte`), 1100×760, una por perfil; no guarda su tamaño como el de las ventanas ni cuenta para «las ventanas de la última vez».
+  `ventana.opciones.ajustesEncima` deja el panel encima (solo las pruebas: casi todas lo buscan en su ventana). **Reiniciar para ver un ajuste**: el idioma y encender
+  o apagar las pestañas preguntan «¿Reiniciar ahora?» (`salir.ofrecerReinicio`, la única pregunta); tras reiniciar o actualizar (`reinicio`) las ventanas se reabren solas.
 - **Con pestañas, los ajustes son una pestaña** (21 de diciembre de 2026, pedido del usuario: «como página completa»; sin pestañas, el panel de siempre): `aPagina()` en
   `ventana.js` abre una pestaña en blanco con `ajustesPag` (una sola por ventana: si ya está, va a ella con la sección) y su panel va a todo el tamaño (`body.pagina` en
   `marco.html`, sin ✕ ni fondo; Esc y `Ctrl+,` no la cierran: es la pestaña). Lo que depende de «esta página» (el host de Mocks o Credenciales, aplicar las reglas,

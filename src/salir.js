@@ -16,6 +16,10 @@ const opciones = (message, detail, no, si) => ({ type: 'warning', message, detai
 const respuesta = (k, r) => { if (r === 2) ajustes.setPregunta(k, false); return r > 0 }
 // k: cuál de ajustes.PREGUNTAS; no y si: los botones. true si sigue adelante (o si esa pregunta está apagada)
 const preguntar = async (win, k, message, detail, no, si) => !ajustes.pregunta(k) || respuesta(k, (win.mostrar?.(), await dialog.showMessageBox(real(win), opciones(message, detail, no, si))).response)
+// Un ajuste que se ve al reiniciar (el idioma, las pestañas): se ofrece hacerlo ya. Es la única pregunta (y no la de reiniciar):
+// el usuario ya está eligiendo. Al volver, las ventanas se abren solas donde estaban (ventanas.js: reinicio)
+const ofrecerReinicio = async (win, message) => (win.mostrar?.(), await dialog.showMessageBox(real(win), { type: 'question', message,
+  detail: t('Las ventanas se cierran y vuelven a abrirse donde estaban; lo que no hayas guardado en una página se pierde.'), buttons: [t('Después'), t('Reiniciar ahora')], defaultId: 1, cancelId: 0, noLink: true })).response === 1
 const reiniciar = win => preguntar(win, 'reiniciar', t('¿Reiniciar argonauta?'), t('Se cierran todas sus ventanas: lo que no hayas guardado se pierde.'), t('Cancelar'), t('Reiniciar'))
 
 app.on('web-contents-created', (e, w) => w.on('will-prevent-unload', ev => {
@@ -35,4 +39,4 @@ const cerrar = w => new Promise(r => {
   w.close({ waitForBeforeUnload: true })
 })
 
-module.exports = { cerrar, preguntar, reiniciar, T }
+module.exports = { cerrar, preguntar, reiniciar, ofrecerReinicio, T }

@@ -1916,5 +1916,9 @@
   "A medida, arrastra el borde derecho de la URL en la muestra. Ajustada o a medida, los espacios flexibles la mueven: uno a cada lado la centra.": "Custom: drag the right edge of the URL in the sample. When it fits its text or is custom, flexible spaces move it: one on each side centers it.",
   "Ofrecer las de la última vez": "Offer last time’s",
   "Seguir donde lo dejaste": "Continue where you left off",
-  "«Seguir donde lo dejaste» vuelve a abrir las ventanas de la última vez, con su historial; con una URL, solo esa. Si no, Ctrl+Shift+T las reabre desde la ventana en blanco, y tras actualizar o reiniciar se ofrecen siempre.": "“Continue where you left off” reopens last time’s windows, with their history; with a URL, only that one. Otherwise, Ctrl+Shift+T reopens them from the blank window, and after updating or restarting they’re always offered."
+  "«Seguir donde lo dejaste» vuelve a abrir las ventanas de la última vez, con su historial; con una URL, solo esa. Si no, Ctrl+Shift+T las reabre desde la ventana en blanco, y tras actualizar o reiniciar se ofrecen siempre.": "“Continue where you left off” reopens last time’s windows, with their history; with a URL, only that one. Otherwise, Ctrl+Shift+T reopens them from the blank window, and after updating or restarting they’re always offered.",
+  "Las ventanas se cierran y vuelven a abrirse donde estaban; lo que no hayas guardado en una página se pierde.": "Windows close and reopen where they were; anything unsaved in a page is lost.",
+  "El idioma cambia al reiniciar argonauta. ¿Reiniciar ahora?": "The language changes when argonauta restarts. Restart now?",
+  "Las pestañas valen para las ventanas que se abran desde ahora. ¿Reiniciar para verlas ya?": "Tabs apply to windows opened from now on. Restart to see them now?",
+  "Las ventanas abiertas siguen con pestañas hasta cerrarlas. ¿Reiniciar para quitarlas ya?": "Open windows keep their tabs until you close them. Restart to remove them now?"
 }
