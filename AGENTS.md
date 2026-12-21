@@ -396,6 +396,15 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   **Conflictos**: toast con «Resolver» → Ajustes › Sincronización, las dos versiones con las líneas distintas marcadas
   (comparadas con los valores reales: en credenciales y encabezados, tapados hasta «Ver»); lo que trae se avisa con el
   tipo `sync` (se puede apagar).
+- **Sync con argonauta-server** (21 de diciembre de 2026, pedido del usuario: un sync sin repo, self-hosted): `server/` en este repo y no en uno aparte (comparten el
+  protocolo y se prueban juntos), con Hono, Bun y SQLite, su propio `package.json` y etiquetas `server-v*` (`servidor.yml`: imagen en GHCR; **sin versión de GitHub**, que
+  `version.js` tomaría como la última del navegador). `sync.js` fusiona igual y solo cambia el **transporte** (`porGit`, `porServidor`); `servidor.js` es el cliente.
+  **Ajustes › Sincronización sin ruido** (mismo día, pedido del usuario): con algo conectado, solo su tarjeta; el formulario sale con «Conectar otro…» o con
+  «Cambiar a un servidor…»/«…repo de git…», que se lleva los perfiles con sus carpetas (`desde`, `mudanza`) y desconecta el anterior solo si todo salió bien.
+  Una sola copia cifrada por cuenta con todos los archivos; `PUT` con la `rev` de base, y 409 si otra máquina se adelantó (se vuelve a fusionar).
+  **Solo correo y contraseña** (pedido del usuario, sin frase): scrypt en el navegador da `auth` (se envía) y `kek` (no), que abre la clave de los datos; un código de recuperación
+  abre otra copia. Los parámetros de scrypt son fijos y no los dice el servidor. Las cuentas, por invitación. **Solo https** (pedido del usuario), en los dos lados: el navegador rechaza `http://` y el servidor, lo que no llegue por TLS propio o por un proxy que diga `X-Forwarded-Proto: https`; se acepta `http` solo en la misma máquina (las pruebas). Todavía sin cambiar la
+  contraseña sin el código, ni ver los equipos desde el navegador (sí con `argonauta-admin`).
 - **Archivos locales:** `fix()` convierte en `file://` una ruta que existe: absoluta o con `~` (también en la barra) y
   relativa solo en la línea de comandos (`fix(arg, true)`, contra `OWD` o `cwd`). Se abren en el perfil temporal.
 
@@ -459,6 +468,14 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 - `--perfil=nombre` falla en local con un `TMPDIR` largo (el del scratchpad): la ruta del socket pasa de 108 bytes (`listen EINVAL`).
 
 ## Pendiente
+- **argonauta-server, modo empresa** (plan del 21 de diciembre de 2026, pedido del usuario; **sin empezar**: el sync básico, puntos 1 a 3, está hecho; ver Decisiones):
+  4. **Modo empresa**: login con Microsoft (Entra ID, OIDC) o equipo ya inscrito por TI; un solo perfil, el de trabajo, salvo permiso; configuración compartida de solo lectura.
+  5. **Políticas** con panel web: sitios (lista de permitidos o de bloqueados) y funciones (DevTools, extensiones, descargas, IA, aislada, `--temp`,
+     `--cdp`, otros perfiles). Filtro nuevo por sesión (`bloqueos.json` lo edita el usuario); sin conexión vale la última, firmada por el servidor.
+  6. **Reporte de errores para tickets**: sobre el de `Ctrl+Alt+R` (`redact` quita los secretos), con un código para el ticket. Lo envía el usuario; sin historial de navegación.
+  - **Cifrado**: una clave al azar por usuario, envuelta con la clave maestra del servidor (fuera de la base); la empresa sí puede leer y recuperar. El correo solo identifica: no sirve como secreto.
+  - **Límites**: solo controla argonauta (otro navegador lo evita: hacen falta además DNS o firewall y equipos sin administrador). Electron no corre en Android.
+    Antes de usarlo en una empresa: instalador de Windows firmado y actualizaciones de Electron al día.
 - **Idiomas: español e inglés** (hecho, salió en la 0.6.0; plan aprobado por el usuario el 15 de diciembre de 2026; **fase 1 hecha** el 16 de
   diciembre: `src/idioma.js`, `src/idiomas/{es,en}.json`, `idiomas/claves.js` (`bun run claves` y una prueba), el
   selector en Ajustes › General; **fase 2 hecha** el mismo día: las 27 vistas marcadas, ~390 claves en `en.json`;

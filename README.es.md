@@ -214,7 +214,7 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
   la ventana y se puede borrar cada entrada o todo.
 - **Perfiles:** una tarjeta por perfil con su color e ícono (se arrastran para ordenarlas, y `Ctrl+Alt+P` sigue ese orden): abrir una ventana en él, editarlo, elegir con qué repo se
   sincroniza y borrarlo; «+ Nuevo perfil» (ver [Perfiles con nombre](#perfiles-con-nombre)).
-- **Sincronización:** los repos git conectados, con sus perfiles y su estado; conectar uno, sincronizar ahora o
+- **Sincronización:** los repos git y los servidores conectados, con sus perfiles y su estado; conectar uno, sincronizar ahora o
   desconectarlo (ver [Sync](#sync-entre-máquinas-git)).
 - **Sesiones:** las guardadas con `Ctrl+Alt+U`, por sitio (el de la ventana, primero): renombrar (se edita el nombre),
   usarla en esta ventana o borrarla. Sin los valores de las cookies.
@@ -559,6 +559,11 @@ conflicto: cada una se queda con lo suyo, no se sube, y un aviso con «Resolver�
 dos versiones lado a lado (las líneas distintas marcadas; en las credenciales, las claves tapadas hasta «Ver»): «Usar
 esta» en cada una, o todas las tuyas o todas las remotas. `argo --sync` también las muestra. Usa tu git (llaves SSH o el *credential helper*) y nunca
 pide una clave: si el remoto no responde, lo dice `--sync-estado`. El clon está en `~/.config/argonauta/repos/`.
+
+**Sin git, con tu propio servidor:** [argonauta-server](server/README.es.md) (Docker) hace lo mismo con correo y contraseña, y todo va
+cifrado, también las credenciales. Se elige en Ajustes › Sincronización › «Servidor de argonauta», o con
+`argo --sync https://sync.example.com --cuenta=yo@example.com`. Para pasarte de uno a otro, «Cambiar a un servidor…»
+en la tarjeta de tu repo (o `--desde=personal`): se lleva sus perfiles y lo desconecta, sin borrar lo que tiene guardado.
 
 ### Desde la terminal
 

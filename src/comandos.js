@@ -86,19 +86,26 @@ function recargar(u = '') {
 // argo --sync <remoto> [--repo=nombre] [--perfiles=a,b]: conecta un repo git (vacío o de argonauta) y sincroniza sus
 // perfiles (sin --perfiles: los que ya tiene el repo, o el principal si está vacío). argo --sync: sincroniza ahora;
 // --mia / --remota: elige en los conflictos; --agregar=perfil / --sacar=perfil [--borrar-del-repo]; --sync-estado;
-// --sync-desconectar
+// --sync-desconectar. Con --cuenta=correo, <remoto> es un argonauta-server: --invitacion=código crea la cuenta y --recuperar
+// pone otra contraseña con el código de recuperación. --desde=nombre: la conexión nueva reemplaza a esa y se lleva sus perfiles
 async function sync(cli, has) {
   const opt = k => /^--[\w-]+=(.*)$/.exec(process.argv.find(a => a.startsWith(`--${k}=`)) || '')?.[1]
   const S = require('./sync'), s = S(), repo = opt('repo')
+  const pide = q => new Promise(ok => { // sin mostrar lo que se escribe
+    const rl = require('readline').createInterface({ input: process.stdin, output: process.stdout, terminal: true })
+    rl._writeToOutput = s => { if (s.includes(q)) rl.output.write(q) }
+    rl.question(q, a => { rl.close(); process.stdout.write('\n'); ok(a) })
+  })
+  const secreto = async (env, q, otra) => { // de una variable de entorno, o preguntado (con otra, dos veces)
+    if (process.env[env]) return process.env[env]
+    if (!process.stdin.isTTY) throw new Error(t('hace falta una terminal (o {v})', { v: env }))
+    const a = await pide(q); if (otra && a !== await pide(t('Otra vez: '))) throw new Error(otra)
+    return a
+  }
   // La frase (--frase): de ARGONAUTA_FRASE o preguntada sin mostrarla; nueva: dos veces
   const frase = async nueva => {
     if (process.env.ARGONAUTA_FRASE) return process.env.ARGONAUTA_FRASE
     if (!process.stdin.isTTY) throw new Error(t('para --frase hace falta una terminal (o ARGONAUTA_FRASE)'))
-    const pide = q => new Promise(ok => {
-      const rl = require('readline').createInterface({ input: process.stdin, output: process.stdout, terminal: true })
-      rl._writeToOutput = s => { if (s.includes(q)) rl.output.write(q) } // no muestra lo que se escribe
-      rl.question(q, a => { rl.close(); process.stdout.write('\n'); ok(a) })
-    })
     const a = await pide(nueva ? t('Frase nueva para cifrar credenciales y encabezados (8 o más caracteres): ') : t('Frase del repo: '))
     if (nueva && a !== await pide(t('Otra vez: '))) throw new Error(t('las dos frases no coinciden'))
     return a
@@ -125,11 +132,11 @@ async function sync(cli, has) {
       for (const n of l) {
         const st = s.estado(n), p = Object.entries(st.pendientes || {})
         const pf = Object.entries(st.perfiles || {}).map(([p, c]) => p === c ? p : `${p} (${t('carpeta {c}', { c })})`)
-        console.log(`${n}: ${st.remoto}\n  ${t('perfiles: {l}', { l: pf.join(', ') || t('ninguno') })}\n  ${t('última vez: {f}', { f: st.ultimo ? new Date(st.ultimo).toLocaleString() : t('nunca') })}` +
-          `\n  ${t('credenciales y encabezados: {c}', { c: { si: t('cifrados en el repo'), falta: t('cifrados, falta la frase (argo --sync --frase)') }[st.cifrado] || t('no viajan (argo --sync --frase para cifrarlos)') })}` +
+        console.log(`${n}: ${st.correo ? `${st.correo} · ` : ''}${st.remoto}\n  ${t('perfiles: {l}', { l: pf.join(', ') || t('ninguno') })}\n  ${t('última vez: {f}', { f: st.ultimo ? new Date(st.ultimo).toLocaleString() : t('nunca') })}` +
+          `\n  ${st.tipo === 'servidor' ? t('todo va cifrado con tu contraseña') : t('credenciales y encabezados: {c}', { c: { si: t('cifrados en el repo'), falta: t('cifrados, falta la frase (argo --sync --frase)') }[st.cifrado] || t('no viajan (argo --sync --frase para cifrarlos)') })}` +
           (st.error ? `\n  error: ${st.error}` : '') + (p.length ? '\n  ' + t(p.length === 1 ? '1 conflicto sin resolver (argo --sync lo muestra)' : '{n} conflictos sin resolver (argo --sync los muestra)', { n: p.length }) : ''))
       }
-    } else if (has('--sync-desconectar')) { const n = uno(); s.desconectar(n); console.log(`${n}: ${t('desconectado (los datos de esta máquina siguen igual)')}`) }
+    } else if (has('--sync-desconectar')) { const n = uno(); await s.desconectar(n); console.log(`${n}: ${t('desconectado (los datos de esta máquina siguen igual)')}`) }
     else if (has('--frase') && !cli[0]) {
       const n = uno(), st = s.estado(n), nueva = st.cifrado !== 'falta' && st.cifrado !== 'si'
       const r = await s.ponerFrase(n, await frase(nueva)); console.log(r.nueva ? t('frase creada: las credenciales y los encabezados se suben cifrados') : t('frase correcta'))
@@ -140,10 +147,20 @@ async function sync(cli, has) {
       const n = uno(), r = await s.sacar(n, opt('sacar'), has('--borrar-del-repo'))
       console.log(`${n}: ` + t('{p} ya no se sincroniza (sus datos aquí siguen igual)', { p: opt('sacar') }) + (r ? '; ' + t('su carpeta se borró del repo') : ''))
     }
+    else if (cli[0] && opt('cuenta')) {
+      const n = repo || 'servidor', pf = opt('perfiles')?.split(',').map(p => p.trim()).filter(Boolean), invitacion = opt('invitacion')
+      const recuperacion = has('--recuperar') ? await secreto('ARGONAUTA_RECUPERACION', t('Código de recuperación: ')) : undefined, nueva = invitacion || recuperacion
+      const contrasena = await secreto('ARGONAUTA_CONTRASENA', nueva ? t('Contraseña nueva (10 o más caracteres): ') : t('Contraseña: '), nueva && t('las dos contraseñas no coinciden'))
+      const r = await s.conectarServidor({ url: cli[0], correo: opt('cuenta'), contrasena, invitacion, recuperacion }, n, pf?.length ? pf : null, opt('desde') || null)
+      if (r.codigo) console.log(`\n  ${t('Código de recuperación:')} ${r.codigo}\n  ${t('Guárdalo: si olvidas la contraseña, es la única forma de recuperar tus datos. No se vuelve a mostrar.')}\n`)
+      muestra(n, r)
+      console.log(t('perfiles: {l}', { l: Object.keys(s.estado(n).perfiles).join(', ') || t('ninguno (argo --sync --agregar=perfil)') }))
+      if (r.error) process.exit(1)
+    }
     else if (cli[0]) {
       const n = repo || 'personal', pf = opt('perfiles')?.split(',').map(p => p.trim()).filter(Boolean)
       const f = has('--frase') ? await frase(true) : '' // dos veces: si el repo está vacío, la crea
-      console.log(t('conectando {r}…', { r: cli[0] })); muestra(n, await s.conectar(cli[0], n, pf?.length ? pf : null, f))
+      console.log(t('conectando {r}…', { r: cli[0] })); muestra(n, await s.conectar(cli[0], n, pf?.length ? pf : null, f, opt('desde') || null))
       console.log(t('perfiles: {l}', { l: Object.keys(s.estado(n).perfiles).join(', ') }))
       console.log(t('conectado como «{n}»: argonauta sincroniza al abrir y al cerrar; argo --sync, cuando quieras', { n }))
     }

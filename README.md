@@ -558,6 +558,11 @@ all the remote ones. `argo --sync` shows them too. It uses your git (SSH keys or
 asks for a password: if the remote doesn't answer, `--sync-estado` says so. The clone lives in
 `~/.config/argonauta/repos/`.
 
+**Without git, with your own server:** [argonauta-server](server/README.md) (Docker) does the same with an email and a password, and
+everything goes encrypted, credentials too. Choose it in Settings › Sync › "argonauta server", or with
+`argo --sync https://sync.example.com --cuenta=me@example.com`. To move from one to the other, "Switch to a server…"
+on your repo's card (or `--desde=personal`): it takes its profiles and disconnects it, without deleting what it stores.
+
 ### From the terminal
 
 ```sh

@@ -1,11 +1,13 @@
 <!--
-  Ajustes › Sincronización: los repos git conectados (sync.js), con sus perfiles y su estado, y conectar uno nuevo.
+  Ajustes › Sincronización: los repos git y los argonauta-server conectados (sync.js), con sus perfiles y su estado, y conectar uno nuevo.
   Qué perfil va en qué repo se elige en Ajustes › Perfiles (menú ⋯ de cada tarjeta).
   Las credenciales y los encabezados viajan cifrados si el repo tiene frase; los conflictos se resuelven aquí (las dos
   versiones lado a lado, con las líneas distintas marcadas y los secretos tapados).
   main llama a load({ repos: [{ n, remoto, ultimo, error, cifrado ('si' | 'falta' | 'no'), perfiles: [{ n, color, svg }],
-  conflictos: [{ id, perfil: { n, color, svg }, archivo, que, mia, remota, secreto }] }], msg, bad, busy }).
-  Avisa arg:sync:{"op":"conectar","remoto","nombre","frase"} | {"op":"sync","repo"} | {"op":"desconectar","repo"} |
+  servidor (true si es un argonauta-server), correo, conflictos: [{ id, perfil: { n, color, svg }, archivo, que, mia, remota, secreto }] }], msg, bad, busy }).
+  Tras conectar, conectado(codigo): el de recuperación, si es nuevo. Con algo conectado, el formulario se abre con «Conectar otro» o
+  «Cambiar a…» (desde: la conexión que reemplaza).
+  Avisa arg:sync:{"op":"conectar","remoto","nombre","frase","desde"?} | {"op":"servidor","url","correo","contrasena","invitacion"?,"recuperacion"?,"desde"?} | {"op":"guia"} | {"op":"sync","repo"} | {"op":"desconectar","repo"} |
   {"op":"frase","repo","frase"} | {"op":"resolver","repo","id" ('' todos),"eleccion":"mia"|"remota"}, y arg:ajustes:perfiles.
 -->
 <style>
@@ -27,7 +29,14 @@
   .cx label { color: #8b8b92; font-size: 11px }
   .cx .f input { width: auto; min-width: 0 }
   .cx .pri { background: #22324a; padding: 0 14px } .cx .pri:hover { background: #2b4f80; color: #fff }
+  .seg { display: inline-flex; gap: 2px; margin: 4px 0 10px; padding: 2px; border-radius: 8px; background: #161618 } .seg button { height: 26px; padding: 0 12px; font-size: 12px; color: #9aa0a6 }
+  .seg button.on { background: #2f2f35; color: #eee } .cx [hidden] { display: none !important } .cx p a { color: #8ab4f8; cursor: pointer }
+  .cx .s { display: grid; grid-template-columns: 170px minmax(0, 320px); gap: 8px; align-items: center } .cx .s input { width: auto; min-width: 0 } .cx .s button { justify-self: start }
+  #codigo { width: 330px; margin: 0 8px 8px 0; font: 13px ui-monospace, monospace; color: #e3c47d }
+  .ct { display: flex; justify-content: space-between; align-items: center } .ct button { height: 24px; padding: 0 10px; font-size: 12px }
+  #otra { display: inline-block; margin: 2px 0 10px; color: #8ab4f8; font-size: 12px; cursor: pointer } #otra[hidden], #cx[hidden] { display: none } #otra:hover { text-decoration: underline }
   .e2 { color: #8b8b92; padding: 2px 0 14px; line-height: 1.5 }
+  .cam { grid-column: 1 / -1; justify-self: start; color: #8ab4f8; font-size: 12px; cursor: pointer } .cam:hover { text-decoration: underline }
   /* cifrado */
   .cif { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: #9aa0a6; font-size: 12px; margin-top: 2px }
   .cif.si { color: #81c995 } .cif.falta { color: #e3c47d }
@@ -54,8 +63,12 @@
 </header>
 <div id=rows>
   <div id=lista></div>
-  <div class=cx>
-    <h3>{{Conectar un repo}}</h3>
+  <a id=otra hidden>{{+ Conectar otro…}}</a>
+  <div class=cx id=cx>
+    <div class=ct><h3 id=tit>{{Conectar}}</h3><button id=no hidden>{{Cancelar}}</button></div>
+    <p id=muda hidden></p>
+    <div class=seg id=modo><button data-m=repo class=on>{{Repo de git}}</button><button data-m=servidor>{{Servidor de argonauta}}</button></div>
+    <div id=porrepo>
     <p>{{Un repo git <b>privado</b>, vacío o creado por argonauta: el tuyo para tus máquinas, o uno del equipo para compartir mocks y usuarios de prueba. Si está vacío se sube el perfil <b>principal</b>; si ya tiene perfiles (de otra máquina), se traen. Usa tu git (llaves SSH o el <i>credential helper</i>). Con una <b>frase</b> viajan también las credenciales y los encabezados, cifrados: el repo nunca los ve en texto plano.}}</p>
     <div class=f>
       <label for=remoto>{{URL del repo}}</label><label for=nombre title="{{Solo para reconocerlo aquí, si conectas más de uno}}">{{Nombre aquí}}</label>
@@ -65,8 +78,26 @@
       <input id=frase type=password placeholder="{{8 o más caracteres}}" title="{{Cifra las credenciales y los encabezados: la misma en todas tus máquinas. Sin frase, esos dos no viajan}}">
       <button class=pri id=conectar>{{Conectar}}</button>
     </div>
+    </div>
+    <div id=porservidor hidden>
+      <p>{{Un <b>argonauta-server</b> tuyo, sin git: entras con tu correo y contraseña. Viaja todo, también las credenciales y los encabezados, cifrado aquí con tu contraseña: el servidor no lo puede leer.}} <a id=guia>{{Cómo instalarlo}}</a></p>
+      <div class=seg id=como><button data-m=entrar class=on>{{Entrar}}</button><button data-m=crear>{{Crear cuenta}}</button><button data-m=recuperar>{{Olvidé la contraseña}}</button></div>
+      <div class=s>
+        <label for=surl>{{Dirección}}</label><input id=surl placeholder="https://sync.example.com" spellcheck=false>
+        <label for=scorreo>{{Correo}}</label><input id=scorreo type=email spellcheck=false>
+        <label for=scod id=lcod hidden></label><input id=scod spellcheck=false autocomplete=off hidden>
+        <label for=scon id=lcon>{{Contraseña}}</label><input id=scon type=password>
+        <label for=scon2 id=lcon2 hidden>{{Otra vez}}</label><input id=scon2 type=password hidden>
+        <span></span><button class=pri id=sir>{{Entrar}}</button>
+      </div>
+    </div>
+    <div id=recu hidden>
+      <h3>{{Guarda tu código de recuperación}}</h3>
+      <p>{{Si olvidas la contraseña, es la única forma de recuperar tus datos: nadie más puede, tampoco quien administra el servidor. No se vuelve a mostrar.}}</p>
+      <input id=codigo readonly spellcheck=false><button class=pri id=listo>{{Ya lo guardé}}</button>
+    </div>
   </div>
-  <p class=otros>{{Se sincroniza al abrir y al cerrar argonauta. Qué perfil va en cada repo se elige en <a id=irpf>Perfiles</a> (menú ⋯ de cada uno), y se sincroniza también al rato de cada cambio.}}</p>
+  <p class=otros>{{Se sincroniza al abrir y al cerrar argonauta. Qué perfil va en cada uno se elige en <a id=irpf>Perfiles</a> (menú ⋯ de cada uno), y se sincroniza también al rato de cada cambio.}}</p>
 </div>
 <footer><span id=st></span></footer>
 <script>
@@ -78,12 +109,24 @@
 
   function load(d) {
     busy = !!d.busy
-    status(d.msg || (d.repos.length === 1 ? '{{1 repo}}' : d.repos.length ? $t('{{{n} repos}}', { n: d.repos.length }) : '{{Tus perfiles solo están en esta máquina}}'), !!d.bad)
+    status(d.msg || (d.repos.length === 1 ? '{{1 conexión}}' : d.repos.length ? $t('{{{n} conexiones}}', { n: d.repos.length }) : '{{Tus perfiles solo están en esta máquina}}'), !!d.bad)
     nombre.placeholder = d.repos.some(r => r.n === 'personal') ? '{{trabajo}}' : 'personal' // vacío: ese nombre
-    conectar.disabled = busy
+    conectar.disabled = sir.disabled = busy; hay = d.repos
+    if (forma?.desde && !hay.some(r => r.n === forma.desde) && recu.hidden) forma = null
+    ver()
     lista.replaceChildren(...(d.repos.length ? d.repos.map(repo)
-      : [el('div', { className: 'e2', textContent: '{{Ningún repo conectado. Conecta uno para tener tus perfiles en otras máquinas o compartirlos con tu equipo.}}' })]))
+      : [el('div', { className: 'e2', textContent: '{{Nada conectado. Conecta un repo o un servidor para tener tus perfiles en otras máquinas o compartirlos con tu equipo.}}' })]))
   }
+
+  // El formulario: a la vista si no hay nada conectado. Si no, solo con «Conectar otro» ({}) o «Cambiar a…» ({ desde, a })
+  let hay = [], forma = null
+  function ver() {
+    const c = forma?.desde; cx.hidden = !!hay.length && !forma && recu.hidden; otra.hidden = !hay.length || !cx.hidden
+    no.hidden = !hay.length || !recu.hidden; modo.hidden = !!c || !recu.hidden; tit.hidden = !recu.hidden
+    tit.textContent = c ? (forma.a === 'repo' ? '{{Cambiar a un repo de git}}' : '{{Cambiar a un servidor}}') : '{{Conectar}}'
+    muda.hidden = !c || !recu.hidden; if (c) muda.textContent = $t('{{Los perfiles de «{n}» pasan aquí y «{n}» se desconecta. Lo que ya tiene guardado no se borra.}}', { n: c })
+  }
+  const abre = f => { forma = f; if (f?.a) [...modo.children].find(b => b.dataset.m === f.a).click(); ver(); if (f) { cx.scrollIntoView({ block: 'nearest' }); (porrepo.hidden ? surl : remoto).focus() } }
 
   function repo(x) {
     const r = el('div', { className: 'rp' })
@@ -94,10 +137,12 @@
     if (!x.perfiles.length) pf.append(el('span', { className: 'es', textContent: '{{Sin perfiles: elígelos en Perfiles (menú ⋯)}}' }))
     const ac = el('div', { className: 'ac' })
     const s = el('button', { className: 'pri', textContent: '{{Sincronizar}}', disabled: busy }); s.onclick = () => send({ op: 'sync', repo: x.n })
-    const del = el('button', { title: '{{Desconectar (los datos de aquí y del repo siguen igual)}}', innerHTML: svg(ICON.del), disabled: busy })
-    del.onclick = () => confirmDel(r, $t('{{¿Dejar de sincronizar con «{n}»? Los datos de aquí y del repo siguen igual}}', { n: x.n }), () => send({ op: 'desconectar', repo: x.n }), () => r.replaceWith(repo(x)), '{{Desconectar}}')
+    const del = el('button', { title: x.servidor ? '{{Desconectar (los datos de aquí y del servidor siguen igual)}}' : '{{Desconectar (los datos de aquí y del repo siguen igual)}}', innerHTML: svg(ICON.del), disabled: busy })
+    del.onclick = () => confirmDel(r, $t(x.servidor ? '{{¿Dejar de sincronizar con «{n}»? Los datos de aquí y del servidor siguen igual}}' : '{{¿Dejar de sincronizar con «{n}»? Los datos de aquí y del repo siguen igual}}', { n: x.n }), () => send({ op: 'desconectar', repo: x.n }), () => r.replaceWith(repo(x)), '{{Desconectar}}')
     ac.append(s, del)
-    r.append(el('div', { className: 'nm', textContent: x.n }), ac, el('div', { className: 'rm2', textContent: x.remoto, title: x.remoto }), es, pf, cifrado(x))
+    r.append(el('div', { className: 'nm', textContent: x.n }), ac, el('div', { className: 'rm2', textContent: (x.correo ? x.correo + ' · ' : '') + x.remoto, title: x.remoto }), es, pf, cifrado(x))
+    const cam = el('a', { className: 'cam', textContent: x.servidor ? '{{Cambiar a un repo de git…}}' : '{{Cambiar a un servidor…}}' })
+    cam.onclick = () => abre({ desde: x.n, a: x.servidor ? 'repo' : 'servidor' }); r.append(cam)
     if (x.conflictos.length) r.append(conflictos(x))
     return r
   }
@@ -105,8 +150,8 @@
   // Credenciales y encabezados: cifrados, falta la frase (otra máquina la puso), o no viajan (se puede crear una)
   function cifrado(x) {
     const c = el('div', { className: 'cif ' + x.cifrado })
-    const txt = { si: '{{Credenciales y encabezados: cifrados en el repo}}', falta: '{{Credenciales y encabezados cifrados en el repo: falta la frase para traerlos}}', no: '{{Credenciales y encabezados: no viajan}}' }[x.cifrado]
-    const a = el('a', { textContent: x.cifrado === 'falta' ? '{{Poner la frase}}' : x.cifrado === 'no' ? '{{Cifrarlos con una frase}}' : '' })
+    const txt = x.servidor ? '{{Todo va cifrado con tu contraseña}}' : { si: '{{Credenciales y encabezados: cifrados en el repo}}', falta: '{{Credenciales y encabezados cifrados en el repo: falta la frase para traerlos}}', no: '{{Credenciales y encabezados: no viajan}}' }[x.cifrado]
+    const a = el('a', { textContent: x.servidor ? '' : x.cifrado === 'falta' ? '{{Poner la frase}}' : x.cifrado === 'no' ? '{{Cifrarlos con una frase}}' : '' })
     a.onclick = () => {
       const nueva = x.cifrado === 'no', f1 = el('input', { type: 'password', placeholder: nueva ? '{{frase nueva (8 o más)}}' : '{{frase del repo}}' })
       const f2 = nueva && el('input', { type: 'password', placeholder: '{{otra vez}}' }), ok = el('button', { className: 'pri', textContent: nueva ? '{{Cifrar}}' : '{{Traer}}' })
@@ -160,9 +205,35 @@
   const conectarYa = () => {
     const u = remoto.value.trim(); if (!u || busy) return
     if (frase.value && frase.value.length < 8) return status('{{La frase tiene que tener al menos 8 caracteres}}', true)
-    send({ op: 'conectar', remoto: u, nombre: nombre.value.trim() || nombre.placeholder, frase: frase.value })
+    send({ op: 'conectar', remoto: u, nombre: nombre.value.trim() || nombre.placeholder, frase: frase.value, desde: forma?.desde })
   }
   conectar.onclick = conectarYa
   remoto.onkeydown = nombre.onkeydown = frase.onkeydown = e => { if (e.key === 'Enter') conectarYa() } // sin devolver false: cancelaría la tecla
+  // El servidor: entrar, crear la cuenta (con invitación) o recuperarla (con su código)
+  const elige = (seg, f) => { for (const b of seg.children) b.onclick = () => { for (const o of seg.children) o.classList.toggle('on', o === b); f(b.dataset.m) } }
+  let como_ = 'entrar'
+  elige(modo, m => { porrepo.hidden = m !== 'repo'; porservidor.hidden = m === 'repo' })
+  elige(como, m => {
+    como_ = m; const nueva = m !== 'entrar'; scod.hidden = lcod.hidden = scon2.hidden = lcon2.hidden = !nueva; scod.value = scon.value = scon2.value = ''
+    lcod.textContent = m === 'crear' ? '{{Invitación}}' : '{{Código de recuperación}}'; lcon.textContent = nueva ? '{{Contraseña nueva (10 o más)}}' : '{{Contraseña}}'
+    sir.textContent = m === 'crear' ? '{{Crear cuenta}}' : m === 'recuperar' ? '{{Cambiar la contraseña}}' : '{{Entrar}}'
+  })
+  const entrarYa = () => {
+    if (busy) return
+    const nueva = como_ !== 'entrar'
+    if (!surl.value.trim() || !scorreo.value.trim() || !scon.value || (nueva && !scod.value.trim())) return status('{{Falta llenar un campo}}', true)
+    if (nueva && scon.value.length < 10) return status('{{La contraseña tiene que tener al menos 10 caracteres}}', true)
+    if (nueva && scon.value !== scon2.value) return status('{{Las dos contraseñas no coinciden}}', true)
+    send({ op: 'servidor', url: surl.value, correo: scorreo.value, contrasena: scon.value, desde: forma?.desde, ...(como_ === 'crear' && { invitacion: scod.value }), ...(como_ === 'recuperar' && { recuperacion: scod.value }) })
+  }
+  sir.onclick = entrarYa
+  for (const i of [surl, scorreo, scod, scon, scon2]) i.onkeydown = e => { if (e.key === 'Enter') entrarYa() }
+  function conectado(c) { // main: ya está conectado; c: el código de recuperación nuevo, o ''
+    como.children[0].click(); remoto.value = frase.value = surl.value = scorreo.value = ''; forma = null
+    codigo.value = c; recu.hidden = !c; porservidor.hidden = c || !modo.children[1].classList.contains('on'); ver(); if (c) { codigo.focus(); codigo.select() }
+  }
+  listo.onclick = () => { codigo.value = ''; recu.hidden = true; modo.children[0].click(); ver() }
+  otra.onclick = () => abre({}); no.onclick = () => abre(null)
+  guia.onclick = () => send({ op: 'guia' })
   irpf.onclick = () => console.log('arg:ajustes:perfiles')
 </script>

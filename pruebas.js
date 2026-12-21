@@ -2322,7 +2322,7 @@ web.on('listening', () => tls.on('listening', () => {
       await ev('send({ op: "crear", n: "principal" }), 1'); await until(async () => /principal/.test(await ev('st.textContent')) && await ev('st.className') === 'err', 'no deja llamar «principal» a un perfil')
       await ev('document.querySelector("nav [data-s=sync]").click(), 1')
       const sy = await until(() => view('sync')?.getVisible() && view('sync'), 'sección Sincronización')
-      if (!/Ningún repo conectado/.test(await js(sy.webContents, 'lista.textContent'))) throw new Error('sin el estado de los repos')
+      if (!/Nada conectado/.test(await js(sy.webContents, 'lista.textContent'))) throw new Error('sin el estado de los repos')
       key(sy.webContents, 'Escape'); await until(() => !sy.getVisible(), 'sincronización cerrada')
       w2.close(); await until(() => !others().length, 'ventana del perfil cerrada')
     })
@@ -2476,6 +2476,81 @@ web.on('listening', () => tls.on('listening', () => {
       } finally {
         try { sx.S.desconectar('pruebas') } catch {}
         if (antes) fs.writeFileSync(MK, antes); else fs.rmSync(MK, { force: true })
+      }
+    })
+    await check('sync con argonauta-server: crear la cuenta en Ajustes, otra máquina, carrera, recuperar y la terminal; el servidor no lee nada', async () => {
+      const SV = path.join(__dirname, 'server'), cp = require('child_process')
+      if (!fs.existsSync(path.join(SV, 'node_modules', 'hono'))) { if (process.env.CI) throw new Error('falta bun install en server/'); return console.log('  (sin bun install en server/: se omite)') }
+      const S = require('./src/sync'), sx = require('./src/sincronizar'), t = path.join(dir, 'sync5'), B = path.join(t, 'argonauta'), DATA = path.join(t, 'datos'); fs.mkdirSync(B, { recursive: true })
+      const env = { ...process.env, DATA, PORT: '0', HOST: '127.0.0.1' }; delete env.ELECTRON_RUN_AS_NODE
+      const srv = cp.spawn('bun', [path.join(SV, 'src', 'index.js')], { env }); let out = ''; for (const s of [srv.stdout, srv.stderr]) s.on('data', d => out += d)
+      const w = (f, v) => fs.writeFileSync(path.join(B, f), JSON.stringify(v)), r = f => JSON.parse(fs.readFileSync(path.join(B, f), 'utf8'))
+      const UF = path.join(dir, 'argonauta', 'usuarios.json'), MF = path.join(dir, 'argonauta', 'marcadores.json'), antes = [UF, MF].map(f => fs.existsSync(f) ? fs.readFileSync(f) : null)
+      const falla = async (p, re) => { const m = await p.then(() => 'no falló', e => e.message); if (!re.test(m)) throw new Error(`${re}: ${m}`) }
+      try {
+        const inv = await until(() => /: (\S+)\s*$/.exec(out)?.[1] && /port \d+/.test(out) && /: (\S+)\s*$/.exec(out)[1], 'servidor', 15000), url = `http://127.0.0.1:${/port (\d+)/.exec(out)[1]}`
+        fs.writeFileSync(UF, JSON.stringify({ 'localhost:5173': [{ usuario: 'admin', clave: 'secreta123' }] })); fs.writeFileSync(MF, JSON.stringify([{ nombre: 'Panel', url: 'http://localhost:5173/' }]))
+        // Crear la cuenta desde Ajustes › Sincronización
+        ;[...require('./src/comun').wins].find(w => w.win === win).ajustes('sync')
+        const sec = await until(() => view('sync')?.getVisible() && view('sync'), 'Ajustes › Sincronización'), ev = c => js(sec.webContents, c)
+        // Con un repo conectado, solo su tarjeta; «Cambiar a un servidor» se lleva sus perfiles y lo desconecta
+        const bare = path.join(t, 'r.git'); cp.execFileSync('git', ['init', '-q', '--bare', bare]); cp.execFileSync('git', ['-C', bare, 'symbolic-ref', 'HEAD', 'refs/heads/main'])
+        if (await ev('cx.hidden || !otra.hidden || !no.hidden')) throw new Error('sin nada conectado, el formulario a la vista')
+        await ev(`remoto.value = ${JSON.stringify(bare)}, conectar.click(), 1`); await until(() => ev('cx.hidden && !otra.hidden && /personal/.test(lista.textContent)'), 'solo la tarjeta del repo', 15000)
+        await ev('otra.click(), 1'); if (await ev('cx.hidden || modo.hidden || !muda.hidden')) throw new Error('Conectar otro'); await ev('no.click(), 1'); if (!await ev('cx.hidden')) throw new Error('Cancelar')
+        await ev('document.querySelector(".cam").click(), 1'); if (await ev('cx.hidden || !modo.hidden || porservidor.hidden || !/«personal»/.test(muda.textContent)')) throw new Error('Cambiar a un servidor')
+        await ev(`surl.value = ${JSON.stringify(url)}, scorreo.value = 'yo@test.dev', scon.value = 'no existe', sir.click(), 1`); await until(async () => /no son correctos/.test(await ev('st.textContent')), 'el error', 15000)
+        if (sx.S.repos().join() !== 'personal' || await ev('cx.hidden')) throw new Error('un error lo cambió igual')
+        await ev(`como.children[1].click(), surl.value = ${JSON.stringify(url)}, scorreo.value = 'Yo@test.dev', scod.value = ${JSON.stringify(inv)}, scon.value = scon2.value = 'una clave larga', sir.click(), 1`)
+        const codigo = await until(() => ev('!recu.hidden && codigo.value'), 'código de recuperación', 15000)
+        await until(async () => /Conectado: principal/.test(await ev('st.textContent')) && /yo@test\.dev/.test(await ev('lista.textContent')) && /Todo va cifrado/.test(await ev('lista.textContent')), 'conectado', 15000)
+        if (sx.S.repos().join() !== 'servidor') throw new Error('el repo sigue conectado: ' + sx.S.repos())
+        await ev('listo.click(), 1'); if (await ev('codigo.value || !recu.hidden || !cx.hidden')) throw new Error('el código sigue a la vista')
+        const REP = path.join(dir, 'argonauta', 'repos'); if (process.platform !== 'win32') for (const f of ['servidor.json', 'servidor.cuenta', 'servidor.base']) if (fs.statSync(path.join(REP, f)).mode & 0o077) throw new Error(`${f} legible por otros`)
+        if (/una clave/.test(fs.readFileSync(path.join(REP, 'servidor.cuenta'), 'utf8'))) throw new Error('guardó la contraseña')
+        // Otra máquina, por la terminal: llega todo, también las credenciales
+        const cli = (...a) => new Promise(ok => cp.execFile(process.execPath, [path.join(__dirname, 'main.js'), ...a], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', ARGONAUTA_APPDATA: t, ARGONAUTA_CONTRASENA: 'una clave larga' } }, (e, o, x) => ok(o + x)))
+        const o1 = await cli('--sync', url, '--cuenta=yo@test.dev'); if (!/↓ principal\/usuarios\.json/.test(o1)) throw new Error(o1)
+        if (r('usuarios.json')['localhost:5173'][0].clave !== 'secreta123' || r('marcadores.json')[0].nombre !== 'Panel') throw new Error('no llegó todo')
+        const o2 = await cli('--sync-estado'); if (!/servidor: yo@test\.dev · http[\s\S]*todo va cifrado/.test(o2)) throw new Error(o2)
+        // Cambios a la vez en las dos: se juntan; lo mismo distinto, conflicto
+        const b = S(B), a = sx.S
+        w('marcadores.json', [{ nombre: 'Panel', url: 'http://localhost:5173/' }, { nombre: 'B', url: 'http://b.test/' }]); w('mocks.json', { 'localhost:1': [{ ruta: '/x', json: 1 }] })
+        fs.writeFileSync(MF, JSON.stringify([{ nombre: 'Panel', url: 'http://localhost:5173/' }, { nombre: 'A', url: 'http://a.test/' }]))
+        await Promise.all([a.sincronizar('servidor'), b.sincronizar('servidor')]); await a.sincronizar('servidor'); await b.sincronizar('servidor')
+        for (const l of [r('marcadores.json'), JSON.parse(fs.readFileSync(MF, 'utf8'))]) if (l.map(x => x.nombre).sort().join() !== 'A,B,Panel') throw new Error(JSON.stringify(l))
+        w('marcadores.json', r('marcadores.json').filter(x => x.nombre !== 'A')); await b.sincronizar('servidor'); await a.sincronizar('servidor') // y las bajas
+        if (/a\.test/.test(fs.readFileSync(MF, 'utf8'))) throw new Error('la baja no llegó')
+        w('usuarios.json', { 'localhost:5173': [{ usuario: 'admin', clave: 'de-B' }] }); await b.sincronizar('servidor')
+        fs.writeFileSync(UF, JSON.stringify({ 'localhost:5173': [{ usuario: 'admin', clave: 'de-A' }] }))
+        if ((await a.sincronizar('servidor')).conflictos.length !== 1) throw new Error('sin conflicto'); await a.resolver('servidor', 'remota'); if (!/de-B/.test(fs.readFileSync(UF, 'utf8'))) throw new Error('no quedó la remota')
+        // Y de vuelta a un repo, por la terminal, con un perfil renombrado (sigue en su carpeta) y conflictos que lo impiden
+        const R2 = path.join(t, 'r2.git'); cp.execFileSync('git', ['init', '-q', '--bare', R2]); cp.execFileSync('git', ['-C', R2, 'symbolic-ref', 'HEAD', 'refs/heads/main'])
+        const e = S(path.join(t, 'E')); await e.conectarServidor({ url, correo: 'yo@test.dev', contrasena: 'una clave larga' })
+        fs.mkdirSync(e.perfilDir('viejo'), { recursive: true }); fs.writeFileSync(path.join(e.perfilDir('viejo'), 'marcadores.json'), '[{"nombre":"V","url":"http://v.test/"}]'); await e.agregar('servidor', 'viejo')
+        fs.renameSync(path.join(t, 'E', 'perfiles', 'viejo'), path.join(t, 'E', 'perfiles', 'otro')); e.renombrar('viejo', 'otro')
+        const uf = path.join(t, 'E', 'usuarios.json'), us = fs.readFileSync(uf, 'utf8')
+        w('usuarios.json', { 'localhost:5173': [{ usuario: 'admin', clave: 'B2' }] }); await b.sincronizar('servidor'); fs.writeFileSync(uf, us.replace('de-B', 'E2'))
+        await falla(e.conectar(R2, 'git', null, '', 'servidor'), /resuelve primero/); await e.resolver('servidor', 'remota')
+        await falla(e.conectar(path.join(t, 'nada.git'), 'git', null, '', 'servidor'), /./); if (e.repos().join() !== 'servidor') throw new Error('un repo malo lo cambió')
+        await e.conectar(R2, 'git', null, '', 'servidor')
+        if (e.repos().join() !== 'git' || JSON.stringify(e.estado('git').perfiles) !== '{"principal":"principal","otro":"viejo"}') throw new Error(JSON.stringify([e.repos(), e.estado('git')]))
+        if (!/viejo\/marcadores/.test(cp.execFileSync('git', ['-C', R2, 'ls-tree', '-r', '--name-only', 'main']))) throw new Error('la carpeta no pasó')
+        if ((await b.sincronizar('servidor')).sacados.length || r('marcadores.json').length !== 2) throw new Error('la mudanza cambió lo del servidor')
+        // En el servidor no hay nada legible
+        for (const f of fs.readdirSync(DATA)) if (/secreta123|de-B|localhost:5173|marcadores|una clave|b\.test/.test(fs.readFileSync(path.join(DATA, f), 'latin1'))) throw new Error(`texto plano en ${f}`)
+        // Entrar mal, recuperar con el código (cierra los demás equipos y los datos siguen) y lo que no se acepta
+        const c = S(path.join(t, 'C')), d = { url, correo: 'yo@test.dev' }
+        await falla(c.conectarServidor({ ...d, contrasena: 'otra clave larga' }), /correo o la contraseña/); if (c.repos().length) throw new Error('quedó conectado sin entrar')
+        await falla(c.conectarServidor({ ...d, contrasena: 'x'.repeat(12), recuperacion: codigo.replace(/.$/, x => x === '0' ? '1' : '0') }), /correo o el código/)
+        const rc = await c.conectarServidor({ ...d, contrasena: 'nueva clave larga', recuperacion: codigo.toLowerCase().replace(/-/g, ' ') }); if (rc.error || !rc.codigo || rc.codigo === codigo) throw new Error(JSON.stringify(rc))
+        if (!/B2/.test(fs.readFileSync(path.join(t, 'C', 'usuarios.json'), 'utf8'))) throw new Error('tras recuperar no llegaron los datos')
+        await falla(b.sincronizar('servidor'), /cerró la sesión/); for (const u of ['http://sync.example.com', 'http://192.168.1.5:8787']) await falla(c.conectarServidor({ ...d, url: u, contrasena: 'x' }, 'otro'), /tiene que ser https/); await falla(c.conectarServidor({ ...d, url: L, contrasena: 'x' }, 'otro'), /no es un servidor/)
+        await c.desconectar('servidor'); if (fs.readdirSync(path.join(t, 'C', 'repos')).length) throw new Error('quedaron restos: ' + fs.readdirSync(path.join(t, 'C', 'repos')))
+        key(sec.webContents, 'Escape'); await until(() => !sec.getVisible(), 'ajustes cerrados')
+      } finally {
+        for (const n of ['servidor', 'personal']) try { await sx.S.desconectar(n) } catch {}
+        srv.kill(); [UF, MF].forEach((f, i) => antes[i] ? fs.writeFileSync(f, antes[i]) : fs.rmSync(f, { force: true }))
       }
     })
     await check('ajustes: en los campos de cada sección se puede escribir con el teclado (ninguno cancela las teclas)', async () => {

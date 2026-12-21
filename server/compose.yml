@@ -1,0 +1,11 @@
+services:
+  argonauta-server:
+    image: ghcr.io/axelroman-dev/argonauta-server:latest
+    restart: unless-stopped
+    # Only on this machine: put a proxy with HTTPS in front (Caddy, nginx, Traefik, a tunnel…)
+    ports: ["127.0.0.1:8787:8787"]
+    environment:
+      TRUST_PROXY: "1" # HTTPS only: the proxy has to send X-Forwarded-Proto (Caddy and Traefik do)
+    volumes: ["argonauta:/data"]
+volumes:
+  argonauta:

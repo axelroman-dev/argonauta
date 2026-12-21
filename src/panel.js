@@ -80,7 +80,7 @@ module.exports = x => {
       const repos = S.repos().map(n => { const st = S.estado(n) || {}
         const conflictos = Object.entries(st.pendientes || {}).map(([id, v]) => { const [perfil, archivo, ...k] = id.split('\t')
           return { id, perfil: ap(perfil), archivo, que: describir(archivo, k.join('\t')), mia: v.mia, remota: v.remota, secreto: /^(usuarios|encabezados)\.json$/.test(archivo) } })
-        return { n, remoto: st.remoto, ultimo: st.ultimo, error: st.error, cifrado: st.cifrado || 'no', conflictos, perfiles: Object.keys(st.perfiles || {}).map(ap) } })
+        return { n, remoto: st.remoto, servidor: st.tipo === 'servidor', correo: st.correo, ultimo: st.ultimo, error: st.error, cifrado: st.cifrado || 'no', conflictos, perfiles: Object.keys(st.perfiles || {}).map(ap) } })
       return run(name, `load(${JSON.stringify({ repos, msg: text, bad, busy })})`) },
     campos: () => { const c = camposM.de(x.P), { all, err } = c.todo(), f = home(c.CAMPOS_F)
       return run(name, `load(${JSON.stringify({ all, host: hostOf(), on: camposM.activo(), file: f, err: notFixed(err, c.CAMPOS_F, f), msg: text, bad })})`) },
@@ -136,17 +136,25 @@ module.exports = x => {
     const { S, uno } = sincro(), str = v => typeof v === 'string' ? v.trim() : ''
     let text = '', bad = false
     try {
+      if (o.op === 'guia') return shell.openExternal(pkg.homepage + '/tree/main/server')
       if (o.op === 'conectar') {
         const n = str(o.nombre) || 'personal'; fill('sync', t('Conectando {r}…', { r: str(o.remoto) }), false, true)
-        const r = await S.conectar(str(o.remoto), n, null, typeof o.frase === 'string' ? o.frase : ''); sincro().tras({ [n]: r }); run('sync', `remoto.value = ''; frase.value = ''`)
+        const r = await S.conectar(str(o.remoto), n, null, typeof o.frase === 'string' ? o.frase : '', str(o.desde) || null); sincro().tras({ [n]: r }); run('sync', `conectado('')`)
         const c = r.conflictos.length
         text = t('Conectado: {p}', { p: Object.keys(S.estado(n).perfiles).join(', ') }) + (c ? ' · ' + t(c === 1 ? '1 conflicto: elige con argo --sync' : '{n} conflictos: elige con argo --sync', { n: c }) : '')
+      }
+      else if (o.op === 'servidor') {
+        let n = 'servidor'; for (let i = 2; S.estado(n); i++) n = `servidor-${i}`; const v = k => typeof o[k] === 'string' && o[k] ? o[k] : undefined; fill('sync', t('Conectando {r}…', { r: str(o.url) }), false, true)
+        const r = await S.conectarServidor({ url: str(o.url), correo: str(o.correo), contrasena: v('contrasena'), invitacion: v('invitacion')?.trim(), recuperacion: v('recuperacion') }, n, null, str(o.desde) || null)
+        run('sync', `conectado(${JSON.stringify(r.codigo || '')})`); sincro().tras({ [n]: r })
+        if (r.error) throw new Error(r.error)
+        const l = Object.keys(S.estado(n).perfiles).join(', '); text = l ? t('Conectado: {p}', { p: l }) : t('Conectado, sin perfiles: elígelos en Perfiles (menú ⋯)')
       }
       else if (o.op === 'sync') {
         fill('sync', t('Sincronizando {r}…', { r: str(o.repo) }), false, true); const r = await uno(str(o.repo)), tr = r.traidos.length, u = r.subidos.length
         text = str(o.repo) + ': ' + (tr || u ? t(tr === 1 ? '1 archivo traído' : '{n} archivos traídos', { n: tr }) + ', ' + t(u === 1 ? '1 subido' : '{n} subidos', { n: u }) : t('al día'))
       }
-      else if (o.op === 'desconectar') { S.desconectar(str(o.repo)); text = t('{r} desconectado', { r: str(o.repo) }) }
+      else if (o.op === 'desconectar') { await S.desconectar(str(o.repo)); text = t('{r} desconectado', { r: str(o.repo) }) }
       else if (o.op === 'frase') {
         fill('sync', t('Comprobando la frase…'), false, true); const r = await S.ponerFrase(str(o.repo), typeof o.frase === 'string' ? o.frase : '')
         await uno(str(o.repo)); text = r.nueva ? t('Frase creada: las credenciales y los encabezados se suben cifrados') : t('Frase correcta: se trajeron las credenciales y los encabezados')

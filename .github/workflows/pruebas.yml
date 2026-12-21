@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
+      - run: bun install --frozen-lockfile && bun install --frozen-lockfile --cwd server # server/: la prueba del sync con el servidor
       # bun bloquea el postinstall de electron en el runner (pese a trustedDependencies): se descarga el binario a mano
       - run: node node_modules/electron/install.js && test -x node_modules/electron/dist/electron
       - run: sudo apt-get update && sudo apt-get install -y xvfb
@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
+      - run: bun install --frozen-lockfile && bun install --frozen-lockfile --cwd server # server/: la prueba del sync con el servidor
       - run: node node_modules/electron/install.js && test -f node_modules/electron/dist/electron.exe
       - name: pruebas.js
         run: node_modules/electron/dist/electron.exe pruebas.js
