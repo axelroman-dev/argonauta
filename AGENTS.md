@@ -299,6 +299,11 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   que toma el foco (no las aisladas ni `--temp`); `navegador.js` lo usa solo sin URL, sin `--perfil`, sin `--temp` y sin `.argonauta-perfil`, y si
   el perfil todavía existe (con una URL, lo de siempre: localhost no cambia de sesión por haber usado otro perfil). Se apaga en General › Al abrir
   argonauta (`perfilUltimo: false`).
+- **Modo zen o clásico** (21 de diciembre de 2026, pedido del usuario: «entre tantas opciones, darle dos»; `modo.js`): arriba de Ajustes › Apariencia y como
+  segundo paso de la bienvenida. Zen = lo de siempre (sin pestañas, la barra de siempre); clásico = pestañas arriba con sus opciones de siempre. No se guarda: se
+  deduce (`actual()`); cualquier cambio a mano lo vuelve «personalizado» (una tercera tarjeta que no se elige). Elegir uno repone la barra; si estaba personalizada,
+  el primer clic avisa y el segundo aplica. Ofrece reiniciar si hay ventanas del otro modo (la bienvenida, al cerrarla). La bienvenida se vuelve a ver desde la
+  paleta o Ajustes › Acerca de («Ver el recorrido otra vez»).
 - **Los ajustes, en su propia ventana sin pestañas** (21 de diciembre de 2026, pedido del usuario; reemplaza al panel encima de la página): la misma mecánica que la
   pestaña de abajo (`ajustesPag`, `aparte`), 1100×760, una por perfil; no guarda su tamaño como el de las ventanas ni cuenta para «las ventanas de la última vez».
   `ventana.opciones.ajustesEncima` deja el panel encima (solo las pruebas: casi todas lo buscan en su ventana). **Reiniciar para ver un ajuste**: el idioma y encender

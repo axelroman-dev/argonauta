@@ -1014,6 +1014,23 @@ web.on('listening', () => tls.on('listening', () => {
       await js(d.webContents, 'busca.value = "", busca.oninput(), 1'); if (!await js(d.webContents, '!secs.hidden && res.hidden')) throw new Error('las secciones, de vuelta')
       key(d.webContents, 'Escape'); await until(() => !d.getVisible(), 'cerrado')
     })
+    await check('modo zen o clásico en Ajustes › Apariencia; cambiar algo a mano lo vuelve personalizado; el recorrido desde Acerca de', async () => {
+      const aj = require('./src/ajustes'), [yo] = require('./src/comun').wins, { dialog } = require('electron'), caja = dialog.showMessageBox; let reini = 0
+      dialog.showMessageBox = async (w, o) => { if (/se ven así al reiniciar/.test(o.message)) reini++; return { response: 0 } } // «Después»
+      try {
+        yo.ajustes('apariencia'); const sec = await until(() => view('apariencia')?.getVisible() && view('apariencia'), 'Apariencia'), ev = c => js(sec.webContents, c)
+        const sel = () => ev('modos.querySelector(".on")?.dataset.v + (modos.lastChild.hidden ? "" : "+custom")')
+        await until(async () => await sel() === 'zen', 'zen por defecto')
+        await ev('modos.querySelector("[data-v=clasico]").click(), 1'); await until(async () => aj.prefs.pestanas === true && await sel() === 'clasico', 'clásico')
+        await until(() => reini === 1, 'ofrece reiniciar (la ventana abierta no tiene pestañas)')
+        await ev('document.querySelector("#on [data-v=\'\']").click(), 1'); await until(async () => aj.prefs.pestanas === false && await sel() === 'zen', 'sin pestañas: zen')
+        require('./src/barra').poner('uti', false); yo.ajustes('apariencia'); await until(async () => await sel() === 'custom+custom', 'un botón oculto: personalizado')
+        await ev('modos.querySelector("[data-v=zen]").click(), 1'); await wait(300); if (aj.prefs.barra?.uti !== false || !await ev('modos.querySelector("[data-v=zen]").classList.contains("conf")')) throw new Error('reemplazó sin confirmar')
+        await ev('modos.querySelector("[data-v=zen]").click(), 1'); await until(async () => !aj.prefs.barra && await sel() === 'zen', 'el segundo clic: la barra de siempre')
+        yo.ajustes('acerca'); const ac = await until(() => view('acerca')?.getVisible() && view('acerca'), 'Acerca de')
+        await js(ac.webContents, 'tour.click(), 1'); const b = await until(() => view('bienvenida')?.getVisible() && view('bienvenida'), 'el recorrido'); key(b.webContents, 'Escape'); await until(() => !b.getVisible(), 'cerrado')
+      } finally { dialog.showMessageBox = caja; aj.save({ pestanas: undefined, barra: undefined }); const g = win.contentView.children.filter(v => v.getVisible() && require('./src/vistas').SECTIONS.includes(v.webContents.getURL().split('#').pop())); for (const v of g) key(v.webContents, 'Escape') }
+    })
     await check('barra de título: piezas de «Más botones» (comandos, separadores, espacios) y cómo se ve (tamaño, lado de la ventana, URL, nombres)', async () => {
       const aj = require('./src/ajustes'), T = c => js(title.webContents, c)
       await go(`${L}/dos`, 'Dos')
@@ -2358,7 +2375,7 @@ web.on('listening', () => tls.on('listening', () => {
         ia.apagar('agente'); await until(() => !vivo(ult.pid) && !view('agente'), 'proceso cerrado al apagar')
       } finally { delete process.env.ARGONAUTA_CLAUDE; srv.kill(); ia.apagar(); win.setContentSize(aw, ah) }
     })
-    await check('bienvenida: cinco pasos (Tus máquinas conecta un repo), desde la paleta; Esc la cierra y queda anotada; las novedades', async () => {
+    await check('bienvenida: seis pasos (zen o clásico; Tus máquinas conecta un repo), desde la paleta; Esc la cierra y queda anotada; las novedades', async () => {
       const ajustes = require('./src/ajustes')
       if (!ajustes.novedades('0.7.2') || !ajustes.novedades('0.11.2') || !ajustes.novedades('0.22.0') || ajustes.novedades('0.23.0') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.23.0' || ajustes.vista('0.23.1') !== '0.23.1') throw new Error('novedades()')
       if (require('./src/ajustes').firstRun) throw new Error('con ajustes.json no es la primera vez')
@@ -2366,6 +2383,10 @@ web.on('listening', () => tls.on('listening', () => {
       await js(pal.webContents, 'i.value = "bienvenida"; i.oninput(), 1'); key(pal.webContents, 'Return')
       const w = await until(() => view('bienvenida')?.getVisible() && view('bienvenida'), 'bienvenida visible'), ev = c => js(w.webContents, c)
       await until(async () => /versión \d/.test(await ev('ver.textContent')) && await ev('document.querySelector(".paso.on").id') === 'p1', 'primer paso')
+      await ev('sig.click(), 1'); if (await ev('document.querySelector(".paso.on").id') !== 'pz') throw new Error('Siguiente')
+      { const aj = require('./src/ajustes'); if (await ev('modos.querySelector(".on")?.dataset.v') !== 'zen') throw new Error('zen por defecto')
+        await ev('modos.querySelector("[data-v=clasico]").click(), 1'); await until(() => aj.prefs.pestanas === true, 'clásico: con pestañas')
+        await ev('modos.querySelector("[data-v=zen]").click(), 1'); await until(() => aj.prefs.pestanas === undefined, 'zen: sin pestañas') }
       await ev('sig.click(), 1'); if (await ev('document.querySelector(".paso.on").id') !== 'p2') throw new Error('Siguiente')
       key(w.webContents, 'Right'); await until(async () => await ev('document.querySelector(".paso.on").id') === 'p3', 'mientras desarrollas')
       if (!/Ctrl\+Alt\+S[\s\S]*Ctrl\+Alt\+M/.test(await ev('p3.innerText'))) throw new Error('sin lo nuevo')
@@ -2669,9 +2690,9 @@ web.on('listening', () => tls.on('listening', () => {
       try {
         [...wins].find(w => w.win === win).ajustes('pestanas'); await until(() => S()?.getVisible(), 'la sección')
         let reini = ''; dialog.showMessageBox = async (w, o) => { reini = o.message; return { response: 0 } } // «Después»
-        await until(() => ev('resto.classList.contains("apagado") && document.querySelectorAll(".es").length === 3'), 'apagadas'); await ev('on.children[1].click(), 1'); await until(() => aj.prefs.pestanas === true, 'encendidas')
+        await until(() => ev('resto.classList.contains("apagado") && document.querySelectorAll("#estilos .es").length === 3'), 'apagadas'); await ev('on.children[1].click(), 1'); await until(() => aj.prefs.pestanas === true, 'encendidas')
         await until(() => /Reiniciar para verlas ya/.test(reini), 'ofrece reiniciar'); dialog.showMessageBox = caja
-        await ev('document.querySelector(".es[data-v=una]").click(), 1'); await until(() => aj.prefs.pest?.estilo === 'una' && ev('document.querySelector(".es.on").dataset.v === "una"'), 'una sola barra')
+        await ev('document.querySelector("#estilos .es[data-v=una]").click(), 1'); await until(() => aj.prefs.pest?.estilo === 'una' && ev('document.querySelector("#estilos .es.on").dataset.v === "una"'), 'una sola barra')
         key(S().webContents, 'Escape'); await until(() => !S().getVisible(), 'cerrada')
         abrir.open(`${L}/dos`); const m = await until(() => P_.marcos[0], 'el marco'); await until(() => m.act?.me?.title() === 'Dos', 'cargada')
         const pag = p => p.contentView.children[1].webContents, ti = p => p.contentView.children.find(c => c.webContents?.getURL().endsWith('#titulo')).webContents, uno = m.act

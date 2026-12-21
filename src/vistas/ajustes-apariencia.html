@@ -1,9 +1,9 @@
 <!--
   Ajustes › Apariencia: la barra de título (un editor: arrastrar para ordenar, a la bandeja para ocultar), la URL junto al título,
   el botón de inicio, JSON y XML, y las pestañas. Va dentro de marco.html. Comparte con General y Avisos y preguntas los datos y lo
-  que avisa (panel.js, general()): load({ botones: [{ k, n, d, on }], orden (con '|' entre los lados), estilo (barra.estilo), et (nombres cortos),
+  que avisa (panel.js, general()): load({ modo ('zen', 'clasico' o 'custom'), botones: [{ k, n, d, on }], orden (con '|' entre los lados), estilo (barra.estilo), et (nombres cortos),
   cat (los comandos que pueden ir: [{ k: 'cmd:<id>', n, largo, g, d, svg }]), propio, url, casa, visor,
-  pest: { on, estilo, nueva, cerrar, x, ancho, avisar }, msg, bad }). Avisa arg:apariencia:{ op }: boton ({ k, on }), orden ({ l }),
+  pest: { on, estilo, nueva, cerrar, x, ancho, avisar }, msg, bad }). Avisa arg:apariencia:{ op }: modo ({ v }), boton ({ k, on }), orden ({ l }),
   restablecer, estilo ({ k, v }), nombre ({ k }), url ({ v }), casa ({ v, u }), visor ({ k, on }); y las de las pestañas, arg:pestanas:{ op } (on, estilo, nueva, cerrar, x,
   ancho, avisar). ICB: los íconos de la barra, sacados de titulo.html (vistas.js).
 -->
@@ -27,6 +27,8 @@
   .f p a { color: #8ab4f8; cursor: pointer } .f p a:hover { text-decoration: underline }
   #casaf { display: flex; gap: 8px } #casau { width: 210px }
 
+  #modof { align-items: start } #modos { display: grid; grid-template-columns: repeat(3, minmax(0, 170px)); gap: 10px } #modos .pers { cursor: default; border-style: dashed } #modos .pers.on { border-style: solid }
+  .es.conf { border-color: #e8a33d; box-shadow: 0 0 0 1px #e8a33d }
   #estilos { display: grid; grid-template-columns: repeat(3, minmax(0, 170px)); gap: 10px }
   .es { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid #2f2f35; border-radius: 9px; cursor: pointer; background: #17171a }
   .es:hover { border-color: #46464e } .es.on { border-color: #5a8dd6; box-shadow: 0 0 0 1px #5a8dd6 } .es:focus-visible { box-shadow: 0 0 0 2px #5a8dd6 }
@@ -75,6 +77,11 @@
 </style>
 <header><h1>{{Apariencia}}</h1></header>
 <div id=rows>
+  <div class=f id=modof>
+    <b>{{Modo}}</b>
+    <div id=modos></div>
+    <p id=modop>{{Dos maneras de empezar; lo que cambies abajo lo vuelve personalizado.}}</p>
+  </div>
   <div class=ed>
     <b>{{Barra de título}}</b>
     <p>{{Arrastra los botones para ordenarlos o pasarlos al otro lado de la URL, y a una bandeja para ocultarlos o quitarlos: los ocultos siguen con sus atajos. De «Más botones» se agrega cualquier comando, separadores y espacios. Con el teclado, Shift+← y Shift+→ los mueven y Supr los quita.}}</p>
@@ -279,6 +286,23 @@
     const b = el('button', { className: 'es', onclick: () => pask({ op: 'estilo', v: k }) }); b.dataset.v = k
     b.innerHTML = `<svg viewBox="0 0 120 70">${DIBUJO[k]}</svg>`; b.append(el('span', { textContent: n }), el('small', { textContent: d })); return b
   }))
+  // Zen o clásico (modo.js): con la barra personalizada, el primer clic avisa que se reemplaza y el segundo lo aplica
+  const MODOS = [['zen', '{{Zen}}', '{{Lo esencial: cada página en su ventana y la barra limpia}}', `<rect width=120 height=12 fill=#232327 /><rect x=30 y=3 width=60 height=6 rx=3 fill=#2b4f80 /><rect y=12 width=120 height=58 fill=#e9e9ee />`],
+    ['clasico', '{{Clásico}}', '{{Pestañas arriba, como cualquier navegador}}', DIBUJO.arriba],
+    ['custom', '{{Personalizado}}', '{{Lo que cambiaste a mano}}', `<rect width=120 height=12 fill=#232327 /><rect x=4 y=3 width=8 height=6 rx=2 fill=#4a4a52 /><rect x=46 y=3 width=40 height=6 rx=3 fill=#2b4f80 /><rect x=96 y=3 width=8 height=6 rx=2 fill=#4a4a52 /><rect x=108 y=3 width=8 height=6 rx=2 fill=#4a4a52 /><rect y=12 width=120 height=58 fill=#e9e9ee />`]]
+  let modo = 'zen'
+  modos.replaceChildren(...MODOS.map(([k, n, d, svg]) => {
+    const b = el('button', { className: 'es' + (k === 'custom' ? ' pers' : '') }); b.dataset.v = k
+    b.innerHTML = `<svg viewBox="0 0 120 70">${svg}</svg>`; b.append(el('span', { textContent: n }), el('small', { textContent: d })); b.dataset.d = d
+    if (k !== 'custom') b.onclick = () => {
+      if (k === modo) return
+      if (modo === 'custom' && !b.classList.contains('conf')) { for (const x of modos.children) x.classList.remove('conf'); b.classList.add('conf'); b.lastChild.textContent = '{{Clic otra vez: reemplaza tu barra y tus pestañas}}'; return }
+      ask({ op: 'modo', v: k })
+    }
+    else b.tabIndex = -1
+    return b
+  }))
+  const modoVe = m => { modo = m; for (const b of modos.children) { b.classList.toggle('on', b.dataset.v === m); b.classList.remove('conf'); b.lastChild.textContent = b.dataset.d }; modos.lastChild.hidden = m !== 'custom' }
   on.onclick = e => { const b = e.target.closest('button'); if (b) pask({ op: 'on', on: !!b.dataset.v }) }
   const SEG = [...document.querySelectorAll('.seg[data-k]')]
   for (const s of SEG) s.onclick = e => { const b = e.target.closest('button'); if (b) pask({ op: s.dataset.k, v: b.dataset.v }) }
@@ -292,7 +316,7 @@
   }
 
   function load(o) {
-    barra(o)
+    barra(o); modoVe(o.modo)
     for (const b of url.children) b.className = b.dataset.v === o.url ? 'on' : ''
     casaVe(o.casa.accion); if (!o.bad) casau.value = o.casa.url // con un error, conserva lo escrito
     else if (casau.value !== o.casa.url) casaVe('url')

@@ -217,6 +217,8 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
 
 ![Panel de ajustes, sección Mocks de API: reglas por host con método, ruta, estado y retraso, y el cuerpo JSON de una de ellas](docs/capturas/es/ajustes.png)
 
+- **Modo** (Ajustes › Apariencia y la bienvenida): **Zen**, lo esencial (cada página en su ventana, la barra de siempre), o **Clásico** (pestañas arriba,
+  como cualquier navegador). Cambiar algo a mano lo vuelve **Personalizado**. La bienvenida se vuelve a ver desde la paleta o en Ajustes › Acerca de.
 - Los ajustes se abren en su propia pestaña, a todo el tamaño, con las pestañas encendidas, o en su propia ventana sin ellas (una sola: `Ctrl+,` o el
   engranaje van a ella). Si una opción necesita reiniciar para verse (el idioma, encender o apagar las pestañas), pregunta si reiniciar ya; al volver, las
   ventanas se abren donde estaban.

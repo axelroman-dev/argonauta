@@ -10,7 +10,7 @@ const fs = require('fs'), os = require('os')
 const comun = require('./comun'), { DIR, home, fix, readJson } = comun, idioma = require('./idioma'), pkg = require('../package.json')
 const camposM = require('./campos'), ia = require('./ia'), descargas = require('./descargas'), buscador = require('./buscador')
 const ajustes = require('./ajustes'), { MODES } = ajustes, salir = require('./salir')
-const pestanasM = require('./pestanas')
+const pestanasM = require('./pestanas'), modo = require('./modo')
 const { SECTIONS, SECTION, viva, textos } = require('./vistas')
 const perfiles = require('./perfiles'), apariencia = require('./apariencia')
 const historialM = require('./historial'), barra = require('./barra'), inicio = require('./inicio')
@@ -57,8 +57,8 @@ module.exports = x => {
   const comandos = () => { const i = x.CMDS.findIndex(c => c[1] === 'ayuda'); return x.CMDS.toSpliced(i, 0, [t('Paleta de comandos'), 'paleta', null, '', x.CMDS[i][4]]) } // la paleta no se ofrece a sí misma
   let choque = null // Ajustes › Atajos: la combinación recién grabada ya es de otro comando
   // General, Apariencia y Avisos y preguntas: los mismos datos (cada una muestra lo suyo) y la misma función para lo que avisan
-  const datosGen = (text, bad) => { const mio = !!ajustes.prefs.barraOrden || !!ajustes.prefs.barraEstilo || Object.entries(ajustes.prefs.barra || {}).some(([k, v]) => v !== (k !== 'tit')) || !ia.boton()
-    return { idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })).map(a => ({ ...a, d: atajosM.en(a.d) })), botones: barra.lista(), orden: barra.orden(), estilo: barra.estilo(), et: barra.ETIQUETAS(), cat: barra.comandos(x.CMDS), casa: inicio.cfg(), restaurar: ajustes.prefs.restaurar === 'seguir' ? 'seguir' : ajustes.prefs.restaurar === true ? 'ofrecer' : 'blanco', ultimo: ajustes.prefs.perfilUltimo !== false, visor: ajustes.prefs.visor !== false, externos: ajustes.prefs.externos !== false, preguntas: ajustes.PREGUNTAS.map(([k, n, d]) => ({ k, n, d, on: ajustes.pregunta(k) })), dir: home(DIR), desk: desktopInstalled(), propio: mio, pest: { on: pestanasM.activas(), ...pestanasM.cfg() }, msg: text, bad }
+  const datosGen = (text, bad) => { const mio = modo.barraPropia()
+    return { idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })).map(a => ({ ...a, d: atajosM.en(a.d) })), botones: barra.lista(), orden: barra.orden(), estilo: barra.estilo(), et: barra.ETIQUETAS(), cat: barra.comandos(x.CMDS), casa: inicio.cfg(), restaurar: ajustes.prefs.restaurar === 'seguir' ? 'seguir' : ajustes.prefs.restaurar === true ? 'ofrecer' : 'blanco', ultimo: ajustes.prefs.perfilUltimo !== false, visor: ajustes.prefs.visor !== false, externos: ajustes.prefs.externos !== false, preguntas: ajustes.PREGUNTAS.map(([k, n, d]) => ({ k, n, d, on: ajustes.pregunta(k) })), dir: home(DIR), desk: desktopInstalled(), propio: mio, modo: modo.actual(), pest: { on: pestanasM.activas(), ...pestanasM.cfg() }, msg: text, bad }
   }
   const fill = (name, text = '', bad = false, busy = false) => ({ // le pasa a la sección sus datos (y un mensaje para el pie)
     general: () => run(name, `load(${JSON.stringify(datosGen(text, bad))})`), apariencia: () => run(name, `load(${JSON.stringify(datosGen(text, bad))})`), avisos: () => run(name, `load(${JSON.stringify(datosGen(text, bad))})`),
@@ -202,6 +202,7 @@ module.exports = x => {
       else if (o.op === 'boton') barra.poner(o.k, o.on)
       else if (o.op === 'orden') barra.ordenar(o.l)
       else if (o.op === 'restablecer') barra.restablecer()
+      else if (o.op === 'modo' && modo.poner(o.v)) { fill(name); if (modo.distintas()) salir.ofrecerReinicio(x.win, t('Las ventanas abiertas se ven así al reiniciar. ¿Reiniciar ahora?')).then(si => si && comun.reiniciar()) } // zen o clásico
       else if (o.op === 'estilo') barra.ponerEstilo(o.k, o.v)
       else if (o.op === 'nombre') barra.conNombre(o.k)
       else if (o.op === 'casa') inicio.poner(o.v, o.u)
@@ -338,6 +339,7 @@ module.exports = x => {
     else if (name === 'acerca' && j[1] === 'acerca') { // solo los enlaces del autor y el repositorio, en el navegador del sistema
       if (o.op === 'link' && (repoLink(o.u) || o.u === `https://github.com/${pkg.author}`)) shell.openExternal(o.u).catch(() => {})
       else if (o.op === 'docs') { close(); x.docs() }
+      else if (o.op === 'bienvenida') { close(); x.bienvenida() } // el recorrido otra vez
       else if (o.op === 'buscar') require('./version').buscar().then(r => run('acerca', `buscado(${JSON.stringify(r)})`))
       else if (o.op === 'instalar') require('./version').instalar().finally(() => run('acerca', 'libre()'))
     }

@@ -214,6 +214,8 @@ Development, More). The search box above them looks inside every section: pickin
 
 ![Settings panel, API mocks section: rules per host with method, path, status and delay, and the JSON body of one of them](docs/capturas/ajustes.png)
 
+- **Mode** (Settings › Appearance and the welcome tour): **Zen**, the essentials (each page in its own window, the usual bar), or **Classic** (tabs on top,
+  like any browser). Changing anything by hand makes it **Custom**. The tour can be seen again from the palette or Settings › About.
 - Settings opens in its own tab, full size, with tabs on, or in its own window without them (only one: `Ctrl+,` or the gear go to it). When an option
   needs a restart to show (the language, turning tabs on or off), it asks whether to restart now; afterwards the windows reopen where they were.
 - **General:** the language, what opening argonauta offers (also opening in the last profile used, on: without a URL, `--perfil` or

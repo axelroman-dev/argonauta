@@ -3,7 +3,7 @@
 // x: win, mem, bar, pal, mkv, panel, uti, ia, layout, rest, onEsc, msg
 const { app, WebContentsView } = require('electron')
 const { t } = require('./idioma'), ajustes = require('./ajustes'), { MODES } = ajustes, { WELCOME, viva } = require('./vistas')
-const atajosM = require('./atajos')
+const atajosM = require('./atajos'), modo = require('./modo'), salir = require('./salir')
 const chatIA = require('./ia'), { extList, extOp } = require('./extensiones'), { desktopInstalled, installDesktop } = require('./comandos')
 
 module.exports = x => {
@@ -21,15 +21,20 @@ module.exports = x => {
     bar.setVisible(false); pal.setVisible(false); mkv.setVisible(false); wel.setVisible(true); wel.webContents.focus()
   }
   const welLoad = () => wel.webContents.executeJavaScript(`load(${JSON.stringify({ version: require('../package.json').version, novedades: welNov, ias: chatIA.lista(), ia: [chatIA.pref().agente, chatIA.pref().web], desk: desktopInstalled(),
-    url: ajustes.urlMode, pestanas: ajustes.prefs.pestanas === true, exts: extList().map(x => x.dir), repos: require('./sincronizar').S.repos() })})`).catch(() => {})
-  const hideWelcome = () => { if (!wel?.getVisible()) return; wel.setVisible(false); ajustes.save({ bienvenida: ajustes.vista(require('../package.json').version) }); rest() }
+    url: ajustes.urlMode, modo: modo.actual(), exts: extList().map(x => x.dir), repos: require('./sincronizar').S.repos() })})`).catch(() => {})
+  let cambio = false // se eligió un modo: al cerrar, si hay ventanas del otro, se ofrece reiniciar (no en medio del recorrido)
+  const hideWelcome = () => {
+    if (!wel?.getVisible()) return; wel.setVisible(false); ajustes.save({ bienvenida: ajustes.vista(require('../package.json').version) }); rest()
+    if (cambio && modo.distintas()) salir.ofrecerReinicio(win, t('Las ventanas abiertas se ven así al reiniciar. ¿Reiniciar ahora?')).then(si => si && require('./comun').reiniciar())
+    cambio = false
+  }
   const welDone = (k, m, ok) => wel.webContents.executeJavaScript(`done(${JSON.stringify(k)}, ${JSON.stringify(m)}, ${ok})`).catch(() => {})
   const welcomeMsg = async m => {
     if (!m.startsWith('arg:bienvenida:')) return
     let o; try { o = JSON.parse(m.slice(15)) } catch { return }
     if (o.op === 'fin') return hideWelcome()
     if (o.op === 'url' && MODES.includes(o.v)) return ajustes.setUrlMode(o.v)
-    if (o.op === 'pestanas') return ajustes.save({ pestanas: !!o.on })
+    if (o.op === 'modo' && modo.poner(o.v)) { cambio = true; return }
     if (o.op === 'ir' && o.s === 'utilidades') { hideWelcome(); return x.uti.toggle() }
     if (o.op === 'ir' && o.s === 'ia') { hideWelcome(); return x.ia.estado() === 'abierto' || x.ia.toggle() }
     if (o.op === 'ia' && chatIA.elegir(o.k)) return welDone('ia', atajosM.en(t('{n} encendido: Ctrl+Alt+A lo abre', { n: chatIA.SERVICIOS[o.k][0] })), true)
