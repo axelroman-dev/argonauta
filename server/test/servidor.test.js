@@ -99,3 +99,36 @@ test('solo por https: detrás de un proxy, con TLS propio o desde esta máquina'
     expect(await probar({ TLS_CERT: cert, TLS_KEY: key }, 'https')).toBe(200)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
+
+test('panel: apagado sin contraseña; sesión, origen, límite de intentos y lo que administra', async () => {
+  const db = abrir(':memory:'), CLAVE = 'una clave de admin', archivos = new Map([['/index.html', new Blob(['<html>'], { type: 'text/html' })]])
+  expect((await crear(db).request('/admin', {}, { seguro: true })).status).toBe(404)
+  const app = crear(db, { contrasena: CLAVE, archivos }), viejo = console.log; console.log = () => {}
+  let cookie = ''
+  const pide = async (metodo, ruta, body, { ip = '1.1.1.1', seguro = true, h = { 'X-Argonauta': 'admin' } } = {}) => {
+    const r = await app.request('/admin/api/' + ruta, { method: metodo, headers: { ...h, Cookie: cookie }, body: body && JSON.stringify(body) }, { ip, seguro })
+    const c = r.headers.get('set-cookie'); return { s: r.status, c, ...await r.json() }
+  }
+  try {
+    const pag = await app.request('/admin/', {}, { seguro: true }); expect(pag.status).toBe(200); expect(pag.headers.get('content-security-policy')).toContain("frame-ancestors 'none'")
+    expect((await app.request('/admin', {}, { seguro: true })).status).toBeOneOf([200, 302]); expect((await app.request('/admin/../package.json', {}, { seguro: true })).status).toBe(404)
+    expect((await app.request('/admin/', {}, {})).status).toBe(403) // sin https
+    for (const [m, r] of [['GET', 'todo'], ['GET', 'cuentas/a@b.c'], ['POST', 'invitaciones'], ['DELETE', 'cuentas/a@b.c'], ['DELETE', 'equipos/1']]) expect((await pide(m, r)).s).toBe(401)
+    expect((await pide('POST', 'entrar', { contrasena: 'no' })).error).toBe('credenciales'); expect((await pide('POST', 'entrar', {})).s).toBe(401)
+    expect((await pide('POST', 'entrar', { contrasena: CLAVE }, { h: {} })).error).toBe('origen')
+    const e = await pide('POST', 'entrar', { contrasena: CLAVE }); expect(e.s).toBe(200); for (const x of ['__Host-admin=', 'HttpOnly', 'Secure', 'SameSite=Strict']) expect(e.c).toContain(x)
+    cookie = e.c.split(';')[0]
+    const { codigo } = await pide('POST', 'invitaciones', { correo: 'Yo@test.dev' }); expect((await pide('POST', 'invitaciones', { correo: 'no' })).s).toBe(400)
+    const { codigo: otro } = await pide('POST', 'invitaciones', {}), l = (await pide('GET', 'todo')).invitaciones; expect(l.map(i => i.correo).sort()).toEqual([null, 'yo@test.dev'])
+    expect((await pide('DELETE', 'invitaciones/' + l.find(i => !i.correo).id)).s).toBe(200)
+    const d = { correo: 'yo@test.dev', salt: r(16), auth: r(32), clave: 'x', rec: r(32), claveRec: 'x', equipo: 'laptop' }
+    expect(db.crear({ ...d, correo: 'z@test.dev', invitacion: otro }).error).toBe('invitacion') // anulada
+    const tk = db.crear({ ...d, invitacion: codigo }).token, eq = db.equipo(tk); let base = null; for (const v of ['uno', 'dos']) base = db.guardar(eq, base, v)
+    const c = await pide('GET', 'cuentas/yo%40test.dev'); expect(c.equipos[0].nombre).toBe('laptop'); expect(c.copias.map(x => x.version)).toEqual([2, 1]); expect(JSON.stringify(c)).not.toContain('"uno"')
+    expect((await pide('POST', 'cuentas/yo%40test.dev/restaurar', { version: 1 })).s).toBe(200); expect(db.actual(eq.cuenta).datos).toBe('uno'); expect((await pide('POST', 'cuentas/yo%40test.dev/restaurar', { version: 99 })).s).toBe(404)
+    expect((await pide('DELETE', 'equipos/' + c.equipos[0].id)).s).toBe(200); expect(db.equipo(tk)).toBeNull()
+    expect((await pide('DELETE', 'cuentas/yo%40test.dev', null, { h: {} })).error).toBe('origen'); expect((await pide('DELETE', 'cuentas/yo%40test.dev')).s).toBe(200); expect(db.cuentas()).toEqual([])
+    await pide('POST', 'salir'); expect((await pide('GET', 'todo')).s).toBe(401) // la cookie vieja ya no sirve
+    for (let i = 0; i < 10; i++) await pide('POST', 'entrar', { contrasena: 'no' }, { ip: '9.9.9.9' }); expect((await pide('POST', 'entrar', { contrasena: CLAVE }, { ip: '9.9.9.9' })).s).toBe(429)
+  } finally { console.log = viejo }
+})

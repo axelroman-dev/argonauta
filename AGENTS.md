@@ -401,6 +401,9 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   `version.js` tomaría como la última del navegador). `sync.js` fusiona igual y solo cambia el **transporte** (`porGit`, `porServidor`); `servidor.js` es el cliente.
   **Ajustes › Sincronización sin ruido** (mismo día, pedido del usuario): con algo conectado, solo su tarjeta; el formulario sale con «Conectar otro…» o con
   «Cambiar a un servidor…»/«…repo de git…», que se lleva los perfiles con sus carpetas (`desde`, `mudanza`) y desconecta el anterior solo si todo salió bien.
+  **Panel de administración** (mismo día, pedido del usuario, con **Svelte** porque le gusta): `server/panel/` (Svelte 5 + Vite, sin SvelteKit), compilado en el Dockerfile y servido por
+  Hono en `/admin` (`panel.js`), solo con `ADMIN_PASSWORD`. Lo mismo que `argonauta-admin`; sesión en memoria con cookie `__Host-`, encabezado propio contra CSRF y CSP sin nada
+  en línea (sin transiciones de Svelte: inyectan estilos). Base del panel del modo empresa.
   Una sola copia cifrada por cuenta con todos los archivos; `PUT` con la `rev` de base, y 409 si otra máquina se adelantó (se vuelve a fusionar).
   **Solo correo y contraseña** (pedido del usuario, sin frase): scrypt en el navegador da `auth` (se envía) y `kek` (no), que abre la clave de los datos; un código de recuperación
   abre otra copia. Los parámetros de scrypt son fijos y no los dice el servidor. Las cuentas, por invitación. **Solo https** (pedido del usuario), en los dos lados: el navegador rechaza `http://` y el servidor, lo que no llegue por TLS propio o por un proxy que diga `X-Forwarded-Proto: https`; se acepta `http` solo en la misma máquina (las pruebas). Todavía sin cambiar la

@@ -2,6 +2,7 @@
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { correoDe } from './datos.js'
+import { panel } from './panel.js'
 
 const MB = 1 << 20
 const b64 = n => v => typeof v === 'string' && v.length <= 200 && Buffer.from(v, 'base64').length === n
@@ -17,13 +18,13 @@ export const limite = (max, ms = 15 * 60000) => {
     mal(k) { const e = vivo(k); if (e) e.n++; else { if (m.size > 10000) for (const c of [...m.keys()]) vivo(c); m.set(k, { n: 1, hasta: Date.now() + ms }) } } }
 }
 
-export function crear(db, { version = '0', modo = 'normal' } = {}) {
+export function crear(db, { version = '0', modo = 'normal', contrasena = '', archivos = new Map() } = {}) {
   const app = new Hono(), porPar = limite(10), porIp = limite(60)
   app.use(async (c, next) => { await next(); c.header('Cache-Control', 'no-store'); c.header('X-Content-Type-Options', 'nosniff') })
   app.onError((e, c) => { console.error(`${c.req.method} ${c.req.path}: ${e.stack}`); return c.json({ error: 'interno' }, 500) })
   app.notFound(c => c.json({ error: 'ruta' }, 404))
   // Solo por https (env.seguro lo decide index.js); info no lleva nada secreto, y la usa el healthcheck
-  app.use('/v1/*', async (c, next) => c.env?.seguro || c.req.path === '/v1/info' ? next() : c.json({ error: 'https' }, 403))
+  for (const r of ['/v1/*', '/admin', '/admin/*']) app.use(r, async (c, next) => c.env?.seguro || c.req.path === '/v1/info' ? next() : c.json({ error: 'https' }, 403))
   app.get('/', c => c.text('argonauta-server'))
   app.get('/v1/info', c => c.json({ nombre: 'argonauta-server', api: 1, version, modo }))
 
@@ -63,5 +64,6 @@ export function crear(db, { version = '0', modo = 'normal' } = {}) {
     const rev = db.guardar(c.get('equipo'), d.base, d.datos)
     return rev ? c.json({ rev }) : c.json({ error: 'adelantado' }, 409)
   })
+  if (contrasena) app.route('/admin', panel(db, { contrasena, version, archivos })) // sin ADMIN_PASSWORD no existe
   return app
 }

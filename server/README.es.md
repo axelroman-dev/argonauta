@@ -39,7 +39,11 @@ eres tú. Usa una contraseña larga: quien consiga la base de datos puede intent
 
 ## Administración
 
-`docker compose exec argonauta-server argonauta-admin` muestra los comandos: cuentas, equipos (y cerrar la sesión de uno),
+**Panel web:** pon `ADMIN_PASSWORD` (12 caracteres o más) en un archivo `.env` junto a `compose.yml` ([ejemplo](.env.example)), ejecuta `docker compose up -d` y abre
+`https://tu-dominio/admin`. Crea invitaciones, muestra las cuentas con sus equipos y versiones guardadas, cierra sesiones, restaura
+y borra. Sin esa variable, no existe. Si solo administras desde casa, bloquea además `/admin` en el proxy para lo que venga de afuera.
+
+**Terminal:** `docker compose exec argonauta-server argonauta-admin` muestra los comandos: cuentas, equipos (y cerrar la sesión de uno),
 versiones guardadas y restaurar una. Guarda las últimas 30 versiones, y además la última de cada día durante 30 días.
 
 Copia de seguridad, sin detenerlo:
@@ -54,6 +58,7 @@ docker compose cp argonauta-server:/data/backup.db .
 | `PORT` | `8787` | |
 | `DATA` | `/data` | La carpeta de la base de datos |
 | `TRUST_PROXY` | | `1` detrás de un proxy: toma la IP (para el límite de intentos) y el protocolo de `X-Forwarded-*`. No expongas entonces el puerto directamente |
+| `ADMIN_PASSWORD` | | Enciende el panel, en `/admin` |
 | `TLS_CERT`, `TLS_KEY` | | Archivos PEM, para servir HTTPS sin un proxy |
 
-Sin Docker: `bun install && bun start`. Pruebas: `bun test`.
+Sin Docker: `bun install && bun run build && bun start` (`build` es para el panel, hecho con Svelte; `bun run dev` lo recarga al editarlo). Pruebas: `bun test`.

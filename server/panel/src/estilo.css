@@ -1,0 +1,32 @@
+/* Los colores de argonauta, con su versión clara según el sistema */
+:root {
+  color-scheme: dark light;
+  --fondo: light-dark(#f5f6f8, #161618); --tarjeta: light-dark(#fff, #1f1f23); --borde: light-dark(#dcdfe5, #2f2f35); --campo: light-dark(#fff, #161618);
+  --texto: light-dark(#1f2328, #ddd); --fuerte: light-dark(#0c0e11, #f2f2f2); --tenue: light-dark(#5c6470, #9a9aa3); --azul: light-dark(#1f5bd8, #8ab4f8);
+  --pri: light-dark(#1f5bd8, #2b4f80); --boton: light-dark(#eceef2, #2a2a2f); --rojo: light-dark(#b3261e, #f28b82); --ambar: light-dark(#8a5a00, #e3c47d);
+}
+* { box-sizing: border-box }
+body { margin: 0; background: var(--fondo); color: var(--texto); font: 14px/1.5 system-ui, sans-serif }
+main { max-width: 760px; margin: 0 auto; padding: 28px 16px 60px }
+header { display: flex; justify-content: space-between; align-items: center; gap: 12px }
+h1 { margin: 0; color: var(--fuerte); font-size: 20px } h1 small { color: var(--tenue); font-size: 13px; font-weight: 400 }
+h2 { margin: 28px 0 10px; color: var(--fuerte); font-size: 15px } h3 { margin: 16px 0 4px; color: var(--tenue); font-size: 12px; font-weight: 600 }
+input, button { font: inherit; border-radius: 7px }
+input { height: 36px; padding: 0 11px; min-width: 0; color: var(--fuerte); background: var(--campo); border: 1px solid var(--borde) }
+button { height: 32px; padding: 0 13px; color: var(--texto); background: var(--boton); border: 0; cursor: pointer; white-space: nowrap }
+button:hover { filter: brightness(1.12) } button:disabled { opacity: .5; cursor: default }
+.pri { color: #fff; background: var(--pri) } .peligro { color: #fff; background: #b3261e } .rojo { color: var(--rojo) }
+:is(input, button, summary):focus-visible { outline: 2px solid var(--azul); outline-offset: 1px }
+.tarjeta { margin-bottom: 10px; padding: 14px 16px; background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 11px }
+summary { cursor: pointer; border-radius: 5px } summary strong { color: var(--fuerte); font-weight: 600; overflow-wrap: anywhere } summary span { display: block; margin-left: 15px; color: var(--tenue); font-size: 13px }
+.fila { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 7px 0; border-top: 1px solid var(--borde) }
+.fila b { color: var(--fuerte); font-weight: 500; overflow-wrap: anywhere } .fila span { flex: 1; min-width: 160px; color: var(--tenue); font-size: 13px } .fila em { color: var(--tenue); font-style: normal; font-size: 13px; line-height: 32px }
+.versiones { max-height: 330px; overflow: auto }
+.pie { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; color: var(--tenue); font-size: 13px }
+.confirmar { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: center } .confirmar p { flex-basis: 100%; margin: 4px 0 0; color: var(--texto); font-size: 13px } .confirmar input { flex: 1 1 200px; height: 32px }
+.invitar { display: flex; gap: 8px } .invitar input { flex: 1 } .invitar button { height: 36px }
+.nota, .nada { color: var(--tenue); font-size: 13px } .nada { margin: 6px 0 }
+.codigo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 12px; padding: 12px; border: 1px solid var(--borde); border-radius: 8px } .codigo code { color: var(--ambar); font: 15px ui-monospace, monospace; user-select: all } .codigo small { flex-basis: 100%; color: var(--tenue) }
+.fallo { margin: 12px 0 0; color: var(--rojo) } .fallo:empty { margin: 0 }
+.entrada { max-width: 330px; padding-top: 18vh } .entrada form { display: grid; gap: 8px; margin-top: 20px } .entrada label { color: var(--tenue); font-size: 13px } .entrada .pri { height: 36px; margin-top: 4px }
+@media (max-width: 480px) { .invitar { flex-direction: column } .invitar input { flex: none } }

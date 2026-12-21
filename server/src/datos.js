@@ -88,6 +88,8 @@ export function abrir(carpeta) {
       const c = cuenta(correo), v = c && q('SELECT datos FROM copias WHERE cuenta = ? AND version = ?', c.id, version)
       return v ? agregar(c.id, v.datos, 'admin') : null
     }),
+    invitaciones: () => todas('SELECT rowid id, correo, vence FROM invitaciones WHERE vence > ? ORDER BY vence', Date.now()), // sin el código: solo hay su hash
+    anular: id => x('DELETE FROM invitaciones WHERE rowid = ?', id).changes > 0,
     borrar: correo => x('DELETE FROM cuentas WHERE correo = ?', correoDe(correo)).changes > 0,
     respaldo: f => { x('VACUUM INTO ?', f); chmodSync(f, 0o600) },
   }

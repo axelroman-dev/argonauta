@@ -1,11 +1,13 @@
+# argonauta-server. The settings go in an .env file next to this one (see .env.example)
 services:
   argonauta-server:
-    image: ghcr.io/axelroman-dev/argonauta-server:latest
+    image: ghcr.io/axelroman-dev/argonauta-server:${VERSION:-latest}
     restart: unless-stopped
-    # Only on this machine: put a proxy with HTTPS in front (Caddy, nginx, Traefik, a tunnel…)
-    ports: ["127.0.0.1:8787:8787"]
+    # Only on this machine by default: put a proxy with HTTPS in front (Caddy, nginx, Traefik, a tunnel…)
+    ports: ["${BIND:-127.0.0.1}:${PORT:-8787}:8787"]
     environment:
       TRUST_PROXY: "1" # HTTPS only: the proxy has to send X-Forwarded-Proto (Caddy and Traefik do)
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-} # the panel, on /admin: off if empty
     volumes: ["argonauta:/data"]
 volumes:
   argonauta:
