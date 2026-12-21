@@ -228,7 +228,11 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
   abre en la ventana (`Ctrl`+clic o la rueda, en otra). El buscador filtra por nombre, URL o carpeta.
 - **Apariencia:** el editor de la barra de título, una barra de muestra con los botones de verdad: se arrastran para ordenarlos o pasarlos
   al otro lado de la URL, y a la bandeja de abajo para ocultarlos (sus atajos siguen); un clic en uno de la bandeja lo trae de vuelta. Con el
-  teclado, `Shift+←`/`Shift+→` los mueven y `Supr` los oculta; «Volver a la barra de siempre» lo deshace todo. También con clic derecho en
+  teclado, `Shift+←`/`Shift+→` los mueven y `Supr` los oculta; «Volver a la barra de siempre» lo deshace todo. De «Más botones» se agrega
+  cualquier comando de la paleta como botón (los más usados con su ícono, los demás con su inicial), separadores y espacios flexibles;
+  arrastrarlos a una bandeja los quita. Debajo, el tamaño (compacta, normal o grande: 32, 38 o 44 px), el lado de los botones de la
+  ventana (derecha o izquierda), la URL (ocupa lo libre, o ajustada al texto: entonces los espacios flexibles la mueven, uno a cada lado
+  la centra) y los nombres junto a los íconos (nunca, algunos: un clic en uno de la muestra, o todos). La pastilla del perfil también se mueve. También con clic derecho en
   cualquier botón de la barra, y su último ítem abre este editor. El título de la página viene oculto (al pasar el ratón por la URL se ve) y
   sale solo si no hay URL a la vista; aquí se enciende. Además, la URL junto al título, JSON y XML, y las pestañas (encenderlas, estilo y opciones).
 - **Botón de inicio** (en Apariencia, o con clic derecho en la casa): qué hace: ir al inicio en esa ventana (por defecto), abrir una página tuya o una

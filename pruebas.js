@@ -795,7 +795,7 @@ web.on('listening', () => tls.on('listening', () => {
       await until(() => tj(`!(${ve('ti')}) && ${ve('u')}`), 'como al principio')
     })
     await check('URL de la barra de título: completa, con el dominio resaltado y http:// en ámbar', async () => {
-      const tj = c => js(title.webContents, c), st = u => tj(`(() => { const o = ${JSON.stringify({ pf: null, num: 0, title: 'x', name: '', mode: 'siempre', changed: false, chips: [], back: false, fwd: false, loading: false, page: true, des: { n: 0, pct: 0, nueva: false }, oculto: [], orden: require('./src/barra').orden(), ia: '', mark: null })}; state({ ...o, url: ${JSON.stringify(u)}, local: false }); return [u.textContent, u.querySelector('b').textContent, !!u.querySelector('.sin')] })()`)
+      const tj = c => js(title.webContents, c), st = u => tj(`(() => { const o = ${JSON.stringify({ pf: null, num: 0, title: 'x', name: '', mode: 'siempre', changed: false, chips: [], back: false, fwd: false, loading: false, page: true, des: { n: 0, pct: 0, nueva: false }, oculto: [], orden: require('./src/barra').orden(), bar: require('./src/barra').pintura([]), ia: '', mark: null })}; state({ ...o, url: ${JSON.stringify(u)}, local: false }); return [u.textContent, u.querySelector('b').textContent, !!u.querySelector('.sin')] })()`)
       try {
         for (const [u, b, sin] of [['https://github.com/a/b?x=1#y', 'github.com'], ['https://api.staging.app.com:8443/', 'app.com:8443'], ['http://www.sat.gob.mx/x', 'sat.gob.mx', true], ['https://gob.mx/', 'gob.mx'],
           ['http://10.0.0.12:80/', '10.0.0.12:80', true], ['https://banco.com@otro.net/', 'otro.net'], ['https://mired/<i>', 'mired'], ['https://banco.com.otro.net/?u=a@b.c', 'otro.net'], ['https://[::1]:80/', '[::1]:80'], ['file:///tmp/a.html', '']]) {
@@ -960,7 +960,7 @@ web.on('listening', () => tls.on('listening', () => {
         if (aj.prefs.barra?.her !== false || aj.prefs.ia?.boton !== false) throw new Error('sin guardar')
         shown.items.at(-1).click(); const g = await until(() => view('apariencia')?.getVisible() && view('apariencia'), 'Ajustes › Apariencia'), ev = c => js(g.webContents, c)
         const hay = () => ev('[...document.querySelectorAll("#bar .it")].map(e => e.dataset.k).join() + " / " + [...document.querySelectorAll("#bandeja .it")].map(e => e.dataset.k).join()')
-        await until(async () => await hay() === 'nav,rec,ini,inf,uti,mk,des,ajus / her,ia' && await ev('!ordn.hidden && document.querySelectorAll("#fijos .sw").length === 2'), 'la barra y la bandeja')
+        await until(async () => await hay() === 'nav,rec,ini,inf,uti,pf,mk,des,ajus / her,ia' && await ev('!ordn.hidden && document.querySelectorAll("#fijos .sw").length === 2'), 'la barra y la bandeja')
         if (!await ev('/Herramientas/.test(document.querySelector("#bandeja [data-k=her]").textContent) && !!document.querySelector("#bar [data-k=nav] svg + svg")')) throw new Error('íconos o nombres')
         // que se puedan arrastrar de verdad: Chromium no arrastra un <button>, ni nada con all: unset sin -webkit-user-drag (las pruebas mandan los eventos a mano)
         if (!await ev('[...document.querySelectorAll(".it")].every(e => e.tagName !== "BUTTON" && e.draggable && getComputedStyle(e).webkitUserDrag === "element")')) throw new Error('los botones no se pueden arrastrar')
@@ -980,26 +980,26 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('barra de título: ordenar los botones y pasarlos al otro lado, arrastrando o con el teclado', async () => {
       const aj = require('./src/ajustes'), T = c => js(title.webContents, c), ids = d => T(`[...${d}.children].map(e => e.id).join()`)
-      await go(`${L}/dos`, 'Dos'); if (await ids('nav') !== 'atras,adelante,rec,ini,inf,her,uti,ia' || await ids('der') !== 'mk,des,ajus') throw new Error(await ids('nav') + ' ' + await ids('der'))
+      await go(`${L}/dos`, 'Dos'); if (await ids('nav') !== 'atras,adelante,rec,ini,inf,her,uti,ia,pf' || await ids('der') !== 'mk,des,ajus') throw new Error(await ids('nav') + ' ' + await ids('der'))
       try {
         ;[...require('./src/comun').wins].find(w => w.win === win).ajustes('apariencia'); const g = await until(() => view('apariencia')?.getVisible() && view('apariencia'), 'Apariencia'), ev = c => js(g.webContents, c)
         // suelta a sobre b, a su izquierda (o a su derecha); de la bandeja también
         const suelta = (a, b, der) => ev(`(() => { const f = k => document.querySelector('#bar [data-k=' + k + '], #bandeja [data-k=' + k + ']'), dt = new DataTransfer(), a = f('${a}'), b = f('${b}'), r = b.getBoundingClientRect(), o = { bubbles: true, cancelable: true, dataTransfer: dt, clientX: ${der} ? r.right - 2 : r.left + 2, clientY: r.top + 5 }
           a.dispatchEvent(new DragEvent('dragstart', o)); b.dispatchEvent(new DragEvent('dragover', o)); b.dispatchEvent(new DragEvent('drop', o)); a.dispatchEvent(new DragEvent('dragend', o)); return 1 })()`)
-        await until(() => ev('ordn.hidden && document.querySelectorAll("#bar .it").length === 10'), 'los que se mueven')
+        await until(() => ev('ordn.hidden && document.querySelectorAll("#bar .it").length === 11'), 'los que se mueven')
         await suelta('uti', 'mk', false); await until(async () => await ids('der') === 'uti,mk,des,ajus', 'a la derecha')
         await until(() => ev('der.firstChild?.dataset.k === "uti"'), 'el editor, al día'); await suelta('ajus', 'nav', false); await until(async () => /^ajus,atras,adelante/.test(await ids('nav')), 'al principio')
         await until(() => ev('izq.firstChild?.dataset.k === "ajus"'), 'el editor, al día')
         const fl = (k, t) => ev(`document.querySelector('#bar [data-k=${k}]').dispatchEvent(new KeyboardEvent('keydown', { key: '${t}', shiftKey: true, bubbles: true, cancelable: true })), 1`)
-        await fl('uti', 'ArrowLeft'); await until(async () => /ia,uti$/.test(await ids('nav')), 'con el teclado, al otro lado'); await until(() => ev('document.activeElement.dataset.k === "uti"'), 'el foco lo sigue')
+        await fl('uti', 'ArrowLeft'); await until(async () => /pf,uti$/.test(await ids('nav')), 'con el teclado, al otro lado'); await until(() => ev('document.activeElement.dataset.k === "uti"'), 'el foco lo sigue')
         // de la bandeja a un lugar de la barra
         await ev(`document.querySelector('#bar [data-k=her]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true })), 1`); await until(() => T('her.hidden'), 'oculto')
         await until(() => ev('!!document.querySelector("#bandeja [data-k=her]")'), 'en la bandeja'); await suelta('her', 'des', true); await until(async () => await ids('der') === 'mk,des,her' && await T('!her.hidden'), 'de la bandeja a la derecha')
         const c = await T('(() => { const c = [...document.querySelectorAll("#r1 b")].at(-1).getBoundingClientRect(); return c.right <= innerWidth + 1 })()'); if (!c) throw new Error('cerrar quedó afuera')
         const b0 = title.getBounds(); try { title.setBounds({ ...b0, width: 377 }); await until(() => T('innerWidth <= 377'), 'angosta'); const m = await T('[...document.querySelectorAll("#r1 .nv, #r1 b")].filter(e => !e.hidden && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().width < 20)).length'); if (m) throw new Error(m + ' botones afuera o aplastados en una ventana angosta') } finally { title.setBounds(b0) }
         if (process.env.FOTOS) fs.writeFileSync(path.join(process.env.FOTOS, 'apariencia.png'), (await g.webContents.capturePage()).toPNG())
-        aj.save({ barraOrden: ['uti', '|', 'nav', 'inventado'] }); for (const w of require('./src/comun').wins) w.paint(); await until(async () => await ids('der') === 'atras,adelante,mk,des,ajus' && await ids('nav') === 'uti,rec,ini,inf,her,ia', 'un orden viejo, sin botones nuevos')
-        await ev('ordn.click(), 1'); await until(async () => await ids('nav') === 'atras,adelante,rec,ini,inf,her,uti,ia', 'el de siempre'); if ('barraOrden' in aj.prefs && aj.prefs.barraOrden) throw new Error('guardado'); key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'cerrado')
+        aj.save({ barraOrden: ['uti', '|', 'nav', 'inventado'] }); for (const w of require('./src/comun').wins) w.paint(); await until(async () => await ids('der') === 'atras,adelante,mk,des,ajus' && await ids('nav') === 'uti,rec,ini,inf,her,ia,pf', 'un orden viejo, sin botones nuevos')
+        await ev('ordn.click(), 1'); await until(async () => await ids('nav') === 'atras,adelante,rec,ini,inf,her,uti,ia,pf', 'el de siempre'); if ('barraOrden' in aj.prefs && aj.prefs.barraOrden) throw new Error('guardado'); key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'cerrado')
       } finally { aj.save({ barraOrden: undefined, barra: undefined }); for (const w of require('./src/comun').wins) w.paint() }
     })
     await check('ajustes: el buscador de la barra lateral lleva a la sección y señala la opción; los grupos', async () => {
@@ -1013,6 +1013,38 @@ web.on('listening', () => tls.on('listening', () => {
       await js(d.webContents, 'busca.value = "zzzz", busca.oninput(), 1'); await until(() => js(d.webContents, '/Nada con eso/.test(res.textContent)'), 'sin resultados')
       await js(d.webContents, 'busca.value = "", busca.oninput(), 1'); if (!await js(d.webContents, '!secs.hidden && res.hidden')) throw new Error('las secciones, de vuelta')
       key(d.webContents, 'Escape'); await until(() => !d.getVisible(), 'cerrado')
+    })
+    await check('barra de título: piezas de «Más botones» (comandos, separadores, espacios) y cómo se ve (tamaño, lado de la ventana, URL, nombres)', async () => {
+      const aj = require('./src/ajustes'), T = c => js(title.webContents, c)
+      await go(`${L}/dos`, 'Dos')
+      try {
+        ;[...require('./src/comun').wins].find(w => w.win === win).ajustes('apariencia'); const g = await until(() => view('apariencia')?.getVisible() && view('apariencia'), 'Apariencia'), ev = c => js(g.webContents, c)
+        await until(() => ev('document.querySelectorAll("#otros .it").length > 40 && /Separador/.test(otros.textContent)'), 'Más botones')
+        await ev('busm.value = "acercar", busm.oninput(), 1'); await until(() => ev('[...document.querySelectorAll("#otros .it")].map(e => e.dataset.k).join() === "cmd:acercar"'), 'el buscador')
+        await ev('document.querySelector("#otros [data-k=\\"cmd:acercar\\"]").click(), 1'); await until(() => aj.prefs.barraOrden?.includes('cmd:acercar') && T('!!document.querySelector("#nav [data-k=\\"cmd:acercar\\"] svg")'), 'el comando, en la barra')
+        if (aj.prefs.barraOrden.indexOf('cmd:acercar') !== aj.prefs.barraOrden.indexOf('|') - 1) throw new Error('no fue al final de la izquierda')
+        const z = wc().getZoomLevel(); await T('document.querySelector("[data-k=\\"cmd:acercar\\"]").click(), 1'); await until(() => wc().getZoomLevel() > z, 'el comando funciona'); wc().setZoomLevel(z)
+        // un separador arrastrado delante de recargar, y un espacio con un clic
+        await ev('busm.value = "", busm.oninput(), 1'); await ev(`(() => { const a = document.querySelector('#otros [data-k=sep]'), b = document.querySelector('#bar [data-k=rec]'), dt = new DataTransfer(), r = b.getBoundingClientRect(), o = { bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.left + 2, clientY: r.top + 5 }
+          a.dispatchEvent(new DragEvent('dragstart', o)); b.dispatchEvent(new DragEvent('dragover', o)); b.dispatchEvent(new DragEvent('drop', o)); a.dispatchEvent(new DragEvent('dragend', o)); return 1 })()`)
+        await until(() => aj.prefs.barraOrden?.[aj.prefs.barraOrden.indexOf('rec') - 1] === 'sep:1' && T('rec.previousElementSibling?.className === "sep"'), 'el separador')
+        await until(() => ev('!!document.querySelector("#otros [data-k=esp]")'), 'espacio'); await ev('document.querySelector("#otros [data-k=esp]").click(), 1'); await until(() => aj.prefs.barraOrden?.includes('esp:1') && T('!!document.querySelector("#nav .esp")'), 'el espacio')
+        // Supr quita una pieza (no la oculta)
+        await until(() => ev('!!document.querySelector("#bar [data-k=\\"cmd:acercar\\"]")'), 'en la muestra'); await ev('document.querySelector("#bar [data-k=\\"cmd:acercar\\"]").dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true })), 1')
+        await until(() => !aj.prefs.barraOrden.includes('cmd:acercar') && T('!document.querySelector("[data-k=\\"cmd:acercar\\"]")'), 'quitado')
+        // cómo se ve
+        const seg = (e, v) => ev(`document.querySelector('#opc [data-e=${e}] [data-v=${v}]').click(), 1`), pag = () => win.contentView.children[1].getBounds().y
+        await seg('tam', 'grande'); await until(() => title.getBounds().height === 44 && pag() >= 44 && T('getComputedStyle(r1).height === "44px"'), 'grande: 44 px, y la página debajo')
+        await seg('tam', 'compacta'); await until(() => title.getBounds().height === 32 && pag() === 32, 'compacta: 32 px')
+        await seg('ventana', 'izq'); await until(() => T('r1.firstElementChild.id === "cerr" && r1.children[1].id === "mini"'), 'los de la ventana, a la izquierda'); await until(() => ev('bar.firstElementChild.id === "mmv"'), 'también en la muestra')
+        await seg('url', 'ajustada'); await until(() => T('document.body.classList.contains("uaj") && t.getBoundingClientRect().width > 100'), 'la URL, ajustada al texto')
+        await seg('nombres', 'todos'); await until(() => T('rec.classList.contains("nom") && /Recargar/.test(rec.textContent) && des.lastElementChild.tagName === "I"'), 'los nombres')
+        await seg('nombres', 'algunos'); await until(() => T('!rec.classList.contains("nom")') , 'algunos, ninguno todavía')
+        await ev('document.querySelector("#bar [data-k=ia]").click(), 1'); await until(() => aj.prefs.barraEstilo?.con?.includes('ia') && T('ia.classList.contains("nom") && !rec.classList.contains("nom")'), 'el nombre de uno, con un clic')
+        if (process.env.FOTOS) fs.writeFileSync(path.join(process.env.FOTOS, 'barra-libre.png'), (await title.webContents.capturePage()).toPNG())
+        await ev('ordn.click(), 1'); await until(() => !aj.prefs.barraEstilo && !aj.prefs.barraOrden && title.getBounds().height === 38 && T('r1.lastElementChild.previousElementSibling.id === "cerr" && !document.querySelector(".sep, .esp, .nom")'), 'la barra de siempre')
+        key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'cerrado')
+      } finally { aj.save({ barraOrden: undefined, barra: undefined, barraEstilo: undefined }); for (const w of require('./src/comun').wins) w.paint() }
     })
     // antes de la de CORS, que deja la ventana en la sesión temporal: ahí la lista no se guarda
     await check('descargas: pregunta dónde (o no), lista con Ctrl+J, reportes en otra ventana, carpeta por sitio, PDF y errores', async () => {

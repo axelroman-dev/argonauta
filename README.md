@@ -226,7 +226,11 @@ Development, More). The search box above them looks inside every section: pickin
   The search filters by name, URL or folder.
 - **Appearance:** the title bar editor, a sample bar with the real buttons: drag them to sort them or move them to the other side of
   the URL, and to the tray below to hide them (their shortcuts still work); a click on one in the tray brings it back. With the keyboard,
-  `Shift+←`/`Shift+→` move them and `Delete` hides them; "Back to the default bar" undoes everything. Right-clicking any button
+  `Shift+←`/`Shift+→` move them and `Delete` hides them; "Back to the default bar" undoes everything. From "More buttons" you add
+  any palette command as a button (the common ones with their own icon, the rest with their initial), separators and flexible spaces;
+  dragging them back to a tray removes them. Below, the size (compact, normal or large: 32, 38 or 44 px), the side of the window
+  buttons (right or left), the URL (fills the free space, or fits its text: then flexible spaces move it, one on each side centers
+  it) and names next to the icons (never, some: a click on one in the sample, or all). The profile pill moves too. Right-clicking any button
   of the bar works too, and its last item opens this editor. The page title is hidden by default (hover the URL to see it) and shows only
   when no URL is visible; turn it on here. Also the URL next to the title, JSON and XML, and the tabs (on or off, style and options).
 - **Home button** (in Appearance, or by right-clicking the house): what it does: go to the start page in that window (the default), open a page of

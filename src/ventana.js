@@ -24,7 +24,7 @@ const paletaDe = require('./paleta'), listasDe = require('./listas'), bienvenida
 const dialogo = require('./dialogo'), permisos = require('./permisos'), colgada = require('./colgada'), compartir = require('./compartir')
 const problemas = require('./problemas'), devtools = require('./devtools'), ajustesPanel = require('./panel'), almacen = require('./almacen'), cambiar = require('./cambiar'), inspector = require('./inspector'), probarApi = require('./api'), marcar = require('./marcar'), herramientas = require('./herramientas'), utilidades = require('./utilidades'), imprimir = require('./imprimir')
 
-const G = 38, G2 = 28 // alto de la barra de título y de su segunda fila (los estados, si hay)
+const G = () => barraM.alto(), G2 = 28 // alto de la barra de título (Ajustes › Apariencia: compacta, normal o grande) y de su segunda fila (los estados, si hay)
 const APP_ICON = path.join(__dirname, '..', 'build', 'icon.png') // para X11; en Wayland el ícono sale del .desktop (argo --escritorio)
 // En Wayland una aplicación no puede ponerse encima de las demás (isAlwaysOnTop() dice que sí, pero no pasa nada)
 const WAYLAND = app.commandLine.getSwitchValue('ozone-platform') === 'wayland'
@@ -127,8 +127,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const layout = () => {
     if (tab && wc && !wc.isDestroyed()) aLaTira()
     if (win.isDestroyed()) return // p. ej. la imagen de un toast que termina de cargar con la ventana ya cerrada
-    const { width: w, height: h } = win.getContentBounds(), b = border && !full ? 1 : 0, top = full ? 0 : G + (two ? G2 : 0)
-    title.setVisible(!full); title.setBounds({ x: b, y: b, width: w - 2 * b, height: G + (two ? G2 : 0) })
+    const { width: w, height: h } = win.getContentBounds(), b = border && !full ? 1 : 0, top = full ? 0 : G() + (two ? G2 : 0)
+    title.setVisible(!full); title.setBounds({ x: b, y: b, width: w - 2 * b, height: G() + (two ? G2 : 0) })
     const iw = ia.ancho(w - 2 * b) // el chat con IA, a la derecha de todo lo demás
     const r = area = { x: b, y: b + top, width: w - 2 * b - iw, height: h - 2 * b - top }, pr = dt.pageRect(r)
     ia.bounds({ x: r.x + r.width, y: r.y, width: iw, height: r.height })
@@ -193,12 +193,14 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   }
   let tiraS = null // las pestañas, si van en la barra de título (estilo «una sola barra»)
   const aLaTira = () => win.pinta({ t: idle() ? '' : pageTitle || me.title(), u: me.url(), carga: wc.isLoading() && !wc.getURL().startsWith('data:'), av: !!dlg.modal, pf: me.perfil() || null }) // su pestaña
-  const topH = (c = chips()) => G + (c.some(x => x[4] !== 't') ? G2 : 0)
+  const topH = (c = chips()) => G() + (c.some(x => x[4] !== 't') ? G2 : 0)
+  let altoV = G()
+  const cmds = () => { try { return CMDS } catch { return [] } } // antes de declararse, al abrir
   const paintTitle = force => { // la URL que se muestra es la original si se ve la página de error
     if (win.isDestroyed() || title.webContents.isDestroyed()) return // un evento que llega con la ventana ya cerrada
     const u = failed || (blank() ? '' : wc.getURL()), changed = force === true || u !== shownUrl; shownUrl = u
     const h = wc.navigationHistory
-    const c = chips(), t2 = topH(c) > G; if (t2 !== two) { two = t2; layout() }
+    const c = chips(), t2 = topH(c) > G(); if (t2 !== two || G() !== altoV) { two = t2; altoV = G(); layout() }
     dlg.paint() // la pregunta que haya, en su tarjeta
     const m = u && marcadores.find(u) // la estrella: ☆ o ★ (con la carpeta en la ayuda)
     const n = numShown(), shown = idle() ? 'argonauta' : pageTitle // «argonauta» solo en la ventana en blanco
@@ -207,7 +209,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (ot !== osTitle) { osTitle = ot; win.setTitle(ot) }
     const ap = P && apariencia.de(P)
     const o = { pf: iso ? apariencia.iso() : ap ? { n: ap.n, c: ap.color, svg: ap.svg } : null, num: n, title: shown, url: u, local: local(u), cand: local(u) || !/^https?:/.test(u) ? '' : failed ? /^https:/.test(u) && certDe(ses, u)?.error ? 'mal' : '' : /^https:/.test(u) ? 'si' : 'no', name: local(u) ? portName(u) : '', mode: ajustes.urlMode, changed: changed && !!u, chips: c.map(([a, b, d, tip, ...r]) => [a, b, d, atajosM.en(tip), ...r]), back: h.canGoBack(), fwd: h.canGoForward(),
-      loading: wc.isLoading() && !wc.getURL().startsWith('data:'), page: !!u, des: descargas.estado(P) || { n: 0, pct: 0, nueva: false }, oculto: barraM.ocultos(), orden: barraM.orden(), casa: inicioM.cfg(), pest: tab && !pestanas.una(), ia: chatIA.boton() ? ia.estado() : '',
+      loading: wc.isLoading() && !wc.getURL().startsWith('data:'), page: !!u, des: descargas.estado(P) || { n: 0, pct: 0, nueva: false }, oculto: barraM.ocultos(), orden: barraM.orden(), bar: barraM.pintura(cmds()), casa: inicioM.cfg(), pest: tab && !pestanas.una(), ia: chatIA.boton() ? ia.estado() : '',
       mark: m ? m.f || t('Marcadores') : u ? '' : null }
     title.webContents.executeJavaScript(`state(${JSON.stringify(o)})`).catch(() => {})
     for (const w of wins) if (w.parent === me) w.soon() // su chip lleva este título
@@ -853,7 +855,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => tab ? win.real.close() : win.close() } // con pestañas, la ✕ de la barra es la de la ventana
   const chip = { opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => panel.open('mocks'), device: () => setDevice(''), errs: () => dv.showErrors(),
     zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => panel.open('bloqueos'), headers: () => panel.open('encabezados'), theme: () => theme('system'), top }
-  msg(title, m => { if (m.startsWith('arg:pest:')) { if (tab) try { win.marco.op(JSON.parse(m.slice(9))) } catch {} return } if (m === 'arg:uti') return uti.toggle(); if (m === 'arg:des') return des.toggle(); if (m === 'arg:ia') return ia.toggle()
+  msg(title, m => { if (m.startsWith('arg:pest:')) { if (tab) try { win.marco.op(JSON.parse(m.slice(9))) } catch {} return } if (m === 'arg:uti') return uti.toggle(); if (m.startsWith('arg:cmd:')) return CMDS.find(c => c[1] === m.slice(8))?.[2]?.(); if (m === 'arg:des') return des.toggle(); if (m === 'arg:ia') return ia.toggle()
     if (m === 'arg:iamenu') return chatMenu(win, { barra: () => panel.open('apariencia'), ajustes: () => panel.open('chatia'), ocultar: () => { chatIA.ponerBoton(false)
       note(t('Botón oculto: Ctrl+Alt+A sigue abriendo el chat; vuelve a mostrarlo en Ajustes › IA'), { id: 'ia', ms: 6000 }) } })
     const x = /^arg:(info|her|cand|iso):(\d+)$/.exec(m); if (x) return x[1] === 'her' ? her.toggle(+x[2]) : dv.toggleInfo(+x[2], x[1] === 'info' ? false : x[1])

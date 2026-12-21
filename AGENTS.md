@@ -287,6 +287,12 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   elemento más chico que lo dice. Sin `Ctrl+F` ahí: lo toma la ventana. El **editor** (estilo Firefox): una barra de muestra con los íconos de verdad
   (`ICB`, sacados de `titulo.html` por `vistas.js`) y una bandeja de ocultos; arrastrar, `Shift+←/→`, `Supr`, clic en la bandeja y «Volver a la barra de
   siempre» (`barra.restablecer()`, también el botón del chat). Se guarda igual que antes (`barra`, `barraOrden`).
+  **Barra libre** (mismo día, pedido del usuario: «la total libertad para customizarlo»): en `barraOrden` van además la pastilla del perfil (`pf`, no se
+  oculta), separadores y espacios flexibles (`sep:n`, `esp:n`) y cualquier comando de `CMDS` (`cmd:<id>`, avisa `arg:cmd:<id>`; íconos propios en
+  `barra.ICONOS`, los que ya tienen botón usan ese, los demás su inicial). `barraEstilo` (de la máquina, no viaja): `tam` (32, 38 o 44 px: `G()` en
+  `ventana.js`), `ventana` (los controles a la izquierda o a la derecha), `url` (`ajustada`: sin `container-type`, que la dejaría en 0) y `nombres`
+  (`con`: los de «algunos»). Sin lugar se recortan `#nav` y `#der`, nunca los controles de la ventana. Descartados: tema claro o colores propios
+  (las vistas tienen los colores escritos a mano), ocultar cerrar y una barra por perfil. La tira de pestañas sigue en 38 px.
 - **Ajustes entre procesos** (20 de diciembre de 2026): `ajustes.vigilar()` mira `ajustes.json`: lo que guarda otro argonauta (cada `--perfil` es un proceso) llega enseguida a las ventanas (`me.releer()`); las extensiones, al reiniciar.
 - **Barra personalizable** (mismo día, pedido del usuario; `barra.js`): clic derecho en un botón o Ajustes › Apariencia; `ajustes.json` →
   `barra`, de la máquina (el del chat, en `ia.boton`). Se **ordenan** y cambian de lado arrastrándolos en Ajustes (21 de diciembre; `barraOrden`, con `'|'` entre los lados). El de descargas se ve siempre, también sin nada en la lista; si terminó algo que no se vio, blanco con un punto azul (en verde no le gustó).

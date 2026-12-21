@@ -31,10 +31,11 @@ const AUTH = data(read('auth'), 'auth'), PALETTE = data(read('paleta'), 'paleta'
 const HELP = data(read('ayuda').replace('<!--teclas-->', KEYS.map(([k, d]) => `<tr><td>${esc(k)}<td>${esc(d)}`).join('')), 'ayuda')
 
 // Los íconos de los botones de la barra de título (para el editor de Ajustes › Apariencia), sacados de titulo.html: así son los mismos
+let ICONOS_BARRA = {}
 const ICB = (() => {
   const h = read('titulo'), de = id => new RegExp(`id=${id}\\b[^>]*>\\s*(<svg[\\s\\S]*?</svg>)`).exec(h)?.[1] || ''
   const o = { nav: [de('atras'), de('adelante')] }; for (const k of ['rec', 'ini', 'inf', 'her', 'uti', 'ia', 'mk', 'des', 'ajus']) o[k] = de(k)
-  return `<script>const ICB = ${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`
+  ICONOS_BARRA = o; return `<script>const ICB = ${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`
 })()
 // Los textos de cada sección, para el buscador de los ajustes (panel.js agrega los que llegan de main)
 const textos = n => [...fs.readFileSync(path.join(__dirname, 'vistas', `ajustes-${n}.html`), 'utf8').matchAll(idioma.MARCA)].map(m => t(m[1]))
@@ -63,4 +64,4 @@ const WHY = {
 }
 const why = code => WHY[code] || (code <= -200 && code > -300 ? t('El certificado del sitio no es válido.') : t('Falló la carga.'))
 
-module.exports = { textos, PESTANAS, API, IA, AGENTE, TITLE, HELP, BAR, FIND, TOAST, DETAILS, INFO, HERRAMIENTAS, DESCARGAS, COMPARTIR, IMPRIMIR, DIALOGO, UTILIDADES, ALMACEN, INSPECTOR, SWITCHER, AUTH, PALETTE, MARKS, MARCAR, WELCOME, SECTIONS, SECTION, errorPage, why, viva, PASIVAS }
+module.exports = { iconosBarra: () => ICONOS_BARRA, textos, PESTANAS, API, IA, AGENTE, TITLE, HELP, BAR, FIND, TOAST, DETAILS, INFO, HERRAMIENTAS, DESCARGAS, COMPARTIR, IMPRIMIR, DIALOGO, UTILIDADES, ALMACEN, INSPECTOR, SWITCHER, AUTH, PALETTE, MARKS, MARCAR, WELCOME, SECTIONS, SECTION, errorPage, why, viva, PASIVAS }

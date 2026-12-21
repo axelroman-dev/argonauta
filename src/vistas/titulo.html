@@ -3,7 +3,8 @@
   agrandando la vista solo si hay alguno. Se arrastra para mover la ventana. Avisa a main con console.log("arg:…"):
   arg:perfil (clic en la pastilla del perfil), arg:nombre (clic en la marca de localhost), arg:marcar (la estrella), arg:back y arg:fwd (las flechas), arg:reload, arg:hard (Shift+clic), arg:recmenu (clic derecho) y arg:stop (recargar/detener), arg:casa y arg:casamenu (la casa: clic y clic derecho; casa: { accion, url }, inicio.js), arg:info:<x> (el botón ⓘ, con su posición), arg:her:<x> (la llave: herramientas de desarrollo), arg:uti (las llaves: utilidades, también sin página), arg:bar (clic en la URL), arg:inspector (clic derecho en la URL), arg:chip:<acción> (clic en un chip), arg:ajustes, arg:min,
   arg:max, arg:close. main la pinta con state({ title, url, local, name (del puerto), mode, changed, chips, back, fwd, loading, page, mark });
-  oculto: los botones que el usuario ocultó, y orden, dónde va cada uno (barra.js); pest: es una pestaña (los botones de la ventana van en la tira, pestanas.html); clic derecho en uno avisa arg:barramenu.
+  oculto: los botones que el usuario ocultó, y orden, dónde va cada uno, con las piezas que agregó (barra.js: separadores, espacios y comandos, que avisan arg:cmd:<id>);
+  bar: cómo se ve (barra.pintura: tam, alto, vent, url, nom, et, ex); pest: es una pestaña (los botones de la ventana van en la tira, pestanas.html); clic derecho en uno avisa arg:barramenu.
   loading: la página está cargando (barra animada abajo y el botón de recargar pasa a detener); page: hay página (si no, el botón se apaga);
   mark: null sin página, '' si no está en marcadores, o su carpeta; pf: el perfil con nombre ({ n, c: color, svg }), la ventana aislada ({ …, iso: true }: avisa arg:iso:<x>) o null (el principal no se marca); chips: [texto, clase, acción, ayuda, fila ('t': arriba)]. Los avisos van en toasts (toast.html).
 -->
@@ -12,7 +13,7 @@
     margin: 0; height: 100vh; overflow: hidden; display: flex; flex-direction: column;
     background: #1b1b1b; color: #bbb; font: 13px system-ui; user-select: none; -webkit-app-region: drag;
   }
-  #r1 { flex: none; height: 38px; display: flex; align-items: center }
+  #r1 { flex: none; height: var(--alto, 38px); display: flex; align-items: center }
   #r2 {
     flex: none; height: 28px; box-sizing: border-box; display: flex; align-items: center; gap: 4px; padding: 0 8px;
     background: #161617; border-top: 1px solid #262628; overflow: hidden
@@ -29,7 +30,7 @@
   }
   #lo:hover { background: #26402e }
   #pf { /* el perfil (con nombre): pastilla de su color con su ícono, y una línea de ese color abajo de todo */
-    flex: none; display: flex; align-items: center; gap: 5px; margin-right: 8px; padding: 3px 10px 3px 8px; border-radius: 12px;
+    flex: none; display: flex; align-items: center; gap: 5px; margin: 0 4px 0 6px; padding: 3px 10px 3px 8px; border-radius: 12px;
     font: 12px system-ui; -webkit-app-region: no-drag; cursor: pointer; max-width: 30%; overflow: hidden
   }
   #pf span { overflow: hidden; text-overflow: ellipsis } #pf svg { flex: none }
@@ -46,9 +47,20 @@
     -webkit-app-region: no-drag; width: 30px; height: 28px; display: grid; place-items: center; border-radius: 8px; color: #aaa;
   }
   .nv:hover { background: #2c2c30; color: #fff }
+  /* Cómo se ve (barra.js, barraEstilo): el tamaño, los nombres junto a los íconos y las piezas que agrega el usuario */
+  body.compacta .nv { width: 26px; height: 24px; border-radius: 7px } body.compacta b { width: 40px }
+  body.grande .nv { width: 34px; height: 32px; border-radius: 9px } body.grande .nv svg { transform: scale(1.15) } body.grande b { width: 50px }
+  body.grande #u, body.grande #ti { font-size: 13.5px }
+  .nv .nm { display: none; font-size: 12px; white-space: nowrap } .nv.nom, body.compacta .nv.nom, body.grande .nv.nom { width: auto; display: flex; align-items: center; gap: 6px; padding: 0 9px 0 8px } .nv.nom .nm { display: block }
+  .sep { flex: none; width: 1px; height: 16px; margin: 0 5px; background: #38383e } body.grande .sep { height: 20px }
+  .esp { flex: 1 1 0; min-width: 8px; align-self: stretch }
+  #nav:has(.esp), #der:has(.esp) { flex: 1 1 0 }
+  #nav, #der { overflow: hidden } /* sin lugar (muchos nombres), se recortan ellos: la URL tiene su mínimo y los de la ventana se ven siempre */
+  #r1 #t { min-width: min(160px, 22vw) } body.uaj #t { flex: 0 1 auto; container-type: normal } /* con contención, su ancho «al texto» sería 0 */ body.uaj #hueco { flex: 1 } body.uaj:has(.esp) #hueco { flex: 0 } /* la URL ajustada al texto: lo libre, a la derecha o donde haya espacios */
   #ia.on { background: #2b4f80; color: #fff }
   .nv.off { color: #444; pointer-events: none }
-  #nav { display: flex; gap: 2px; padding-left: 8px } #der { display: flex; gap: 4px; margin-right: 6px }
+  #nav { display: flex; align-items: center; gap: 2px; padding-left: 8px; min-width: 0 } #der { display: flex; align-items: center; gap: 4px; margin-right: 6px; min-width: 0 }
+  body.vizq #nav { padding-left: 4px } body.vizq #der { margin-right: 8px }
   #rec .st, #rec.carga .re { display: none } #rec.carga .st { display: block }
   /* cargando: una franja que corre por el borde de abajo de la primera fila (aparece tras 150 ms: las recargas
      instantáneas de localhost no parpadean) */
@@ -116,9 +128,9 @@
   b { -webkit-app-region: no-drag; width: 46px; height: 100%; display: grid; place-items: center }
   b:hover { background: #333 }
   @media (max-width: 520px) { /* angosta (móvil): todos los botones más juntos, para que cerrar nunca quede afuera */
-    .nv { width: 25px } #nav, #der { gap: 0 } #nav { padding-left: 4px } #der { margin: 0 } #t { padding: 0 4px } b { width: 25px }
+    #r1 #t { min-width: 0 } .nv, .nv.nom { width: 25px; padding: 0 } .nv.nom .nm { display: none } #nav, #der { gap: 0 } #nav { padding-left: 4px } #der { margin: 0 } #t { padding: 0 4px } b { width: 25px }
   }
-  b:last-of-type:hover { background: #c42b1c; color: #fff }
+  #cerr:hover { background: #c42b1c; color: #fff }
 </style>
 <div id=r1>
 <span id=nav>
@@ -131,7 +143,7 @@
   <span class=nv id=uti title="{{Utilidades: JSON, Base64, hash, UUID… (Ctrl+Alt+J)}}" onclick="console.log('arg:uti')"><svg width=14 height=13 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round stroke-linejoin=round><path d="M5.5 2C3.8 2 3.5 3 3.5 4v2c0 1.2-.6 2-2 2 1.4 0 2 .8 2 2v2c0 1 .3 2 2 2M10.5 2c1.7 0 2 1 2 2v2c0 1.2.6 2 2 2-1.4 0-2 .8-2 2v2c0 1-.3 2-2 2"/></svg></span>
   <span class=nv id=ia hidden title="{{Chat con IA (Ctrl+Alt+A) · clic derecho, ocultarlo}}" onclick="console.log('arg:ia')" oncontextmenu="event.preventDefault(); console.log('arg:iamenu')"><svg width=14 height=13 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.3 stroke-linejoin=round><path d="M2 3.5h12v8H7.5L4.5 14v-2.5H2z"/></svg></span>
 </span>
-<span class=pi id=pi></span><div id=t><img id=fi alt=''><span id=pf hidden onclick="console.log(pf.classList.contains('iso') ? 'arg:iso:' + Math.round(pf.getBoundingClientRect().left) : 'arg:perfil')"></span><span id=nu hidden></span><span id=lo hidden onclick="console.log('arg:nombre')"></span><span id=ti>argonauta</span><span id=s hidden>|</span><span id=ca hidden onclick="console.log('arg:cand:' + Math.round(ca.getBoundingClientRect().left))"></span><span id=u hidden title="{{Clic para editar (Ctrl+L) · clic derecho, inspeccionar (Ctrl+Alt+L)}}"></span><button id=tx title="{{Cerrar la pestaña}}"><svg width=9 height=9 fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round><path d="M1.5 1.5l6 6M7.5 1.5l-6 6"/></svg></button></div><span class=pd id=pd></span><span class=nv id=mas hidden title="{{Pestaña nueva}}"><svg width=12 height=12 fill=none stroke=currentColor stroke-width=1.5 stroke-linecap=round><path d="M6 1.5v9M1.5 6h9"/></svg></span>
+<span id=pf hidden onclick="console.log(pf.classList.contains('iso') ? 'arg:iso:' + Math.round(pf.getBoundingClientRect().left) : 'arg:perfil')"></span><span class=pi id=pi></span><div id=t><img id=fi alt=''><span id=nu hidden></span><span id=lo hidden onclick="console.log('arg:nombre')"></span><span id=ti>argonauta</span><span id=s hidden>|</span><span id=ca hidden onclick="console.log('arg:cand:' + Math.round(ca.getBoundingClientRect().left))"></span><span id=u hidden title="{{Clic para editar (Ctrl+L) · clic derecho, inspeccionar (Ctrl+Alt+L)}}"></span><button id=tx title="{{Cerrar la pestaña}}"><svg width=9 height=9 fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round><path d="M1.5 1.5l6 6M7.5 1.5l-6 6"/></svg></button></div><span class=pd id=pd></span><span class=nv id=mas hidden title="{{Pestaña nueva}}"><svg width=12 height=12 fill=none stroke=currentColor stroke-width=1.5 stroke-linecap=round><path d="M6 1.5v9M1.5 6h9"/></svg></span><span id=hueco></span>
 <span id=k></span>
 <span id=der><span class=nv id=mk hidden onclick="console.log('arg:marcar')"><svg width=13 height=13 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.3 stroke-linejoin=round><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg></span>
 <span class=nv id=des onclick="console.log('arg:des')"><svg width=13 height=13 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round stroke-linejoin=round><path d="M8 1.5v8M4.5 6.5L8 10l3.5-3.5M2.5 13h11"/></svg><i hidden></i></span>
@@ -144,7 +156,15 @@
 <div id=r2></div>
 <div id=pl hidden></div>
 <script>
-  let flash = false, tm, last, orden = ''
+  let flash = false, tm, last, orden = '', PIEZAS = {}
+  const FIJOS = { rec, ini, inf, her, uti, ia, mk, des, ajus, pf }, FLECHAS = [atras, adelante] // fuera de la página un rato, su id no los nombra
+  // Una pieza que agregó el usuario: 'sep:1', 'esp:1' o 'cmd:<id>' (un comando de la paleta: arg:cmd:<id>; null si ya no existe)
+  const pieza = (k, c) => {
+    if (k.startsWith('sep:') || k.startsWith('esp:')) { const e = document.createElement('i'); e.className = k.slice(0, 3); return [e] }
+    if (!c) return []
+    const e = document.createElement('span'); e.className = 'nv'; e.dataset.k = k; e.innerHTML = c.svg; e.title = c.n + (c.d ? ` (${c.d})` : '')
+    e.onclick = () => console.log('arg:' + k); PIEZAS[k] = e; return [e]
+  }
   const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])
 
   // "título | url" con el host resaltado; con el modo "cambio", la URL se ve 3 s cada vez que cambia
@@ -157,9 +177,19 @@
     pb.classList.toggle('on', !!o.loading); inf.classList.toggle('off', !o.page); her.classList.toggle('off', !o.page)
     atras.hidden = adelante.hidden = no('nav'); rec.hidden = no('rec'); ini.hidden = no('ini'); inf.hidden = no('inf'); her.hidden = no('her'); uti.hidden = no('uti')
     ajus.hidden = no('ajus'); mini.hidden = maxi.hidden = o.pest || no('mm'); cerr.hidden = !!o.pest; des.hidden = no('des')
-    if (orden !== o.orden.join()) { // los botones, en el orden y el lado que eligió el usuario
-      orden = o.orden.join(); let lado = nav
-      for (const c of o.orden) c === '|' ? lado = der : lado.append(...(c === 'nav' ? [atras, adelante] : [{ rec, ini, inf, her, uti, ia, mk, des, ajus }[c]]))
+    const b = o.bar, cl = document.body.classList
+    cl.toggle('compacta', b.tam === 'compacta'); cl.toggle('grande', b.tam === 'grande'); cl.toggle('uaj', b.url === 'ajustada'); cl.toggle('vizq', b.vent === 'izq')
+    r1.style.setProperty('--alto', b.alto + 'px')
+    const clave = o.orden.join() + JSON.stringify(b.ex) + b.vent
+    if (orden !== clave) { // los botones, en el orden y el lado que eligió el usuario, con sus piezas (separadores, espacios y comandos)
+      orden = clave; let lado = nav; PIEZAS = {}; nav.replaceChildren(); der.replaceChildren()
+      for (const c of o.orden) c === '|' ? lado = der : lado.append(...(c === 'nav' ? FLECHAS : FIJOS[c] ? [FIJOS[c]] : pieza(c, b.ex[c])))
+      if (b.vent === 'izq') r1.prepend(cerr, mini, maxi); else pb.before(mini, maxi, cerr) // los de la ventana, a un lado o al otro
+    }
+    for (const [k, e] of Object.entries({ ...FIJOS, ...PIEZAS })) { // el nombre junto al ícono
+      if (k === 'pf' || !b.et[k]) continue
+      let n = e.querySelector(':scope > .nm'); if (!n) { n = document.createElement('span'); n.className = 'nm'; [...e.querySelectorAll(':scope > svg')].at(-1).after(n) }
+      n.textContent = b.et[k]; e.classList.toggle('nom', b.nom.includes(k))
     }
     ini.title = (o.casa?.accion === 'url' ? $t('{{Abrir {u}}}', { u: o.casa.url }) : o.casa?.accion === 'ventana' ? '{{Abrir una ventana nueva}}' : '{{Ir al inicio en esta ventana}} ({{Alt+Inicio}})') + ' · {{clic derecho, elegir qué hace}}'
     ia.hidden = !o.ia; ia.classList.toggle('on', o.ia === 'abierto') // '': el usuario lo ocultó
@@ -208,7 +238,7 @@
   }
 
   // Clic derecho en un botón: elegir cuáles se ven (recargar, la casa y el chat tienen su propio menú)
-  addEventListener('contextmenu', e => { if (e.target.closest('.nv:not(#rec, #ia, #ini), b')) e.preventDefault(), console.log('arg:barramenu') })
+  addEventListener('contextmenu', e => { if (e.target.closest('.nv:not(#rec, #ia, #ini), b, .sep, .esp')) e.preventDefault(), console.log('arg:barramenu') })
   u.onclick = () => console.log('arg:bar')
   u.oncontextmenu = e => { e.preventDefault(); console.log('arg:inspector') }
   // Las pestañas, si van en esta barra (estilo «una sola barra»); null: sin ellas. o: lo mismo que state() de pestanas.html
@@ -234,8 +264,7 @@
   }
   function tabs(o) {
     document.body.classList.toggle('tabs', !!o); mas.hidden = !o
-    if (!o) { pi.replaceChildren(); pd.replaceChildren(); t.prepend(pf); return }
-    pi.before(pf) // el perfil, a la izquierda de todas
+    if (!o) { pi.replaceChildren(); pd.replaceChildren(); return }
     document.body.classList.toggle('xh', o.x === 'hover'); document.body.classList.toggle('aj', o.ancho === 'ajustar')
     const i = o.l.findIndex(p => p.act), ids = o.l.map(p => p.id), a = o.l[i]; actual = a?.id || 0
     pi.replaceChildren(...o.l.slice(0, i).map(p => chip(p, ids))); pd.replaceChildren(...o.l.slice(i + 1).map(p => chip(p, ids)))

@@ -55,8 +55,8 @@ module.exports = x => {
   const comandos = () => { const i = x.CMDS.findIndex(c => c[1] === 'ayuda'); return x.CMDS.toSpliced(i, 0, [t('Paleta de comandos'), 'paleta', null, '', x.CMDS[i][4]]) } // la paleta no se ofrece a sí misma
   let choque = null // Ajustes › Atajos: la combinación recién grabada ya es de otro comando
   // General, Apariencia y Avisos y preguntas: los mismos datos (cada una muestra lo suyo) y la misma función para lo que avisan
-  const datosGen = (text, bad) => { const mio = !!ajustes.prefs.barraOrden || Object.entries(ajustes.prefs.barra || {}).some(([k, v]) => v !== (k !== 'tit')) || !ia.boton()
-    return { idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })).map(a => ({ ...a, d: atajosM.en(a.d) })), botones: barra.lista(), orden: barra.orden(), casa: inicio.cfg(), restaurar: ajustes.prefs.restaurar === true, visor: ajustes.prefs.visor !== false, externos: ajustes.prefs.externos !== false, preguntas: ajustes.PREGUNTAS.map(([k, n, d]) => ({ k, n, d, on: ajustes.pregunta(k) })), dir: home(DIR), desk: desktopInstalled(), propio: mio, pest: { on: pestanasM.activas(), ...pestanasM.cfg() }, msg: text, bad }
+  const datosGen = (text, bad) => { const mio = !!ajustes.prefs.barraOrden || !!ajustes.prefs.barraEstilo || Object.entries(ajustes.prefs.barra || {}).some(([k, v]) => v !== (k !== 'tit')) || !ia.boton()
+    return { idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })).map(a => ({ ...a, d: atajosM.en(a.d) })), botones: barra.lista(), orden: barra.orden(), estilo: barra.estilo(), et: barra.ETIQUETAS(), cat: barra.comandos(x.CMDS), casa: inicio.cfg(), restaurar: ajustes.prefs.restaurar === true, visor: ajustes.prefs.visor !== false, externos: ajustes.prefs.externos !== false, preguntas: ajustes.PREGUNTAS.map(([k, n, d]) => ({ k, n, d, on: ajustes.pregunta(k) })), dir: home(DIR), desk: desktopInstalled(), propio: mio, pest: { on: pestanasM.activas(), ...pestanasM.cfg() }, msg: text, bad }
   }
   const fill = (name, text = '', bad = false, busy = false) => ({ // le pasa a la sección sus datos (y un mensaje para el pie)
     general: () => run(name, `load(${JSON.stringify(datosGen(text, bad))})`), apariencia: () => run(name, `load(${JSON.stringify(datosGen(text, bad))})`), avisos: () => run(name, `load(${JSON.stringify(datosGen(text, bad))})`),
@@ -194,6 +194,8 @@ module.exports = x => {
       else if (o.op === 'boton') barra.poner(o.k, o.on)
       else if (o.op === 'orden') barra.ordenar(o.l)
       else if (o.op === 'restablecer') barra.restablecer()
+      else if (o.op === 'estilo') barra.ponerEstilo(o.k, o.v)
+      else if (o.op === 'nombre') barra.conNombre(o.k)
       else if (o.op === 'casa') inicio.poner(o.v, o.u)
       else if (o.op === 'pregunta') ajustes.setPregunta(o.k, o.on)
       else if (o.op === 'externos') await perfiles.recordarExternos(o.on)
