@@ -44,19 +44,21 @@ const ordenar = l => { // null: el de siempre
   ajustes.save({ barraOrden: l === null || l.join() === ORDEN.join() ? undefined : l }); repintar()
 }
 // Cómo se ve: tam (alto de la barra), ventana (lado de minimizar, maximizar y cerrar), url ('llena': ocupa lo libre; 'ajustada': al texto,
-// y los espacios flexibles la mueven), nombres ('nunca', 'algunos': los de con, 'todos'). ajustes.json → barraEstilo, de la máquina
-const ESTILO = { tam: ['normal', 'compacta', 'grande'], ventana: ['der', 'izq'], url: ['llena', 'ajustada'], nombres: ['nunca', 'algunos', 'todos'] }
+// y los espacios flexibles la mueven; 'medida': ancho, en % de la barra, arrastrando su borde en el editor), nombres ('nunca', 'algunos': los de con, 'todos'). ajustes.json → barraEstilo, de la máquina
+const ESTILO = { tam: ['normal', 'compacta', 'grande'], ventana: ['der', 'izq'], url: ['llena', 'ajustada', 'medida'], nombres: ['nunca', 'algunos', 'todos'] }
 const ALTOS = { compacta: 32, normal: 38, grande: 44 }
 const estilo = () => {
   const p = ajustes.prefs.barraEstilo || {}, o = {}
   for (const [k, l] of Object.entries(ESTILO)) o[k] = l.includes(p[k]) ? p[k] : l[0]
   o.con = Array.isArray(p.con) ? p.con.filter(k => typeof k === 'string') : []
+  o.ancho = Number.isFinite(p.ancho) ? Math.min(90, Math.max(15, Math.round(p.ancho))) : 45
   return o
 }
 const ponerEstilo = (k, v) => {
+  if (k === 'ancho') { const n = Number(v); if (!Number.isFinite(n)) return; k = 'url'; v = 'medida'; ajustes.save({ barraEstilo: { ...(ajustes.prefs.barraEstilo || {}), ancho: Math.min(90, Math.max(15, Math.round(n))) } }) }
   if (!ESTILO[k]?.includes(v)) return
   const e = { ...estilo(), [k]: v }, d = Object.fromEntries(Object.entries(ESTILO).map(([k, l]) => [k, l[0]]))
-  const g = Object.fromEntries(Object.entries(e).filter(([k, v]) => k === 'con' ? v.length : v !== d[k]))
+  const g = Object.fromEntries(Object.entries(e).filter(([k, v]) => k === 'con' ? v.length : k === 'ancho' ? v !== 45 : v !== d[k]))
   ajustes.save({ barraEstilo: Object.keys(g).length ? g : undefined }); repintar()
 }
 const conNombre = k => { // en 'algunos': ponerle o quitarle el nombre a uno
@@ -123,7 +125,7 @@ const pintura = CMDS => {
   const ex = Object.fromEntries(l.filter(k => k.startsWith('cmd:')).map(k => [k, cs[k] ? { n: cs[k].n, d: cs[k].d, svg: cs[k].svg } : null]))
   for (const [k, c] of Object.entries(ex)) if (c) et[k] = c.n
   const nom = e.nombres === 'todos' ? Object.keys(et) : e.nombres === 'algunos' ? e.con : []
-  return { tam: e.tam, alto: ALTOS[e.tam], vent: e.ventana, url: e.url, nom, et, ex }
+  return { tam: e.tam, alto: ALTOS[e.tam], vent: e.ventana, url: e.url, ancho: e.ancho, nom, et, ex }
 }
 const lista = () => BOTONES.map(([k, n, d]) => ({ k, n, d: atajosM.en(d), on: ve(k) }))
 const ocultos = () => BOTONES.map(b => b[0]).filter(k => !ve(k))

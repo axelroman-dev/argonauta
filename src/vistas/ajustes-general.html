@@ -73,7 +73,7 @@
       b.dataset.k = a.k
       const l = el('label'); l.append(b, el('span', { textContent: a.n }), el('small', { textContent: a.d })); return l // el clic en el texto también
     }))
-    ops(alabrir, [{ k: 'restaurar', n: '{{Ofrecer las ventanas de la última vez}}', d: '{{Un botón en la ventana en blanco}}', on: o.restaurar }], 'restaurar'); ops(sesiones, [{ k: 'externos', n: '{{Recordar las sesiones de otros sitios}}', d: '{{Sigues dentro al volver a abrir argonauta}}', on: o.externos }], 'externos');
+    ops(alabrir, [{ k: 'ultimo', n: '{{Abrir en el último perfil usado}}', d: '{{Sin --perfil ni .argonauta-perfil; con una URL, el de siempre}}', on: o.ultimo }, { k: 'restaurar', n: '{{Ofrecer las ventanas de la última vez}}', d: '{{Un botón en la ventana en blanco}}', on: o.restaurar }], 'restaurar'); ops(sesiones, [{ k: 'externos', n: '{{Recordar las sesiones de otros sitios}}', d: '{{Sigues dentro al volver a abrir argonauta}}', on: o.externos }], 'externos');
     dir.textContent = o.dir; desk = o.desk; menu.hidden = desk === null // null: Windows (el acceso directo es del instalador)
     document.getElementById('desk').textContent = desk ? '{{Instalado}}' : '{{No instalado}}'
     deskb.textContent = desk ? '{{Quitar}}' : '{{Instalar}}'

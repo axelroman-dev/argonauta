@@ -1038,6 +1038,13 @@ web.on('listening', () => tls.on('listening', () => {
         await seg('tam', 'compacta'); await until(() => title.getBounds().height === 32 && pag() === 32, 'compacta: 32 px')
         await seg('ventana', 'izq'); await until(() => T('r1.firstElementChild.id === "cerr" && r1.children[1].id === "mini"'), 'los de la ventana, a la izquierda'); await until(() => ev('bar.firstElementChild.id === "mmv"'), 'también en la muestra')
         await seg('url', 'ajustada'); await until(() => T('document.body.classList.contains("uaj") && t.getBoundingClientRect().width > 100'), 'la URL, ajustada al texto')
+        // a medida: arrastrando el borde de la URL en la muestra, en % de la barra (también en la de verdad)
+        await ev(`(() => { const r = medio.getBoundingClientRect(), x = r.left + bar.clientWidth * .3, o = { bubbles: true, pointerId: 1 }
+          asa.dispatchEvent(new PointerEvent('pointerdown', { ...o, clientX: r.right })); asa.dispatchEvent(new PointerEvent('pointermove', { ...o, clientX: x })); asa.dispatchEvent(new PointerEvent('pointerup', { ...o, clientX: x })); return 1 })()`)
+        await until(() => aj.prefs.barraEstilo?.url === 'medida' && aj.prefs.barraEstilo.ancho > 15 && aj.prefs.barraEstilo.ancho < 40, 'el ancho, guardado')
+        await until(() => T('document.body.classList.contains("umed") && Math.abs(t.getBoundingClientRect().width / r1.clientWidth * 100 - ' + aj.prefs.barraEstilo.ancho + ') < 3'), 'la URL de verdad, con ese ancho')
+        await ev('asa.ondblclick(), 1'); await until(() => !aj.prefs.barraEstilo?.url && T('!document.body.classList.contains("umed")'), 'doble clic: que ocupe lo libre')
+        if (await ev('document.querySelector("#bar .pf").getBoundingClientRect().height') > 30) throw new Error('la pastilla del perfil, en dos líneas')
         await seg('nombres', 'todos'); await until(() => T('rec.classList.contains("nom") && /Recargar/.test(rec.textContent) && des.lastElementChild.tagName === "I"'), 'los nombres')
         await seg('nombres', 'algunos'); await until(() => T('!rec.classList.contains("nom")') , 'algunos, ninguno todavía')
         await ev('document.querySelector("#bar [data-k=ia]").click(), 1'); await until(() => aj.prefs.barraEstilo?.con?.includes('ia') && T('ia.classList.contains("nom") && !rec.classList.contains("nom")'), 'el nombre de uno, con un clic')
@@ -1790,8 +1797,8 @@ web.on('listening', () => tls.on('listening', () => {
       for (const w of others()) w.close(); await until(() => !others().length, 'cerradas')
       // el botón del inicio, apagado por defecto; el interruptor en Ajustes › General
       const aj = require('./src/ajustes'), [yo] = require('./src/comun').wins; if (aj.prefs.restaurar) throw new Error('encendido por defecto')
-      yo.ajustes('general'); const g = await until(() => view('general')?.getVisible() && view('general'), 'General'), sw = () => js(g.webContents, 'document.querySelector("#alabrir .sw").classList.contains("on")')
-      await until(async () => await sw() === false, 'apagado'); await js(g.webContents, 'document.querySelector("#alabrir .sw").click(), 1'); await until(async () => aj.prefs.restaurar === true && await sw(), 'encendido')
+      yo.ajustes('general'); const g = await until(() => view('general')?.getVisible() && view('general'), 'General'), sw = () => js(g.webContents, 'document.querySelector("#alabrir [data-k=restaurar]").classList.contains("on")')
+      await until(async () => await sw() === false, 'apagado'); await js(g.webContents, 'document.querySelector("#alabrir [data-k=restaurar]").click(), 1'); await until(async () => aj.prefs.restaurar === true && await sw(), 'encendido')
       aj.save({ restaurar: undefined }); key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'cerrado')
     })
     await check('marcadores: Ctrl+D (nombre, URL y carpeta: nueva, anidada; editar y mover), la estrella, el buscador con ✎, las tarjetas y Ajustes › Marcadores', async () => {
@@ -2477,7 +2484,7 @@ web.on('listening', () => tls.on('listening', () => {
       } finally {
         comun.reiniciar = real; shell.openExternal = realOpen
         const p = read(); delete p.idioma; fs.writeFileSync(A, JSON.stringify(p)); require('./src/ajustes').prefs.idioma = undefined
-        const g = view('general'); if (g?.getVisible()) { key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'ajustes cerrados') }
+        const g = win.contentView.children.find(v => v.getVisible() && require('./src/vistas').SECTIONS.includes(v.webContents.getURL().split('#').pop())); if (g) { key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'ajustes cerrados') }
       }
     })
     await check('ajustes (Ctrl+,): modo de la URL, avisos, mocks y bloqueos desde el panel, y Ctrl+Shift+U', async () => {
@@ -2704,6 +2711,9 @@ web.on('listening', () => tls.on('listening', () => {
       if (!/Crear el perfil «pruebab»/.test(await js(pal.webContents, 'shown.map(x => x.n).join("|")'))) throw new Error('sin la opción de crear')
       key(pal.webContents, 'Return')
       const w2 = await until(() => others()[0], 'ventana del perfil')
+      // el último perfil usado (para abrir argonauta en él): lo anota la ventana que toma el foco
+      w2.focus(); w2.emit('focus'); await until(() => require('./src/ajustes').prefs.ultimoPerfil === 'pruebab', 'el último perfil, anotado')
+      win.focus(); win.emit('focus'); await until(() => !require('./src/ajustes').prefs.ultimoPerfil, 'y el principal')
       // La pastilla del perfil (con su ícono) y la línea de su color; la principal no lleva
       const t2 = await until(() => w2.contentView.children.find(v => v.webContents.getURL().endsWith('#titulo')), 'barra del perfil')
       await until(async () => (await js(t2.webContents, '!pf.hidden && !pl.hidden && !!pf.querySelector("svg") && pf.textContent')) === 'pruebab', 'pastilla del perfil')

@@ -44,11 +44,14 @@
   #bar.compacta { height: 34px } #bar.grande { height: 46px }
   .lado { flex: none; display: flex; align-items: center; gap: 2px; min-width: 34px; height: 100%; padding: 0 2px }
   #mmv { flex: none } #izq { padding-left: 6px }
-  .lado:has(.esp) { flex: 1 1 0 }
+  .lado:has(.esp) { flex: 1 0 auto } /* crece, sin achicarse más que sus botones (la muestra se desplaza) */
   #medio { flex: 1; min-width: 60px; display: flex; align-items: center; gap: 8px; height: 26px; margin: 0 10px; padding: 0 10px; border-radius: 7px; color: #888; font: 12px ui-monospace, monospace; overflow: hidden; white-space: nowrap }
   #bar.uaj #medio { flex: 0 1 auto } #hm { display: none } #bar.uaj #hm { display: block; flex: 1 } #bar.uaj:has(.esp) #hm { display: none }
-  #medio i { font-style: normal; padding: 2px 7px; border-radius: 6px; color: #81c995; background: #1e3325 }
-  .it { all: unset; -webkit-user-drag: element; box-sizing: border-box; user-select: none; flex: none; display: flex; align-items: center; justify-content: center; gap: 2px; min-width: 30px; height: 28px; padding: 0 2px; border-radius: 8px; color: #bbb; cursor: grab }
+  #medio { position: relative; gap: 0 } #medio .lh { color: #81c995 } #medio .pu { color: #b4f0c3; font-weight: 600 }
+  #bar.umed #medio { flex: 0 1 var(--ancho) } #bar.umed #hm { display: block; flex: 1 } #bar.umed:has(.esp) #hm { display: none }
+  #asa { position: absolute; right: 0; top: 0; bottom: 0; width: 8px; cursor: ew-resize; border-right: 2px solid #3a3a42; border-radius: 0 7px 7px 0 } #asa:hover, #asa.va { border-color: #8ab4f8 }
+  #medio { background: #222226 }
+  .it { all: unset; -webkit-user-drag: element; box-sizing: border-box; user-select: none; white-space: nowrap; flex: none; display: flex; align-items: center; justify-content: center; gap: 2px; min-width: 30px; height: 28px; padding: 0 2px; border-radius: 8px; color: #bbb; cursor: grab }
   #bar.compacta .it { height: 24px; min-width: 26px } #bar.grande .it { height: 32px; min-width: 34px } #bar.grande .it svg { transform: scale(1.15) }
   .it:hover { background: #2c2c30; color: #fff } .it:focus-visible { box-shadow: 0 0 0 2px #5a8dd6 } .it.va { opacity: .3 }
   .it svg { flex: none } .it.nv2 svg { margin: 0 4px } .it .nm { font-size: 12px; padding-right: 6px; white-space: nowrap }
@@ -75,14 +78,14 @@
   <div class=ed>
     <b>{{Barra de título}}</b>
     <p>{{Arrastra los botones para ordenarlos o pasarlos al otro lado de la URL, y a una bandeja para ocultarlos o quitarlos: los ocultos siguen con sus atajos. De «Más botones» se agrega cualquier comando, separadores y espacios. Con el teclado, Shift+← y Shift+→ los mueven y Supr los quita.}}</p>
-    <div id=bar><div class=lado id=izq></div><div id=medio><i>localhost:5173</i><span>/pedidos</span></div><div id=hm></div><div class=lado id=der></div><div id=mmv></div><div id=marca hidden></div></div>
+    <div id=bar><div class=lado id=izq></div><div id=medio><span class=lh>localhost</span><span class=pu>:5173</span><span>/pedidos</span><div id=asa title="{{Arrastra para cambiar el ancho de la URL · doble clic: que ocupe lo libre}}"></div></div><div id=hm></div><div class=lado id=der></div><div id=mmv></div><div id=marca hidden></div></div>
     <div class=bandeja id=bandeja><small>{{Ocultos}}</small><span id=vacia>{{Arrastra aquí los que no quieras ver}}</span></div>
     <div class=bandeja id=otros><div class=cab><small>{{Más botones}}</small><input id=busm type=search spellcheck=false placeholder="{{Buscar un comando}}"></div></div>
     <div id=opc>
       <span>{{Tamaño}}</span><div class=seg data-e=tam><button data-v=compacta>{{Compacta}}</button><button data-v=normal>{{Normal}}</button><button data-v=grande>{{Grande}}</button></div>
       <span>{{Botones de la ventana}}</span><div class=seg data-e=ventana><button data-v=der>{{A la derecha}}</button><button data-v=izq>{{A la izquierda}}</button></div>
-      <span>{{La URL}}</span><div class=seg data-e=url><button data-v=llena>{{Ocupa lo libre}}</button><button data-v=ajustada>{{Ajustada al texto}}</button></div>
-      <small>{{Ajustada, los espacios flexibles la mueven: uno a cada lado la centra.}}</small>
+      <span>{{La URL}}</span><div class=seg data-e=url><button data-v=llena>{{Ocupa lo libre}}</button><button data-v=ajustada>{{Ajustada al texto}}</button><button data-v=medida>{{A medida}}</button></div>
+      <small>{{A medida, arrastra el borde derecho de la URL en la muestra. Ajustada o a medida, los espacios flexibles la mueven: uno a cada lado la centra.}}</small>
       <span>{{Nombres junto a los íconos}}</span><div class=seg data-e=nombres><button data-v=nunca>{{Nunca}}</button><button data-v=algunos>{{Algunos}}</button><button data-v=todos>{{Todos}}</button></div>
       <small id=algh>{{En «Algunos», un clic en un botón de la muestra le pone o le quita el nombre.}}</small>
     </div>
@@ -218,6 +221,17 @@
     b.ondrop = v => { v.preventDefault(); const k = lleva; fin(); if (k && orden.includes(k)) quitar(k) }
   }
   ordn.onclick = () => ask({ op: 'restablecer' })
+  // El ancho de la URL a medida: su borde derecho se arrastra (en % de la barra, como en la de verdad); doble clic, que ocupe lo libre
+  asa.onpointerdown = v => {
+    v.preventDefault(); try { asa.setPointerCapture(v.pointerId) } catch {}
+    const w0 = medio.getBoundingClientRect().width, x0 = v.clientX // lo que se movió desde que empezó, sobre el ancho de antes (sin saltos al pasar a «a medida»)
+    const ancho = () => Math.min(90, Math.max(15, Math.round((w0 + v2x - x0) / bar.clientWidth * 100)))
+    bar.style.setProperty('--ancho', w0 / bar.clientWidth * 100 + '%'); asa.classList.add('va'); bar.classList.remove('uaj'); bar.classList.add('umed')
+    let v2x = v.clientX
+    asa.onpointermove = m => { v2x = m.clientX; bar.style.setProperty('--ancho', ancho() + '%') }
+    asa.onpointerup = () => { asa.onpointermove = asa.onpointerup = null; asa.classList.remove('va'); ask({ op: 'estilo', k: 'ancho', v: ancho() }) }
+  }
+  asa.ondblclick = () => ask({ op: 'estilo', k: 'url', v: 'llena' })
   for (const s of document.querySelectorAll('#opc .seg')) s.onclick = e => { const b = e.target.closest('button'); if (b) ask({ op: 'estilo', k: s.dataset.e, v: b.dataset.v }) }
   const CIERRA = ['<path d="M1 5h8"/>', '<path d="M1.5 1.5h7v7h-7z"/>', '<path d="M1 1l8 8M9 1l-8 8"/>'].map(p => `<span><svg width=10 height=10 fill=none stroke=currentColor>${p}</svg></span>`)
   const sinTildes = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -231,7 +245,7 @@
     orden = o.orden; por = Object.fromEntries(o.botones.map(b => [b.k, b])); cat = Object.fromEntries(o.cat.map(c => [c.k, c])); est = o.estilo; et = { ...o.et }
     for (const c of o.cat) et[c.k] = c.n
     ordn.hidden = !o.propio
-    bar.className = [est.tam, est.url === 'ajustada' ? 'uaj' : '', est.nombres].join(' ')
+    bar.className = [est.tam, est.url === 'ajustada' ? 'uaj' : est.url === 'medida' ? 'umed' : '', est.nombres].join(' '); if (!asa.classList.contains('va')) bar.style.setProperty('--ancho', est.ancho + '%')
     const corte = orden.indexOf('|'), de = ks => ks.filter(visible).map(k => item(k, 'bar'))
     izq.replaceChildren(...de(orden.slice(0, corte))); der.replaceChildren(...de(orden.slice(corte + 1)))
     const ocultos = orden.filter(k => por[k] && !por[k].on).map(k => item(k, 'oc'))

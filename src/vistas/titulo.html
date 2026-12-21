@@ -54,9 +54,10 @@
   .nv .nm { display: none; font-size: 12px; white-space: nowrap } .nv.nom, body.compacta .nv.nom, body.grande .nv.nom { width: auto; display: flex; align-items: center; gap: 6px; padding: 0 9px 0 8px } .nv.nom .nm { display: block }
   .sep { flex: none; width: 1px; height: 16px; margin: 0 5px; background: #38383e } body.grande .sep { height: 20px }
   .esp { flex: 1 1 0; min-width: 8px; align-self: stretch }
-  #nav:has(.esp), #der:has(.esp) { flex: 1 1 0 }
+  #nav:has(.esp), #der:has(.esp) { flex: 1 1 auto } /* desde el ancho de sus botones: con poco lugar no se quedan en cero */
   #nav, #der { overflow: hidden } /* sin lugar (muchos nombres), se recortan ellos: la URL tiene su mínimo y los de la ventana se ven siempre */
-  #r1 #t { min-width: min(160px, 22vw) } body.uaj #t { flex: 0 1 auto; container-type: normal } /* con contención, su ancho «al texto» sería 0 */ body.uaj #hueco { flex: 1 } body.uaj:has(.esp) #hueco { flex: 0 } /* la URL ajustada al texto: lo libre, a la derecha o donde haya espacios */
+  #r1 #t { min-width: min(160px, 22vw) } body.uaj #t { flex: 0 1 auto; container-type: normal } /* con contención, su ancho «al texto» sería 0 */ body.umed #t { flex: 0 1 var(--ancho) } /* a medida: un % de la barra */
+  body.uaj #hueco, body.umed #hueco { flex: 1 } body.uaj:has(.esp) #hueco, body.umed:has(.esp) #hueco { flex: 0 } /* la URL ajustada al texto: lo libre, a la derecha o donde haya espacios */
   #ia.on { background: #2b4f80; color: #fff }
   .nv.off { color: #444; pointer-events: none }
   #nav { display: flex; align-items: center; gap: 2px; padding-left: 8px; min-width: 0 } #der { display: flex; align-items: center; gap: 4px; margin-right: 6px; min-width: 0 }
@@ -179,7 +180,7 @@
     atras.hidden = adelante.hidden = no('nav'); rec.hidden = no('rec'); ini.hidden = no('ini'); inf.hidden = no('inf'); her.hidden = no('her'); uti.hidden = no('uti')
     ajus.hidden = no('ajus'); mini.hidden = maxi.hidden = o.pest || no('mm'); cerr.hidden = !!o.pest; des.hidden = no('des')
     const b = o.bar, cl = document.body.classList
-    cl.toggle('compacta', b.tam === 'compacta'); cl.toggle('grande', b.tam === 'grande'); cl.toggle('uaj', b.url === 'ajustada'); cl.toggle('vizq', b.vent === 'izq')
+    cl.toggle('compacta', b.tam === 'compacta'); cl.toggle('grande', b.tam === 'grande'); cl.toggle('uaj', b.url === 'ajustada'); cl.toggle('umed', b.url === 'medida'); r1.style.setProperty('--ancho', b.ancho + '%'); cl.toggle('vizq', b.vent === 'izq')
     r1.style.setProperty('--alto', b.alto + 'px')
     const clave = o.orden.join() + JSON.stringify(b.ex) + b.vent
     if (orden !== clave) { // los botones, en el orden y el lado que eligió el usuario, con sus piezas (separadores, espacios y comandos)

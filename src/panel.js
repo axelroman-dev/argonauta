@@ -56,7 +56,7 @@ module.exports = x => {
   let choque = null // Ajustes › Atajos: la combinación recién grabada ya es de otro comando
   // General, Apariencia y Avisos y preguntas: los mismos datos (cada una muestra lo suyo) y la misma función para lo que avisan
   const datosGen = (text, bad) => { const mio = !!ajustes.prefs.barraOrden || !!ajustes.prefs.barraEstilo || Object.entries(ajustes.prefs.barra || {}).some(([k, v]) => v !== (k !== 'tit')) || !ia.boton()
-    return { idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })).map(a => ({ ...a, d: atajosM.en(a.d) })), botones: barra.lista(), orden: barra.orden(), estilo: barra.estilo(), et: barra.ETIQUETAS(), cat: barra.comandos(x.CMDS), casa: inicio.cfg(), restaurar: ajustes.prefs.restaurar === true, visor: ajustes.prefs.visor !== false, externos: ajustes.prefs.externos !== false, preguntas: ajustes.PREGUNTAS.map(([k, n, d]) => ({ k, n, d, on: ajustes.pregunta(k) })), dir: home(DIR), desk: desktopInstalled(), propio: mio, pest: { on: pestanasM.activas(), ...pestanasM.cfg() }, msg: text, bad }
+    return { idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })).map(a => ({ ...a, d: atajosM.en(a.d) })), botones: barra.lista(), orden: barra.orden(), estilo: barra.estilo(), et: barra.ETIQUETAS(), cat: barra.comandos(x.CMDS), casa: inicio.cfg(), restaurar: ajustes.prefs.restaurar === true, ultimo: ajustes.prefs.perfilUltimo !== false, visor: ajustes.prefs.visor !== false, externos: ajustes.prefs.externos !== false, preguntas: ajustes.PREGUNTAS.map(([k, n, d]) => ({ k, n, d, on: ajustes.pregunta(k) })), dir: home(DIR), desk: desktopInstalled(), propio: mio, pest: { on: pestanasM.activas(), ...pestanasM.cfg() }, msg: text, bad }
   }
   const fill = (name, text = '', bad = false, busy = false) => ({ // le pasa a la sección sus datos (y un mensaje para el pie)
     general: () => run(name, `load(${JSON.stringify(datosGen(text, bad))})`), apariencia: () => run(name, `load(${JSON.stringify(datosGen(text, bad))})`), avisos: () => run(name, `load(${JSON.stringify(datosGen(text, bad))})`),
@@ -199,6 +199,7 @@ module.exports = x => {
       else if (o.op === 'casa') inicio.poner(o.v, o.u)
       else if (o.op === 'pregunta') ajustes.setPregunta(o.k, o.on)
       else if (o.op === 'externos') await perfiles.recordarExternos(o.on)
+      else if (o.op === 'restaurar' && o.k === 'ultimo') ajustes.save({ perfilUltimo: o.on ? undefined : false })
       else if (o.op === 'restaurar') ajustes.save({ restaurar: !!o.on })
       else if (o.op === 'visor') ajustes.save({ visor: !!o.on }) // vale al recargar
       else if (o.op === 'carpeta') { fs.mkdirSync(DIR, { recursive: true }); text = await shell.openPath(DIR); bad = !!text }

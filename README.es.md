@@ -217,7 +217,8 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
 
 ![Panel de ajustes, sección Mocks de API: reglas por host con método, ruta, estado y retraso, y el cuerpo JSON de una de ellas](docs/capturas/es/ajustes.png)
 
-- **General:** el idioma, lo que se ofrece al abrir argonauta, las sesiones de otros sitios, la carpeta de configuración y el menú de
+- **General:** el idioma, lo que se ofrece al abrir argonauta (también abrir en el último perfil usado, encendido: sin URL ni `--perfil` ni
+  `.argonauta-perfil`), las sesiones de otros sitios, la carpeta de configuración y el menú de
   aplicaciones (como `argo --escritorio`).
 - **Búsqueda**: el buscador de la barra de URL. DuckDuckGo por defecto, Google, Bing, Brave Search, Ecosia o uno tuyo, con `%s` en su URL
   donde va lo que se busca (`https://ejemplo.com/buscar?q=%s`).
@@ -231,8 +232,8 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
   teclado, `Shift+←`/`Shift+→` los mueven y `Supr` los oculta; «Volver a la barra de siempre» lo deshace todo. De «Más botones» se agrega
   cualquier comando de la paleta como botón (los más usados con su ícono, los demás con su inicial), separadores y espacios flexibles;
   arrastrarlos a una bandeja los quita. Debajo, el tamaño (compacta, normal o grande: 32, 38 o 44 px), el lado de los botones de la
-  ventana (derecha o izquierda), la URL (ocupa lo libre, o ajustada al texto: entonces los espacios flexibles la mueven, uno a cada lado
-  la centra) y los nombres junto a los íconos (nunca, algunos: un clic en uno de la muestra, o todos). La pastilla del perfil también se mueve. También con clic derecho en
+  ventana (derecha o izquierda), la URL (ocupa lo libre, ajustada al texto, o a medida: se arrastra su borde derecho en la muestra, en proporción a la
+  barra; entonces los espacios flexibles la mueven, uno a cada lado la centra) y los nombres junto a los íconos (nunca, algunos: un clic en uno de la muestra, o todos). La pastilla del perfil también se mueve. También con clic derecho en
   cualquier botón de la barra, y su último ítem abre este editor. El título de la página viene oculto (al pasar el ratón por la URL se ve) y
   sale solo si no hay URL a la vista; aquí se enciende. Además, la URL junto al título, JSON y XML, y las pestañas (encenderlas, estilo y opciones).
 - **Botón de inicio** (en Apariencia, o con clic derecho en la casa): qué hace: ir al inicio en esa ventana (por defecto), abrir una página tuya o una

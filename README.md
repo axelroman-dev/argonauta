@@ -214,7 +214,8 @@ Development, More). The search box above them looks inside every section: pickin
 
 ![Settings panel, API mocks section: rules per host with method, path, status and delay, and the JSON body of one of them](docs/capturas/ajustes.png)
 
-- **General:** the language, what opening argonauta offers, the sessions of other sites, the configuration folder and the
+- **General:** the language, what opening argonauta offers (also opening in the last profile used, on: without a URL, `--perfil` or
+  `.argonauta-perfil`), the sessions of other sites, the configuration folder and the
   applications menu (like `argo --escritorio`).
 - **Search**: the URL bar's search engine. DuckDuckGo by default, Google, Bing, Brave Search, Ecosia or your own, with `%s` in its URL
   where the search goes (`https://example.com/search?q=%s`).
@@ -229,8 +230,8 @@ Development, More). The search box above them looks inside every section: pickin
   `Shift+←`/`Shift+→` move them and `Delete` hides them; "Back to the default bar" undoes everything. From "More buttons" you add
   any palette command as a button (the common ones with their own icon, the rest with their initial), separators and flexible spaces;
   dragging them back to a tray removes them. Below, the size (compact, normal or large: 32, 38 or 44 px), the side of the window
-  buttons (right or left), the URL (fills the free space, or fits its text: then flexible spaces move it, one on each side centers
-  it) and names next to the icons (never, some: a click on one in the sample, or all). The profile pill moves too. Right-clicking any button
+  buttons (right or left), the URL (fills the free space, fits its text, or custom: drag its right edge in the sample, as a share of the bar; then
+  flexible spaces move it, one on each side centers it) and names next to the icons (never, some: a click on one in the sample, or all). The profile pill moves too. Right-clicking any button
   of the bar works too, and its last item opens this editor. The page title is hidden by default (hover the URL to see it) and shows only
   when no URL is visible; turn it on here. Also the URL next to the title, JSON and XML, and the tabs (on or off, style and options).
 - **Home button** (in Appearance, or by right-clicking the house): what it does: go to the start page in that window (the default), open a page of

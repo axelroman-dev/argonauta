@@ -80,6 +80,9 @@ const A = module.exports = {
     const f = path.join(datos(p), 'ajustes.json'), get = () => { try { return JSON.parse(fs.readFileSync(f, 'utf8')) } catch { return {} } }
     return { get prefs() { return get() }, save(patch) { try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify({ ...get(), ...patch }, null, 2) + '\n') } catch {} cambio(f) } }
   },
+  // El último perfil usado (ultimoPerfil: '' o ausente, el principal), para abrir argonauta en él sin URL ni --perfil (navegador.js).
+  // Lo anota la ventana que toma el foco (no las aisladas ni --temp). perfilUltimo: false lo apaga. De la máquina
+  ultimo(p) { if ((A.prefs.ultimoPerfil || '') !== (p || '')) A.save({ ultimoPerfil: p || undefined }) },
   setUrlMode(m) { A.urlMode = m; A.save({ url: m }); for (const w of wins) w.paint(true) },
 }
 

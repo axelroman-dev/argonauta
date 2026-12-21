@@ -296,6 +296,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const foco = on => title.webContents.executeJavaScript(`document.body.classList.toggle('foco', ${on})`).catch(() => {}) // el número, encendido en la que tiene el foco
   win.on('focus', () => {
     me.used = Date.now(); foco(true); if (viejas) alDia()
+    if (!iso && !process.argv.includes('--temp')) ajustes.ultimo(P) // al abrir argonauta, en este perfil
     // Si al volver nada de adentro tiene el foco, o solo la barra de título (no tiene atajos propios), a la página o a lo
     // que esté abierto (a un alert que salió en segundo plano, siempre: la página detenida no recibe teclas): sin esto, tras Ctrl+Tab había que hacer clic. Después de que Chromium reponga el suyo
     setTimeout(() => { if (!win.isDestroyed() && win.isFocused() && (dlg.modal ? !dlg.modal.webContents.isFocused() : !win.contentView.children.some(v => v !== title && v.webContents?.isFocused()))) rest({ abrir: false }) }, 50) // sin abrir la barra: al arrancar, la página aún no navegó

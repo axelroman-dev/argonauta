@@ -293,8 +293,12 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   oculta), separadores y espacios flexibles (`sep:n`, `esp:n`) y cualquier comando de `CMDS` (`cmd:<id>`, avisa `arg:cmd:<id>`; íconos propios en
   `barra.ICONOS`, los que ya tienen botón usan ese, los demás su inicial). `barraEstilo` (de la máquina, no viaja): `tam` (32, 38 o 44 px: `G()` en
   `ventana.js`), `ventana` (los controles a la izquierda o a la derecha), `url` (`ajustada`: sin `container-type`, que la dejaría en 0) y `nombres`
-  (`con`: los de «algunos»). Sin lugar se recortan `#nav` y `#der`, nunca los controles de la ventana. Descartados: tema claro o colores propios
+  (`con`: los de «algunos»). La URL **a medida** (`url: 'medida'`, `ancho` en % de la barra, 15–90): se arrastra su borde en la muestra (`#asa`). Sin lugar se recortan `#nav` y `#der`, nunca los controles de la ventana. Descartados: tema claro o colores propios
   (las vistas tienen los colores escritos a mano), ocultar cerrar y una barra por perfil. La tira de pestañas sigue en 38 px.
+- **Abrir en el último perfil usado** (21 de diciembre de 2026, pedido del usuario): `ultimoPerfil` en `ajustes.json` (de la máquina), que anota la ventana
+  que toma el foco (no las aisladas ni `--temp`); `navegador.js` lo usa solo sin URL, sin `--perfil`, sin `--temp` y sin `.argonauta-perfil`, y si
+  el perfil todavía existe (con una URL, lo de siempre: localhost no cambia de sesión por haber usado otro perfil). Se apaga en General › Al abrir
+  argonauta (`perfilUltimo: false`).
 - **Ajustes entre procesos** (20 de diciembre de 2026): `ajustes.vigilar()` mira `ajustes.json`: lo que guarda otro argonauta (cada `--perfil` es un proceso) llega enseguida a las ventanas (`me.releer()`); las extensiones, al reiniciar.
 - **Barra personalizable** (mismo día, pedido del usuario; `barra.js`): clic derecho en un botón o Ajustes › Apariencia; `ajustes.json` →
   `barra`, de la máquina (el del chat, en `ia.boton`). Se **ordenan** y cambian de lado arrastrándolos en Ajustes (21 de diciembre; `barraOrden`, con `'|'` entre los lados). El de descargas se ve siempre, también sin nada en la lista; si terminó algo que no se vio, blanco con un punto azul (en verde no le gustó).
