@@ -4,7 +4,7 @@
 const { app, BaseWindow, WebContentsView, session, clipboard, ClipboardItem, nativeTheme, screen, shell } = require('electron')
 const { t } = require('./idioma')
 const fs = require('fs'), path = require('path'), net = require('net')
-const { persist, home, fix, local, lanIp, wins, abrir, urlDocs } = require('./comun')
+const { persist, home, fix, local, lanIp, wins, abrir, urlDocs, wait } = require('./comun')
 const ajustes = require('./ajustes'), { MODES } = ajustes, apariencia = require('./apariencia')
 const { TITLE, HELP, BAR, FIND, TOAST, AUTH, PALETTE, MARKS, errorPage, why, viva: alMostrar, PASIVAS } = require('./vistas')
 const { certDe, LOCAL, holder, PERFILES, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, abrirEn } = require('./perfiles')
@@ -592,7 +592,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       if (text === 'arg:enviado') return log.sent() // un login enviado (guardar.js)
       if (text === 'arg:imprimiendo') return col.imprimiendo() // window.print() del sistema: detiene a la página
       if (text === 'arg:imprimir') return imp.show() // window.print() sin impresoras (imprimir.js)
-      if (text === 'arg:visor:copiar') return world('window.__visor?.copia').then(s => s && clipboard.writeText(s).then(() => note(t('Copiado'), { tono: 'ok', id: 'visor' }))).catch(() => {})
+      if (text === 'arg:visor:copiar') return world('window.__visor?.copia').then(s => s && copiarVisor(s))
       if (text.startsWith('arg:vacia:')) return VACIA[text.slice(10)]?.()
       if (text === 'arg:campos') return camposCola() // campos.js
       const m = /^arg:login:(\d+)(:s)?$/.exec(text), x = m && usersFor(wc.getURL())[m[1]]
@@ -656,10 +656,14 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       : m.startsWith('arg:nueva:') ? twin(fix(JSON.parse(m.slice(10))))
       : m.startsWith('arg:forget:') && olvidar(JSON.parse(m.slice(11))))
   })
+  const copiarVisor = async (s, veces = 4) => { // en Windows, otro programa puede tener el portapapeles ocupado un momento
+    try { await clipboard.writeText(s); note(t('Copiado'), { tono: 'ok', id: 'visor' }) }
+    catch (e) { if (veces < 2) return note(t('No se pudo copiar: {e}', { e: e.message }), { tono: 'err', id: 'visor' }); await wait(150); return copiarVisor(s, veces - 1) }
+  }
   const msg = (v, f) => v.webContents.on('console-message', (e, ...a) => {
     const m = e.message ?? a[1]; if (!String(m).startsWith('arg:visor:')) return f(m)
     v.webContents.executeJavaScript('window.__visor').then(o => { // el árbol de JSON y XML dentro de una vista (visor.js)
-      if (m === 'arg:visor:copiar' && o?.copia) return clipboard.writeText(o.copia).then(() => note(t('Copiado'), { tono: 'ok', id: 'visor' }))
+      if (m === 'arg:visor:copiar' && o?.copia) return copiarVisor(o.copia)
       if (m === 'arg:visor:abrir' && /^https?:/.test(o?.url)) twin(o.url)
     }).catch(() => {})
   })

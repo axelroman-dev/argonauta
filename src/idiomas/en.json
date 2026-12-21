@@ -1712,5 +1712,6 @@
   "<b>Prueba una API</b> con Ctrl+Alt+H: envía un POST, PUT o DELETE con sus encabezados y su cuerpo, o pega un comando curl.": "<b>Try an API</b> with Ctrl+Alt+H: send a POST, PUT or DELETE with its headers and body, or paste a curl command.",
   "<b>Guarda una respuesta como mock</b> desde Peticiones (Ctrl+Alt+Q) y sigue trabajando con la API apagada.": "<b>Save a response as a mock</b> from Requests (Ctrl+Alt+Q) and keep working with the API down.",
   "<b>JSON, XML y SOAP con formato</b>: un árbol con colores, también en Peticiones. Si el servidor responde vacío, ves por qué.": "<b>JSON, XML and SOAP, formatted</b>: a tree with colors, in Requests too. If the server responds empty, you see why.",
-  "<b>Documentación</b> de todo lo que hace argonauta: ábrela desde el inicio o la paleta.": "<b>Documentation</b> for everything argonauta does: open it from the home page or the palette."
+  "<b>Documentación</b> de todo lo que hace argonauta: ábrela desde el inicio o la paleta.": "<b>Documentation</b> for everything argonauta does: open it from the home page or the palette.",
+  "No se pudo copiar: {e}": "Couldn’t copy: {e}"
 }

@@ -532,14 +532,14 @@ web.on('listening', () => tls.on('listening', () => {
       if (wc().getURL() !== `${L}/500`) throw new Error('el 204 cambió la página')
       // en una ventana en blanco, el 204 vuelve al inicio en lugar de dejarla vacía
       const antes = new Set(BaseWindow.getAllWindows()); key(wc(), 'N', ['control']); const w2 = await until(() => BaseWindow.getAllWindows().find(w => !antes.has(w)), 'ventana en blanco')
-      const b2 = await until(() => view('barra', w2)?.getVisible() && view('barra', w2), 'inicio'); await until(() => js(b2.webContents, 'typeof ir === "function"'), 'barra lista')
+      const b2 = await until(() => view('barra', w2)?.getVisible() && view('barra', w2), 'inicio'); await until(() => js(b2.webContents, 'pf.classList.contains("si") && document.activeElement === i'), 'barra lista') // main ya la llenó (vacía lo escrito)
       await js(b2.webContents, `i.value = "${L}/vacia/204", 1`); key(b2.webContents, 'Return')
       await until(async () => /respondió 204/.test(await avisos(w2)), 'aviso del 204 en blanco'); await until(() => b2.getVisible(), 'de vuelta al inicio'); w2.close(); await until(() => w2.isDestroyed(), 'cerrada')
     })
     await check('visor de JSON y XML: árbol, plegar, buscar en lo plegado, copiar, original, inválido, grande y apagarlo', async () => {
       const S = 'document.querySelector("argonauta-visor")?.shadowRoot', abrir = async n => { const u = `${L}/visor/${n}`; wc().loadURL(u).catch(() => {}); await until(() => wc().getURL() === u && !wc().isLoading(), 'carga de ' + n) }
       const lee = () => js(wc(), `${S}?.querySelector("#a").innerText || ""`), ve = re => until(async () => re.test(await lee()), `árbol con ${re}`), foto = async n => process.env.FOTOS && fs.writeFileSync(path.join(process.env.FOTOS, n + '.png'), (await wc().capturePage()).toPNG())
-      const toca = n => js(wc(), `[...${S}.querySelectorAll("button")].find(b => b.textContent === ${JSON.stringify(n)}).click(), 1`), copiado = (re, que) => until(async () => re.test(await clipboard.readText()), que)
+      const toca = n => js(wc(), `[...${S}.querySelectorAll("button")].find(b => b.textContent === ${JSON.stringify(n)}).click(), 1`), copiado = (re, que) => until(async () => re.test(await clipboard.readText()), que).catch(async e => { throw new Error(`${e.message}; copia: ${await js2()}; portapapeles: ${(await clipboard.readText()).slice(0, 80)}; aviso: ${await avisos()}`) }), js2 = () => wc().executeJavaScriptInIsolatedWorld(1001, [{ code: 'window.__visor?.copia?.slice(0, 80)' }])
       const encima = s => js(wc(), `{ const f = [...${S}.querySelectorAll(".f")].filter(f => f.textContent.includes(${JSON.stringify(s)})).at(-1); f.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })) } 1`)
       const busca = async (s, n) => { await js(wc(), `{ const q = ${S}.querySelector("input"); q.value = ${JSON.stringify(s)}; q.dispatchEvent(new Event("input")) } 1`); await until(async () => await js(wc(), `${S}.querySelector("#c").textContent`) === n, `«${s}»: ${n}`) }
       await abrir('json'); await ve(/"id": 12345678901234567890[\s\S]*"precio": 1\.0[\s\S]*Ana <img src=x[\s\S]*tesoro/); await foto('json')
