@@ -5,11 +5,12 @@
 // nav, useSession (usar una sesión guardada en esta ventana)
 const { app, WebContentsView, shell } = require('electron')
 const { t } = require('./idioma')
+const atajosM = require('./atajos')
 const fs = require('fs'), os = require('os')
 const comun = require('./comun'), { DIR, home, fix, readJson } = comun, idioma = require('./idioma'), pkg = require('../package.json')
 const camposM = require('./campos'), ia = require('./ia'), descargas = require('./descargas'), buscador = require('./buscador')
 const ajustes = require('./ajustes'), { MODES } = ajustes, salir = require('./salir')
-const { SECTIONS, SECTION } = require('./vistas')
+const { SECTIONS, SECTION, viva } = require('./vistas')
 const perfiles = require('./perfiles'), apariencia = require('./apariencia')
 const historialM = require('./historial'), barra = require('./barra'), inicio = require('./inicio')
 const { extList, extOp } = require('./extensiones')
@@ -36,7 +37,7 @@ module.exports = x => {
     const v = new WebContentsView({ webPreferences: x.mem }); v.setBackgroundColor('#0000'); v.setVisible(false)
     x.win.contentView.addChildView(v, x.over()) // sobre la página; debajo de la ayuda, buscar, auth y la barra (las que existan)
     const ready = new Promise(r => v.webContents.once('did-finish-load', r))
-    v.webContents.loadURL(SECTION[name]); x.onEsc(v, close); x.msg(v, m => onSection(name, m))
+    v.webContents.loadURL(viva(SECTION[name])); x.onEsc(v, close); x.msg(v, m => onSection(name, m))
     secs[name] = { v, ready }; x.layout()
     return secs[name]
   })()
@@ -47,8 +48,11 @@ module.exports = x => {
     const short = home(file)
     return run(name, `load(${[all, hostOf(), short, notFixed(err, file, short) || ''].map(v => JSON.stringify(v))})`)
   }
+  const comandos = () => { const i = x.CMDS.findIndex(c => c[1] === 'ayuda'); return x.CMDS.toSpliced(i, 0, [t('Paleta de comandos'), 'paleta', null, '', x.CMDS[i][4]]) } // la paleta no se ofrece a sí misma
+  let choque = null // Ajustes › Atajos: la combinación recién grabada ya es de otro comando
   const fill = (name, text = '', bad = false, busy = false) => ({ // le pasa a la sección sus datos (y un mensaje para el pie)
-    general: () => run(name, `load(${JSON.stringify({ idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })), botones: barra.lista(), casa: inicio.cfg(), restaurar: ajustes.prefs.restaurar === true, externos: ajustes.prefs.externos !== false, preguntas: ajustes.PREGUNTAS.map(([k, n, d]) => ({ k, n, d, on: ajustes.pregunta(k) })), dir: home(DIR), desk: desktopInstalled(), msg: text, bad })})`),
+    general: () => run(name, `load(${JSON.stringify({ idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })).map(a => ({ ...a, d: atajosM.en(a.d) })), botones: barra.lista(), casa: inicio.cfg(), restaurar: ajustes.prefs.restaurar === true, externos: ajustes.prefs.externos !== false, preguntas: ajustes.PREGUNTAS.map(([k, n, d]) => ({ k, n, d, on: ajustes.pregunta(k) })), dir: home(DIR), desk: desktopInstalled(), msg: text, bad })})`),
+    atajos: () => run(name, `load(${JSON.stringify({ l: comandos().map(([n, id, , , g]) => ({ id, n, g, c: atajosM.texto(id), fijo: id in atajosM.FIJOS, cambiado: atajosM.cambiado(id) })), hay: atajosM.hay(), choque, msg: text, bad })})`),
     credenciales: () => fileLoad(name, readUsers(), USERS),
     extensiones: () => run(name, `render(${JSON.stringify(extList())}, ${JSON.stringify(text)}, ${bad}, ${busy})`),
     mocks: () => fileLoad(name, readJson(MOCKS), MOCKS),
@@ -83,7 +87,9 @@ module.exports = x => {
     sesiones: () => { const { all, err } = sesiones.summary(), f = home(sesiones.SESIONES)
       return run(name, `load(${JSON.stringify({ all, host: hostOf(), file: f, err: notFixed(err, sesiones.SESIONES, f), msg: text, bad })})`) },
   })[name]()
-  const open = async name => { // muestra la nueva antes de ocultar la anterior: sin parpadeo
+  const soltar = () => { if (atajosM.captura?.x === x) atajosM.captura = null } // dejar de grabar un atajo
+  const open = async name => {
+    soltar(); choque = null // muestra la nueva antes de ocultar la anterior: sin parpadeo
     const prev = shown && shown !== name && secs[shown]; shown = last = name
     const s = secView(name); await s.ready
     if (shown !== name) return
@@ -91,7 +97,7 @@ module.exports = x => {
     await fill(name); x.front(s.v); s.v.setVisible(true); s.v.webContents.focus()
     if (prev) prev.v.setVisible(false)
   }
-  const hide = () => { if (!shown) return false; secs[shown].v.setVisible(false); shown = ''; return true } // sin volver a la página (algo la tapa)
+  const hide = () => { if (!shown) return false; soltar(); secs[shown].v.setVisible(false); shown = ''; return true } // sin volver a la página (algo la tapa)
   const close = () => hide() && x.rest()
   // Ctrl+, abre la última sección; Ctrl+Shift+U y Ctrl+Shift+K, la suya. Con el panel abierto en esa sección (o con Ctrl+,), lo cierran
   const toggle = name => shown && (!name || name === shown) ? close() : open(name || last)
@@ -171,6 +177,35 @@ module.exports = x => {
     } catch (e) { text = e.message; bad = true }
     fill('general', text && text[0].toUpperCase() + text.slice(1), bad)
   }
+  const atajosOp = o => { // Ajustes › Atajos. Mientras graba, las teclas de esta vista llegan aquí (ventana.js, onEsc)
+    let text = '', bad = false; soltar(); choque = null
+    const nombre = id => comandos().find(c => c[1] === id)?.[0] || id
+    try {
+      if (o.op === 'cancelar') return
+      if (o.op === 'grabar' && o.id in atajosM.DEF) {
+        atajosM.captura = { x, wc: secs.atajos.v.webContents, f: (e, i) => {
+          if (i.type !== 'keyDown') return run('atajos', `teclas(${JSON.stringify(atajosM.mods(i))})`)
+          e.preventDefault(); const c = atajosM.combo(i)
+          if (i.key === 'Escape') { soltar(); return fill('atajos') }
+          if (['Control', 'Shift', 'Alt', 'Meta', 'AltGraph'].includes(i.key)) return run('atajos', `teclas(${JSON.stringify(atajosM.mods(i))})`)
+          const mal = atajosM.rechazo(c); if (mal) return run('atajos', `malo(${JSON.stringify(mal)})`)
+          soltar(); const d = atajosM.dueno(c)
+          if (d && d !== o.id && atajosM.principal(d) === c) { choque = { id: o.id, c, ver: atajosM.ver(c), n: nombre(d) }; return fill('atajos') }
+          atajosOp({ op: 'poner', id: o.id, c })
+        } }
+        return
+      }
+      if (o.op === 'todos') { atajosM.restablecer(); text = t('Todos los atajos, como al principio') }
+      else if (!(o.id in atajosM.DEF)) return
+      else if (o.op === 'poner' && typeof o.c === 'string') { atajosM.poner(o.id, o.c); text = `${nombre(o.id)}: ${atajosM.texto(o.id) || t('sin atajo')}` }
+      else if (o.op === 'quitar') { atajosM.poner(o.id, ''); text = `${nombre(o.id)}: ${t('sin atajo')}` }
+      else if (o.op === 'restablecer') {
+        atajosM.restablecer(o.id); const c = atajosM.DEF[o.id][0], d = c && atajosM.dueno(c)
+        text = d && d !== o.id ? t('{c} ya es de «{n}»', { c: atajosM.ver(c), n: nombre(d) }) : `${nombre(o.id)}: ${atajosM.texto(o.id) || t('sin atajo')}`; bad = !!d && d !== o.id
+      }
+    } catch (e) { text = e.message; bad = true }
+    fill('atajos', text, bad)
+  }
   const camposOp = o => { // Ajustes › Autocompletado
     let text = '', bad = false; const c = camposM.de(x.P)
     try {
@@ -218,6 +253,7 @@ module.exports = x => {
     else if (name === 'bloqueos' && j[1] === 'bloqueos') saveIf(o, saveBlocks, BLOCKS) && x.rules(here)
     else if (name === 'encabezados' && j[1] === 'encabezados') saveIf(o, all => red.saveHeaders(all, x.P), HEADERS) && x.paintTitle() // valen desde la próxima petición
     else if (name === 'general' && j[1] === 'general') general(o)
+    else if (name === 'atajos' && j[1] === 'atajos') atajosOp(o)
     else if (name === 'chatia' && j[1] === 'chatia') chatia(o)
     else if (name === 'campos' && j[1] === 'campos') camposOp(o)
     else if (name === 'busqueda' && j[1] === 'busqueda') {

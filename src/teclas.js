@@ -42,7 +42,8 @@ const KEYS = [
   [t('Ctrl+Shift+Supr'), t('Borrar los datos de este sitio (cookies, storage, service workers, caché)')],
   ['Ctrl+Shift+D', t('prefers-color-scheme: sistema → oscuro → claro')],
   ['Ctrl+Shift+M', t('Tamaño: móvil 375×812 → tablet 768×1024 → 1280×800 → 1440×900')],
-  ['Ctrl+Shift+S', t('Captura de lo visible (portapapeles y ~/Imágenes/argonauta); con Alt, la página entera')],
+  ['Ctrl+Shift+S', t('Captura de lo visible (portapapeles y ~/Imágenes/argonauta)')],
+  ['Ctrl+Shift+Alt+S', t('Captura de la página entera')],
   ['Ctrl+Alt+M', t('Capturas de lo visible en móvil, tablet y escritorio (~/Imágenes/argonauta)')],
   ['Ctrl+Shift+O', t('Red: normal → 3G lento → sin conexión')],
   ['Ctrl+Shift+C', t('CPU: normal → 4× → 6× más lenta')],
@@ -51,7 +52,7 @@ const KEYS = [
   ['Ctrl+Shift+K', t('Ajustes › extensiones')],
   ['Ctrl+Shift+A', t('Siempre encima (en X11; en Wayland, desde el escritorio)')],
   ['Ctrl+Shift+E', t('Copiar la URL de red (la IP local en lugar de localhost)')],
-  ['F12 / Ctrl+Shift+I', t('DevTools dentro de la ventana (su menú ⋮ y Ctrl+Shift+D cambian el lado; se recuerda)')],
+  ['F12 / Ctrl+Shift+I', t('DevTools dentro de la ventana (su menú ⋮ cambia el lado; se recuerda)')],
   ['Alt+F12', t('DevTools: derecha → abajo → izquierda → en otra ventana')],
   ['F1', t('Esta ayuda')],
 ]

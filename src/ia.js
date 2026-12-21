@@ -9,7 +9,8 @@
 // x: win, mem, wc, htmlFull, over, note, layout, paintAll, rest, msg, twin, keys
 const { WebContentsView } = require('electron')
 const { t } = require('./idioma')
-const ajustes = require('./ajustes'), { iaSes } = require('./perfiles'), { IA, why } = require('./vistas'), { contextMenu } = require('./menu')
+const atajosM = require('./atajos')
+const ajustes = require('./ajustes'), { iaSes } = require('./perfiles'), { IA, why, viva } = require('./vistas'), { contextMenu } = require('./menu')
 const { wins } = require('./comun'), agente = require('./agente')
 
 const SERVICIOS = { // sin URL: el agente
@@ -54,11 +55,12 @@ module.exports = x => {
   }
   const quitar = v => { if (!v) return; if (!x.win.isDestroyed()) x.win.contentView.removeChildView(v); if (!v.webContents.isDestroyed()) v.webContents.close() }
   const ir = () => { error = ''; web.webContents.loadURL(SERVICIOS[actual][1]).catch(() => {}); pintar(); x.layout() } // un fallo lo muestra did-fail-load
+  const EN_CHAT = new Set(['ayuda', 'pantalla', 'ia', 'paleta', 'url', 'nueva', 'cerrar', 'ajustes'])
   const teclas = (e, i) => { // dentro del chat mandan sus atajos; de argonauta, solo los de ventanas, la URL, la paleta y este
     if (i.type !== 'keyDown') return
-    const c = i.control || i.meta, k = i.key.toLowerCase()
-    if (c && !i.alt && k === 'r') { if (!esWeb()) return x.keys(e, i); e.preventDefault(); return web && !error ? web.webContents.reload() : actual && ir() }
-    if (['F1', 'F11'].includes(i.key) || (c && (i.key === 'Tab' || (i.alt ? k === 'a' : i.shift ? k === 'p' : /^[lnw,]$/.test(k) || /^Digit[1-9]$/.test(i.code))))) x.keys(e, i)
+    const c = i.control || i.meta, id = atajosM.de(i)
+    if (id === 'recargar' || id === 'recargar-forzado') { if (!esWeb()) return x.keys(e, i); e.preventDefault(); return web && !error ? web.webContents.reload() : actual && ir() }
+    if (EN_CHAT.has(id) || (c && (i.key === 'Tab' || (!i.alt && !i.shift && /^Digit[1-9]$/.test(i.code))))) x.keys(e, i)
   }
   const cargar = () => { // la web del servicio elegido
     if (esAgente()) {
@@ -92,7 +94,7 @@ module.exports = x => {
     if (p.on && !p[vista]) vista = vista === 'web' ? 'agente' : 'web' // la que está encendida
     if (!marco) {
       marco = new WebContentsView({ webPreferences: x.mem }); marco.setBackgroundColor('#1c1c1f')
-      x.win.contentView.addChildView(marco, x.over()); marco.webContents.loadURL(IA)
+      x.win.contentView.addChildView(marco, x.over()); marco.webContents.loadURL(viva(IA))
       marco.webContents.on('before-input-event', (e, i) => i.type === 'keyDown' && i.key === 'Escape' ? ocultar() : teclas(e, i))
       x.msg(marco, m => {
         if (!m.startsWith('arg:ia:')) return

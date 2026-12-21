@@ -4,7 +4,7 @@
 // trae una. perfiles.js lo conecta en cada sesión; ventana.js crea la tarjeta de cada ventana con su contexto x.
 // x: win, mem, wc, bar, pal, mkv, front, over, layout, rest, onEsc, msg
 const { app, desktopCapturer, webContents, WebContentsView } = require('electron')
-const { t } = require('./idioma'), { wins } = require('./comun'), { COMPARTIR } = require('./vistas')
+const { t } = require('./idioma'), { wins } = require('./comun'), { COMPARTIR, viva } = require('./vistas')
 
 // T: lo que las pruebas reemplazan (en ellas no hay una pantalla de verdad que capturar)
 const T = { portal: app.commandLine.getSwitchValue('ozone-platform') === 'wayland', fuentes: o => desktopCapturer.getSources(o), video: s => s }
@@ -32,7 +32,7 @@ module.exports = x => {
     if (!v) {
       v = new WebContentsView({ webPreferences: x.mem }); v.setBackgroundColor('#0000'); v.setVisible(false)
       const ver = v.setVisible.bind(v); v.setVisible = b => { ver(b); if (!b) { const f = fin; fin = null; f?.(null) } } // si otra vista la tapa (front), es cancelar
-      x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(COMPARTIR); x.onEsc(v, () => cerrar(null))
+      x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(viva(COMPARTIR)); x.onEsc(v, () => cerrar(null))
       x.msg(v, m => {
         if (m === 'arg:com-close') return cerrar(null)
         if (!m.startsWith('arg:com:')) return

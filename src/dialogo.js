@@ -8,7 +8,8 @@
 // El de «¿Salir sin guardar?» sigue siendo del sistema: Electron lo decide de forma síncrona (salir.js).
 // x: win, mem, wc, per (permisos.deVentana), log (login.js), over, encima, layout, rest, onEsc, msg, pausa
 const { ipcMain, WebContentsView } = require('electron')
-const { t } = require('./idioma'), { wins } = require('./comun'), { DIALOGO } = require('./vistas')
+const { t } = require('./idioma'), { wins } = require('./comun'), { DIALOGO, viva } = require('./vistas')
+const atajosM = require('./atajos')
 
 const ANCHO = 460
 const quien = u => { try { const a = new URL(u); return a.host || (a.protocol === 'file:' ? decodeURIComponent(a.pathname.split('/').pop()) : '') } catch { return '' } }
@@ -31,7 +32,7 @@ module.exports = x => {
     }
     if (f === x.per.pregunta) return { icono: f.que[0], titulo: f.texto, texto: f.queda ? t('Se recuerda en este perfil; lo cambias en ⓘ') : t('Vale hasta cerrar argonauta; lo cambias en ⓘ'),
       botones: [{ k: 'no', n: t('Bloquear') }, { k: 'si', n: t('Permitir'), pri: true }] }
-    return { icono: 'clave', titulo: f.u ? t('¿Guardar el usuario y la clave de «{u}»?', { u: f.u }) : t('¿Guardar la clave?'), texto: t('En Credenciales: el login de {h} los ofrecerá (Ctrl+U)', { h: f.host }),
+    return { icono: 'clave', titulo: f.u ? t('¿Guardar el usuario y la clave de «{u}»?', { u: f.u }) : t('¿Guardar la clave?'), texto: atajosM.en(t('En Credenciales: el login de {h} los ofrecerá (Ctrl+U)', { h: f.host })),
       botones: [{ k: 'gnunca', n: t('Nunca en este sitio') }, { k: 'gno', n: t('No') }, { k: 'gcred', n: t('Guardar'), pri: true }] }
   }
   const responder = (f, k, o = {}) => { // k: el botón, o null (✕ o Esc)
@@ -45,7 +46,7 @@ module.exports = x => {
   const crear = () => {
     v = new WebContentsView({ webPreferences: { ...x.mem, focusOnNavigation: false } }); // sin esto, al cargar le quita el foco a la página
     v.setBackgroundColor('#0000'); v.setVisible(false)
-    x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(DIALOGO); x.onEsc(v, () => vista && responder(vista, null))
+    x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(viva(DIALOGO)); x.onEsc(v, () => vista && responder(vista, null))
     x.msg(v, m => {
       const h = /^arg:dlg-alto:(\d+):(\d+)$/.exec(m)
       if (h) { if (+h[1] === n && vista && !modal()) alto = +h[2], x.layout(), v.setVisible(true); return }

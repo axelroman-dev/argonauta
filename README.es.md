@@ -110,6 +110,10 @@ En la barra de URL, lo que no es una dirección se busca: `clima mañana`, `node
 | `Alt+F12`        | DevTools a la derecha → abajo → a la izquierda → en otra ventana |
 | `F1`             | Ver los atajos (Esc o clic cierra)  |
 
+Todos se cambian en **Ajustes › Atajos** (salvo `Ctrl+Tab` y `Ctrl+1` … `Ctrl+9`): clic en uno y presiona la combinación nueva. También se le puede
+poner uno a un comando que no trae, o quitarlo: la tecla le llega entonces a la página (útil si tu app usa `Ctrl+K` o `Ctrl+P`). La paleta, la
+ayuda (`F1`) y los textos muestran los tuyos. Quedan en `atajos`, en `ajustes.json`, y viajan con el sync.
+
 Para mover la ventana, arrastra la barra de título.
 
 Dentro de un editor de la página (`contenteditable` o un iframe), `Ctrl+B` y `Ctrl+U` le llegan a la página

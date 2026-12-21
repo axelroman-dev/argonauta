@@ -9,7 +9,7 @@ const { app, WebContentsView, clipboard, shell } = require('electron')
 const { t } = require('./idioma')
 const fs = require('fs'), path = require('path')
 const { local, home } = require('./comun')
-const { DETAILS, INFO } = require('./vistas')
+const { DETAILS, INFO, viva } = require('./vistas')
 const { certDe } = require('./perfiles'), permisos = require('./permisos')
 const ajustes = require('./ajustes'), red = require('./red'), info = require('./info'), reporte = require('./reporte')
 
@@ -161,7 +161,7 @@ module.exports = x => {
   // Una vista superpuesta (Problemas, información), creada la primera vez, sobre la página y debajo de la ayuda
   const overlay = (url, hide, onMsg) => {
     const v = new WebContentsView({ webPreferences: x.mem }); v.setBackgroundColor('#0000'); v.setVisible(false)
-    x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(url)
+    x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(viva(url))
     x.onEsc(v, hide); x.msg(v, onMsg); return v
   }
   const raise = v => { x.bar.setVisible(false); x.pal.setVisible(false); x.mkv.setVisible(false); x.front(v); v.setVisible(true); v.webContents.focus() }

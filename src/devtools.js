@@ -8,6 +8,7 @@
 // x: win, wc, ses, page, area (el área de la página y las DevTools), layout, note
 const { WebContentsView } = require('electron')
 const { t } = require('./idioma')
+const atajosM = require('./atajos')
 const ajustes = require('./ajustes')
 
 const SIDES = ['right', 'bottom', 'left', 'detach']
@@ -62,8 +63,8 @@ module.exports = x => {
       } else if (m === 'setIsDocked' && r === false) { leaving = true; side = 'detach'; saveDT(); setTimeout(() => { close(); setTimeout(() => open('detach'), 50) }, 0) }
       else if (m === 'closeWindow') setTimeout(close, 0) // fuera del evento de las propias DevTools
     }))
-    v.webContents.on('before-input-event', (e, i) => { // dentro de las DevTools, solo F12 y Ctrl+Shift+I (el resto son suyos)
-      if (i.type === 'keyDown' && (i.key === 'F12' || ((i.control || i.meta) && i.shift && i.key.toLowerCase() === 'i'))) { e.preventDefault(); toggle(i.alt) }
+    v.webContents.on('before-input-event', (e, i) => { // dentro de las DevTools, solo sus dos atajos (el resto son suyos)
+      const id = i.type === 'keyDown' && atajosM.de(i); if (id === 'devtools' || id === 'devtools-lado') { e.preventDefault(); toggle(id === 'devtools-lado') }
     })
     side = docked = mode; wc.setDevToolsWebContents(v.webContents); wc.openDevTools({ mode, activate: false })
     x.layout()
@@ -82,7 +83,7 @@ module.exports = x => {
     const now = dtv ? side : x.wc.isDevToolsOpened() ? 'detach' : side
     side = SIDES[(SIDES.indexOf(now) + 1) % SIDES.length]; saveDT()
     close(); setTimeout(() => open(side), 50) // closeDevTools de las de otra ventana no es inmediato
-    x.note({ right: t('DevTools a la derecha'), bottom: t('DevTools abajo'), left: t('DevTools a la izquierda'), detach: t('DevTools en otra ventana') }[side] + ' · ' + t('Alt+F12 cambia'), { id: 'dt' })
+    x.note({ right: t('DevTools a la derecha'), bottom: t('DevTools abajo'), left: t('DevTools a la izquierda'), detach: t('DevTools en otra ventana') }[side] + ' · ' + atajosM.en(t('Alt+F12 cambia')), { id: 'dt' })
   }
   const toggle = alt => alt ? nextSide() : isOpen() ? close() : open()
   const panel = (name = 'network') => { // abiertas en un panel (Red: solo muestra lo que pasa desde que se abren; Consola)

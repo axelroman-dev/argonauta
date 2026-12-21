@@ -4,7 +4,7 @@
 // x: win, front, mem, help, bar, pal, mkv, wc, ses, failed, blank, note, layout, rest, onEsc, msg, reload
 const { WebContentsView, clipboard } = require('electron')
 const { t } = require('./idioma')
-const { ALMACEN } = require('./vistas')
+const { ALMACEN, viva } = require('./vistas')
 
 const READ = `JSON.stringify([localStorage, sessionStorage].map(s => { const o = []; for (let i = 0; i < s.length; i++) { const k = s.key(i); o.push([k, s.getItem(k)]) } return o }))`
 const urlOf = c => `${c.secure ? 'https' : 'http'}://${c.domain.replace(/^\./, '')}${c.path || '/'}` // para cookies.set y remove
@@ -59,7 +59,7 @@ module.exports = x => {
     if (!page()) return x.note(t('El almacenamiento es de un sitio: abre primero la página'), 'warn')
     if (!v) {
       v = new WebContentsView({ webPreferences: x.mem }); v.setBackgroundColor('#0000'); v.setVisible(false)
-      x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(ALMACEN); x.onEsc(v, hide)
+      x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(viva(ALMACEN)); x.onEsc(v, hide)
       x.msg(v, m => {
         if (m === 'arg:alm-close') return hide()
         if (!m.startsWith('arg:alm:')) return

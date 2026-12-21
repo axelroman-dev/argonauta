@@ -1,6 +1,6 @@
 // Vistas internas: los HTML de src/vistas, como data: URLs. Avisan a main con console.log('arg:…'): no hay preload ni IPC.
 const fs = require('fs'), path = require('path')
-const { KEYS } = require('./teclas'), { esc } = require('./comun'), idioma = require('./idioma'), { t } = idioma
+const { KEYS } = require('./teclas'), { esc } = require('./comun'), idioma = require('./idioma'), { t } = idioma, { en } = require('./atajos')
 
 // Sin el comentario inicial y con los textos marcados {{…}} en el idioma de la interfaz (idioma.js); {{=nombre}} son datos
 const read = n => idioma.vista(fs.readFileSync(path.join(__dirname, 'vistas', n + '.html'), 'utf8').replace(/^<!--[\s\S]*?-->\s*/, ''))
@@ -8,7 +8,11 @@ const read = n => idioma.vista(fs.readFileSync(path.join(__dirname, 'vistas', n 
 // Cada vista trae $t(texto, { n }), que pone las variables en un texto ya traducido ('{{{n} conflictos}}' en el JS de la
 // vista), y $lang, el idioma (para toLocaleDateString y compañía)
 const VARS = `<script>const $t = (s, v = {}) => s.replace(/\\{(\\w+)\\}/g, (x, k) => k in v ? v[k] : x), $lang = '${idioma.actual}'</script>`
-const data = (html, name) => 'data:text/html;charset=utf-8,' + encodeURIComponent(VARS + html) + (name ? '#' + name : '')
+const BASE = 'data:text/html;charset=utf-8,', PASIVAS = {} // las que se pueden volver a cargar si cambia un atajo: nombre -> URL
+const GUARDAN = new Set(['utilidades', 'agente', 'ia', 'bienvenida', 'toast', 'dialogo', 'cambiar']) // no: perderían lo que tienen a medias
+const data = (html, name) => { const u = BASE + encodeURIComponent(VARS + html) + (name ? '#' + name : ''); if (name && !GUARDAN.has(name)) PASIVAS[name] = u; return u }
+// La vista con los atajos actuales en sus textos (atajos.js): se pide al cargarla
+const viva = u => { const i = u.lastIndexOf('#'), h = decodeURIComponent(u.slice(BASE.length, i)), n = en(h); return n === h ? u : BASE + encodeURIComponent(n) + u.slice(i) }
 
 const FAVICON = read('favicon'), conFavicon = html => html.replace('<!--favicon-->', () => FAVICON) // el ícono de un marcador
 const TITLE = data(read('titulo'), 'titulo'), BAR = data(conFavicon(read('barra')), 'barra'), FIND = data(read('buscar'), 'buscar')
@@ -25,7 +29,7 @@ const HELP = data(read('ayuda').replace('<!--teclas-->', KEYS.map(([k, d]) => `<
 
 // Panel de ajustes (Ctrl+,): cada sección es una vista, con el marco común (tarjeta y barra lateral) alrededor
 const MARCO = read('marco')
-const SECTIONS = ['general', 'perfiles', 'sync', 'busqueda', 'historial', 'marcadores', 'credenciales', 'sesiones', 'extensiones', 'mocks', 'bloqueos', 'encabezados', 'descargas', 'campos', 'chatia', 'acerca']
+const SECTIONS = ['general', 'atajos', 'perfiles', 'sync', 'busqueda', 'historial', 'marcadores', 'credenciales', 'sesiones', 'extensiones', 'mocks', 'bloqueos', 'encabezados', 'descargas', 'campos', 'chatia', 'acerca']
 const SECTION = Object.fromEntries(SECTIONS.map(n =>
   [n, data(MARCO.replace('<!--seccion-->', () => conFavicon(read('ajustes-' + n))).replaceAll('{{=seccion}}', n)
     .replace('<!--icono-->', () => ICON), n)]))
@@ -34,7 +38,7 @@ const SECTION = Object.fromEntries(SECTIONS.map(n =>
 const ERROR = read('error')
 const errorPage = (url, titulo, motivo, detalle) => {
   const v = { url, titulo, motivo, detalle }
-  return data(ERROR.replace(/\{\{=(\w+)\}\}/g, (x, k) => esc(v[k])))
+  return data(en(ERROR).replace(/\{\{=(\w+)\}\}/g, (x, k) => esc(v[k])))
 }
 const WHY = {
   [-105]: t('Ese host no existe. Revisa que esté bien escrito.'),
@@ -47,4 +51,4 @@ const WHY = {
 }
 const why = code => WHY[code] || (code <= -200 && code > -300 ? t('El certificado del sitio no es válido.') : t('Falló la carga.'))
 
-module.exports = { IA, AGENTE, TITLE, HELP, BAR, FIND, TOAST, DETAILS, INFO, HERRAMIENTAS, DESCARGAS, COMPARTIR, IMPRIMIR, DIALOGO, UTILIDADES, ALMACEN, INSPECTOR, SWITCHER, AUTH, PALETTE, MARKS, MARCAR, WELCOME, SECTIONS, SECTION, errorPage, why }
+module.exports = { IA, AGENTE, TITLE, HELP, BAR, FIND, TOAST, DETAILS, INFO, HERRAMIENTAS, DESCARGAS, COMPARTIR, IMPRIMIR, DIALOGO, UTILIDADES, ALMACEN, INSPECTOR, SWITCHER, AUTH, PALETTE, MARKS, MARCAR, WELCOME, SECTIONS, SECTION, errorPage, why, viva, PASIVAS }

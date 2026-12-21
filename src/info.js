@@ -52,6 +52,7 @@ const FRAMEWORK = `(() => { const w = window, d = document, f = []
 const { X509Certificate } = require('crypto')
 const { local } = require('./comun')
 const { t, actual } = require('./idioma')
+const atajosM = require('./atajos')
 const dec = s => actual === 'es' ? s.replace('.', ',') : s // la coma decimal, en español
 const ms = x => x == null || !(x >= 0) ? '—' : x < 1000 ? `${Math.round(x)} ms` : `${dec((x / 1000).toFixed(2))} s`
 const kb = b => b == null ? '—' : b < 1024 ? `${b} B` : b < 1048576 ? `${dec((b / 1024).toFixed(1))} KB` : `${dec((b / 1048576).toFixed(1))} MB`
@@ -110,7 +111,7 @@ const secciones = d => {
     ['localStorage', p.ls ? `${claves(p.ls[0])} · ${kb(p.ls[1])}` : '—'],
     ['sessionStorage', p.ss ? `${claves(p.ss[0])} · ${kb(p.ss[1])}` : '—'],
     ['IndexedDB', p.idb.length ? p.idb.join(', ') : t('ninguna')],
-    ['Service workers', p.sw.length ? p.sw.join(', ') : t('ninguno'), p.sw.length ? 'warn' : '', p.sw.length ? t('Un service worker puede servir versiones viejas: Ctrl+Shift+Supr lo borra') : ''],
+    ['Service workers', p.sw.length ? p.sw.join(', ') : t('ninguno'), p.sw.length ? 'warn' : '', p.sw.length ? atajosM.en(t('Un service worker puede servir versiones viejas: Ctrl+Shift+Supr lo borra')) : ''],
     ['Cache Storage', p.caches.length ? p.caches.join(', ') : t('nada')],
   ] })
   if (p) secs.push({ t: t('Pantalla'), filas: [
@@ -156,10 +157,10 @@ const candado = d => {
 const aislada = () => ({ titulo: t('Ventana aislada'), url: t('Como el modo incógnito, pero cada ventana aislada tiene su propia sesión'), secs: [
   { t: '', filas: [
     [t('Sesión'), t('Propia: cookies, storage y caché aparte de las demás ventanas')],
-    [t('Al cerrarla'), t('Se borra todo; no se puede reabrir con Ctrl+Shift+T'), 'ok'],
+    [t('Al cerrarla'), atajosM.en(t('Se borra todo; no se puede reabrir con Ctrl+Shift+T')), 'ok'],
     [t('No guarda'), t('Historial, claves, autocompletado ni favicons'), 'ok'],
     [t('Sí quedan'), t('Los marcadores y los archivos que descargues')],
-    [t('Comparten su sesión'), t('Las ventanas que abre (enlaces, Ctrl+Alt+N)')],
+    [t('Comparten su sesión'), atajosM.en(t('Las ventanas que abre (enlaces, Ctrl+Alt+N)'))],
     [t('Extensiones'), t('Cargadas, como React DevTools')]] }],
   acc: [] })
 module.exports = { PERF, FRAMEWORK, secciones, candado, aislada, texto }

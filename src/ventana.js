@@ -6,9 +6,9 @@ const { t } = require('./idioma')
 const fs = require('fs'), path = require('path'), net = require('net')
 const { persist, home, fix, local, lanIp, wins, abrir } = require('./comun')
 const ajustes = require('./ajustes'), { MODES } = ajustes, apariencia = require('./apariencia')
-const { TITLE, HELP, BAR, FIND, TOAST, AUTH, PALETTE, MARKS, errorPage, why } = require('./vistas')
+const { TITLE, HELP, BAR, FIND, TOAST, AUTH, PALETTE, MARKS, errorPage, why, viva: alMostrar, PASIVAS } = require('./vistas')
 const { certDe, LOCAL, holder, PERFILES, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, abrirEn } = require('./perfiles')
-const historialM = require('./historial'), barraM = require('./barra'), inicioM = require('./inicio'), buscador = require('./buscador')
+const historialM = require('./historial'), barraM = require('./barra'), inicioM = require('./inicio'), atajosM = require('./atajos'), buscador = require('./buscador')
 const { ready } = require('./extensiones')
 const camposM = require('./campos')
 const mocksM = require('./mocks'), { mockHit, fulfill } = mocksM, usuariosM = require('./usuarios')
@@ -57,7 +57,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const win = new BaseWindow({ width: 1280, height: 800, ...(ok(v?.width) && ok(v?.height) && { width: v.width, height: v.height }),
     ...(at && { x: v.x, y: v.y }), icon: APP_ICON, frame: false, backgroundColor: '#666' })
   const mem = { session: session.fromPartition('vistas') } // las vistas internas, en memoria
-  const title = new WebContentsView({ webPreferences: mem }); win.contentView.addChildView(title); title.webContents.loadURL(TITLE)
+  const title = new WebContentsView({ webPreferences: mem }); win.contentView.addChildView(title); title.webContents.loadURL(alMostrar(TITLE))
   // Las vistas superpuestas se crean la primera vez que se muestran: cada una es un proceso (~30 MB), y la mayoría de las
   // ventanas no abre nunca la ayuda, buscar o la paleta. setVisible(false), getVisible y setBounds no las crean; webContents sí.
   // setup(v) engancha sus mensajes y teclas al crearla. Van en este orden, encima de la página y de las secciones de los
@@ -85,7 +85,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       get webContents() {
         if (!v) {
           v = new WebContentsView({ webPreferences: mem }); v.setBackgroundColor('#0000'); v.setVisible(false)
-          win.contentView.addChildView(v, over(o)); v.webContents.loadURL(u); setup(v); layout()
+          win.contentView.addChildView(v, over(o)); v.webContents.loadURL(alMostrar(u)); setup(v); layout()
         }
         return v.webContents
       },
@@ -195,7 +195,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const ot = `${n ? n + ' · ' : ''}${shown || u.replace(/^https?:\/\//, '')}` // en la barra de tareas y el Alt+Tab: sin título, la URL
     if (ot !== osTitle) { osTitle = ot; win.setTitle(ot) }
     const ap = P && apariencia.de(P)
-    const o = { pf: iso ? apariencia.iso() : ap ? { n: ap.n, c: ap.color, svg: ap.svg } : null, num: n, title: shown, url: u, local: local(u), cand: local(u) || !/^https?:/.test(u) ? '' : failed ? /^https:/.test(u) && certDe(ses, u)?.error ? 'mal' : '' : /^https:/.test(u) ? 'si' : 'no', name: local(u) ? portName(u) : '', mode: ajustes.urlMode, changed: changed && !!u, chips: c, back: h.canGoBack(), fwd: h.canGoForward(),
+    const o = { pf: iso ? apariencia.iso() : ap ? { n: ap.n, c: ap.color, svg: ap.svg } : null, num: n, title: shown, url: u, local: local(u), cand: local(u) || !/^https?:/.test(u) ? '' : failed ? /^https:/.test(u) && certDe(ses, u)?.error ? 'mal' : '' : /^https:/.test(u) ? 'si' : 'no', name: local(u) ? portName(u) : '', mode: ajustes.urlMode, changed: changed && !!u, chips: c.map(([a, b, d, tip, ...r]) => [a, b, d, atajosM.en(tip), ...r]), back: h.canGoBack(), fwd: h.canGoForward(),
       loading: wc.isLoading() && !wc.getURL().startsWith('data:'), page: !!u, des: descargas.estado(P) || { n: 0, pct: 0, nueva: false }, oculto: barraM.ocultos(), casa: inicioM.cfg(), ia: chatIA.boton() ? ia.estado() : '',
       mark: m ? m.f || t('Marcadores') : u ? '' : null }
     title.webContents.executeJavaScript(`state(${JSON.stringify(o)})`).catch(() => {})
@@ -211,7 +211,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (!tst) {
       tst = new WebContentsView({ webPreferences: { ...mem, focusOnNavigation: false } }); // al cargar no le quita el foco a la página
       tst.setBackgroundColor('#0000'); tst.setVisible(false)
-      win.contentView.addChildView(tst); tst.webContents.loadURL(TOAST); tst.webContents.on('before-input-event', keys)
+      win.contentView.addChildView(tst); tst.webContents.loadURL(alMostrar(TOAST)); tst.webContents.on('before-input-event', keys)
       msg(tst, m => {
         const r = /^arg:toast:(\d+)x(\d+)$/.exec(m), a = /^arg:toast-(act2?|off):(\d+)$/.exec(m)
         if (r) { tstSize = { w: +r[1], h: +r[2] }; layout(); tst.setVisible(true) }
@@ -242,7 +242,20 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (win.isDestroyed() || cargo || w !== wc || !vacia || !(adopt && wins.size > 1)) { cerrando = false; if (!win.isDestroyed() && !cargo && vacia && idle() && !bar.getVisible()) showBar(); return }
     win.close()
   }
-  const me = { iso, ia, P, win, compartir: com, permisos: per, dialogo: dlg, campos: () => campos(), descargas: des, tiene: w => !!w && w === wc, descargo, cerrandose: () => cerrando, n: num, used: Date.now(), thumb: null, perfil: () => iso ? apariencia.iso() : P && (a => ({ n: a.n, c: a.color, svg: a.svg }))(apariencia.de(P)), label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (s, o) => note(s, o), ajustes: s => panel.open(s), focused: () => !win.isDestroyed() && win.isFocused(),
+  // Cambió algún atajo: las vistas ya creadas nombran el de antes, así que se cargan de nuevo. Las que se ven (o guardan lo
+  // que se está haciendo) no: esas, al volver a esta ventana
+  let viejas = false; const puestas = new WeakMap() // vista -> la URL que se le puso
+  const alDia = () => {
+    if (win.isDestroyed()) return; viejas = false
+    for (const v of win.contentView.children) {
+      const w = v.webContents, n = w && !w.isDestroyed() && PASIVAS[w.getURL().split('#').pop()]; if (!n || !w.getURL().startsWith('data:')) continue
+      const u = alMostrar(n); if (u === puestas.get(v)) continue
+      const inicio = v === bar.made && v.getVisible() && idle() && win.isFocused()
+      if (v !== title && v.getVisible() && !inicio) { viejas = true; continue }
+      puestas.set(v, u); w.loadURL(u); if (inicio) showBar()
+    }
+  }
+  const me = { iso, atajos: () => alDia(), ia, P, win, compartir: com, permisos: per, dialogo: dlg, campos: () => campos(), descargas: des, tiene: w => !!w && w === wc, descargo, cerrandose: () => cerrando, n: num, used: Date.now(), thumb: null, perfil: () => iso ? apariencia.iso() : P && (a => ({ n: a.n, c: a.color, svg: a.svg }))(apariencia.de(P)), label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (s, o) => note(s, o), ajustes: s => panel.open(s), focused: () => !win.isDestroyed() && win.isFocused(),
     state: () => { // para reabrirla: URL, perfil e historial (no las aisladas: su sesión se borra; ni las en blanco)
       if (iso || !wc || wc.isDestroyed() || (blank() && !failed)) return null
       const h = wc.navigationHistory
@@ -263,7 +276,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   }
   const foco = on => title.webContents.executeJavaScript(`document.body.classList.toggle('foco', ${on})`).catch(() => {}) // el número, encendido en la que tiene el foco
   win.on('focus', () => {
-    me.used = Date.now(); foco(true)
+    me.used = Date.now(); foco(true); if (viejas) alDia()
     // Si al volver nada de adentro tiene el foco, o solo la barra de título (no tiene atajos propios), a la página o a lo
     // que esté abierto (a un alert que salió en segundo plano, siempre: la página detenida no recibe teclas): sin esto, tras Ctrl+Tab había que hacer clic. Después de que Chromium reponga el suyo
     setTimeout(() => { if (!win.isDestroyed() && win.isFocused() && (dlg.modal ? !dlg.modal.webContents.isFocused() : !win.contentView.children.some(v => v !== title && v.webContents?.isFocused()))) rest({ abrir: false }) }, 50) // sin abrir la barra: al arrancar, la página aún no navegó
@@ -290,7 +303,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const showError = (u, h1, why, detail) => { const d = errorPage(u, h1, why, detail); failed = u; errs.set(d, u); wc.loadURL(d).catch(() => {}) }
 
   // Vistas superpuestas: ayuda, credenciales, extensiones, barra de URL, buscar y autenticación
-  const toggleHelp = () => { helping = !helping; if (helping) mkv.setVisible(false); help.setVisible(helping); helping ? help.webContents.focus() : rest() }
+  const toggleHelp = () => { helping = !helping; if (helping) mkv.setVisible(false); help.setVisible(helping); helping ? help.webContents.focus() : rest()
+    if (helping) help.webContents.executeJavaScript(`extra(${JSON.stringify(CMDS.filter(c => atajosM.DEF[c[1]]?.length === 0 && atajosM.texto(c[1])).map(c => [atajosM.texto(c[1]), c[0]]))})`).catch(() => {}) } // los que puso el usuario
   // Ventana en blanco (sin página ni error): la barra no se cierra, para que no quede un hueco negro. Al cerrar algo
   // encima (ajustes, paleta, ayuda) se vuelve a ella; navegar sí la quita (nav)
   const idle = () => blank() && !failed
@@ -449,73 +463,30 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     win.setAlwaysOnTop(!win.isAlwaysOnTop()); paintTitle(); note(win.isAlwaysOnTop() ? t('Siempre encima') : t('Ya no está siempre encima'), { id: 'top' })
   }
 
-  // Atajos: llegan de la página (inPage) y de las vistas internas
-  let pass = '' // Ctrl+B o Ctrl+U reenviado a un editor de la página: esa vez no es un atajo
+  // Atajos (atajos.js dice de qué comando es cada combinación): llegan de la página (inPage) y de las vistas internas
+  let pass = '' // Ctrl+B, Ctrl+U… reenviado a un editor de la página: esa vez no es un atajo
   const world = code => wc.executeJavaScriptInIsolatedWorld(1001, [{ code }]).catch(() => {})
   const editing = () => world('const a = document.activeElement; !!a && (a.isContentEditable || a.tagName === "IFRAME")')
+  // Lo que hace la tecla si no es lo mismo que en la paleta: las vistas se abren y se cierran con el mismo atajo
+  const TECLA = { paleta: () => paleta.toggle(), imprimir: () => imp.toggle(), ajustes: () => panel.toggle(), credenciales: () => panel.toggle('credenciales'), extensiones: () => panel.toggle('extensiones'),
+    marcadores: () => listas.toggle('marcadores'), historial: () => listas.toggle('historial') }
+  const EDITOR = new Set(['Ctrl+B', 'Ctrl+U', 'Ctrl+I', 'Ctrl+K'])
   const keys = (e, i, inPage) => {
     if (sw.keyUp(i)) return // el Ctrl que se suelta con el visor abierto, si el foco aún no había pasado a él
     if (i.type !== 'keyDown') return
-    const c = i.control || i.meta, k = i.key.toLowerCase()
-    if (inPage && c && k === pass) { pass = ''; return }
-    if (i.key === 'F12' || (c && i.shift && k === 'i')) dt.toggle(i.alt)
-    else if (c && i.alt && k === 'n') dup()
-    else if (c && i.alt && k === 'u') paleta.sesiones()
-    else if (c && i.alt && !i.shift && k === 'p') paleta.perfiles()
-    else if (c && i.alt && k === 'i') dv.toggleInfo()
-    else if (c && i.alt && k === 'r') dv.report()
-    else if (c && i.alt && !i.shift && k === 's') alm.toggle()
-    else if (c && i.alt && !i.shift && k === 'l') ins.toggle()
-    else if (c && i.alt && !i.shift && k === 'q') dv.showRequests()
-    else if (c && i.alt && !i.shift && k === 'o') paleta.otro()
-    else if (c && i.alt && !i.shift && k === 'k') paleta.params()
-    else if (c && i.alt && !i.shift && k === 'm') shots()
-    else if (c && i.alt && !i.shift && k === 'j') uti.toggle()
-    else if (c && i.alt && !i.shift && k === 'a') ia.toggle()
-    else if (c && !i.alt && !i.shift && k === 'j') des.toggle()
-    else if (c && !i.alt && !i.shift && k === 'p') imp.toggle()
-    else if (c && i.key === 'Tab') sw.step(i.shift ? -1 : 1, i.isAutoRepeat)
+    const c = i.control || i.meta, k = atajosM.combo(i)
+    if (inPage && k && k === pass) { pass = ''; return }
+    if (c && i.key === 'Tab') sw.step(i.shift ? -1 : 1, i.isAutoRepeat)
     else if (c && !i.shift && !i.alt && /^Digit[1-9]$/.test(i.code)) jump(+i.code[5]) // por la tecla, no el carácter
-    else if (c && i.shift && k === 'p') paleta.toggle()
-    else if (c && i.shift && k === 'n') blank() && !failed ? open('about:blank', true, { iso: true }) : open(failed || wc.getURL(), false, { iso: true })
-    else if (c && i.shift && i.key === 'Delete') wipe()
-    else if (c && i.shift && k === 'd') theme()
-    else if (c && i.shift && k === 'm') nextSize()
-    else if (c && i.shift && k === 's') shot(i.alt)
-    else if (c && i.shift && k === 'o') network()
-    else if (c && i.shift && k === 't') reopen()
-    else if (c && i.shift && k === 'c') cpu()
-    else if (c && i.shift && k === 'g') region()
-    else if (c && i.shift && k === 'a') top()
-    else if (c && i.shift && k === 'e') lan()
-    else if (c && i.shift && k === 'x') cors()
-    else if (c && i.shift && k === 'k') panel.toggle('extensiones')
-    else if (c && i.shift && k === 'b') listas.toggle('marcadores')
-    else if (c && !i.shift && k === 'd') listas.marcar()
-    else if (c && k === ',') panel.toggle()
-    else if (c && !i.shift && k === 'h') listas.toggle('historial')
-    else if (i.alt && !c && (i.key === 'ArrowLeft' || i.key === 'ArrowRight')) hist(i.key === 'ArrowLeft' ? -1 : 1)
-    else if (i.alt && !c && i.key === 'Home') inicio()
-    else if (c && k === 'r') i.shift ? hard() : reload()
-    else if (c && !i.shift && (k === 'b' || k === 'u')) { // en un editor (contenteditable o iframe) son negrita y subrayado
-      const act = () => k === 'b' ? (border = !border, layout()) : users(true)
-      if (!inPage) act()
-      else editing().then(ed => {
-        if (!ed) return act()
+    else {
+      const id = atajosM.de(i), f = TECLA[id] || CMDS.find(x => x[1] === id)?.[2]; if (!f) return // sin atajo: para la página
+      if (!inPage || !EDITOR.has(k)) f()
+      else editing().then(ed => { // en un editor (contenteditable o iframe) son negrita, subrayado, cursiva y enlace
+        if (!ed) return f()
         pass = k; setTimeout(() => pass = '', 300)
-        for (const type of ['keyDown', 'keyUp']) wc.sendInputEvent({ type, keyCode: k.toUpperCase(), modifiers: ['control'] })
+        for (const type of ['keyDown', 'keyUp']) wc.sendInputEvent({ type, keyCode: k.slice(-1), modifiers: ['control'] })
       })
     }
-    else if (c && i.shift && k === 'l') ajustes.setUrlMode(MODES[(MODES.indexOf(ajustes.urlMode) + 1) % 3])
-    else if (c && k === 'l') showBar()
-    else if (c && k === 'f') showFind()
-    else if (c && k === 'n') fresh()
-    else if (c && k === 'w') win.close()
-    else if (c && k === 'u') panel.toggle('credenciales') // Ctrl+Shift+U
-    else if (c && (k === '=' || k === '+' || k === '-' || k === '0')) zoom(k === '0' ? 0 : k === '-' ? -1 : 1)
-    else if (i.key === 'F11') { f11 = !f11; fullscreen() }
-    else if (i.key === 'F1') toggleHelp() // Ctrl+/ se quitó: queda para la página (comentar en editores web)
-    else return
     e.preventDefault()
   }
   const users = show => { // inyecta el desplegable si hay usuarios para este host (o siempre, con Ctrl+U)
@@ -637,7 +608,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   }
 
   // Mensajes y teclas de las vistas internas
-  const onEsc = (v, close) => v.webContents.on('before-input-event', (e, i) => i.type === 'keyDown' && i.key === 'Escape' ? close() : keys(e, i))
+  const onEsc = (v, close) => v.webContents.on('before-input-event', (e, i) => atajosM.captura?.wc === v.webContents ? atajosM.captura.f(e, i) : i.type === 'keyDown' && i.key === 'Escape' ? close() : keys(e, i))
   title.webContents.on('before-input-event', keys)
   setups.set(HELP, v => { onEsc(v, toggleHelp); msg(v, m => m === 'arg:help' && toggleHelp()) })
   setups.set(AUTH, v => { onEsc(v, () => endAuth()); msg(v, m => { if (m.startsWith('arg:auth:')) try { endAuth(JSON.parse(m.slice(9))) } catch {} }) })
@@ -664,132 +635,133 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   })
   const msg = (v, f) => v.webContents.on('console-message', (e, ...a) => f(e.message ?? a[1]))
 
-  // Paleta de comandos (Ctrl+Shift+P): [nombre, atajo, acción, otras palabras para encontrarla]. Lo último usado, primero
+  // Paleta de comandos (Ctrl+Shift+P): [nombre, clave del atajo, acción, otras palabras para encontrarla]. Lo último usado, primero
   // Otras ventanas de argonauta (de este proceso): Ctrl+Tab / Ctrl+Shift+Tab, o «Ir a» en la paleta
   const jump = n => { const w = [...wins].find(x => x.n === n); if (!w) return note(t('No hay ventana {n}', { n })); if (w !== me) w.focus() }
   const isoWin = () => blank() && !failed ? open('about:blank', true, { iso: true }) : open(failed || wc.getURL(), false, { iso: true })
-  // Paleta de comandos: [nombre, atajo, acción, otras palabras, categoría]. Sin buscar se ven por categoría, en este orden
+  // Paleta de comandos: [nombre, su clave en atajos.js, acción, otras palabras, categoría]. Sin buscar se ven por categoría, en este orden
   const CMDS = Object.entries({
     [t('Navegar')]: [
-      [t('Abrir una URL'), 'Ctrl+L', showBar, 'barra direccion ir navegar'],
-      [t('Ir al inicio en esta ventana'), t('Alt+Inicio'), () => inicio(), 'casa home pagina principal volver regresar'],
-      [t('Atrás'), 'Alt+←', () => hist(-1), 'volver'],
-      [t('Adelante'), 'Alt+→', () => hist(1), ''],
-      [t('Recargar'), 'Ctrl+R', reload, 'refrescar'],
-      [t('Recargar sin caché'), 'Ctrl+Shift+R', hard, 'refrescar forzar'],
-      [t('Buscar en la página'), 'Ctrl+F', showFind, 'texto encontrar'],
-      [t('Abrir esta ruta en otro host o puerto'), 'Ctrl+Alt+O', () => paleta.otro(), 'ruta path host puerto port staging produccion entorno cambiar'],
-      [t('Parámetros guardados de este host: prenderlos o apagarlos en la URL'), 'Ctrl+Alt+K', () => paleta.params(), 'params query debug lang parametros guardados interruptor'],
-      [t('Descargas: abrir, mostrar en la carpeta o volver a descargar'), 'Ctrl+J', () => des.toggle(), 'bajar archivos reportes download pdf excel'],
-      [t('Imprimir o guardar como PDF'), 'Ctrl+P', () => imp.show(), 'impresora print exportar reporte papel'],
-      [t('Historial: buscar y abrir'), 'Ctrl+H', () => listas.historial(), 'visitas historial'],
-      [t('Buscar en marcadores'), 'Ctrl+Shift+B', () => listas.marcadores(), 'favoritos bookmarks abrir'],
-      [t('Guardar en marcadores o editarlo: nombre, URL y carpeta'), 'Ctrl+D', () => listas.marcar(), 'marcador favorito bookmark carpeta estrella editar renombrar'],
+      [t('Abrir una URL'), 'url', showBar, 'barra direccion ir navegar'],
+      [t('Ir al inicio en esta ventana'), 'inicio', () => inicio(), 'casa home pagina principal volver regresar'],
+      [t('Atrás'), 'atras', () => hist(-1), 'volver'],
+      [t('Adelante'), 'adelante', () => hist(1), ''],
+      [t('Recargar'), 'recargar', reload, 'refrescar'],
+      [t('Recargar sin caché'), 'recargar-forzado', hard, 'refrescar forzar'],
+      [t('Buscar en la página'), 'buscar', showFind, 'texto encontrar'],
+      [t('Abrir esta ruta en otro host o puerto'), 'otro-host', () => paleta.otro(), 'ruta path host puerto port staging produccion entorno cambiar'],
+      [t('Parámetros guardados de este host: prenderlos o apagarlos en la URL'), 'params', () => paleta.params(), 'params query debug lang parametros guardados interruptor'],
+      [t('Descargas: abrir, mostrar en la carpeta o volver a descargar'), 'descargas', () => des.toggle(), 'bajar archivos reportes download pdf excel'],
+      [t('Imprimir o guardar como PDF'), 'imprimir', () => imp.show(), 'impresora print exportar reporte papel'],
+      [t('Historial: buscar y abrir'), 'historial', () => listas.historial(), 'visitas historial'],
+      [t('Buscar en marcadores'), 'marcadores', () => listas.marcadores(), 'favoritos bookmarks abrir'],
+      [t('Guardar en marcadores o editarlo: nombre, URL y carpeta'), 'marcar', () => listas.marcar(), 'marcador favorito bookmark carpeta estrella editar renombrar'],
     ],
     [t('Ventanas')]: [
-      [t('Ventana nueva en blanco (en este perfil)'), 'Ctrl+N', () => fresh(), ''],
-      [t('Ventana aislada con esta página'), 'Ctrl+Shift+N', isoWin, 'incognito privada sesion'],
-      [t('Otra ventana con esta página'), 'Ctrl+Alt+N', dup, 'duplicar copia'],
-      [t('Siguiente ventana'), 'Ctrl+Tab', () => sw.direct(1), 'cambiar alternar visor'],
-      [t('Ventana anterior'), 'Ctrl+Shift+Tab', () => sw.direct(-1), 'cambiar alternar visor'],
-      [t('Cerrar la ventana'), 'Ctrl+W', () => win.close(), 'salir'],
-      [t('Reabrir la última ventana cerrada'), 'Ctrl+Shift+T', () => reopen(), 'deshacer recuperar restaurar'],
-      [t('Restaurar las ventanas de la última vez'), '', () => { restored = false; restoreLast() }, 'sesion anterior recuperar abrir'],
-      [t('Siempre encima'), 'Ctrl+Shift+A', top, 'fijar'],
+      [t('Ventana nueva en blanco (en este perfil)'), 'nueva', () => fresh(), ''],
+      [t('Ventana aislada con esta página'), 'aislada', isoWin, 'incognito privada sesion'],
+      [t('Otra ventana con esta página'), 'duplicar', dup, 'duplicar copia'],
+      [t('Siguiente ventana'), 'siguiente', () => sw.direct(1), 'cambiar alternar visor'],
+      [t('Ventana anterior'), 'anterior', () => sw.direct(-1), 'cambiar alternar visor'],
+      [t('Cerrar la ventana'), 'cerrar', () => win.close(), 'salir'],
+      [t('Reabrir la última ventana cerrada'), 'reabrir', () => reopen(), 'deshacer recuperar restaurar'],
+      [t('Restaurar las ventanas de la última vez'), 'restaurar', () => { restored = false; restoreLast() }, 'sesion anterior recuperar abrir'],
+      [t('Siempre encima'), 'encima', top, 'fijar'],
     ],
     [t('Perfiles y sesiones')]: [
-      [t('Ventana nueva en otro perfil (o crear uno)'), 'Ctrl+Alt+P', () => paleta.perfiles(), 'perfil profile trabajo cliente proyecto cuenta'],
-      [t('Sesiones guardadas de este sitio: cambiar de usuario o guardar la actual'), 'Ctrl+Alt+U', () => paleta.sesiones(), 'usuario login cuenta cookies rol perfil'],
-      [t('Usuarios de prueba del login'), 'Ctrl+U', () => users(true), 'credenciales rellenar entrar'],
-      [t('Borrar los datos de este sitio'), 'Ctrl+Shift+Supr', wipe, 'cookies storage cache limpiar'],
+      [t('Ventana nueva en otro perfil (o crear uno)'), 'perfil', () => paleta.perfiles(), 'perfil profile trabajo cliente proyecto cuenta'],
+      [t('Sesiones guardadas de este sitio: cambiar de usuario o guardar la actual'), 'sesiones', () => paleta.sesiones(), 'usuario login cuenta cookies rol perfil'],
+      [t('Usuarios de prueba del login'), 'usuarios', () => users(true), 'credenciales rellenar entrar'],
+      [t('Borrar los datos de este sitio'), 'borrar-datos', wipe, 'cookies storage cache limpiar'],
     ],
     [t('Desarrollo')]: [
-      [t('DevTools'), 'F12', () => dt.toggle(), 'inspeccionar consola herramientas'],
-      [t('DevTools: a la derecha, abajo, a la izquierda o en otra ventana'), 'Alt+F12', () => dt.nextSide(), 'acoplar lado dock'],
-      [t('Información de la página: carga, Web Vitals, servidor, framework, almacenamiento'), 'Ctrl+Alt+I', () => dv.toggleInfo(), 'permisos cookies rendimiento tiempo lcp cls cookies storage react vue'],
-      [t('Herramientas de desarrollo: el menú de la llave, con sus atajos'), '', () => her.toggle(), 'llave herramientas tools menu atajos'],
-      [t('Utilidades: JSON, Base64, JWT, hash, UUID, fechas, colores, regex, comparar textos…'), 'Ctrl+Alt+J', () => uti.toggle(), 'it-tools extras convertir generar encode decode codificar decodificar url html timestamp unix epoch color hex rgb contraseña password token qr lorem diff camelcase snake md5 sha256 hmac binario typescript interface csv excel cron crontab scrypt firmar datos falsos fake'],
-      [t('Chat con IA al lado de la página: abrir o cerrar'), 'Ctrl+Alt+A', () => ia.toggle(), 'ai asistente inteligencia artificial preguntar'],
-      [t('Agente: Claude Code programa en la carpeta de tu proyecto'), '', () => ia.ver('agente'), 'ai ia claude code programar agente'],
-      [t('Chat web: Claude, ChatGPT, Copilot o Gemini al lado de la página'), '', () => ia.ver('web'), 'ai ia chatgpt gpt copilot gemini claude preguntar'],
-      [t('Peticiones: las últimas fetch y XHR, para copiarlas como curl o fetch o repetirlas'), 'Ctrl+Alt+Q', () => dv.showRequests(), 'red api fetch xhr curl repetir network peticiones recientes'],
-      [t('Problemas: peticiones que fallaron (respuesta y curl) y errores de la consola (con su stack)'), '', () => dv.showDetails(), 'errores red api fetch xhr 500 respuesta excepciones consola stack'],
-      [t('Inspector de la URL: partes, parámetros, JWT y copiar como curl o fetch'), 'Ctrl+Alt+L', () => ins.toggle(), 'url params query parametros curl fetch jwt token decodificar copiar'],
-      [t('Almacenamiento: ver y editar localStorage, sessionStorage y cookies'), 'Ctrl+Alt+S', () => alm.toggle(), 'storage cookies localstorage sessionstorage editar valores token'],
-      [t('Reporte de error: captura, información, errores y peticiones en Markdown'), 'Ctrl+Alt+R', () => dv.report(), 'bug ticket issue copiar compartir'],
-      [t('Copiar la URL de red'), 'Ctrl+Shift+E', lan, 'ip celular otro dispositivo'],
-      [t('Nombre de este puerto de localhost (en la marca verde)'), '', () => paleta.nombre(), 'alias proyecto etiqueta renombrar'],
+      [t('DevTools'), 'devtools', () => dt.toggle(), 'inspeccionar consola herramientas'],
+      [t('DevTools: a la derecha, abajo, a la izquierda o en otra ventana'), 'devtools-lado', () => dt.nextSide(), 'acoplar lado dock'],
+      [t('Información de la página: carga, Web Vitals, servidor, framework, almacenamiento'), 'info', () => dv.toggleInfo(), 'permisos cookies rendimiento tiempo lcp cls cookies storage react vue'],
+      [t('Herramientas de desarrollo: el menú de la llave, con sus atajos'), 'herramientas', () => her.toggle(), 'llave herramientas tools menu atajos'],
+      [t('Utilidades: JSON, Base64, JWT, hash, UUID, fechas, colores, regex, comparar textos…'), 'utilidades', () => uti.toggle(), 'it-tools extras convertir generar encode decode codificar decodificar url html timestamp unix epoch color hex rgb contraseña password token qr lorem diff camelcase snake md5 sha256 hmac binario typescript interface csv excel cron crontab scrypt firmar datos falsos fake'],
+      [t('Chat con IA al lado de la página: abrir o cerrar'), 'ia', () => ia.toggle(), 'ai asistente inteligencia artificial preguntar'],
+      [t('Agente: Claude Code programa en la carpeta de tu proyecto'), 'agente', () => ia.ver('agente'), 'ai ia claude code programar agente'],
+      [t('Chat web: Claude, ChatGPT, Copilot o Gemini al lado de la página'), 'chat-web', () => ia.ver('web'), 'ai ia chatgpt gpt copilot gemini claude preguntar'],
+      [t('Peticiones: las últimas fetch y XHR, para copiarlas como curl o fetch o repetirlas'), 'peticiones', () => dv.showRequests(), 'red api fetch xhr curl repetir network peticiones recientes'],
+      [t('Problemas: peticiones que fallaron (respuesta y curl) y errores de la consola (con su stack)'), 'problemas', () => dv.showDetails(), 'errores red api fetch xhr 500 respuesta excepciones consola stack'],
+      [t('Inspector de la URL: partes, parámetros, JWT y copiar como curl o fetch'), 'inspector', () => ins.toggle(), 'url params query parametros curl fetch jwt token decodificar copiar'],
+      [t('Almacenamiento: ver y editar localStorage, sessionStorage y cookies'), 'almacen', () => alm.toggle(), 'storage cookies localstorage sessionstorage editar valores token'],
+      [t('Reporte de error: captura, información, errores y peticiones en Markdown'), 'reporte', () => dv.report(), 'bug ticket issue copiar compartir'],
+      [t('Copiar la URL de red'), 'url-red', lan, 'ip celular otro dispositivo'],
+      [t('Nombre de este puerto de localhost (en la marca verde)'), 'nombre-puerto', () => paleta.nombre(), 'alias proyecto etiqueta renombrar'],
     ],
     [t('Simular')]: [
-      [t('Tamaño: móvil, tablet o escritorio'), 'Ctrl+Shift+M', nextSize, 'movil celular responsive dispositivo'],
-      [t('Esquema de color: sistema, oscuro o claro'), 'Ctrl+Shift+D', () => theme(), 'dark light modo prefers-color-scheme'],
-      [t('Red: normal, 3G lento o sin conexión'), 'Ctrl+Shift+O', () => network(), 'offline lenta conexion'],
-      [t('CPU lenta: normal, 4× o 6×'), 'Ctrl+Shift+C', () => cpu(), 'procesador rendimiento'],
-      [t('Región: idioma y zona horaria'), 'Ctrl+Shift+G', () => region(), 'locale hora pais'],
-      [t('Activar o desactivar CORS'), 'Ctrl+Shift+X', cors, 'seguridad'],
+      [t('Tamaño: móvil, tablet o escritorio'), 'tamano', nextSize, 'movil celular responsive dispositivo'],
+      [t('Esquema de color: sistema, oscuro o claro'), 'esquema', () => theme(), 'dark light modo prefers-color-scheme'],
+      [t('Red: normal, 3G lento o sin conexión'), 'red', () => network(), 'offline lenta conexion'],
+      [t('CPU lenta: normal, 4× o 6×'), 'cpu', () => cpu(), 'procesador rendimiento'],
+      [t('Región: idioma y zona horaria'), 'region', () => region(), 'locale hora pais'],
+      [t('Activar o desactivar CORS'), 'cors', cors, 'seguridad'],
     ],
     [t('Capturas')]: [
-      [t('Captura de lo visible'), 'Ctrl+Shift+S', () => shot(false), 'screenshot pantallazo imagen'],
-      [t('Captura de la página entera'), 'Ctrl+Shift+Alt+S', () => shot(true), 'screenshot pantallazo imagen completa'],
-      [t('Capturas en móvil, tablet y escritorio'), 'Ctrl+Alt+M', () => shots(), 'responsive screenshot pantallazo tamaños diseño'],
+      [t('Captura de lo visible'), 'captura', () => shot(false), 'screenshot pantallazo imagen'],
+      [t('Captura de la página entera'), 'captura-entera', () => shot(true), 'screenshot pantallazo imagen completa'],
+      [t('Capturas en móvil, tablet y escritorio'), 'capturas', () => shots(), 'responsive screenshot pantallazo tamaños diseño'],
     ],
     [t('Vista')]: [
-      [t('Acercar'), 'Ctrl+=', () => zoom(1), 'zoom'],
-      [t('Alejar'), 'Ctrl+-', () => zoom(-1), 'zoom'],
-      [t('Zoom al 100 %'), 'Ctrl+0', () => zoom(0), 'restablecer'],
-      [t('Pantalla completa'), 'F11', () => { f11 = !f11; fullscreen() }, ''],
-      [t('Borde fino'), 'Ctrl+B', () => { border = !border; layout() }, 'marco'],
-      [t('URL junto al título: siempre, al cambiar o nunca'), 'Ctrl+Shift+L', () => ajustes.setUrlMode(MODES[(MODES.indexOf(ajustes.urlMode) + 1) % 3]), 'barra titulo'],
+      [t('Acercar'), 'acercar', () => zoom(1), 'zoom'],
+      [t('Alejar'), 'alejar', () => zoom(-1), 'zoom'],
+      [t('Zoom al 100 %'), 'zoom-100', () => zoom(0), 'restablecer'],
+      [t('Pantalla completa'), 'pantalla', () => { f11 = !f11; fullscreen() }, ''],
+      [t('Borde fino'), 'borde', () => { border = !border; layout() }, 'marco'],
+      [t('URL junto al título: siempre, al cambiar o nunca'), 'url-modo', () => ajustes.setUrlMode(MODES[(MODES.indexOf(ajustes.urlMode) + 1) % 3]), 'barra titulo'],
     ],
     [t('Ajustes')]: [
-      [t('Ajustes'), 'Ctrl+,', () => panel.open(panel.last), 'configuracion preferencias'],
-      [t('Ajustes › General'), '', () => panel.open('general'), 'configuracion escritorio carpeta'],
-      [t('Ajustes › Perfiles: crear, renombrar, borrar y sincronizar con git'), '', () => panel.open('perfiles'), 'perfil profile sync git repo maquinas sincronizar'],
-      [t('Personalizar la barra: mostrar u ocultar botones'), '', () => panel.open('general'), 'barra titulo botones iconos ocultar'],
-      [t('Ajustes › Búsqueda: elegir el buscador o agregar otro'), '', () => panel.open('busqueda'), 'duckduckgo google bing brave ecosia motor buscar'],
-      [t('Ajustes › Historial: borrar visitas o todo'), '', () => panel.open('historial'), 'visitas limpiar'],
-      [t('Ajustes › Marcadores: organizar en carpetas'), '', () => panel.open('marcadores'), 'favoritos bookmarks carpetas renombrar'],
-      [t('Ajustes › Credenciales'), 'Ctrl+Shift+U', () => panel.open('credenciales'), 'usuarios claves login'],
-      [t('Ajustes › Autocompletado: ver y borrar lo guardado en los campos'), '', () => panel.open('campos'), 'formularios sugerencias olvidar valores autocompletar'],
-      [t('Ajustes › Sesiones guardadas: renombrar o borrar'), '', () => panel.open('sesiones'), 'usuarios cookies login administrar'],
-      [t('Ajustes › Extensiones'), 'Ctrl+Shift+K', () => panel.open('extensiones'), 'react vue redux devtools'],
-      [t('Ajustes › Mocks de API'), '', () => panel.open('mocks'), 'respuestas falsas fetch lenta retraso'],
-      [t('Ajustes › URLs bloqueadas'), '', () => panel.open('bloqueos'), 'bloquear peticiones'],
-      [t('Ajustes › Descargas: preguntar o guardar directo, carpeta por sitio y PDF'), '', () => panel.open('descargas'), 'download carpeta guardar bajar reportes'],
-      [t('Ajustes › IA: agente, chat web y su botón'), '', () => panel.open('chatia'), 'ai ia inteligencia artificial claude code chatgpt copilot gemini apagar ocultar boton'],
-      [t('Ajustes › Encabezados extra por host'), '', () => panel.open('encabezados'), 'headers authorization token tenant cabeceras'],
-      [t('Ajustes › Acerca de: versión y repositorio'), '', () => panel.open('acerca'), 'informacion version autor github licencia'],
+      [t('Ajustes'), 'ajustes', () => panel.open(panel.last), 'configuracion preferencias'],
+      [t('Ajustes › General'), 'aj-general', () => panel.open('general'), 'configuracion escritorio carpeta'],
+      [t('Ajustes › Perfiles: crear, renombrar, borrar y sincronizar con git'), 'aj-perfiles', () => panel.open('perfiles'), 'perfil profile sync git repo maquinas sincronizar'],
+      [t('Ajustes › Atajos: cambiarlos o quitarlos'), 'aj-atajos', () => panel.open('atajos'), 'teclas teclado keymap shortcuts combinaciones reasignar'],
+      [t('Personalizar la barra: mostrar u ocultar botones'), 'aj-barra', () => panel.open('general'), 'barra titulo botones iconos ocultar'],
+      [t('Ajustes › Búsqueda: elegir el buscador o agregar otro'), 'aj-busqueda', () => panel.open('busqueda'), 'duckduckgo google bing brave ecosia motor buscar'],
+      [t('Ajustes › Historial: borrar visitas o todo'), 'aj-historial', () => panel.open('historial'), 'visitas limpiar'],
+      [t('Ajustes › Marcadores: organizar en carpetas'), 'aj-marcadores', () => panel.open('marcadores'), 'favoritos bookmarks carpetas renombrar'],
+      [t('Ajustes › Credenciales'), 'credenciales', () => panel.open('credenciales'), 'usuarios claves login'],
+      [t('Ajustes › Autocompletado: ver y borrar lo guardado en los campos'), 'aj-campos', () => panel.open('campos'), 'formularios sugerencias olvidar valores autocompletar'],
+      [t('Ajustes › Sesiones guardadas: renombrar o borrar'), 'aj-sesiones', () => panel.open('sesiones'), 'usuarios cookies login administrar'],
+      [t('Ajustes › Extensiones'), 'extensiones', () => panel.open('extensiones'), 'react vue redux devtools'],
+      [t('Ajustes › Mocks de API'), 'aj-mocks', () => panel.open('mocks'), 'respuestas falsas fetch lenta retraso'],
+      [t('Ajustes › URLs bloqueadas'), 'aj-bloqueos', () => panel.open('bloqueos'), 'bloquear peticiones'],
+      [t('Ajustes › Descargas: preguntar o guardar directo, carpeta por sitio y PDF'), 'aj-descargas', () => panel.open('descargas'), 'download carpeta guardar bajar reportes'],
+      [t('Ajustes › IA: agente, chat web y su botón'), 'aj-ia', () => panel.open('chatia'), 'ai ia inteligencia artificial claude code chatgpt copilot gemini apagar ocultar boton'],
+      [t('Ajustes › Encabezados extra por host'), 'aj-encabezados', () => panel.open('encabezados'), 'headers authorization token tenant cabeceras'],
+      [t('Ajustes › Acerca de: versión y repositorio'), 'aj-acerca', () => panel.open('acerca'), 'informacion version autor github licencia'],
     ],
     [t('Ayuda')]: [
-      [t('Ayuda: los atajos'), 'F1', toggleHelp, 'teclas'],
-      [t('Bienvenida: el recorrido inicial y la configuración'), '', () => bien.show(), 'tour inicio primeros pasos ayuda'],
-      [t('Novedades de esta versión'), '', () => bien.show(true), 'nuevo cambios version perfiles sync'],
+      [t('Ayuda: los atajos'), 'ayuda', toggleHelp, 'teclas'],
+      [t('Bienvenida: el recorrido inicial y la configuración'), 'bienvenida', () => bien.show(), 'tour inicio primeros pasos ayuda'],
+      [t('Novedades de esta versión'), 'novedades', () => bien.show(true), 'nuevo cambios version perfiles sync'],
     ],
   }).flatMap(([c, l]) => l.map(x => [...x, c]))
 
-  // Herramientas de desarrollo (la llave de la barra de título, herramientas.js): [título, [[id, nombre, ayuda, atajo, acción,
+  // Herramientas de desarrollo (la llave de la barra de título, herramientas.js): [título, [[id, nombre, ayuda, su clave en atajos.js, acción,
   // pestañas]]]. Una entrada por ventana: si tiene pestañas, [[nombre, acción]], van debajo de ella como botones
   const TOOLS = [
     [t('Inspeccionar'), [
-      ['dt', t('DevTools'), t('Consola, elementos, red; dentro de la ventana'), 'F12', () => dt.toggle()],
-      ['peticiones', t('Peticiones y errores'), t('Las últimas fetch y XHR (copiar como curl o fetch, repetir), las que fallaron y los errores de la consola, con su stack'), 'Ctrl+Alt+Q', () => dv.showRequests(), [
+      ['dt', t('DevTools'), t('Consola, elementos, red; dentro de la ventana'), 'devtools', () => dt.toggle()],
+      ['peticiones', t('Peticiones y errores'), t('Las últimas fetch y XHR (copiar como curl o fetch, repetir), las que fallaron y los errores de la consola, con su stack'), 'peticiones', () => dv.showRequests(), [
         [t('Peticiones'), () => dv.showRequests()], [t('Fallidas'), () => dv.showDetails()], [t('Errores de la consola'), () => dv.showErrors()]]],
-      ['almacen', t('Almacenamiento'), t('Ver y editar localStorage, sessionStorage y cookies'), 'Ctrl+Alt+S', () => alm.toggle(), [
+      ['almacen', t('Almacenamiento'), t('Ver y editar localStorage, sessionStorage y cookies'), 'almacen', () => alm.toggle(), [
         ['localStorage', () => alm.show('local')], ['sessionStorage', () => alm.show('session')], [t('Cookies'), () => alm.show('cookie')]]],
     ]],
     [t('URL'), [
-      ['url', t('Inspector de la URL'), t('Partes, parámetros, JWT; copiar como curl o fetch'), 'Ctrl+Alt+L', () => ins.toggle()],
-      ['params', t('Parámetros guardados'), t('Prender o apagar ?debug=true y otros de este host'), 'Ctrl+Alt+K', () => paleta.params()],
-      ['otro', t('Abrir en otro host o puerto'), t('La misma ruta en staging, otro puerto…'), 'Ctrl+Alt+O', () => paleta.otro()],
-      ['red', t('Copiar la URL de red'), t('Para abrirla desde el celular u otro equipo'), 'Ctrl+Shift+E', lan],
+      ['url', t('Inspector de la URL'), t('Partes, parámetros, JWT; copiar como curl o fetch'), 'inspector', () => ins.toggle()],
+      ['params', t('Parámetros guardados'), t('Prender o apagar ?debug=true y otros de este host'), 'params', () => paleta.params()],
+      ['otro', t('Abrir en otro host o puerto'), t('La misma ruta en staging, otro puerto…'), 'otro-host', () => paleta.otro()],
+      ['red', t('Copiar la URL de red'), t('Para abrirla desde el celular u otro equipo'), 'url-red', lan],
     ]],
     [t('Sitio'), [
-      ['sesiones', t('Sesiones guardadas'), t('Cambiar de usuario o guardar la sesión actual'), 'Ctrl+Alt+U', () => paleta.sesiones()],
-      ['borrar', t('Borrar los datos de este sitio'), t('Cookies, storage y caché; recarga'), 'Ctrl+Shift+Supr', wipe],
+      ['sesiones', t('Sesiones guardadas'), t('Cambiar de usuario o guardar la sesión actual'), 'sesiones', () => paleta.sesiones()],
+      ['borrar', t('Borrar los datos de este sitio'), t('Cookies, storage y caché; recarga'), 'borrar-datos', wipe],
     ]],
     [t('Compartir'), [
-      ['reporte', t('Reporte de error'), t('Captura, información, errores y peticiones en Markdown'), 'Ctrl+Alt+R', () => dv.report()],
-      ['capturas', t('Capturas en móvil, tablet y escritorio'), t('Una por tamaño, sin barras'), 'Ctrl+Alt+M', () => shots()],
+      ['reporte', t('Reporte de error'), t('Captura, información, errores y peticiones en Markdown'), 'reporte', () => dv.report()],
+      ['capturas', t('Capturas en móvil, tablet y escritorio'), t('Una por tamaño, sin barras'), 'capturas', () => shots()],
     ]],
   ]
 

@@ -4,6 +4,7 @@
 // x: win, bar, pal, mkv, wc, ses, failed, me, P, setups, sesiones, prefsP, params y marcadores (funciones), visits, CMDS, panel, dv,
 // note, rest, nav, blank, msg, keys, portName, paintAll
 const { t } = require('./idioma'), { local, wins } = require('./comun'), { PALETTE } = require('./vistas')
+const atajosM = require('./atajos')
 const { lista: perfilesLista, crear: crearPerfil, abrirEn } = require('./perfiles'), paramsM = require('./params'), apariencia = require('./apariencia')
 
 module.exports = x => {
@@ -23,7 +24,7 @@ module.exports = x => {
     const tr = tree().filter(([w]) => w !== x.me); others = tr.map(([w]) => w) // primero, para saltar rápido; en árbol
     const go = tr.map(([w, d], j) => ({ i: 'w' + j, n: t('Ir a: {n} · {t}', { n: w.n, t: w.title() || t('ventana en blanco') }), k: w.n <= 9 ? `Ctrl+${w.n}` : '', a: `ventana window ${w.url()}`, d, g: t('Ventanas abiertas') }))
     mkv.setVisible(false); pal.setVisible(true); pal.webContents.focus()
-    pal.webContents.executeJavaScript(`open(${JSON.stringify([...go, ...order.map(j => ({ i: 'c' + j, n: x.CMDS[j][0], k: x.CMDS[j][1], a: x.CMDS[j][3], g: x.CMDS[j][4], r: recent.includes(j) }))])})`).catch(() => {})
+    pal.webContents.executeJavaScript(`open(${JSON.stringify([...go, ...order.map(j => ({ i: 'c' + j, n: x.CMDS[j][0], k: atajosM.texto(x.CMDS[j][1]), a: x.CMDS[j][3], g: x.CMDS[j][4], r: recent.includes(j) }))])})`).catch(() => {})
   }
   const hidePalette = () => { pal.setVisible(false); rest() }
   // Sesiones guardadas (Ctrl+Alt+U), en la paleta: elegir una la carga y recarga; escribir un nombre guarda la actual
@@ -54,7 +55,7 @@ module.exports = x => {
     })})`).catch(() => {})
   }
   const saveSession = name => sesiones.save(x.wc, x.ses, sesUrl, name)
-    .then(n => note(t(n === 1 ? 'Sesión «{s}» guardada: 1 cookie y el storage · Ctrl+Alt+U para volver a ella' : 'Sesión «{s}» guardada: {n} cookies y el storage · Ctrl+Alt+U para volver a ella', { s: name, n }), 'ok'))
+    .then(n => note(atajosM.en(t(n === 1 ? 'Sesión «{s}» guardada: 1 cookie y el storage · Ctrl+Alt+U para volver a ella' : 'Sesión «{s}» guardada: {n} cookies y el storage · Ctrl+Alt+U para volver a ella', { s: name, n })), 'ok'))
     .catch(e => note(t('No se pudo guardar la sesión: {e}', { e: e.message }), 'err'))
   const loadSession = name => { const w = x.wc
     sesiones.load(w, x.ses, sesUrl, name).then(() => { if (!w.isDestroyed()) x.dv.ours(), w.reload(); note(t('Sesión «{s}»', { s: name }), 'ok') })

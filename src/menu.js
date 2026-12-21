@@ -2,6 +2,7 @@
 // nada de ajustes ni opciones en él.
 const { Menu, clipboard } = require('electron')
 const { t } = require('./idioma')
+const atajosM = require('./atajos')
 
 // p: los parámetros del evento context-menu; hist(d): atrás/adelante; reload(): recargar (o reintentar si falló);
 // guardar(url): descargarla (sin ella, no se ofrece); twin(url): abrir en otra ventana con el mismo perfil; devtools(): abrirlas donde corresponda (dentro de la ventana o aparte)
@@ -27,10 +28,13 @@ const contextMenu = (win, wc, p, { hist, reload, twin, devtools, guardar }) => {
   Menu.buildFromTemplate(items).popup({ window: win })
 }
 
+// Solo para mostrarlo en el menú (si Electron lo entiende): las teclas las lee ventana.js
+const acelera = id => { const c = atajosM.principal(id); return /^[\x21-\x7e]+$/.test(c) ? { accelerator: c.replace(/\+\+$/, '+Plus'), registerAccelerator: false } : {} }
+
 // Clic derecho en el botón de recargar de la barra de título: recargar, o sin caché (con su aviso)
 const reloadMenu = (win, { reload, hard }) => Menu.buildFromTemplate([
-  { label: t('Recargar'), accelerator: 'Ctrl+R', registerAccelerator: false, click: reload },
-  { label: t('Recargar sin caché'), accelerator: 'Ctrl+Shift+R', registerAccelerator: false, click: hard },
+  { label: t('Recargar'), ...acelera('recargar'), click: reload },
+  { label: t('Recargar sin caché'), ...acelera('recargar-forzado'), click: hard },
 ]).popup({ window: win })
 
 // Clic derecho en el botón del chat con IA: ocultarlo, o ir a sus ajustes

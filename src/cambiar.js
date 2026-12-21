@@ -8,7 +8,7 @@
 const { WebContentsView } = require('electron')
 const { t } = require('./idioma')
 const { wins } = require('./comun')
-const { SWITCHER } = require('./vistas')
+const { SWITCHER, viva } = require('./vistas')
 
 const recent = () => [...wins].sort((a, b) => b.used - a.used) // la de uso más reciente, primero
 const MOD = new Set(['Control', 'Meta'])
@@ -20,7 +20,7 @@ module.exports = x => {
   const view = () => {
     if (v) return v
     v = new WebContentsView({ webPreferences: x.mem }); v.setBackgroundColor('#0000'); v.setVisible(false)
-    x.win.contentView.addChildView(v); v.webContents.loadURL(SWITCHER); x.layout() // encima de todo
+    x.win.contentView.addChildView(v); v.webContents.loadURL(viva(SWITCHER)); x.layout() // encima de todo
     v.webContents.on('before-input-event', input)
     x.msg(v, m => { const r = /^arg:cambiar:(\d+)$/.exec(m); if (r) { sel = +r[1]; go() } else if (m === 'arg:cambiar-fuera') cancel(); else if (/^arg:cambiar-cols:\d+$/.test(m)) cols = +m.slice(17) || 1 })
     return v

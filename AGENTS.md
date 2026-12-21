@@ -266,6 +266,11 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 - **Volver al inicio en la misma ventana** (20 de diciembre de 2026, pedido del usuario; `inicio.js`): `Alt+Inicio`, la paleta y la casa de la barra (`ini`, tras
   recargar). Es navegar a `about:blank`: la página queda en el historial, y `did-navigate` muestra la barra (también al llegar con atrás). Lo que hace el
   **botón** se elige (clic derecho en él o Ajustes › General): inicio, una página o una ventana nueva; `ajustes.json` → `inicio`, de la máquina. El atajo y la paleta, siempre al inicio.
+- **Atajos configurables** (20 de diciembre de 2026, pedido del usuario; `atajos.js`, Ajustes › Atajos): la tabla `DEF` (comando → combinación) es la única: `keys()` pregunta `atajosM.de(i)`
+  y corre el comando de `CMDS` con esa clave (su segunda columna, también en `TOOLS`; `TECLA` si la tecla abre y cierra). **Al agregar un atajo**: la clave en `DEF`, el comando en `CMDS` y la fila de `KEYS`.
+  En `ajustes.json` va solo lo cambiado (`atajos: { url: 'Ctrl+K', imprimir: '' }`; '' = sin atajo, la tecla le llega a la página), global, **viaja con el sync**. Lo elegido le gana a los de siempre.
+  Los textos siguen escritos con el atajo de siempre: `en()` los cambia al mostrarlos (en las vistas, `viva(URL)` al cargarlas; en main, `atajosM.en(t('…'))`), y al cambiar uno `me.atajos()` recarga las vistas
+  ocultas. Fijos: `Ctrl+Tab`, `Ctrl+1…9`, los de editar texto y los de dentro de cada vista. Sin secuencias ni esquemas (Vim, Firefox): descartados.
 - **Barra personalizable** (mismo día, pedido del usuario; `barra.js`): clic derecho en un botón o Ajustes › General; `ajustes.json` →
   `barra`, de la máquina (el del chat, en `ia.boton`). El de descargas se ve siempre, también sin nada en la lista; si terminó algo que no se vio, blanco con un punto azul (en verde no le gustó).
   En la lista, las acciones de cada archivo terminado van en un menú ⋯ con su nombre (eran demasiados íconos); pausar y cancelar, a la vista. Cerrar no se oculta.

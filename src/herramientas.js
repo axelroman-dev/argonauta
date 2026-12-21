@@ -4,7 +4,8 @@
 // x: win, front, mem, title, bar, pal, mkv, blank, failed, layout, rest, onEsc, msg, over, tools (los grupos: [[título, [[id,
 // nombre, ayuda, atajo, acción, pestañas?]]]], de ventana.js; pestañas: [[nombre, acción]], las de la ventana que abre)
 const { WebContentsView } = require('electron')
-const { HERRAMIENTAS } = require('./vistas')
+const atajosM = require('./atajos')
+const { HERRAMIENTAS, viva } = require('./vistas')
 
 module.exports = x => {
   let v = null
@@ -15,12 +16,12 @@ module.exports = x => {
   const show = async pos => {
     if (!v) {
       v = new WebContentsView({ webPreferences: x.mem }); v.setBackgroundColor('#0000'); v.setVisible(false)
-      x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(HERRAMIENTAS); x.onEsc(v, hide)
+      x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(viva(HERRAMIENTAS)); x.onEsc(v, hide)
       x.msg(v, m => m === 'arg:her-close' ? hide() : m.startsWith('arg:her:') && run(m.slice(8)))
       x.layout()
     }
     if (pos == null) pos = await x.title.webContents.executeJavaScript('Math.round(her.getBoundingClientRect().left)').catch(() => 8)
-    const d = { x: Math.max(0, pos - 8), grupos: x.tools().map(([t, l]) => ({ t, items: l.map(([id, n, a, k, , tabs]) => [id, n, a, k, tabs?.map(p => p[0])]) })) }
+    const d = { x: Math.max(0, pos - 8), grupos: x.tools().map(([t, l]) => ({ t, items: l.map(([id, n, a, k, , tabs]) => [id, n, a, atajosM.texto(k), tabs?.map(p => p[0])]) })) }
     x.bar.setVisible(false); x.pal.setVisible(false); x.mkv.setVisible(false); x.front(v); v.setVisible(true); v.webContents.focus()
     const send = () => v.webContents.executeJavaScript(`open(${JSON.stringify(d)})`).catch(() => {})
     v.webContents.isLoading() ? v.webContents.once('did-finish-load', send) : send()

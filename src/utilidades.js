@@ -6,7 +6,7 @@
 // x: win, front, mem, bar, pal, mkv, note, layout, rest, onEsc, msg, over
 const { WebContentsView, clipboard } = require('electron'), crypto = require('crypto')
 const { t } = require('./idioma'), qr = require('./qr')
-const { UTILIDADES } = require('./vistas')
+const { UTILIDADES, viva } = require('./vistas')
 
 const HASH = ['md5', 'sha1', 'sha256', 'sha512']
 const hashes = (v, clave) => HASH.map(a => (clave ? crypto.createHmac(a, clave) : crypto.createHash(a)).update(v, 'utf8').digest('hex'))
@@ -43,7 +43,7 @@ module.exports = x => {
   const show = () => {
     if (!v) {
       v = new WebContentsView({ webPreferences: x.mem }); v.setBackgroundColor('#0000'); v.setVisible(false)
-      x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(UTILIDADES); x.onEsc(v, hide)
+      x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(viva(UTILIDADES)); x.onEsc(v, hide)
       x.msg(v, m => {
         if (m === 'arg:uti-close') return hide()
         if (!m.startsWith('arg:uti:')) return

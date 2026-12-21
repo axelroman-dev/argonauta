@@ -9,7 +9,7 @@
 // x: win, front, mem, P, ses, bar, pal, mkv, note, layout, rest, onEsc, msg, over, me, ajustes
 const { app, dialog, shell, clipboard, WebContentsView } = require('electron'), fs = require('fs'), path = require('path'), crypto = require('crypto')
 const { t } = require('./idioma'), { wins, home, datos } = require('./comun'), ajustes = require('./ajustes')
-const { LOCAL, isLocalSes, ownsLocal, sessionFor } = require('./perfiles'), { DESCARGAS } = require('./vistas')
+const { LOCAL, isLocalSes, ownsLocal, sessionFor } = require('./perfiles'), { DESCARGAS, viva } = require('./vistas')
 
 const MAX = 200, VIVA = new Set(['baja', 'pausa', 'corte'])
 // Lo que se ejecuta al abrirlo: no se ofrece «Abrir», solo mostrarlo en su carpeta
@@ -211,7 +211,7 @@ module.exports = x => {
   const show = () => {
     if (!v) {
       v = new WebContentsView({ webPreferences: x.mem }); v.setBackgroundColor('#0000'); v.setVisible(false)
-      x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(DESCARGAS); x.onEsc(v, hide)
+      x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(viva(DESCARGAS)); x.onEsc(v, hide)
       x.msg(v, m => {
         if (m === 'arg:des-close') return hide()
         if (!m.startsWith('arg:des:')) return

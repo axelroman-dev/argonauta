@@ -2,7 +2,8 @@
 // ventana.js crea una por ventana con su contexto x; la vista, al abrirla. Va encima de todo menos del toast.
 // x: win, mem, bar, pal, mkv, panel, uti, ia, layout, rest, onEsc, msg
 const { app, WebContentsView } = require('electron')
-const { t } = require('./idioma'), ajustes = require('./ajustes'), { MODES } = ajustes, { WELCOME } = require('./vistas')
+const { t } = require('./idioma'), ajustes = require('./ajustes'), { MODES } = ajustes, { WELCOME, viva } = require('./vistas')
+const atajosM = require('./atajos')
 const chatIA = require('./ia'), { extList, extOp } = require('./extensiones'), { desktopInstalled, installDesktop } = require('./comandos')
 
 module.exports = x => {
@@ -14,7 +15,7 @@ module.exports = x => {
     welNov = nov
     if (!wel) {
       wel = new WebContentsView({ webPreferences: mem }); wel.setBackgroundColor('#0000'); win.contentView.addChildView(wel)
-      wel.webContents.loadURL(WELCOME); onEsc(wel, hideWelcome); msg(wel, welcomeMsg); layout()
+      wel.webContents.loadURL(viva(WELCOME)); onEsc(wel, hideWelcome); msg(wel, welcomeMsg); layout()
       wel.webContents.once('did-finish-load', () => welLoad())
     } else welLoad()
     bar.setVisible(false); pal.setVisible(false); mkv.setVisible(false); wel.setVisible(true); wel.webContents.focus()
@@ -30,7 +31,7 @@ module.exports = x => {
     if (o.op === 'url' && MODES.includes(o.v)) return ajustes.setUrlMode(o.v)
     if (o.op === 'ir' && o.s === 'utilidades') { hideWelcome(); return x.uti.toggle() }
     if (o.op === 'ir' && o.s === 'ia') { hideWelcome(); return x.ia.estado() === 'abierto' || x.ia.toggle() }
-    if (o.op === 'ia' && chatIA.elegir(o.k)) return welDone('ia', t('{n} encendido: Ctrl+Alt+A lo abre', { n: chatIA.SERVICIOS[o.k][0] }), true)
+    if (o.op === 'ia' && chatIA.elegir(o.k)) return welDone('ia', atajosM.en(t('{n} encendido: Ctrl+Alt+A lo abre', { n: chatIA.SERVICIOS[o.k][0] })), true)
     if (o.op === 'ir' && ['perfiles', 'sync', 'general', 'marcadores', 'descargas', 'campos', 'busqueda', 'historial', 'mocks'].includes(o.s)) { hideWelcome(); return x.panel.open(o.s) }
     try {
       if (o.op === 'sync' && typeof o.remoto === 'string') { // conecta el principal (o trae los perfiles que ya tenga el repo)

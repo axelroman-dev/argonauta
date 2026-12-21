@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path')
 const { t } = require('./idioma')
 const { DIR, wins, datos, cambio } = require('./comun')
-const COMPARTIDOS = ['url', 'avisos', 'nombres', 'noGuardar', 'extensiones', 'apariencia'] // los que viajan con el sync
+const COMPARTIDOS = ['url', 'avisos', 'nombres', 'noGuardar', 'extensiones', 'apariencia', 'atajos'] // los que viajan con el sync
 
 const PREFS = path.join(DIR, 'ajustes.json'), MODES = ['siempre', 'cambio', 'nunca']
 // Los avisos (toasts) que se pueden apagar: los que llegan solos. Los que responden a algo que hizo el usuario

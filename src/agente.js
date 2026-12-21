@@ -8,7 +8,7 @@
 const { WebContentsView, dialog } = require('electron')
 const fs = require('fs'), os = require('os'), path = require('path'), { spawn } = require('child_process')
 const { t } = require('./idioma'), { home, local } = require('./comun'), { WIN } = require('./rutas')
-const ajustes = require('./ajustes'), { AGENTE } = require('./vistas')
+const ajustes = require('./ajustes'), { AGENTE, viva } = require('./vistas')
 
 // El ejecutable: en el PATH o donde lo dejan sus instaladores (abierto desde el menú del escritorio, el PATH es más corto)
 const buscar = () => {
@@ -173,7 +173,7 @@ module.exports = x => {
   return {
     vista: (teclas, ocultar) => { // se crea al elegir Claude Code
       if (v) return v
-      v = new WebContentsView({ webPreferences: x.mem }); v.setBackgroundColor('#1c1c1f'); v.webContents.loadURL(AGENTE)
+      v = new WebContentsView({ webPreferences: x.mem }); v.setBackgroundColor('#1c1c1f'); v.webContents.loadURL(viva(AGENTE))
       v.webContents.on('before-input-event', teclas); v.webContents.once('did-finish-load', () => { cargada = true; pintar() })
       x.msg(v, m => {
         if (m === 'arg:agente-cerrar') return ocultar()

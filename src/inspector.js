@@ -5,7 +5,7 @@
 // x: win, front, mem, bar, pal, mkv, wc, ses, P, failed, blank, pageTitle, note, layout, rest, onEsc, msg, over, nav, twin, otro, params (params.js del perfil)
 const { WebContentsView, clipboard } = require('electron')
 const { t } = require('./idioma')
-const { INSPECTOR } = require('./vistas')
+const { INSPECTOR, viva } = require('./vistas')
 const red = require('./red'), { curl, fetchJs } = require('./reporte')
 
 module.exports = x => {
@@ -42,7 +42,7 @@ module.exports = x => {
     const u = actual(); if (!/^(https?|file):/i.test(u)) return x.note(t('No hay una URL que inspeccionar: abre primero una página'), 'warn')
     if (!v) {
       v = new WebContentsView({ webPreferences: x.mem }); v.setBackgroundColor('#0000'); v.setVisible(false)
-      x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(INSPECTOR); x.onEsc(v, hide)
+      x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(viva(INSPECTOR)); x.onEsc(v, hide)
       x.msg(v, m => {
         if (m === 'arg:url-close') return hide()
         if (!m.startsWith('arg:url:')) return

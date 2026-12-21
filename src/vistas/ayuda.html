@@ -7,5 +7,10 @@
 </style>
 <table><!--teclas--></table>
 <script>
+  const n = document.querySelector('table').rows.length
+  function extra(l) { // [[atajo, comando]]: los que no traen uno y el usuario les puso
+    const t = document.querySelector('table'); while (t.rows.length > n) t.deleteRow(-1)
+    for (const f of l) { const r = t.insertRow(); for (const s of f) r.insertCell().textContent = s }
+  }
   onclick = () => console.log('arg:help')
 </script>

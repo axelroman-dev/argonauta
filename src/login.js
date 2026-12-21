@@ -3,6 +3,7 @@
 // Solo en localhost y en los perfiles con nombre. x: wc, failed, own, P, world, note, paintTitle, users (el
 // desplegable de credenciales)
 const { t } = require('./idioma'), { local } = require('./comun'), guardar = require('./guardar')
+const atajosM = require('./atajos')
 
 module.exports = x => {
   const { P, world, note, paintTitle } = x
@@ -29,7 +30,7 @@ module.exports = x => {
   const answer = k => { // los botones de la pregunta
     const a = asking; if (!a) return
     if (k === 'gcred') {
-      try { note(guardar.saveCred(a.host, a.u, a.p, P) ? t('Clave de «{u}» actualizada en Credenciales', { u: a.u }) : t('«{u}» guardado en Credenciales · Ctrl+U lo ofrece en el login', { u: a.u || t('usuario') }), 'ok'); x.users(false) }
+      try { note(guardar.saveCred(a.host, a.u, a.p, P) ? t('Clave de «{u}» actualizada en Credenciales', { u: a.u }) : atajosM.en(t('«{u}» guardado en Credenciales · Ctrl+U lo ofrece en el login', { u: a.u || t('usuario') })), 'ok'); x.users(false) }
       catch (e) { note(t('No se pudo guardar: {e}', { e: e.message }), 'err') }
     } else if (k === 'gnunca') { guardar.neverAgain(a.host, P); note(t('No se preguntará más en {h}', { h: a.host })) }
     asking = null; clearTimeout(askT)

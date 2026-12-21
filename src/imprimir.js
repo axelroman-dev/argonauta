@@ -5,7 +5,7 @@
 // reporte) abre la tarjeta. Con impresoras, window.print() sigue siendo el del sistema: detiene a la página mientras imprime.
 // x: win, front, mem, bar, pal, mkv, wc, failed, blank, pageTitle, note, layout, rest, onEsc, msg, over, des (descargas)
 const { app, WebContentsView } = require('electron')
-const { t } = require('./idioma'), ajustes = require('./ajustes'), { IMPRIMIR } = require('./vistas')
+const { t } = require('./idioma'), ajustes = require('./ajustes'), { IMPRIMIR, viva } = require('./vistas')
 
 const PAPEL = ['Letter', 'A4', 'Legal']
 const CARTA = new Set(['US', 'CA', 'MX', 'CO', 'CL', 'VE', 'PH', 'GT', 'CR', 'PA', 'SV', 'NI', 'DO', 'PR'])
@@ -44,7 +44,7 @@ module.exports = x => {
     if (x.failed || x.blank()) return x.note(t('No hay una página para imprimir'), 'warn')
     if (!v) {
       v = new WebContentsView({ webPreferences: x.mem }); v.setBackgroundColor('#0000'); v.setVisible(false)
-      x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(IMPRIMIR); x.onEsc(v, hide)
+      x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(viva(IMPRIMIR)); x.onEsc(v, hide)
       x.msg(v, m => {
         if (m === 'arg:imp-close') return hide()
         if (!m.startsWith('arg:imp:')) return

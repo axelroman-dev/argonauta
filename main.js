@@ -4,7 +4,7 @@
 const argv = process.argv, has = f => argv.includes(f)
 
 if (has('--help') || has('-h')) {
-  console.log(require('./src/teclas').USO)
+  console.log(require('./src/atajos').en(require('./src/teclas').USO))
   process.exit(0)
 }
 

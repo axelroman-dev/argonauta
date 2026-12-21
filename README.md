@@ -110,6 +110,10 @@ In the URL bar, what isn't an address is searched: `weather tomorrow`, `node.js`
 | `Alt+F12`        | DevTools right → bottom → left → in another window |
 | `F1`             | Show the shortcuts (Esc or a click closes) |
 
+All of them can be changed in **Settings › Shortcuts** (except `Ctrl+Tab` and `Ctrl+1` … `Ctrl+9`): click one and press the new combination. You can
+also give one to a command that has none, or remove it: the key then reaches the page (handy if your app uses `Ctrl+K` or `Ctrl+P`). The palette, the
+help (`F1`) and the texts show yours. They are kept in `atajos`, in `ajustes.json`, and travel with the sync.
+
 To move the window, drag the title bar.
 
 Inside an editor on the page (`contenteditable` or an iframe), `Ctrl+B` and `Ctrl+U` reach the page (bold and

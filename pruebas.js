@@ -1399,7 +1399,7 @@ web.on('listening', () => tls.on('listening', () => {
       await go(`${L}/entrar?u=zoe`, 'Entró'); await go(`${L}/quien`, 'Usuario zoe'); const h = new URL(L).host
       const ck = v => ({ name: 'u', value: v, domain: new URL(L).hostname, hostOnly: true, path: '/', secure: false, httpOnly: true, session: true })
       fs.writeFileSync(F, JSON.stringify({ [h]: { a: { cookies: [ck('ana')], local: [], session: [], fecha: new Date().toISOString() }, b: { cookies: [ck('beto')], local: [], session: [] } }, 'otro:1': { c: { cookies: [] } } }), { mode: 0o600 })
-      key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|descargas|campos|chatia|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
+      key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|atajos|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|descargas|campos|chatia|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
       await js(any.webContents, 'document.querySelector("nav [data-s=sesiones]")?.click(), 1')
       const sec = await until(() => win.contentView.children.find(v => v.webContents.getURL().endsWith('#sesiones') && v.getVisible()), 'sección Sesiones')
       await until(async () => (await js(sec.webContents, 'rows.textContent')).includes('esta ventana'), 'con el sitio de esta ventana')
@@ -1765,7 +1765,7 @@ web.on('listening', () => tls.on('listening', () => {
         await js(wc(), 'd.showModal(), 1'); await js(wc(), 'm.blur(), 1'); await en('m'); r = await filas(1); clic(r.x + 30, r.y + 20); await until(() => js(wc(), `m.value === ${JSON.stringify(file().cliente[0])} && d.open`), 'elegido en un dialog')
         // fuera de localhost, nada; apagado y olvidar, desde los ajustes
         await go(`http://externo.test:${P}/campos`, 'Campos'); await wait(300); if (await iso('!!window.__argC')) throw new Error('activo en un sitio externo')
-        await carga(); key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => v.getVisible() && /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|descargas|campos|chatia|acerca)$/.test(v.webContents.getURL())), 'ajustes')
+        await carga(); key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => v.getVisible() && /#(general|atajos|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|descargas|campos|chatia|acerca)$/.test(v.webContents.getURL())), 'ajustes')
         await js(any.webContents, 'document.querySelector("nav [data-s=campos]").click(), 1'); const g = await until(() => view('campos')?.getVisible() && view('campos'), 'Autocompletado'), ev = c => js(g.webContents, c)
         const ve = () => ev('[...lista.querySelectorAll(".h, .r")].map(r => r.className === "h" ? "#" + r.querySelector("b").textContent : r.querySelector(".k").textContent + "=" + [...r.querySelectorAll(".v span")].map(x => x.textContent)).join("|")')
         C.aplicar('otro:1', [{ k: 'ciudad', v: 'León' }]); C.aplicar(h, [{ k: 'cliente', v: '<b>x</b>' }]); key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'cerrada'); key(wc(), ',', ['control'])
@@ -2056,7 +2056,7 @@ web.on('listening', () => tls.on('listening', () => {
     await check('Ajustes › Acerca de: versión, autor y repositorio (el enlace se abre fuera)', async () => {
       const { shell } = require('electron'), opened = [], real = shell.openExternal; shell.openExternal = async u => { opened.push(u) }
       try {
-        key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|descargas|campos|chatia|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
+        key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|atajos|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|descargas|campos|chatia|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
         await js(any.webContents, 'document.querySelector("nav [data-s=acerca]")?.click(), 1')
         const sec = await until(() => view('acerca')?.getVisible() && view('acerca'), 'sección Acerca de'), ev = c => js(sec.webContents, c)
         const v = require('./package.json').version
@@ -2086,7 +2086,7 @@ web.on('listening', () => tls.on('listening', () => {
       const A = path.join(dir, 'argonauta', 'ajustes.json'), read = () => JSON.parse(fs.readFileSync(A, 'utf8'))
       try {
         await go(`${L}/dos`, 'Dos'); key(wc(), ',', ['control'])
-        const any = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|descargas|campos|chatia|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
+        const any = await until(() => win.contentView.children.find(v => /#(general|atajos|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|descargas|campos|chatia|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
         await js(any.webContents, 'document.querySelector("nav [data-s=general]")?.click(), 1')
         const sec = await until(() => view('general')?.getVisible() && view('general'), 'General'), ev = c => js(sec.webContents, c)
         const estado = () => ev('[...idioma.children].find(b => b.className === "on")?.dataset.v + (reini.hidden ? "" : " reiniciar")')
@@ -2120,7 +2120,7 @@ web.on('listening', () => tls.on('listening', () => {
       const shown = n => until(() => view(n)?.getVisible(), `sección ${n} visible`), hidden = n => until(() => !view(n)?.getVisible(), `sección ${n} oculta`)
       const type = (n, sel, v) => ev(n, `{ const e = [...document.querySelectorAll(${JSON.stringify(sel)})].at(-1); e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('input')) }`)
       await go(`${L}/dos`, 'Dos'); key(wc(), ',', ['control']) // abre la última sección usada: de ahí, a General
-      const last = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|descargas|campos|chatia|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
+      const last = await until(() => win.contentView.children.find(v => /#(general|atajos|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|descargas|campos|chatia|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
       await last.webContents.executeJavaScript('document.querySelector("nav [data-s=general]")?.click(), 1'); await shown('general')
       await ev('general', 'document.querySelector("[data-v=nunca]").click()'); await until(() => read('ajustes.json').url === 'nunca', 'nunca en ajustes.json')
       await ev('general', 'document.querySelector("[data-v=siempre]").click()'); await until(() => read('ajustes.json').url === 'siempre', 'siempre')
@@ -2161,6 +2161,43 @@ web.on('listening', () => tls.on('listening', () => {
       shift('U', view('bloqueos').webContents); await shown('credenciales'); await hidden('bloqueos')
       shift('U', view('credenciales').webContents); await hidden('credenciales')
       fs.rmSync(path.join(A, 'mocks.json')); fs.rmSync(path.join(A, 'bloqueos.json')); await go(`${L}/dos`, 'Dos'); await hasnt('Mocks'); await hasnt('Bloqueadas')
+    })
+    await check('atajos: cambiarlos, quitarlos, conflictos y restablecer en Ajustes › Atajos; las teclas, la paleta y los textos', async () => {
+      const A = require('./src/atajos'), aj = require('./src/ajustes'), S = () => view('atajos'), ev = c => S().webContents.executeJavaScript(c), tj = c => js(title.webContents, c)
+      const fila = id => `document.querySelector('.a[data-id="${id}"]')`, k = id => ev(`${fila(id)}.querySelector('.k').textContent`), clic = (id, n) => ev(`${fila(id)}.children[${n}].click(), 1`)
+      const abrir = async () => { [...require('./src/comun').wins].find(w => w.win === win).ajustes('atajos'); await until(async () => S()?.getVisible() && await ev('document.querySelectorAll(".a").length > 60'), 'Ajustes › Atajos') }
+      const cerrar = async () => { key(S().webContents, 'Escape'); await until(() => !S().getVisible(), 'cerrado') }
+      const graba = async (id, ...t) => { await clic(id, 1); await until(() => A.captura, 'grabando'); key(S().webContents, ...t) }
+      // Todo comando tiene su clave, sin atajos repetidos, y la terminal los entiende
+      const me = [...require('./src/comun').wins].find(w => w.win === win), todas = Object.values(A.DEF).flat()
+      if (new Set(todas).size !== todas.length || todas.some(A.rechazo)) throw new Error('DEF: ' + todas.filter((c, i) => todas.indexOf(c) !== i || A.rechazo(c)))
+      for (const [i, c] of [[{ key: 'l', control: true }, 'Ctrl+L'], [{ key: '+', control: true, shift: true }, 'Ctrl++'], [{ key: 'S', control: true, shift: true, alt: true }, 'Ctrl+Shift+Alt+S'], [{ key: 'ArrowLeft', alt: true }, 'Alt+Left'], [{ key: 'Control', control: true }, ''], [{ key: 'Dead', control: true }, '']]) if (A.combo(i) !== c) throw new Error(`${c}: ${A.combo(i)}`)
+      for (const c of ['L', 'Shift+L', 'Ctrl+C', 'Ctrl+3', 'Ctrl+Left', "Ctrl+'", 'Shift+F2x', '']) if (!A.rechazo(c)) throw new Error('se aceptó ' + c)
+      try {
+        await go(`${L}/editor`, 'Editor'); await js(wc(), 'k.length = 0, n.focus(), 1'); await abrir()
+        const faltan = await ev('d.l.map(a => a.id)'), sobra = [...Object.keys(A.DEF).filter(i => !faltan.includes(i)), ...faltan.filter(i => !(i in A.DEF) && !(i in A.FIJOS))]; if (sobra.length) throw new Error('sin pareja: ' + sobra)
+        // cambiar: Ctrl+K abre la barra y Ctrl+L le llega a la página
+        await graba('url', 'K', ['control']); await until(async () => await k('url') === 'Ctrl+K', 'Ctrl+K'); if (aj.prefs.atajos?.url !== 'Ctrl+K') throw new Error('sin guardar')
+        await until(() => tj('u.title.includes("Ctrl+K") && !u.title.includes("Ctrl+L)")'), 'la ayuda de la URL'); await cerrar()
+        await js(wc(), 'n.focus(), 1'); key(wc(), 'L', ['control']); await until(() => js(wc(), 'k.includes("l")'), 'Ctrl+L llega a la página'); if (view('barra')?.getVisible()) throw new Error('Ctrl+L abre la barra')
+        key(wc(), 'K', ['control']); await until(() => view('barra')?.getVisible(), 'Ctrl+K abre la barra'); key(view('barra').webContents, 'Escape'); await until(() => !view('barra').getVisible(), 'barra cerrada')
+        // un conflicto se pregunta; reemplazar deja al otro sin atajo; lo que no se puede, lo dice
+        await abrir(); await graba('aj-mocks', 'C', ['control']); await until(() => ev('st.className === "err" && /editar texto/.test(st.textContent)'), 'Ctrl+C no'); if (!A.captura) throw new Error('dejó de grabar')
+        key(S().webContents, 'P', ['control']); await until(() => ev('/Ctrl\\+P ya es de «Imprimir/.test(document.querySelector(".ch")?.textContent)'), 'conflicto'); if (aj.prefs.atajos['aj-mocks']) throw new Error('reemplazó sin preguntar')
+        await ev('document.querySelector(".ch .pri").click(), 1'); await until(async () => await k('aj-mocks') === 'Ctrl+P' && await k('imprimir') === 'sin atajo', 'reemplazado')
+        await clic('ayuda', 3); await until(async () => await k('ayuda') === 'sin atajo', 'F1 quitado'); await clic('ayuda', 2); await until(async () => await k('ayuda') === 'F1', 'F1 restablecido')
+        await graba('historial', 'Escape'); await until(async () => !A.captura && await k('historial') === 'Ctrl+H' && S().getVisible(), 'Esc cancela, sin cerrar')
+        await ev('q.value = "ctrl+p", q.oninput(), 1'); if (await ev('[...document.querySelectorAll(".a")].map(a => a.dataset.id).join()') !== 'aj-mocks') throw new Error('buscador'); await ev('q.value = "", q.oninput(), 1'); await cerrar()
+        key(wc(), 'P', ['control']); await until(() => view('mocks')?.getVisible(), 'Ctrl+P abre los mocks'); key(view('mocks').webContents, 'Escape'); await until(() => !view('mocks').getVisible(), 'cerrados')
+        // la paleta y F1 muestran los nuevos
+        shift('P'); await until(() => view('paleta')?.getVisible(), 'paleta'); await until(() => js(view('paleta').webContents, 'document.body.textContent.includes("Ctrl+K")'), 'en la paleta'); key(view('paleta').webContents, 'Escape'); await until(() => !view('paleta').getVisible(), 'paleta cerrada')
+        key(wc(), 'F1'); await until(() => view('ayuda')?.getVisible(), 'ayuda'); await until(() => js(view('ayuda').webContents, '(t => t.some(x => x.startsWith("Ctrl+KBarra de URL")) && t.some(x => x.startsWith("Ctrl+PAjustes › Mocks")) && !t.some(x => x.startsWith("Ctrl+L")))([...document.querySelectorAll("tr")].map(r => r.textContent))'), 'en F1'); key(view('ayuda').webContents, 'Escape')
+        // restablecer todos
+        await abrir(); await ev('todos.click(), todos.click(), 1'); await until(async () => await k('imprimir') === 'Ctrl+P' && await k('url') === 'Ctrl+L' && aj.prefs.atajos === undefined, 'como al principio'); await cerrar()
+        // en el sync, uno por comando
+        const F = require('./src/sync').ARCHIVOS.find(a => a.f === 'ajustes.json'), p = { atajos: { url: 'Ctrl+K', imprimir: '' } }; if (JSON.stringify(F.join(F.split(p))) !== JSON.stringify(p)) throw new Error('sync')
+      } finally { A.captura = null; A.restablecer() }
+      key(wc(), 'L', ['control']); await until(() => view('barra')?.getVisible(), 'Ctrl+L, de vuelta'); key(view('barra').webContents, 'Escape')
     })
     await check('gestor de extensiones: desactivar, activar y quitar en caliente', async () => {
       const exts = () => view('extensiones'), ev = c => exts().webContents.executeJavaScript(c), row = 'document.querySelector(".r")'
@@ -2229,7 +2266,7 @@ web.on('listening', () => tls.on('listening', () => {
       w3.close(); await until(() => !w3.isDestroyed() ? null : true, 'ventana de Ctrl+N cerrada')
       // Ajustes › Perfiles: lo lista abierto (no se puede borrar); otro que no está abierto se renombra y se borra
       fs.mkdirSync(path.join(PF, 'viejo', 'config'), { recursive: true })
-      key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|descargas|campos|chatia|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
+      key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => /#(general|atajos|perfiles|sync|historial|marcadores|credenciales|sesiones|extensiones|mocks|bloqueos|encabezados|descargas|campos|chatia|acerca)$/.test(v.webContents.getURL()) && v.getVisible()), 'ajustes')
       await js(any.webContents, 'document.querySelector("nav [data-s=perfiles]")?.click(), 1')
       const sec = await until(() => view('perfiles')?.getVisible() && view('perfiles'), 'sección Perfiles'), ev = c => js(sec.webContents, c)
       const rows = () => ev('[...g.children].map(k => k.textContent.replace(/\\s+/g, " ").trim()).join(" | ")')

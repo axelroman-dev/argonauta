@@ -15,7 +15,7 @@ const tras = res => {
   const l = Object.entries(res), conf = l.reduce((n, [, r]) => n + (r?.conflictos?.length || 0), 0)
   for (const [n, r] of l) if (r?.error) console.error(t('argonauta: sync {n}: {e}', { n, e: r.error }))
   const traidos = l.flatMap(([, r]) => r?.traidos || [])
-  if (traidos.length) { ajustes.reload(); require('./red').load(); for (const w of wins) w.paint() }
+  if (traidos.length) { ajustes.reload(); require('./red').load(); for (const w of wins) w.paint(); require('./atajos').aplicar() }
   const w = [...wins].find(w => w.focused()) || [...wins][0]; if (!w) return res
   const ir = { boton: t('Resolver'), accion: () => w.ajustes('sync') }
   if (conf) w.note(t(conf === 1 ? '1 conflicto de sync: cada máquina conserva lo suyo hasta que elijas' : '{n} conflictos de sync: cada máquina conserva lo suyo hasta que elijas', { n: conf }), { tono: 'warn', id: 'sync', ms: 20000, ...ir })

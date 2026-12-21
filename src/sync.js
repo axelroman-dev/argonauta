@@ -53,6 +53,7 @@ const ajustes = {
     if (typeof p.url === 'string') out.url = p.url
     for (const [k, v] of Object.entries(obj(p.avisos))) if (typeof v === 'boolean') out['avisos' + T + k] = v
     for (const [h, n] of Object.entries(obj(p.nombres))) if (typeof n === 'string' && n) out['nombres' + T + h] = n
+    for (const [k, c] of Object.entries(obj(p.atajos))) if (typeof c === 'string') out['atajos' + T + k] = c // '' = sin atajo
     for (const h of Array.isArray(p.noGuardar) ? p.noGuardar : []) if (typeof h === 'string') out['noGuardar' + T + h] = true
     for (const d of Array.isArray(p.extensiones?.desactivadas) ? p.extensiones.desactivadas : []) if (typeof d === 'string') out['desactivada' + T + d] = true
     for (const k of ['color', 'icono']) if (typeof p.apariencia?.[k] === 'string') out['apariencia' + T + k] = p.apariencia[k] // de un perfil con nombre
@@ -60,9 +61,9 @@ const ajustes = {
   },
   join: (items, prev = {}) => {
     const p = { ...obj(prev) }, ext = { ...obj(p.extensiones) }
-    for (const k of ['url', 'avisos', 'nombres', 'noGuardar', 'apariencia']) delete p[k]
+    for (const k of ['url', 'avisos', 'nombres', 'noGuardar', 'apariencia', 'atajos']) delete p[k]
     delete ext.desactivadas
-    const avisos = {}, nombres = {}, noGuardar = [], desactivadas = [], apariencia = {}
+    const avisos = {}, nombres = {}, noGuardar = [], desactivadas = [], apariencia = {}, atajos = {}
     for (const [id, v] of Object.entries(items)) {
       const [g, k] = [id.slice(0, id.indexOf(T)), id.slice(id.indexOf(T) + 1)]
       if (id === 'url') p.url = v
@@ -71,8 +72,10 @@ const ajustes = {
       else if (g === 'noGuardar') noGuardar.push(k)
       else if (g === 'desactivada') desactivadas.push(k)
       else if (g === 'apariencia') apariencia[k] = v
+      else if (g === 'atajos') atajos[k] = v
     }
     if (Object.keys(apariencia).length) p.apariencia = apariencia
+    if (Object.keys(atajos).length) p.atajos = atajos
     if (Object.keys(avisos).length) p.avisos = avisos
     if (Object.keys(nombres).length) p.nombres = nombres
     if (noGuardar.length) p.noGuardar = noGuardar
@@ -136,7 +139,7 @@ const valida = (key, marca) => { try { return descifrar(key, marca.check) === CH
 
 // Un elemento, para mostrarlo: «Mocks · localhost:5173 · GET /api/u», «Marcadores · https://…»
 const QUE = { 'marcadores.json': t('Marcadores'), 'mocks.json': 'Mocks', 'bloqueos.json': t('Bloqueos'), 'params.json': t('Parámetros'), 'ajustes.json': t('Ajustes'), 'usuarios.json': t('Credenciales'), 'encabezados.json': t('Encabezados') }
-const AJ = { avisos: t('aviso'), nombres: t('nombre de'), noGuardar: t('no guardar en'), desactivada: t('extensión desactivada'), apariencia: t('apariencia:') }
+const AJ = { avisos: t('aviso'), nombres: t('nombre de'), noGuardar: t('no guardar en'), desactivada: t('extensión desactivada'), apariencia: t('apariencia:'), atajos: t('atajo de') }
 const describir = (archivo, clave) => {
   const [g, ...r] = clave.split(T)
   const d = archivo === 'marcadores.json' ? (g === 'c' ? t('carpeta {c}', { c: JSON.parse(r[0]).join(' › ') }) : r[0])

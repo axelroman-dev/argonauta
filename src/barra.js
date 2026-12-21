@@ -3,6 +3,7 @@
 // siguen sus atajos y la paleta. Cerrar no se puede ocultar.
 const { Menu } = require('electron')
 const { t } = require('./idioma'), ajustes = require('./ajustes'), ia = require('./ia'), { wins } = require('./comun')
+const atajosM = require('./atajos')
 
 const BOTONES = [ // [clave, nombre, atajo]
   ['tit', t('Título de la página'), t('Junto a la URL')], // apagado por defecto: sin URL a la vista, sale igual
@@ -24,7 +25,7 @@ const poner = (k, on) => {
   if (k === 'ia') return ia.ponerBoton(on) // repinta
   ajustes.save({ barra: { ...ajustes.prefs.barra, [k]: !!on } }); for (const w of wins) w.paint()
 }
-const lista = () => BOTONES.map(([k, n, d]) => ({ k, n, d, on: ve(k) }))
+const lista = () => BOTONES.map(([k, n, d]) => ({ k, n, d: atajosM.en(d), on: ve(k) }))
 const ocultos = () => BOTONES.map(b => b[0]).filter(k => !ve(k))
 const menu = (win, abrirAjustes) => Menu.buildFromTemplate([
   ...lista().map(b => ({ label: b.n, type: 'checkbox', checked: b.on, click: () => poner(b.k, !ve(b.k)) })),

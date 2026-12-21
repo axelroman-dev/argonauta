@@ -1,0 +1,60 @@
+<!--
+  Ajustes › Atajos (atajos.js): la combinación de cada comando, por categoría, con buscador. Va dentro de marco.html. main
+  llama a load({ l: [{ id, n, g, c, fijo, cambiado }], hay, choque: { id, c, ver, n } | null, msg, bad }) (choque: la
+  combinación ya la usa «n»), y mientras graba, a teclas(texto) y malo(motivo); avisa arg:atajos:{ op, id }: grabar (las
+  teclas las captura main), cancelar, quitar, restablecer, todos y poner (con c: reemplazar en un choque).
+-->
+<style>
+  #q { width: 230px }
+  h2.t { margin: 18px 0 4px; color: #8a8a93; font-size: 12px; font-weight: 500 } h2.t:first-child { margin-top: 0 }
+  .a { display: flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 4px 0 10px; border-radius: 7px }
+  .a:hover { background: #222226 } .a > span { flex: 1; min-width: 0; color: #ddd }
+  .a .k { flex: none; min-width: 120px; height: 26px; padding: 0 10px; font: 12px ui-monospace, monospace; color: #ddd; background: #26262a; border: 1px solid #38383e; border-radius: 6px; text-align: center }
+  .a .k:hover, .a .k:focus-visible { border-color: #5b8def } .a .k.no { color: #6c6c75; border-style: dashed } .a .k.si { color: #8ab4f8; border-color: #36598a }
+  .a .k.g { color: #fff; background: #2b4f80; border-color: #5b8def } .a .k:disabled { opacity: .5; background: none }
+  .a .m { flex: none; width: 28px; height: 26px } .a .m[disabled] { visibility: hidden }
+  .ch { padding: 6px 10px 10px; display: flex; align-items: center; gap: 8px; color: #e3c47d } .ch span { flex: 1 } .ch button { height: 26px; padding: 0 12px }
+  #rows p { margin: 0 0 12px; color: #777; font-size: 12px; line-height: 1.5 }
+  [hidden] { display: none !important }
+</style>
+<header><h1>{{Atajos}}</h1><input id=q placeholder="{{Buscar un comando o una tecla}}" spellcheck=false><button class=pri id=todos hidden>{{Restablecer todos}}</button></header>
+<div id=rows>
+  <p>{{Clic en un atajo y presiona la combinación nueva. Sin atajo, la tecla le llega a la página. Ctrl+Tab y Ctrl+1 a Ctrl+9 son fijos.}}</p>
+  <div id=lista></div>
+</div>
+<footer><span id=st></span></footer>
+<script>
+  const ask = o => console.log('arg:atajos:' + JSON.stringify(o))
+  const plano = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  let d = { l: [] }, graba = '', seguro = false
+  const pinta = () => {
+    const s = plano(q.value.trim()), out = []; let g = ''
+    for (const a of d.l) {
+      if (s && !plano(a.n + ' ' + a.g).includes(s) && !plano(a.c).includes(s)) continue
+      if (a.g !== g) out.push(el('h2', { className: 't', textContent: g = a.g }))
+      const r = el('div', { className: 'a' }), on = graba === a.id; r.dataset.id = a.id
+      r.append(el('span', { textContent: a.n }),
+        el('button', { className: 'k' + (on ? ' g' : !a.c ? ' no' : a.cambiado ? ' si' : ''), textContent: on ? '{{Presiona las teclas…}}' : a.c || '{{sin atajo}}', disabled: !!a.fijo,
+          title: a.fijo ? '{{Es fijo}}' : '{{Clic para cambiarlo}}', onclick: () => on ? para() : (graba = a.id, d.choque = null, status('{{Esc cancela}}'), pinta(), ask({ op: 'grabar', id: a.id })) }),
+        el('button', { className: 'm', innerHTML: svg('M3.5 8a4.5 4.5 0 1 0 1.4-3.2M3.5 2.8v2.7h2.7'), title: '{{Restablecer}}', disabled: !a.cambiado, onclick: () => ask({ op: 'restablecer', id: a.id }) }),
+        el('button', { className: 'm', innerHTML: svg('M4 4l8 8M12 4l-8 8'), title: '{{Quitar el atajo}}', disabled: !!a.fijo || !a.c, onclick: () => ask({ op: 'quitar', id: a.id }) }))
+      out.push(r)
+      if (d.choque?.id === a.id) {
+        const c = el('div', { className: 'ch' }), si = el('button', { className: 'pri', textContent: '{{Reemplazar}}', onclick: () => ask({ op: 'poner', id: a.id, c: d.choque.c }) })
+        c.append(el('span', { textContent: $t('{{{c} ya es de «{n}»}}', { c: d.choque.ver, n: d.choque.n }) }), si, el('button', { textContent: '{{Cancelar}}', onclick: () => { d.choque = null; pinta() } })); out.push(c)
+      }
+    }
+    lista.replaceChildren(...(out.length ? out : [el('p', { textContent: '{{Nada coincide}}' })]))
+  }
+  const boton = () => lista.querySelector('.k.g')
+  const para = () => { if (!graba) return; graba = ''; ask({ op: 'cancelar' }); status(''); pinta() }
+  function teclas(s) { if (boton()) boton().textContent = s ? s + '…' : '{{Presiona las teclas…}}' }
+  function malo(m) { teclas(''); status(m, true) }
+  function load(o) {
+    d = o; graba = ''; seguro = false; todos.textContent = '{{Restablecer todos}}'; todos.hidden = !o.hay; pinta(); status(o.msg || '', o.bad)
+    lista.querySelector('.ch .pri')?.focus()
+  }
+  q.oninput = () => { para(); pinta() }
+  q.onfocus = onblur = () => para() // sin el foco no llegan las teclas
+  todos.onclick = () => { if (!seguro) { seguro = true; todos.textContent = '{{¿Restablecer todos?}}'; return } ask({ op: 'todos' }) }
+</script>
