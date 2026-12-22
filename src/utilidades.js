@@ -4,9 +4,9 @@
 // a la red ni se guarda (lo escrito dura lo que la ventana). Casi todo lo hace la vista; aquí, lo que necesita Node: los
 // hash, las firmas y scrypt (crypto.subtle no existe en una página data:), el QR y el portapapeles.
 // x: win, front, mem, bar, pal, mkv, note, layout, rest, onEsc, msg, over
-const { WebContentsView, clipboard } = require('electron'), crypto = require('crypto')
+const { clipboard } = require('electron'), crypto = require('crypto')
 const { t } = require('./idioma'), qr = require('./qr')
-const { UTILIDADES, viva } = require('./vistas')
+const { UTILIDADES } = require('./vistas'), tarjeta = require('./tarjeta')
 
 const HASH = ['md5', 'sha1', 'sha256', 'sha512']
 const hashes = (v, clave) => HASH.map(a => (clave ? crypto.createHmac(a, clave) : crypto.createHash(a)).update(v, 'utf8').digest('hex'))
@@ -28,9 +28,9 @@ const comprobar = async (clave, hash) => { // true, false, o null si no es un ha
 }
 
 module.exports = x => {
-  let v = null
+  const c = tarjeta(x, UTILIDADES, 'uti', o => op(o)), hide = c.ocultar
   // n: el número del pedido, para que la vista ignore las respuestas de uno anterior
-  const reply = (n, r) => { try { v.webContents.executeJavaScript(`respuesta(${n | 0}, ${JSON.stringify(r)})`).catch(() => {}) } catch {} } // la ventana pudo cerrarse mientras tanto
+  const reply = (n, r) => { c.run('respuesta', n | 0, r) }
   const op = o => {
     const s = String(o.v ?? '')
     if (o.op === 'copiar') return clipboard.writeText(s).then(() => x.note(t('Copiado'), { tono: 'ok', id: 'uti' })).catch(() => {})
@@ -40,22 +40,5 @@ module.exports = x => {
     if (o.op === 'comprobar') return comprobar(s, String(o.hash ?? '')).then(r => reply(o.n, r), () => reply(o.n, null))
     if (o.op === 'qr') { let r = ''; try { r = 'data:image/svg+xml;base64,' + Buffer.from(qr.svg(s)).toString('base64') } catch {} return reply(o.n, r) }
   }
-  const show = () => {
-    if (!v) {
-      v = new WebContentsView({ webPreferences: x.mem }); v.setBackgroundColor('#0000'); v.setVisible(false)
-      x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(viva(UTILIDADES)); x.onEsc(v, hide)
-      x.msg(v, m => {
-        if (m === 'arg:uti-close') return hide()
-        if (!m.startsWith('arg:uti:')) return
-        let o; try { o = JSON.parse(m.slice(8)) } catch { return }
-        op(o)
-      })
-      x.layout()
-    }
-    x.bar.setVisible(false); x.pal.setVisible(false); x.mkv.setVisible(false); x.front(v); v.setVisible(true); v.webContents.focus()
-    const send = () => v.webContents.executeJavaScript('abrir()').catch(() => {})
-    v.webContents.isLoading() ? v.webContents.once('did-finish-load', send) : send()
-  }
-  const hide = () => { if (v?.getVisible()) { v.setVisible(false); x.rest() } }
-  return { toggle: () => v?.getVisible() ? hide() : show(), views: () => [v] }
+  return { toggle: () => c.visible() ? hide() : c.mostrar(() => c.run('abrir')), views: c.views }
 }

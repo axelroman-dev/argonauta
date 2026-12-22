@@ -5,11 +5,11 @@
 // x: lo de la ventana que hace falta, leído en el momento (wc y ses cambian con mount): win, mem, title, help, bar, pal,
 // mkv, wc, ses, page, failed, own, iso, perfil, pageTitle, status, statusText, device, mocks, mockN, noCors, blank,
 // chips, note, paintSoon, layout, rest, onEsc, msg, dt (devtools.js), wipe, cors, storage (almacen.js), isLocal (la sesión es la de localhost)
-const { app, WebContentsView, clipboard, shell } = require('electron')
+const { app, clipboard, shell } = require('electron')
 const { t } = require('./idioma')
 const fs = require('fs'), path = require('path')
 const { local, home } = require('./comun')
-const { DETAILS, INFO, viva } = require('./vistas')
+const { DETAILS, INFO } = require('./vistas'), tarjeta = require('./tarjeta')
 const { certDe } = require('./perfiles'), permisos = require('./permisos')
 const ajustes = require('./ajustes'), red = require('./red'), info = require('./info'), reporte = require('./reporte'), mocks = require('./mocks')
 
@@ -26,7 +26,7 @@ module.exports = x => {
   let mine = false, selfNav = false, fails = [], failT = null, redirs = [], corsSeen = new Set()
   // recent: las últimas fetch/XHR terminadas (bien o mal), para la pestaña «Peticiones» (copiar como curl o fetch, repetir)
   let reqs = new Map(), failList = [], failN = 0, recent = [], socks = new Map(), hmrDown = false, navSeq = 0, docs = new Map()
-  let hdrN = 0, hdrHosts = new Set(), det = null, inf = null, infX = 0 // det, inf: las vistas de Problemas y de la información
+  let hdrN = 0, hdrHosts = new Set(), infX = 0
   let errors = 0, lastErr = '', errList = [], errN = 0 // los errores de la página: cuántos (la barra), el último y la lista
   const note = (t, o) => x.note(t, o)
   const devUrl = u => /^https?:/.test(u) && (local(u) || !!x.own) // localhost o un perfil con nombre (staging, paneles)
@@ -119,7 +119,7 @@ module.exports = x => {
   const keep = r => { // en la lista de las recientes (las de argonauta, como las de «Repetir», también)
     if (!devPage()) return
     r.n ??= ++failN; r.t ??= Date.now(); recent.push(r); if (recent.length > 100) recent.shift()
-    if (det?.getVisible() && tabNow === 'todas') clearTimeout(keepT), keepT = setTimeout(() => det.getVisible() && sendDetails(null), 300) // la lista, al día
+    if (det.visible() && tabNow === 'todas') clearTimeout(keepT), keepT = setTimeout(() => det.visible() && sendDetails(null), 300) // la lista, al día
   }
   let keepT = null, tabNow = ''
   const failure = r => {
@@ -155,39 +155,30 @@ module.exports = x => {
   const loaded = w => { // al terminar de cargar: ¿se recargó sola? (y la información de la página, si está abierta, se pone al día)
     if (!selfNav && devPage()) w.executeJavaScriptInIsolatedWorld(1001, [{ code: "performance.getEntriesByType('navigation')[0]?.type" }])
       .then(ty => ty === 'reload' && w === x.wc && avisar(t('La página se recargó sola (`location.reload()`, p. ej. el HMR)'), { icono: 'recargar', id: 'recarga', tipo: 'recargas' })).catch(() => {})
-    if (inf?.getVisible()) setTimeout(() => inf.getVisible() && showInfo(infX), 300) // con el load ya medido
+    if (inf.visible()) setTimeout(() => inf.visible() && showInfo(infX), 300) // con el load ya medido
   }
 
-  // Una vista superpuesta (Problemas, información), creada la primera vez, sobre la página y debajo de la ayuda
-  const overlay = (url, hide, onMsg) => {
-    const v = new WebContentsView({ webPreferences: x.mem }); v.setBackgroundColor('#0000'); v.setVisible(false)
-    x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(viva(url))
-    x.onEsc(v, hide); x.msg(v, onMsg); return v
-  }
-  const raise = v => { x.bar.setVisible(false); x.pal.setVisible(false); x.mkv.setVisible(false); x.front(v); v.setVisible(true); v.webContents.focus() }
-  const whenLoaded = (v, f) => v.webContents.isLoading() ? v.webContents.once('did-finish-load', f) : f()
   // Problemas (el toast de las peticiones, ● de la barra o la paleta): peticiones que fallaron y errores de la consola
+  const det = tarjeta(x, DETAILS, 'det', m => {
+    const a = /^(\w+):(\d+)$/.exec(m); if (!a) return
+    if (a[1] === 'errcopiar') { const e = errList.find(y => y.n === +a[2]); return e && clipboard.writeText(`${e.msg}\n${e.src}\n${e.stack}`.trim()).then(() => note(t('Error copiado'), 'ok')).catch(() => {}) }
+    if (a[1] === 'consola') { hideDetails(); return x.dt.panel('console') }
+    if (a[1] === 'tab') { tabNow = ['todas', 'peticiones', 'errores'][+a[2]] || ''; return }
+    const r = failList.find(y => y.n === +a[2]) || recent.find(y => y.n === +a[2]); if (!r) return
+    if (a[1] === 'curl') clipboard.writeText(reporte.curl(r)).then(() => note(t('Copiada como curl'), 'ok')).catch(() => {})
+    else if (a[1] === 'fetch') clipboard.writeText(reporte.fetchJs(r)).then(() => note(t('Copiada como fetch'), 'ok')).catch(() => {})
+    else if (a[1] === 'repetir') repeat(r)
+    else if (a[1] === 'mock') aMock(r)
+    else if (a[1] === 'editar') { hideDetails(); x.api.abrir(r) }
+    else if (a[1] === 'copiar') clipboard.writeText(r.body || '').then(() => note(t('Respuesta copiada'), 'ok')).catch(() => {})
+    else if (a[1] === 'red') { hideDetails(); x.dt.panel() }
+  }, { crudo: true }), hideDetails = det.ocultar
   const showDetails = (n = failList.at(-1)?.n, tab = 'peticiones') => {
-    if (!det) { det = overlay(DETAILS, hideDetails, m => {
-      if (m === 'arg:det-close') return hideDetails()
-      const a = /^arg:det:(\w+):(\d+)$/.exec(m); if (!a) return
-      if (a[1] === 'errcopiar') { const e = errList.find(y => y.n === +a[2]); return e && clipboard.writeText(`${e.msg}\n${e.src}\n${e.stack}`.trim()).then(() => note(t('Error copiado'), 'ok')).catch(() => {}) }
-      if (a[1] === 'consola') { hideDetails(); return x.dt.panel('console') }
-      if (a[1] === 'tab') { tabNow = ['todas', 'peticiones', 'errores'][+a[2]] || ''; return }
-      const r = failList.find(y => y.n === +a[2]) || recent.find(y => y.n === +a[2]); if (!r) return
-      if (a[1] === 'curl') clipboard.writeText(reporte.curl(r)).then(() => note(t('Copiada como curl'), 'ok')).catch(() => {})
-      else if (a[1] === 'fetch') clipboard.writeText(reporte.fetchJs(r)).then(() => note(t('Copiada como fetch'), 'ok')).catch(() => {})
-      else if (a[1] === 'repetir') repeat(r)
-      else if (a[1] === 'mock') aMock(r)
-      else if (a[1] === 'editar') { hideDetails(); x.api.abrir(r) }
-      else if (a[1] === 'copiar') clipboard.writeText(r.body || '').then(() => note(t('Respuesta copiada'), 'ok')).catch(() => {})
-      else if (a[1] === 'red') { hideDetails(); x.dt.panel() }
-    }); x.layout() }
-    tabNow = tab; raise(det); whenLoaded(det, () => sendDetails(n | 0))
+    tabNow = tab; det.mostrar(() => sendDetails(n | 0))
   }
   const sendDetails = n => { // n: la que se muestra (null: la elegida sigue)
     const out = l => l.map(({ t0, ...r }) => ({ ...r, why: r.status >= 400 || r.error ? red.why(r) : '', short: red.short(r.url, r.page) })).reverse()
-    det.webContents.executeJavaScript(`open(${JSON.stringify({ tab: tabNow, todas: out(recent), peticiones: out(failList), errores: [...errList].reverse(), dev: devPage() })}, ${JSON.stringify(n)})`).catch(() => {})
+    det.run('open', { tab: tabNow, todas: out(recent), peticiones: out(failList), errores: [...errList].reverse(), dev: devPage() }, n)
   }
   const repeat = r => { // desde la página, con sus cookies: vuelve a la lista (y si falla, avisa como cualquier otra)
     if (!devPage()) return note(t('Repetir es para las páginas de desarrollo'), 'warn')
@@ -204,7 +195,6 @@ module.exports = x => {
     x.rules(u)
     note(t('Mock guardado para {h}: {r}', { h: '`' + host + '`', r: '`' + `${regla.metodo} ${red.short(regla.ruta)} → ${regla.estado}` + '`' }), { tono: 'ok', id: 'mock', ms: 8000, boton: t('Ver'), accion: () => { hideDetails(); x.panel.open('mocks') } })
   }
-  const hideDetails = () => { if (det?.getVisible()) { det.setVisible(false); x.rest() } }
 
   // Información de la página (el botón ⓘ o Ctrl+Alt+I): en una tarjeta debajo del botón (x, su posición)
   const pageInfo = async () => {
@@ -220,27 +210,24 @@ module.exports = x => {
       mocks: x.mocks.length, mockN: x.mockN, hdrN, hdrHosts: [...hdrHosts], noCors: x.noCors })
   }
   let solo = false // la tarjeta abierta: false (ⓘ), 'cand' (el candado) o 'iso' (qué es una ventana aislada)
+  const inf = tarjeta(x, INFO, 'info', m => {
+    if (m.startsWith('perm:')) {
+      const o = JSON.parse(m.slice(5)), w = x.wc
+      if (![true, false, null].includes(o.v) || !permisos.poner(x.ses, x.failed || w.getURL(), o.k, o.q, o.v)) return
+      note(t('Permiso cambiado: la página puede necesitar una recarga'), { tono: 'ok', id: 'permisos', boton: t('Recargar'), accion: () => { if (w === x.wc && !w.isDestroyed()) mine = true, w.reload() } })
+      return showInfo(infX)
+    }
+    const a = /^act:(\w+)$/.exec(m)?.[1]; if (!a) return
+    if (a === 'pem') { const c = certDe(x.ses, x.failed || x.wc.getURL()); return c && clipboard.writeText(c.pem).then(() => note(t('Certificado copiado'), 'ok')).catch(() => {}) }
+    if (a === 'copiar') return pageInfo().then(o => clipboard.writeText(info.texto(o)).then(() => note(t('Información copiada'), 'ok'))).catch(() => {})
+  }, { crudo: true }), hideInfo = inf.ocultar
   const showInfo = async (pos, cand = false) => {
     solo = cand
-    if (!inf) { inf = overlay(INFO, hideInfo, m => {
-      if (m === 'arg:info-close') return hideInfo()
-      if (m.startsWith('arg:info:perm:')) {
-        const o = JSON.parse(m.slice(14)), w = x.wc
-        if (![true, false, null].includes(o.v) || !permisos.poner(x.ses, x.failed || w.getURL(), o.k, o.q, o.v)) return
-        note(t('Permiso cambiado: la página puede necesitar una recarga'), { tono: 'ok', id: 'permisos', boton: t('Recargar'), accion: () => { if (w === x.wc && !w.isDestroyed()) mine = true, w.reload() } })
-        return showInfo(infX)
-      }
-      const a = /^arg:info:act:(\w+)$/.exec(m)?.[1]; if (!a) return
-      if (a === 'pem') { const c = certDe(x.ses, x.failed || x.wc.getURL()); return c && clipboard.writeText(c.pem).then(() => note(t('Certificado copiado'), 'ok')).catch(() => {}) }
-      if (a === 'copiar') return pageInfo().then(o => clipboard.writeText(info.texto(o)).then(() => note(t('Información copiada'), 'ok'))).catch(() => {})
-    }); x.layout() }
     if (pos == null) pos = await x.title.webContents.executeJavaScript('Math.round(inf.getBoundingClientRect().left)').catch(() => 8)
     infX = pos; const u = x.failed || x.wc.getURL(), o = cand === 'iso' ? info.aislada() : cand ? info.candado({ u, failed: x.failed, cert: certDe(x.ses, u) }) : await pageInfo().catch(e => ({ url: x.wc.getURL(), secs: [{ t: 'Error', filas: [[t('No se pudo leer'), e.message, 'err']] }], acc: [] }))
-    if (!inf.getVisible()) raise(inf)
-    whenLoaded(inf, () => inf.webContents.executeJavaScript(`open(${JSON.stringify({ ...o, x: Math.max(0, pos - 8) })})`).catch(() => {}))
+    const abrir = () => inf.run('open', { ...o, x: Math.max(0, pos - 8) }); inf.visible() ? inf.lista(abrir) : inf.mostrar(abrir)
   }
-  const hideInfo = () => { if (inf?.getVisible()) { inf.setVisible(false); x.rest() } }
-  const toggleInfo = (pos, cand = false) => inf?.getVisible() && solo === cand ? hideInfo() : (cand === 'iso' || !x.blank() || x.failed) && showInfo(pos, cand)
+  const toggleInfo = (pos, cand = false) => inf.visible() && solo === cand ? hideInfo() : (cand === 'iso' || !x.blank() || x.failed) && showInfo(pos, cand)
 
   // Reporte de error (Ctrl+Alt+R, la paleta o la llave): captura, información de la página, errores con su stack y
   // peticiones que fallaron (como curl, sin secretos), en Markdown al portapapeles y en un .md junto a la captura
@@ -270,7 +257,7 @@ module.exports = x => {
   return {
     devUrl, netEvent, cdp, consoleMsg, navStart, navigated, loaded, showDetails, showErrors: () => showDetails(errList.at(-1)?.n, 'errores'),
     showRequests: () => showDetails(recent.at(-1)?.n, 'todas'),
-    toggleInfo, report, contexto, aMock, views: () => [det, inf],
+    toggleInfo, report, contexto, aMock, views: () => [...det.views(), ...inf.views()],
     ours: () => { mine = true }, // la recarga que viene la pidió argonauta (Ctrl+R, argo --reload, una sesión…): no avisa
     rulesChanged: () => { hdrN = 0; hdrHosts = new Set() }, // otra página: las peticiones con encabezados extra se cuentan de nuevo
     get errors() { return errors }, get lastErr() { return lastErr }, get hdrN() { return hdrN }, get hdrHosts() { return hdrHosts },

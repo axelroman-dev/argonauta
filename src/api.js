@@ -4,10 +4,10 @@
 // ventana (sus cookies y su certificado propio) y los encabezados extra del perfil: por eso no hay CORS, y los mocks (que son
 // de la página) no la tocan. Solo se escribe en disco lo que el usuario guarda en una colección; las respuestas, nunca.
 // x: win, mem, bar, pal, mkv, front, over, layout, rest, onEsc, msg, note, wc, failed, blank, P, sesionDe, dv
-const { WebContentsView, clipboard, dialog, shell } = require('electron')
+const { clipboard, dialog, shell } = require('electron')
 const fs = require('fs'), path = require('path'), os = require('os')
 const { t } = require('./idioma')
-const { API, viva } = require('./vistas')
+const { API } = require('./vistas'), tarjeta = require('./tarjeta')
 const { fix, real, local } = require('./comun')
 const red = require('./red'), { curl, fetchOpts } = require('./reporte')
 const { deCurl } = require('./curl'), { armar, comprobar, tomadas, variables } = require('./peticion'), { vacio } = require('./bru'), colecciones = require('./colecciones')
@@ -36,10 +36,11 @@ const bien = r => r.status >= 200 && r.status < 400
 
 module.exports = x => {
   const col = colecciones.de(x.P), hechas = new Map(), tom = new Map() // hechas: las últimas respuestas por número; tom: colección -> variables tomadas de sus respuestas; solo en memoria
-  let v = null, enCurso = null, num = 0, sucias = 0
-  const js = c => v && !v.webContents.isDestroyed() ? v.webContents.executeJavaScript(c).catch(() => {}) : null
-  const di = (f, ...a) => js(`${f}(${a.map(y => JSON.stringify(y ?? null)).join(', ')})`)
-  const cuando = f => v.webContents.isLoading() ? v.webContents.once('did-finish-load', f) : f()
+  const c = tarjeta(x, API, 'api', async o => {
+    if (!Object.hasOwn(OPS, o.op)) return
+    try { await OPS[o.op](o) } catch (e) { x.note(t('No se pudo: {e}', { e: e.message }), 'err') }
+  }, { esc: () => js('esc()')?.then(y => y || hide()) }), hide = c.ocultar, { js, run: di } = c
+  let abierta = false, enCurso = null, num = 0, sucias = 0
   const estado = (mas = {}) => di('estado', { cols: col.estado().map(c => ({ ...c, tomadas: tom.get(c.dir) || {} })), ...mas })
 
   // Envía m (de la colección de f, si tiene) -> lo que pasó; lanza si no se puede armar
@@ -116,26 +117,12 @@ module.exports = x => {
     copiar: o => clipboard.writeText(hechas.get(o.id)?.body || '').then(() => x.note(t('Respuesta copiada'), 'ok')),
   }
   const show = r => { // r: una petición de Peticiones, para editarla
-    const nueva = !v
-    if (!v) {
-      v = new WebContentsView({ webPreferences: x.mem }); v.setBackgroundColor('#0000'); v.setVisible(false)
-      x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(viva(API)); x.onEsc(v, () => js('esc()')?.then(y => y || hide()))
-      x.msg(v, async m => {
-        if (m === 'arg:api-close') return hide()
-        if (!m.startsWith('arg:api:')) return
-        let o; try { o = JSON.parse(m.slice(8)) } catch { return }
-        if (!Object.hasOwn(OPS, o.op)) return
-        try { await OPS[o.op](o) } catch (e) { x.note(t('No se pudo: {e}', { e: e.message }), 'err') }
-      })
-      x.layout()
-    }
-    x.bar.setVisible(false); x.pal.setVisible(false); x.mkv.setVisible(false); x.front(v); v.setVisible(true); v.webContents.focus()
+    const nueva = !abierta; abierta = true
     const u = x.failed || (x.blank() ? '' : x.wc.getURL())
     const m = r ? aModelo({ method: r.method, url: r.url, headers: Object.entries(fetchOpts(r).headers), body: r.post || '' })
       : nueva ? { ...vacio(), url: /^https?:/.test(u) ? u : '' } : null // al volver a abrirla, lo que tenía
-    cuando(async () => { try { await estado() } catch (e) { x.note(e.message, 'err') } m ? di('pon', m) : js('foco()') }) // las colecciones se releen: pudieron cambiar por git o Bruno
+    c.mostrar(async () => { try { await estado() } catch (e) { x.note(e.message, 'err') } m ? di('pon', m) : js('foco()') }) // las colecciones se releen: pudieron cambiar por git o Bruno
   }
-  const hide = () => { if (v?.getVisible()) { v.setVisible(false); x.rest() } }
-  return { toggle: () => v?.getVisible() ? hide() : show(), abrir: r => show(r), views: () => [v], sucias: () => sucias }
+  return { toggle: () => c.visible() ? hide() : show(), abrir: r => show(r), views: c.views, sucias: () => sucias }
 }
 Object.assign(module.exports, { deCurl, aModelo })

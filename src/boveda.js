@@ -3,9 +3,9 @@
 // la clave y el código), crear, editar y borrar, y generar contraseñas. Todo va por bw serve (gestores.js), que guarda en el servidor
 // de Bitwarden: argonauta no guarda nada. La vista (boveda.html) pide con arg:bov:{ n, op, … } y main contesta respuesta(n, datos).
 // x: win, P, front, mem, bar, pal, mkv, note, layout, rest, onEsc, msg, over, url (la de la página), twin (abrir en otra ventana)
-const { WebContentsView, clipboard } = require('electron')
+const { clipboard } = require('electron')
 const { t } = require('./idioma'), gestores = require('./gestores'), totp = require('./totp')
-const { BOVEDA, viva } = require('./vistas')
+const { BOVEDA } = require('./vistas'), tarjeta = require('./tarjeta')
 
 // Lo que se muestra en la lista (sin la clave ni el secreto del código)
 const resumen = i => ({ id: i.id, n: String(i.name || ''), u: String(i.login?.username || ''), uri: String(i.login?.uris?.[0]?.uri || ''), tipo: i.type,
@@ -24,8 +24,11 @@ const copiar = async (s, secreto) => { // en Electron 45 el portapapeles es así
 
 module.exports = Object.assign(x => {
   const bw = () => gestores.de(x.P).gestor('bitwarden') // el del perfil de la ventana
-  let v = null
-  const reply = (n, r) => { try { v.webContents.executeJavaScript(`respuesta(${n | 0}, ${JSON.stringify(r)})`).catch(() => {}) } catch {} }
+  const c = tarjeta(x, BOVEDA, 'bov', async o => {
+    const f = Object.hasOwn(ops, o.op) && ops[o.op]; if (!f) return
+    try { reply(o.n, { ok: await f(o) }) } catch (e) { reply(o.n, { error: e.message }) }
+  }), hide = c.ocultar
+  const reply = (n, r) => c.run('respuesta', n | 0, r)
   const ops = {
     async estado() {
       const g = bw(); if (!g.on()) return { estado: 'apagado' }
@@ -61,23 +64,6 @@ module.exports = Object.assign(x => {
     async abrir(o) { const u = String(o.u || ''); if (/^https?:\/\//i.test(u)) x.twin(u); return true },
     async ajustes() { hide(); x.ajustes(); return true },
   }
-  const show = () => {
-    if (!v) {
-      v = new WebContentsView({ webPreferences: x.mem }); v.setBackgroundColor('#0000'); v.setVisible(false)
-      x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(viva(BOVEDA)); x.onEsc(v, hide)
-      x.msg(v, async m => {
-        if (m === 'arg:bov-close') return hide()
-        if (!m.startsWith('arg:bov:')) return
-        let o; try { o = JSON.parse(m.slice(8)) } catch { return }
-        const f = ops[o.op]; if (!f) return
-        try { reply(o.n, { ok: await f(o) }) } catch (e) { reply(o.n, { error: e.message }) }
-      })
-      x.layout()
-    }
-    x.bar.setVisible(false); x.pal.setVisible(false); x.mkv.setVisible(false); x.front(v); v.setVisible(true); v.webContents.focus()
-    const send = () => v.webContents.executeJavaScript('abrir()').catch(() => {})
-    v.webContents.isLoading() ? v.webContents.once('did-finish-load', send) : send()
-  }
-  const hide = () => { if (v?.getVisible()) { v.setVisible(false); x.rest() } }
-  return { toggle: () => v?.getVisible() ? hide() : show(), show, hide, views: () => [v] }
+  const show = () => c.mostrar(() => c.run('abrir'))
+  return { toggle: () => c.visible() ? hide() : show(), show, hide, views: c.views }
 }, { copiar })

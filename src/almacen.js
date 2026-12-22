@@ -2,16 +2,17 @@
 // localStorage y sessionStorage (en el mundo aislado 1001: comparte el storage con la página) y las cookies del sitio
 // (de la sesión, con las HttpOnly), para ver, editar, agregar o borrar valores sueltos sin abrir las DevTools.
 // x: win, front, mem, help, bar, pal, mkv, wc, ses, failed, blank, note, layout, rest, onEsc, msg, reload
-const { WebContentsView, clipboard } = require('electron')
+const { clipboard } = require('electron')
 const { t } = require('./idioma')
-const { ALMACEN, viva } = require('./vistas')
+const { ALMACEN } = require('./vistas'), tarjeta = require('./tarjeta')
 
 const READ = `JSON.stringify([localStorage, sessionStorage].map(s => { const o = []; for (let i = 0; i < s.length; i++) { const k = s.key(i); o.push([k, s.getItem(k)]) } return o }))`
 const urlOf = c => `${c.secure ? 'https' : 'http'}://${c.domain.replace(/^\./, '')}${c.path || '/'}` // para cookies.set y remove
 const same = (a, b) => a.name === b.name && a.domain === b.domain && a.path === b.path
 
 module.exports = x => {
-  let v = null, origin = ''
+  const c = tarjeta(x, ALMACEN, 'alm', o => op(o).catch(e => send(t('No se pudo: {e}', { e: e.message }), true))), hide = c.ocultar
+  let origin = ''
   const page = () => { const u = x.failed ? '' : x.wc.getURL(); return /^https?:/.test(u) ? new URL(u) : null }
   const world = code => x.wc.executeJavaScriptInIsolatedWorld(1001, [{ code }])
   const cookies = async u => { // las que se mandan a esta página y las del host (también las de otras rutas), sin repetir
@@ -28,7 +29,7 @@ module.exports = x => {
   const send = async (msg = '', bad = false) => {
     const d = await data().catch(e => ({ error: e.message }))
     if (!d) return hide()
-    v.webContents.executeJavaScript(`load(${JSON.stringify(d)}, ${JSON.stringify(msg)}, ${bad})`).catch(() => {})
+    c.run('load', d, msg, bad)
   }
   const store = t => t === 'local' ? 'localStorage' : 'sessionStorage'
   const op = async o => {
@@ -57,26 +58,12 @@ module.exports = x => {
   }
   const show = async tab => { // tab: 'local', 'session' o 'cookie' (sin decir cuál, la última)
     if (!page()) return x.note(t('El almacenamiento es de un sitio: abre primero la página'), 'warn')
-    if (!v) {
-      v = new WebContentsView({ webPreferences: x.mem }); v.setBackgroundColor('#0000'); v.setVisible(false)
-      x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(viva(ALMACEN)); x.onEsc(v, hide)
-      x.msg(v, m => {
-        if (m === 'arg:alm-close') return hide()
-        if (!m.startsWith('arg:alm:')) return
-        let o; try { o = JSON.parse(m.slice(8)) } catch { return }
-        op(o).catch(e => send(t('No se pudo: {e}', { e: e.message }), true))
-      })
-      x.layout()
-    }
-    x.bar.setVisible(false); x.pal.setVisible(false); x.mkv.setVisible(false); x.front(v); v.setVisible(true); v.webContents.focus()
-    const go = () => { if (tab) v.webContents.executeJavaScript(`ir(${JSON.stringify(tab)})`).catch(() => {}); send() }
-    v.webContents.isLoading() ? v.webContents.once('did-finish-load', go) : go()
+    c.mostrar(() => { if (tab) c.run('ir', tab); send() })
   }
-  const hide = () => { if (v?.getVisible()) { v.setVisible(false); x.rest() } }
   return {
     show,
-    toggle: () => v?.getVisible() ? hide() : show(),
-    loaded: () => v?.getVisible() && send(), // la página recargó o navegó: los datos nuevos (o se cierra, si ya no es un sitio)
-    views: () => [v],
+    toggle: () => c.visible() ? hide() : show(),
+    loaded: () => c.visible() && send(), // la página recargó o navegó: los datos nuevos (o se cierra, si ya no es un sitio)
+    views: c.views,
   }
 }

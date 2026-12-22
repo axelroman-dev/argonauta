@@ -7,9 +7,9 @@
 // - La lista es una por perfil. La de localhost y las de los perfiles con nombre se guardan (descargas.json, 600: las URLs
 //   pueden llevar tokens); lo de los sitios externos y las ventanas aisladas solo está en memoria.
 // x: win, front, mem, P, ses, bar, pal, mkv, note, layout, rest, onEsc, msg, over, me, ajustes
-const { app, dialog, shell, clipboard, WebContentsView } = require('electron'), fs = require('fs'), path = require('path'), crypto = require('crypto')
+const { app, dialog, shell, clipboard } = require('electron'), fs = require('fs'), path = require('path'), crypto = require('crypto')
 const { t } = require('./idioma'), { wins, home, datos, real } = require('./comun'), ajustes = require('./ajustes')
-const { LOCAL, isLocalSes, ownsLocal, sessionFor } = require('./perfiles'), { DESCARGAS, viva } = require('./vistas')
+const { LOCAL, isLocalSes, ownsLocal, sessionFor } = require('./perfiles'), { DESCARGAS } = require('./vistas'), tarjeta = require('./tarjeta')
 
 const MAX = 200, VIVA = new Set(['baja', 'pausa', 'corte'])
 // Lo que se ejecuta al abrirlo: no se ofrece «Abrir», solo mostrarlo en su carpeta
@@ -184,11 +184,10 @@ const referer = (u, pagina) => {
 }
 
 module.exports = x => {
-  let v = null
-  const visible = () => !!v?.getVisible()
+  const c = tarjeta(x, DESCARGAS, 'des', o => op(o).catch(e => x.note(e.message, 'err'))), { visible } = c, hide = c.ocultar
   const datosVista = () => ({ preguntar: preguntar(), l: lista(x.P).map(d => ({ id: d.id, n: d.n, h: d.h, e: d.e, b: d.b, g: d.g, v: d.v, t: d.t, err: d.err || '', espera: !!d.espera, dir: d.f ? home(path.dirname(d.f)) : '',
     falta: d.e === 'ok' && !fs.existsSync(d.f), ejec: EJEC.test(d.n), repetir: !VIVA.has(d.e) && !d.post && /^https?:/.test(d.u), fijo: !!d.f && sitioDe(d.h) === path.dirname(d.f) })) })
-  const refrescar = () => { if (!visible()) return; for (const d of lista(x.P)) d.nueva = false; v.webContents.executeJavaScript(`load(${JSON.stringify(datosVista())})`).catch(() => {}) }
+  const refrescar = () => { if (!visible()) return; for (const d of lista(x.P)) d.nueva = false; c.run('load', datosVista()) }
   const op = async o => {
     const l = lista(x.P), d = l.find(y => y.id === o.id)
     if (o.op === 'vaciar') { for (let i = l.length; i--;) if (!VIVA.has(l[i].e)) l.splice(i, 1); escribir(x.P); return pintar(x.P) } // los archivos se quedan
@@ -213,25 +212,9 @@ module.exports = x => {
       x.note(ya ? t('{h} ya no tiene su propia carpeta', { h: d.h }) : t('Lo de {h} se guarda en {d}, sin preguntar', { h: d.h, d: home(dir) }), { tono: 'ok', id: 'des' })
     }
   }
-  const show = () => {
-    if (!v) {
-      v = new WebContentsView({ webPreferences: x.mem }); v.setBackgroundColor('#0000'); v.setVisible(false)
-      x.win.contentView.addChildView(v, x.over()); v.webContents.loadURL(viva(DESCARGAS)); x.onEsc(v, hide)
-      x.msg(v, m => {
-        if (m === 'arg:des-close') return hide()
-        if (!m.startsWith('arg:des:')) return
-        let o; try { o = JSON.parse(m.slice(8)) } catch { return }
-        op(o).catch(e => x.note(e.message, 'err'))
-      })
-      x.layout()
-    }
-    x.bar.setVisible(false); x.pal.setVisible(false); x.mkv.setVisible(false); x.front(v); v.setVisible(true); v.webContents.focus()
-    const send = () => { refrescar(); v.webContents.executeJavaScript('abrir()').catch(() => {}); x.me.soon() }
-    v.webContents.isLoading() ? v.webContents.once('did-finish-load', send) : send()
-  }
-  const hide = () => { if (visible()) { v.setVisible(false); x.rest() } }
+  const show = () => c.mostrar(() => { refrescar(); c.run('abrir'); x.me.soon() })
   return { guardarDatos: (b, n, u) => guardarDatos(x, b, n, u), esPost: u => posts.has(u), bajar: u => { pidio = x.me; x.ses.downloadURL(u) },
     guardar: (wc, u) => { pidio = x.me; wc.downloadURL(u, referer(u, wc.getURL())) }, // desde la página: un blob: solo existe ahí
-    toggle: () => visible() ? hide() : show(), mostrar: show, refrescar, visible, views: () => [v] }
+    toggle: () => visible() ? hide() : show(), mostrar: show, refrescar, visible, views: c.views }
 }
 Object.assign(module.exports, { vigilar, estado, activas, cfg, guardar, preguntar, carpeta, ponerSitio, elegirCarpeta, limpio, libre, archivo })
