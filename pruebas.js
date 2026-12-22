@@ -2219,7 +2219,7 @@ web.on('listening', () => tls.on('listening', () => {
           aj.save({ gestores: { bitwarden: { on: true, puerto: await libre() } } })
           const e = await g.estado(), a = (await g.buscar(`${L}/`)).aviso?.texto; if (e !== estado || !aviso.test(a)) throw new Error(`${dice} → ${e}: ${a}`)
         }
-      } finally { antes === undefined ? delete process.env.ARGONAUTA_BW : process.env.ARGONAUTA_BW = antes; aj.save({ gestores: undefined }) }
+      } finally { antes === undefined ? delete process.env.ARGONAUTA_BW : process.env.ARGONAUTA_BW = antes; aj.save({ gestores: undefined }); for (const w of require('./src/comun').wins) w.paint() }
     })
     await check('bóveda de Bitwarden (Ctrl+Shift+Y, el escudo): este sitio, ver y copiar, el código, crear con una generada, editar sin perder las passkeys, borrar, bloquear', async () => {
       const aj = require('./src/ajustes'), http = require('http'), pedidas = []
@@ -2510,11 +2510,11 @@ web.on('listening', () => tls.on('listening', () => {
       try {
         aj.save({ gestores: { bitwarden: { on: true, puerto: bw.address().port } }, noGuardar: [] })
         await go(`http://externo.test:${P}/acceso`, 'Acceso'); await js(wc(), 'u.value = "x"; p.value = "y"; document.querySelector("button").click(), 1'); await titled('Dentro')
-        await pregunta('Guardar en Bitwarden'); if ((await tarjeta()).includes('En Credenciales')) throw new Error('Credenciales fuera de localhost')
+        await pregunta('Guardar en Bitwarden'); if ((await tarjeta()).includes('En Usuarios de prueba')) throw new Error('Usuarios de prueba fuera de localhost')
         await toca('Guardar en Bitwarden')
         await until(() => pedidas.some(x => x.m === 'POST' && x.b.login?.username === 'x' && x.b.login.password === 'y' && x.b.login.uris[0].uri === `http://externo.test:${P}`), 'creada en Bitwarden')
         await go(`${L}/acceso`, 'Acceso'); await js(wc(), 'u.value = "ana"; p.value = "nueva"; document.querySelector("button").click(), 1'); await titled('Dentro')
-        await pregunta('¿Actualizar la clave de «ana» en Bitwarden?'); await pregunta('En Credenciales'); await toca('Actualizar')
+        await pregunta('¿Actualizar la clave de «ana» en Bitwarden?'); await pregunta('En Usuarios de prueba'); await toca('Actualizar')
         await until(() => items[0].login.password === 'nueva' && items[0].login.uris[0].uri === L, 'clave actualizada, sin perder lo demás')
       } finally { aj.save({ gestores: undefined, noGuardar: [] }); bw.close(); await go(`${L}/`, 'Inicio') }
     })
@@ -2817,6 +2817,7 @@ web.on('listening', () => tls.on('listening', () => {
       await ev('general', 'document.querySelector("nav [data-s=apariencia]").click()'); await shown('apariencia')
       await ev('apariencia', 'document.querySelector("#url [data-v=nunca]").click()'); await until(() => read('ajustes.json').url === 'nunca', 'nunca en ajustes.json')
       await ev('apariencia', 'document.querySelector("#url [data-v=siempre]").click()')
+      ;[...require('./src/comun').wins].find(w => w.win === win).ajustes('apariencia', 'Pestañas'); await until(() => ev('apariencia', '/^Pestañas/.test(document.querySelector(".resaltado")?.textContent || "")'), 'la paleta lleva a Pestañas')
       await ev('apariencia', 'document.querySelector("nav [data-s=avisos]").click()'); await shown('avisos'); await until(() => read('ajustes.json').url === 'siempre', 'siempre')
       // avisos: un interruptor por tipo; apagar «Peticiones que fallan» los silencia, y se guarda en ajustes.json
       const sws = await ev('avisos', '[...document.querySelectorAll("#avisos .sw")].map(b => b.dataset.k + (b.classList.contains("on") ? "+" : "-")).join(" ")')
@@ -2830,7 +2831,11 @@ web.on('listening', () => tls.on('listening', () => {
       await until(() => read('ajustes.json').avisos?.peticiones === true, 'peticiones encendido de nuevo')
       js(wc(), 'fetch("/api/falla?encendido"), 1'); await until(async () => /encendido/.test(await avisos()), 'avisa de nuevo')
       // Encabezados: con el host de la página, agregar uno lo guarda (600) y vale desde la próxima petición
-      await ev('avisos', 'document.querySelector("nav [data-s=encabezados]").click()'); await shown('encabezados')
+      await ev('avisos', 'document.querySelector("nav [data-s=mocks]").click()'); await shown('mocks')
+      if (await ev('mocks', 'reglas.hidden || getComputedStyle(reglas).display === "none"')) throw new Error('Reglas por sitio sin sus pestañas')
+      await ev('mocks', 'document.querySelector("#reglas [data-s=encabezados]").click()'); await shown('encabezados'); await hidden('mocks')
+      if (await ev('encabezados', '[...document.querySelectorAll("#marco .on")].map(a => a.textContent).join()') !== 'Reglas por sitio,Encabezados') throw new Error('la entrada y la pestaña marcadas')
+      if (process.env.FOTOS) fs.writeFileSync(path.join(process.env.FOTOS, 'reglas.png'), (await view('encabezados').webContents.capturePage()).toPNG())
       if (await ev('encabezados', 'host.value') !== `localhost:${P}`) throw new Error('encabezados no abrió con el host de la página')
       await ev('encabezados', 'document.querySelector(".add").click()'); await type('encabezados', '.k', 'X-Desde-Ajustes'); await type('encabezados', '.v', 'si')
       const hf = path.join(dir, 'argonauta', 'encabezados.json')
@@ -2839,7 +2844,7 @@ web.on('listening', () => tls.on('listening', () => {
       if ((await js(wc(), 'fetch("/eco").then(r => r.json())'))['x-desde-ajustes'] !== 'si') throw new Error('el encabezado no llegó')
       await ev('encabezados', 'document.querySelector(".r button[title=Borrar]").click()')
       await until(() => !Object.keys(JSON.parse(fs.readFileSync(hf, 'utf8'))).length, 'encabezados.json vacío')
-      await ev('encabezados', 'document.querySelector("nav [data-s=mocks]").click()'); await shown('mocks'); await hidden('encabezados')
+      await ev('encabezados', 'document.querySelector("#reglas [data-s=mocks]").click()'); await shown('mocks'); await hidden('encabezados')
       if (await ev('mocks', 'host.value') !== `localhost:${P}`) throw new Error('no abrió con el host de la página')
       await ev('mocks', 'document.querySelector(".add").click()'); await type('mocks', '.ruta', '/api/panel'); await type('mocks', '.det textarea:not(.h)', '{"desde":"panel"}')
       await until(() => read('mocks.json')[`localhost:${P}`]?.[0]?.json?.desde === 'panel', 'regla en mocks.json')
@@ -2848,7 +2853,7 @@ web.on('listening', () => tls.on('listening', () => {
       await has('Mocks: 1')
       const r = await js(wc(), `fetch('/api/panel').then(async r => r.status + ' ' + await r.text())`)
       if (r !== '201 {"desde":"panel"}') throw new Error(r)
-      await ev('mocks', 'document.querySelector("nav [data-s=bloqueos]").click()'); await shown('bloqueos')
+      await ev('mocks', 'document.querySelector("#reglas [data-s=bloqueos]").click()'); await shown('bloqueos')
       if (await ev('bloqueos', 'host.value') !== '*') throw new Error('bloqueos no abrió en todos los sitios')
       await ev('bloqueos', 'document.querySelector(".add").click()'); await type('bloqueos', '.r input', '*/bloq-panel*')
       await until(() => read('bloqueos.json')['*']?.[0] === '*/bloq-panel*', 'patrón en bloqueos.json'); await has('Bloqueadas')
@@ -3379,7 +3384,7 @@ web.on('listening', () => tls.on('listening', () => {
       const SEC = ['general', 'apariencia', 'avisos', 'perfiles', 'sync', 'historial', 'marcadores', 'credenciales', 'sesiones', 'extensiones', 'mocks', 'bloqueos', 'encabezados']
       let any = await until(() => win.contentView.children.find(v => SEC.some(n => v.webContents.getURL().endsWith('#' + n)) && v.getVisible()), 'ajustes'), probadas = []
       for (const n of SEC) {
-        await js(any.webContents, `document.querySelector("nav [data-s=${n}]")?.click(), 1`)
+        await js(any.webContents, `document.querySelector("nav [data-s=${n}], .tabs [data-s=${n}]")?.click(), 1`)
         const sec = await until(() => view(n)?.getVisible() && view(n), n), w = sec.webContents
         const id = await js(w, `(() => { const i = [...document.querySelectorAll('input:not([type]), input[type=text], input[type=password], input[type=search], textarea')].find(i => i.id !== 'busca' && i.offsetParent && !i.disabled && !i.readOnly && !i.value); if (!i) return ''; i.dataset.prueba = 1; i.focus(); return i.id || i.placeholder || 'campo' })()`)
         if (id) {

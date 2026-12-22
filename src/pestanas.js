@@ -174,4 +174,4 @@ const donde = ({ de, aparte, fondo, junto, clave, o }) => {
 // Cambió el estilo (Ajustes › Apariencia, aquí o en otro proceso): las ventanas abiertas, ya
 const aplicar = () => { for (const m of marcos) { m.colocar(); for (const p of m.l) { if (!una()) p.me?.tira(null); p.me?.paint() } m.act?.emit('medida'); m.pintar() } }
 
-module.exports = { activas, donde, cfg, una, aplicar, OPC, ALTO, marcos }
+module.exports = { activas, donde, cfg, una, aplicar, OPC, marcos }

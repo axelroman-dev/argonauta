@@ -183,4 +183,4 @@ const abrirEn = (n, u = 'about:blank') => {
   const c = net.connect(sockPath(d), () => c.write(u.replace(/[\r\n]/g, '') + '\n')); c.on('error', () => {})
 }
 
-module.exports = { olvidarExternos, recordarExternos, certDe, iaSes, LOCAL, PERFILES, NOMBRE, lista, ordenar, enUso, crear, renombrar, borrar, abrirEn, holder, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, keepSessionCookies }
+module.exports = { recordarExternos, certDe, iaSes, LOCAL, PERFILES, lista, ordenar, crear, renombrar, borrar, abrirEn, holder, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, keepSessionCookies }

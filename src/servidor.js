@@ -113,4 +113,4 @@ const cambiarContrasena = async (c, correo, actual, nueva) => {
 }
 const salir = c => pedir(c.url, 'DELETE', '/v1/sesiones', { token: c.token, ms: 5000 })
 
-module.exports = { cifrar, descifrar, entrar, traer, subir, salir, equipos, cerrarEquipo, cambiarContrasena, urlDe, MIN }
+module.exports = { cifrar, descifrar, entrar, traer, subir, salir, equipos, cerrarEquipo, cambiarContrasena, MIN }

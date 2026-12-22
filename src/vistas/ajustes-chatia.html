@@ -3,17 +3,8 @@
   main llama a load({ agente, web, lista: [{ k, n, q (tipo) }], usado (hay sesiones que cerrar), boton, msg, bad }); avisa
   arg:chatia:{ op: 'elegir', q: 'agente' o 'web', v (un servicio, o '' apagado) } | { op: 'borrar' } | { op: 'boton', on }.
 -->
+<!--opciones-->
 <style>
-  .f { display: grid; grid-template-columns: minmax(120px, 220px) minmax(0, 1fr); gap: 6px 20px; align-items: center; padding: 14px 0; border-bottom: 1px solid #242428 }
-  .f:last-child { border-bottom: 0 }
-  .f b { color: #eee; font-weight: 500 }
-  .f p { grid-column: 2; margin: 0; color: #777; font-size: 12px }
-  .seg { display: flex; gap: 2px; background: #141416; border: 1px solid #2f2f35; border-radius: 7px; padding: 2px; justify-self: start }
-  .seg button { height: 26px; padding: 0 12px; color: #aaa }
-  .seg button.on { background: #2b4f80; color: #fff }
-  .v { display: flex; flex-wrap: wrap; align-items: center; gap: 10px } /* con el chat al lado, la ventana queda angosta */
-  .v button:not(.sw) { padding: 0 10px; height: 28px }
-  [hidden] { display: none !important }
   #iabot { display: flex; align-items: center; gap: 8px; flex-basis: 100%; cursor: pointer }
 </style>
 <header><h1>{{IA}}</h1></header>

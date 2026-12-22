@@ -1,0 +1,31 @@
+<!--
+  Lo común a las secciones de opciones de los ajustes (General, Apariencia, Avisos y preguntas, IA): una fila por opción (.f), los
+  botones de elegir uno (.seg) y ops(), la lista de interruptores, que avisa con el ask() de la sección. vistas.js la pone donde
+  una sección tiene el comentario «opciones».
+-->
+<style>
+  .f { display: grid; grid-template-columns: minmax(120px, 220px) minmax(0, 1fr); gap: 6px 20px; align-items: center; padding: 14px 0; border-bottom: 1px solid #242428 }
+  .f:last-child { border-bottom: 0 }
+  .f b { color: #eee; font-weight: 500 }
+  .f p { grid-column: 2; margin: 0; color: #777; font-size: 12px }
+  .seg { display: flex; gap: 2px; background: #141416; border: 1px solid #2f2f35; border-radius: 7px; padding: 2px; justify-self: start }
+  .seg button { height: 26px; padding: 0 12px; color: #aaa }
+  .seg button.on { background: #2b4f80; color: #fff }
+  .v { display: flex; flex-wrap: wrap; align-items: center; gap: 10px } /* con el chat al lado, la ventana queda angosta */
+  code { font: 12px ui-monospace, monospace; color: #bbb }
+  .v button:not(.sw) { padding: 0 10px; height: 28px }
+  [hidden] { display: none !important }
+  .f.av { align-items: start; grid-template-rows: auto 1fr } .f.av > p { grid-column: 1; grid-row: 2 } /* el título y su explicación, arriba a la izquierda */
+  .ops { display: grid; gap: 10px; padding: 2px 0; grid-row: span 2 }
+  .ops label { display: grid; grid-template-columns: auto 1fr; gap: 1px 12px; align-items: center; cursor: pointer }
+  .ops .sw { grid-row: span 2 }
+  .ops span { color: #ddd } .ops small { color: #777; font-size: 12px }
+  .f p a { color: #8ab4f8; cursor: pointer } .f p a:hover { text-decoration: underline }
+</style>
+<script>
+  const ops = (en, l, op) => en.replaceChildren(...l.map(a => { // un interruptor por tipo
+    const b = el('button', { className: 'sw' + (a.on ? ' on' : ''), title: a.on ? '{{Apagar}}' : '{{Encender}}', onclick: () => ask({ op, k: a.k, on: !a.on }) })
+    b.dataset.k = a.k
+    const l = el('label'); l.append(b, el('span', { textContent: a.n }), el('small', { textContent: a.d })); return l // el clic en el texto también
+  }))
+</script>

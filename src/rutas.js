@@ -9,5 +9,7 @@ const CFG = () => path.join(process.env.ARGONAUTA_APPDATA || (WIN ? process.env.
 // pipe (no pueden estar en una carpeta) con un nombre sacado de esa ruta
 const sockPath = d => WIN ? `\\\\.\\pipe\\argonauta-${crypto.createHash('sha1').update(path.resolve(d).toLowerCase()).digest('hex').slice(0, 16)}`
   : path.join(d, 'argonauta.sock')
+// ¿Sigue ese proceso? (de otro usuario, también)
+const vivo = pid => { try { return process.kill(pid, 0) } catch (e) { return e.code === 'EPERM' } }
 
-module.exports = { WIN, CFG, sockPath }
+module.exports = { WIN, CFG, sockPath, vivo }

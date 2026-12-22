@@ -73,4 +73,4 @@ const leidas = l => { const de = lector(), ya = new Set(); return l.flatMap(x =>
 // Las URLs que se ven como esa entrada: borrarla las borra todas
 const iguales = (l, u) => { const de = lector(), c = de(u); return c ? l.map(x => x.u).filter(v => { const d = de(v); return d && d.q === c.q && d.m === c.m }) : [u] }
 
-module.exports = { leidas, iguales, MOTORES, busqueda, valida, lista, actual, elegir, agregar, quitar, url, destino }
+module.exports = { leidas, iguales, busqueda, valida, lista, actual, elegir, agregar, quitar, url, destino }

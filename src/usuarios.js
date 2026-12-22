@@ -1,4 +1,4 @@
-// Usuarios de prueba: ~/.config/argonauta/usuarios.json, { "host:puerto": [{ nombre, usuario, clave }] }, a mano o en Ajustes › Credenciales.
+// Usuarios de prueba: ~/.config/argonauta/usuarios.json, { "host:puerto": [{ nombre, usuario, clave }] }, a mano o en Ajustes › Usuarios de prueba.
 // En un login se ofrece un desplegable (selector.js); la página solo recibe nombre y usuario, y la clave se escribe al elegir.
 const fs = require('fs'), path = require('path')
 const { readJson, writeJson, porPerfil } = require('./comun')

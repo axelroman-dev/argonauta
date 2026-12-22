@@ -8,7 +8,7 @@
 //   pueden llevar tokens); lo de los sitios externos y las ventanas aisladas solo está en memoria.
 // x: win, front, mem, P, ses, bar, pal, mkv, note, layout, rest, onEsc, msg, over, me, ajustes
 const { app, dialog, shell, clipboard } = require('electron'), fs = require('fs'), path = require('path'), crypto = require('crypto')
-const { t } = require('./idioma'), { wins, home, datos, real } = require('./comun'), ajustes = require('./ajustes')
+const { t } = require('./idioma'), { vivo } = require('./rutas'), { wins, home, datos, real } = require('./comun'), ajustes = require('./ajustes')
 const { LOCAL, isLocalSes, ownsLocal, sessionFor } = require('./perfiles'), { DESCARGAS } = require('./vistas'), tarjeta = require('./tarjeta')
 
 const MAX = 200, VIVA = new Set(['baja', 'pausa', 'corte'])
@@ -77,7 +77,6 @@ const usable = dir => { // ¿se puede escribir ahí? La crea si falta, y la prim
   if (!limpiadas.has(dir)) { limpiadas.add(dir); try { for (const f of fs.readdirSync(dir)) { const m = /^\.argonauta-(\d+)-\w+\.parcial$/.exec(f); if (m && !vivo(+m[1])) fs.rmSync(path.join(dir, f), { force: true }) } } catch {} }
   return true
 }
-const vivo = pid => { try { return process.kill(pid, 0) } catch (e) { return e.code === 'EPERM' } }
 const mover = async (a, b) => { try { await fs.promises.rename(a, b) } catch (e) { if (e.code !== 'EXDEV') throw e; await fs.promises.copyFile(a, b); await fs.promises.rm(a, { force: true }) } } // otro disco
 
 // ---- Cada descarga

@@ -128,7 +128,7 @@ function autocompletar(data, on, T) {
   addEventListener('focusout', () => setTimeout(() => { if (campo && !campo.matches(':focus')) cerrar() }), true)
   addEventListener('scroll', e => { if (e.target !== host) ubicar() }, true); addEventListener('resize', ubicar)
   addEventListener('keydown', e => {
-    const x = real(e); if (!e.isTrusted || e.isComposing || !(x instanceof HTMLInputElement) || window.__arg?.visible?.()) return // con el de Credenciales abierto, las teclas son suyas
+    const x = real(e); if (!e.isTrusted || e.isComposing || !(x instanceof HTMLInputElement) || window.__arg?.visible?.()) return // con el de Usuarios de prueba abierto, las teclas son suyas
     if (!campo) {
       if (e.key === 'ArrowDown' && x.type !== 'number' && !e.ctrlKey && !e.altKey && !e.metaKey) { abrir(x, true); if (campo) { marcar(0); e.preventDefault(); e.stopImmediatePropagation() } }
       // Enter sin un botón que envíe: no habrá submit

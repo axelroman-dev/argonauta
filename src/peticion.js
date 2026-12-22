@@ -100,4 +100,4 @@ const comprobar = (m, r, vars = {}) => { // -> [{ n, ok, hay }]
 }
 const tomadas = (m, r) => { const res = respuesta(r); return Object.fromEntries(vale(m.post).map(p => [p.n.replace(/^@/, ''), tomar(p.v, res)]).filter(([, v]) => v !== undefined)) }
 
-module.exports = { armar, comprobar, tomadas, tomar, poner, variables, tipoDe }
+module.exports = { armar, comprobar, tomadas, tomar, poner, variables }

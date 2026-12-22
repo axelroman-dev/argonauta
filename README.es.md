@@ -147,7 +147,7 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
   el sync). Nunca contraseñas, códigos, tarjetas ni los campos con `autocomplete="off"`; tampoco los que están dentro de un iframe.
   En Ajustes › Autocompletado se ve todo lo guardado, por sitio y campo, y se borra un valor, un campo, un sitio o todo; ahí también se apaga.
 - **¿Guardar el usuario y la clave?** Al entrar en un login de localhost o de un perfil con nombre (`--perfil=`), si el
-  formulario desaparece (el login funcionó), una tarjeta sobre la página pregunta si guardarlos en Credenciales: el
+  formulario desaparece (el login funcionó), una tarjeta sobre la página pregunta si guardarlos en Usuarios de prueba: el
   desplegable del login los ofrece (también con `Ctrl+U`). Si ya estaban guardados, no pregunta; «Nunca en este sitio» no
   vuelve a preguntar ahí (`noGuardar` en `ajustes.json`). La sesión (cookies y storage) se guarda solo si tú lo haces, con
   `Ctrl+Alt+U`. En los sitios externos no pregunta nunca: `usuarios.json` es texto plano, para
@@ -255,7 +255,7 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
   usarla en esta ventana o borrarla. Sin los valores de las cookies.
 - **Avisos y preguntas:** los avisos que llegan solos, por tipo, y las preguntas antes de cerrar.
 - **Acerca de** (la última): la versión, el autor, el repositorio y las versiones de Electron y Chromium.
-- **Credenciales** (`Ctrl+Shift+U`), **Extensiones** (`Ctrl+Shift+K`), **Mocks de API** y **URLs bloqueadas**: editores
+- **Usuarios de prueba** (`Ctrl+Shift+U`), **Extensiones** (`Ctrl+Shift+K`), **Mocks de API** y **URLs bloqueadas**: editores
   por host (viene puesto el de la página; «También en» lleva a los otros que tienen datos).
 
 Todo se guarda solo, en los mismos archivos de `~/.config/argonauta` (que se pueden seguir editando a mano). Un campo
@@ -484,7 +484,7 @@ extensiones: las de DevTools funcionan; las que viven en su ventanita (Dark Read
 
 ### Mocks de API y CORS
 
-Para simular respuestas sin tocar el backend, crea reglas en Ajustes › Mocks de API, o escríbelas por host en
+Para simular respuestas sin tocar el backend, crea reglas en Ajustes › Reglas por sitio › Mocks de API, o escríbelas por host en
 `~/.config/argonauta/mocks.json`:
 
 ```json
@@ -530,7 +530,7 @@ el clic abre los ajustes.
 
 ### Encabezados extra por host
 
-Para llamar a una API que pide un token o un tenant sin tocar el código, agrégalos en Ajustes › Encabezados, o en
+Para llamar a una API que pide un token o un tenant sin tocar el código, agrégalos en Ajustes › Reglas por sitio › Encabezados, o en
 `~/.config/argonauta/encabezados.json` (con permisos `600`, porque suelen ser tokens):
 
 ```json
@@ -641,7 +641,7 @@ La barra de título muestra `Título de la página | URL`, con el host resaltado
 
 ## Usuarios de prueba
 
-Para no escribir credenciales de prueba a cada rato, guárdalas por host. Ajustes › Credenciales
+Para no escribir credenciales de prueba a cada rato, guárdalas por host. Ajustes › Usuarios de prueba
 (`Ctrl+Shift+U`): elige el host (viene puesto el de la página), agrega, edita o borra usuarios;
 se guarda solo, con permisos `600`, en `~/.config/argonauta/usuarios.json`. También puedes editar ese archivo a mano:
 

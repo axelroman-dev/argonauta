@@ -146,7 +146,7 @@ in an earlier version gets, once, a card with what's new (also in the palette: "
   Never passwords, codes, cards or fields with `autocomplete="off"`; nor the ones inside an iframe. Settings › Autofill
   shows everything saved, per site and field, and deletes a value, a field, a site or all of it; you can also turn it off there.
 - **Save the username and password?** When you log in on localhost or in a named profile (`--perfil=`), if the form goes
-  away (the login worked), a card over the page asks whether to save them in Credentials: the login dropdown offers
+  away (the login worked), a card over the page asks whether to save them in Test users: the login dropdown offers
   them (also with `Ctrl+U`). If they were already saved, it doesn't ask; "Never on this site" doesn't ask there again
   (`noGuardar` in `ajustes.json`). The session (cookies and storage) is saved only when you do it, with `Ctrl+Alt+U`.
   Never on external sites: `usuarios.json` is plain text, for test users.
@@ -252,7 +252,7 @@ Development, More). The search box above them looks inside every section: pickin
   window or delete it. Without the cookie values.
 - **Notifications and prompts:** the notifications that arrive by themselves, by type, and the questions before closing.
 - **About** (the last one): the version, the author, the repository and the Electron and Chromium versions.
-- **Credentials** (`Ctrl+Shift+U`), **Extensions** (`Ctrl+Shift+K`), **API mocks**, **Blocked URLs** and **Headers**:
+- **Test users** (`Ctrl+Shift+U`), **Extensions** (`Ctrl+Shift+K`), **API mocks**, **Blocked URLs** and **Headers**:
   editors per host (the page's comes preselected; "Also in" leads to the others that have data).
 
 Everything saves by itself, to the same files in `~/.config/argonauta` (which you can still edit by hand). An invalid
@@ -477,7 +477,7 @@ Angular DevTools) don't. There are no buttons for each extension or popups.
 
 ### API mocks and CORS
 
-To fake responses without touching the backend, create rules in Settings › API mocks, or write them per host in
+To fake responses without touching the backend, create rules in Settings › Rules per site › API mocks, or write them per host in
 `~/.config/argonauta/mocks.json`:
 
 ```json
@@ -524,7 +524,7 @@ settings.
 
 ### Extra headers per host
 
-To call an API that needs a token or a tenant without touching the code, add them in Settings › Headers, or in
+To call an API that needs a token or a tenant without touching the code, add them in Settings › Rules per site › Headers, or in
 `~/.config/argonauta/encabezados.json` (with permissions `600`, since they're usually tokens):
 
 ```json
@@ -591,7 +591,7 @@ missing ones. All this can also be done from Settings › Sync and each profile'
 icon travel too. History, windows, saved sessions and what depends on the machine (window size, DevTools side, the
 language) don't.
 
-Credentials and extra headers travel only if the repo has a **passphrase** (when connecting, or later with
+Test users and extra headers travel only if the repo has a **passphrase** (when connecting, or later with
 `argo --sync --frase`): they go encrypted (AES-256-GCM, with a key derived from the passphrase with scrypt), so the
 repo never sees them in plain text. It's the same on all your machines; each one keeps the key (not the passphrase) in
 `repos/<repo>.clave`, with permissions 600. A machine that hasn't set it yet syncs everything else and says so.
@@ -636,7 +636,7 @@ that time only:
 
 ## Test users
 
-To avoid typing test credentials over and over, save them per host. Settings › Credentials (`Ctrl+Shift+U`): pick the
+To avoid typing test credentials over and over, save them per host. Settings › Test users (`Ctrl+Shift+U`): pick the
 host (the page's comes preselected), add, edit or delete users; it saves by itself, with permissions `600`, in
 `~/.config/argonauta/usuarios.json`. You can also edit that file by hand:
 

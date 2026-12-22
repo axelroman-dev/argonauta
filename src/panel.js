@@ -99,9 +99,9 @@ module.exports = x => {
       return run(name, `load(${JSON.stringify({ all, host: hostOf(), file: f, err: notFixed(err, sesiones.SESIONES, f), msg: text, bad })})`) },
   })[name]()
   const soltar = () => { if (atajosM.captura?.x === x) atajosM.captura = null } // dejar de grabar un atajo
-  const open = async name => {
+  const open = async (name, q) => { // q: lo que se señala en ella (marcar(), en marco.html)
     name = ALIAS[name] || name
-    if (x.aPagina(name)) return // con pestañas, en la de los ajustes
+    if (x.aPagina(name, q)) return // con pestañas, en la de los ajustes
     soltar(); choque = null // muestra la nueva antes de ocultar la anterior: sin parpadeo
     shown = last = name
     const s = secView(name); await s.ready
@@ -110,6 +110,7 @@ module.exports = x => {
     await fill(name); if (shown !== name) return // la cerraron (u otra) mientras se llenaba: no aparecer después
     x.front(s.v); s.v.setVisible(true); s.v.webContents.focus()
     for (const o of Object.values(secs)) if (o !== s) o.v.setVisible(false) // la anterior, y cualquiera que quedara a la vista
+    if (q) run(name, `marcar(${JSON.stringify(q)})`)
   }
   // Sin volver a la página (algo la tapa). Todas: mientras se abre otra, la anterior sigue a la vista y shown ya es la nueva
   const hide = () => { if (!shown || x.pagina) return false; soltar(); for (const o of Object.values(secs)) o.v.setVisible(false); shown = ''; return true }
@@ -291,6 +292,7 @@ module.exports = x => {
     const o = Object.fromEntries(SECTIONS.map(s => [s, textos(s)]))
     o.avisos.push(...ajustes.AVISOS.flatMap(([, n, d]) => [n, atajosM.en(d)]), ...ajustes.PREGUNTAS.flatMap(([, n, d]) => [n, d]))
     o.apariencia.push(...barra.lista(x.PG).map(b => b.n)); o.atajos.push(...comandos().map(c => c[0])); o.chatia.push(...ia.lista().map(s => s.n))
+    for (const s of ['mocks', 'bloqueos', 'encabezados']) o[s].push(t('Reglas por sitio')) // su entrada en la barra lateral
     for (const s in o) o[s] = [...new Set(o[s].filter(x => x.length > 2 && !/^[\W\d]+$/.test(x)))]
     return o
   }

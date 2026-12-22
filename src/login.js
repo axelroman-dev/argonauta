@@ -3,7 +3,7 @@
 // Solo en localhost y en los perfiles con nombre. x: wc, failed, own, P, world, note, paintTitle, users (el
 // desplegable de credenciales)
 // Con Bitwarden encendido (gestores.js) pregunta también en los sitios externos, y ofrece guardarlo ahí (o actualizar la clave si ya tiene
-// ese usuario); en Credenciales, solo en localhost y en los perfiles con nombre, como siempre.
+// ese usuario); en Usuarios de prueba, solo en localhost y en los perfiles con nombre, como siempre.
 const { t } = require('./idioma'), { local } = require('./comun'), guardar = require('./guardar'), gestoresM = require('./gestores')
 const atajosM = require('./atajos')
 
@@ -11,7 +11,7 @@ module.exports = x => {
   const { P, world, note, paintTitle } = x, bw_ = gestoresM.de(x.PG).gestor('bitwarden')
   let asking = null, askT = null, pend = null, pendT = null // la pregunta en la barra; lo enviado, mientras se ve si funcionó
   const bwOn = () => bw_.on()
-  const enCred = u => local(u) || !!x.own // Credenciales (usuarios.json, texto plano): solo para desarrollar
+  const enCred = u => local(u) || !!x.own // Usuarios de prueba (usuarios.json, texto plano): solo para desarrollar
   const canAsk = u => /^https?:/.test(u) && !x.iso && !process.argv.includes('--temp') && (enCred(u) || bwOn()) && !guardar.never(new URL(u).host, P) // las aisladas y --temp no guardan nada
   const watch = () => canAsk(x.wc.getURL()) && world(`(${guardar.watcher})()`)
   const sent = async () => { // la página envió un login: se lee lo capturado y se espera a ver si el formulario se va
@@ -29,7 +29,7 @@ module.exports = x => {
     const { host, origen, url, u, p } = pend; pend = null
     const here = x.failed || x.wc.getURL(); if (!/^https?:/.test(here) || new URL(here).host !== host) return
     const g = x.usadoGestor?.(); if (g && g.host === host && g.u === u && g.p === p) return // vino de un gestor de contraseñas: ya está ahí
-    const cred = enCred(here) && !guardar.hasCred(host, u, p, P) // en Credenciales, si no estaba
+    const cred = enCred(here) && !guardar.hasCred(host, u, p, P) // en Usuarios de prueba, si no estaba
     let bw = false, act = null // en Bitwarden: nueva, o actualizar la clave de ese usuario
     if (bwOn()) try {
       const r = await bw_.buscar(url), l = r.items || []
@@ -41,7 +41,7 @@ module.exports = x => {
   const answer = k => { // los botones de la pregunta
     const a = asking; if (!a) return
     if (k === 'gcred') {
-      try { note(guardar.saveCred(a.host, a.u, a.p, P) ? t('Clave de «{u}» actualizada en Credenciales', { u: a.u }) : atajosM.en(t('«{u}» guardado en Credenciales · Ctrl+U lo ofrece en el login', { u: a.u || t('usuario') })), 'ok'); x.users(false) }
+      try { note(guardar.saveCred(a.host, a.u, a.p, P) ? t('Clave de «{u}» actualizada en Usuarios de prueba', { u: a.u }) : atajosM.en(t('«{u}» guardado en Usuarios de prueba · Ctrl+U lo ofrece en el login', { u: a.u || t('usuario') })), 'ok'); x.users(false) }
       catch (e) { note(t('No se pudo guardar: {e}', { e: e.message }), 'err') }
     } else if (k === 'gbw') {
       const g = bw_

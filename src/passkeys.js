@@ -116,5 +116,3 @@ ipcMain.handle('arg:passkey', async (e, op, o) => {
   try { return op === 'get' ? await entrar(w, o || {}, d) : op === 'create' ? await crear(w, o || {}, d) : null }
   catch (x) { w.note(`Bitwarden: ${x.message}`, 'err'); return { error: 'NotAllowedError' } }
 })
-
-module.exports = { cbor, idBytes }

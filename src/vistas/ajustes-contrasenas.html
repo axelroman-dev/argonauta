@@ -1,6 +1,6 @@
 <!--
   Ajustes › Contraseñas: los gestores de contraseñas (gestores.js), cuyas claves salen en el desplegable de los login junto a las
-  de prueba (Credenciales). main llama a load({ l: [{ id, nombre, on, puerto, instalado, estado, error }], msg, bad }).
+  de prueba (Usuarios de prueba). main llama a load({ l: [{ id, nombre, on, puerto, instalado, estado, error }], msg, bad }).
   Avisa arg:gestores:{ op: on | puerto | desbloquear | bloquear | estado, id, on, puerto, clave }.
 -->
 <style>
@@ -20,7 +20,7 @@
   <h1>{{Contraseñas}}</h1>
 </header>
 <div id=rows>
-  <div class=nota>{{Las claves de tu gestor de contraseñas salen en el desplegable de los login, en su propio grupo, debajo de las de prueba (Credenciales). argonauta no las guarda ni las sincroniza: se las pide al gestor al enfocar un login, y la página recibe la clave solo al elegir.}}</div>
+  <div class=nota>{{Las claves de tu gestor de contraseñas salen en el desplegable de los login, en su propio grupo, debajo de las de prueba (Usuarios de prueba). argonauta no las guarda ni las sincroniza: se las pide al gestor al enfocar un login, y la página recibe la clave solo al elegir.}}</div>
   <div class=nota>{{Se enciende en cada perfil por separado: aquí, solo en el de esta ventana.}}</div>
   <div id=lista></div>
   <div class=nota>{{KeePassXC, más adelante. Las extensiones de los gestores no funcionan en argonauta: Electron no tiene las funciones de Chrome que usan.}}</div>

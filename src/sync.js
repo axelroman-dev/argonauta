@@ -10,7 +10,7 @@
 // sube, y queda pendiente hasta que el usuario elige (resolver). Sin Electron: corre también con bun/node (la CLI).
 const fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto'), { execFile } = require('child_process')
 const { t } = require('./idioma')
-const { CFG } = require('./rutas')
+const { CFG, vivo } = require('./rutas')
 const servidor = require('./servidor'), { cifrar, descifrar } = servidor
 
 const RAMA = 'main', MARCA = 'argonauta-sync.json', PRINCIPAL = 'principal'
@@ -132,7 +132,7 @@ const CHECK = 'argonauta'
 const valida = (key, marca) => { try { return descifrar(key, marca.check) === CHECK } catch { return false } }
 
 // Un elemento, para mostrarlo: «Mocks · localhost:5173 · GET /api/u», «Marcadores · https://…»
-const QUE = { 'marcadores.json': t('Marcadores'), 'mocks.json': 'Mocks', 'bloqueos.json': t('Bloqueos'), 'params.json': t('Parámetros'), 'ajustes.json': t('Ajustes'), 'usuarios.json': t('Credenciales'), 'encabezados.json': t('Encabezados') }
+const QUE = { 'marcadores.json': t('Marcadores'), 'mocks.json': 'Mocks', 'bloqueos.json': t('Bloqueos'), 'params.json': t('Parámetros'), 'ajustes.json': t('Ajustes'), 'usuarios.json': t('Usuarios de prueba'), 'encabezados.json': t('Encabezados') }
 const AJ = { avisos: t('aviso'), nombres: t('nombre de'), noGuardar: t('no guardar en'), desactivada: t('extensión desactivada'), apariencia: t('apariencia:'), atajos: t('atajo de') }
 const describir = (archivo, clave) => {
   const [g, ...r] = clave.split(T)
@@ -182,7 +182,6 @@ const borrarDir = d => {
   fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
 }
 
-const alive = pid => { try { return process.kill(pid, 0) } catch (e) { return e.code === 'EPERM' } }
 
 // Las funciones de sync para una carpeta de configuración (la de siempre, u otra en las pruebas)
 module.exports = (cfg = CFG()) => {
@@ -281,7 +280,7 @@ module.exports = (cfg = CFG()) => {
       try { fs.writeFileSync(lock, String(process.pid), { flag: 'wx' }) } catch (e) {
         if (e.code !== 'EEXIST') throw e
         const pid = +fs.readFileSync(lock, 'utf8')
-        if (pid !== process.pid && alive(pid)) throw new Error(t('otro proceso de argonauta está sincronizando {n}', { n }))
+        if (pid !== process.pid && vivo(pid)) throw new Error(t('otro proceso de argonauta está sincronizando {n}', { n }))
         fs.writeFileSync(lock, String(process.pid))
       }
       try { return await f() } finally { fs.rmSync(lock, { force: true }) }

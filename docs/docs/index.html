@@ -291,7 +291,7 @@ argo dist/index.html       # a file on your computer</code></pre>
   <section id="mocks">
     <h2><a href="#mocks">Mocks, CORS and headers</a></h2>
     <h3>Mocks</h3>
-    <p>Fake responses to keep working without the backend. The quickest way is “Save as mock” in Requests; you can also write them in Settings › API mocks, or in <code>mocks.json</code>:</p>
+    <p>Fake responses to keep working without the backend. The quickest way is “Save as mock” in Requests; you can also write them in Settings › Rules per site › API mocks, or in <code>mocks.json</code>:</p>
 <pre><code>{
   "localhost:5173": [
     { "ruta": "/api/users", "metodo": "GET", "json": [{ "id": 1, "name": "Ana" }] },
@@ -303,9 +303,9 @@ argo dist/index.html       # a file on your computer</code></pre>
     <h3>CORS</h3>
     <p><kbd>Ctrl+Shift+X</kbd> turns it off in that window, only on localhost.</p>
     <h3>Extra headers</h3>
-    <p>Settings › Headers adds, for example, an <code>Authorization</code> to every request to a host. The host is the request’s, not the page’s.</p>
+    <p>Settings › Rules per site › Headers adds, for example, an <code>Authorization</code> to every request to a host. The host is the request’s, not the page’s.</p>
     <h3>Blocked URLs</h3>
-    <p>Settings › Blocked URLs tries your page without analytics or with a service down. Patterns accept <code>*</code>.</p>
+    <p>Settings › Rules per site › Blocked URLs tries your page without analytics or with a service down. Patterns accept <code>*</code>.</p>
   </section>
 
   <section id="simular">
@@ -383,7 +383,7 @@ argo dist/index.html       # a file on your computer</code></pre>
     <h2><a href="#sync">Sync your computers</a></h2>
     <p>Settings › Sync takes your bookmarks, mocks and settings to your other computers. History, sessions and windows don’t travel. There are two ways:</p>
     <ul>
-      <li><strong>A git repo of yours</strong>, empty. Credentials and headers travel only if you set a passphrase, and they go encrypted.</li>
+      <li><strong>A git repo of yours</strong>, empty. Test users and headers travel only if you set a passphrase, and they go encrypted.</li>
     </ul>
 <pre><code>argo --sync git@github.com:me/argonauta-config.git</code></pre>
     <ul>

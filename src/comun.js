@@ -96,4 +96,4 @@ const reiniciar = () => { require('./ventanas').reinicio(); app.relaunch(process
 // La documentación en la web, en el idioma de la interfaz (docs/docs/ y docs/es/docs/ del repo); ARGONAUTA_DOCS, en las pruebas
 const urlDocs = () => process.env.ARGONAUTA_DOCS || 'https://argonauta.axelroman.dev/' + (require('./idioma').actual === 'es' ? 'es/' : '') + 'docs/'
 
-module.exports = { real, urlDocs, reiniciar, DIR, TMP, PRINCIPAL, datos, porPerfil, perfilDeArgs, ARCHIVO_PERFIL, alCambiar, cambio, rm, wait, home, esc, fix, local, persist, lanIp, readJson, writeJson, wins, abrir }
+module.exports = { real, urlDocs, reiniciar, DIR, TMP, PRINCIPAL, datos, porPerfil, perfilDeArgs, alCambiar, cambio, rm, wait, home, esc, fix, local, persist, lanIp, readJson, writeJson, wins, abrir }

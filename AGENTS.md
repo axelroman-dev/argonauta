@@ -65,6 +65,7 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
 
 ### Ajustes, barra, marcadores e historial → `notas/ajustes-y-barra.md`
 - Los ajustes van en su propia ventana, o en una pestaña si hay pestañas; las simulaciones de cada ventana no van ahí. Otro proceso que los cambia llega solo (`ajustes.vigilar()`).
+- Mocks, URLs bloqueadas y encabezados son una entrada, «Reglas por sitio», con pestañas (`data-g` en `marco.html`; siguen siendo tres secciones). `credenciales` se ve como «Usuarios de prueba». Lo común a las secciones de opciones, en `opciones.html`.
 - Barra libre (orden, lados, comandos, tamaño); cerrar no se oculta. La barra de URL flotante va en texto normal: colorearla tapaba el cursor.
 - Marcadores e historial tienen su propio buscador; los marcadores no se mezclan en `Ctrl+L`. Favicons solo de lo guardado y al visitarlo.
 - El buscador decide en `busqueda()`, sin sugerencias: nada sale antes de Enter.

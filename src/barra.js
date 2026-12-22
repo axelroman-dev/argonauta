@@ -137,4 +137,4 @@ const menu = (win, p, abrirAjustes) => Menu.buildFromTemplate([
   { type: 'separator' }, { label: t('Personalizar la barra…'), click: abrirAjustes },
 ]).popup({ window: real(win) })
 
-module.exports = { ESTILO, estilo, ponerEstilo, conNombre, alto, comandos, pintura, ETIQUETAS, restablecer, orden, ordenar, lista, poner, ve, ocultos, menu }
+module.exports = { estilo, ponerEstilo, conNombre, alto, comandos, pintura, ETIQUETAS, restablecer, orden, ordenar, lista, poner, ve, ocultos, menu }

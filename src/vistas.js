@@ -43,8 +43,9 @@ const textos = n => [...fs.readFileSync(path.join(__dirname, 'vistas', `ajustes-
 // Panel de ajustes (Ctrl+,): cada sección es una vista, con el marco común (tarjeta y barra lateral) alrededor
 const MARCO = read('marco')
 const SECTIONS = ['general', 'apariencia', 'avisos', 'atajos', 'perfiles', 'sync', 'busqueda', 'historial', 'marcadores', 'credenciales', 'sesiones', 'extensiones', 'mocks', 'bloqueos', 'encabezados', 'descargas', 'campos', 'contrasenas', 'chatia', 'acerca']
+const OPCIONES = read('opciones') // lo común a las secciones de opciones
 const SECTION = Object.fromEntries(SECTIONS.map(n =>
-  [n, data(MARCO.replace('<!--seccion-->', () => conFavicon(read('ajustes-' + n)).replace('<!--iconos-barra-->', () => ICB)).replaceAll('{{=seccion}}', n)
+  [n, data(MARCO.replace('<!--seccion-->', () => conFavicon(read('ajustes-' + n)).replace('<!--opciones-->', () => OPCIONES).replace('<!--iconos-barra-->', () => ICB)).replaceAll('{{=seccion}}', n)
     .replace('<!--icono-->', () => ICON), n)]))
 
 // Página de error propia (Electron, a diferencia de Chrome, deja la vista en blanco). Ctrl+R reintenta la URL original.

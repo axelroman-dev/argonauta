@@ -37,8 +37,8 @@ module.exports = x => {
       botones: [{ k: 'no', n: t('Bloquear') }, { k: 'si', n: t('Permitir'), pri: true }] }
     if (f.bw) return { icono: 'clave', titulo: f.act ? t('¿Actualizar la clave de «{u}» en Bitwarden?', { u: f.u }) : f.u ? t('¿Guardar el usuario y la clave de «{u}»?', { u: f.u }) : t('¿Guardar la clave?'),
       texto: f.act ? t('Bitwarden tiene otra clave para este usuario en {h}', { h: f.host }) : t('En tu bóveda de Bitwarden, para {h}', { h: f.host }),
-      botones: [{ k: 'gnunca', n: t('Nunca en este sitio') }, { k: 'gno', n: t('No') }, ...(f.cred ? [{ k: 'gcred', n: t('En Credenciales') }] : []), { k: 'gbw', n: f.act ? t('Actualizar') : t('Guardar en Bitwarden'), pri: true }] }
-    return { icono: 'clave', titulo: f.u ? t('¿Guardar el usuario y la clave de «{u}»?', { u: f.u }) : t('¿Guardar la clave?'), texto: atajosM.en(t('En Credenciales: el login de {h} los ofrecerá (Ctrl+U)', { h: f.host })),
+      botones: [{ k: 'gnunca', n: t('Nunca en este sitio') }, { k: 'gno', n: t('No') }, ...(f.cred ? [{ k: 'gcred', n: t('En Usuarios de prueba') }] : []), { k: 'gbw', n: f.act ? t('Actualizar') : t('Guardar en Bitwarden'), pri: true }] }
+    return { icono: 'clave', titulo: f.u ? t('¿Guardar el usuario y la clave de «{u}»?', { u: f.u }) : t('¿Guardar la clave?'), texto: atajosM.en(t('En Usuarios de prueba: el login de {h} los ofrecerá (Ctrl+U)', { h: f.host })),
       botones: [{ k: 'gnunca', n: t('Nunca en este sitio') }, { k: 'gno', n: t('No') }, { k: 'gcred', n: t('Guardar'), pri: true }] }
   }
   const responder = (f, k, o = {}) => { // k: el botón, o null (✕ o Esc)

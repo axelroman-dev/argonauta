@@ -2,11 +2,10 @@
 const { app, Menu } = require('electron')
 const { t } = require('./idioma')
 const fs = require('fs'), os = require('os'), path = require('path'), net = require('net')
-const { TMP, rm, fix, persist, perfilDeArgs } = require('./comun'), { sockPath } = require('./rutas')
+const { TMP, rm, fix, persist, perfilDeArgs } = require('./comun'), { sockPath, vivo } = require('./rutas')
 
 // Perfil temporal en /tmp/argonauta-<pid>: se borra al salir, y al arrancar se limpian los restos de cierres bruscos
-const alive = pid => { try { return process.kill(pid, 0) } catch (e) { return e.code === 'EPERM' } }
-for (const d of fs.readdirSync(os.tmpdir())) if (/^argonauta-\d+$/.test(d) && !alive(+d.slice(10))) rm(path.join(os.tmpdir(), d))
+for (const d of fs.readdirSync(os.tmpdir())) if (/^argonauta-\d+$/.test(d) && !vivo(+d.slice(10))) rm(path.join(os.tmpdir(), d))
 fs.mkdirSync(TMP, { recursive: true }); app.setPath('userData', TMP)
 process.on('exit', () => rm(TMP))
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => app.quit())

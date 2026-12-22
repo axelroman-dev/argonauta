@@ -48,7 +48,7 @@ app.on('before-quit', () => {
 // restore: { entries, index } de una ventana cerrada (Ctrl+Shift+T), para volver con su historial
 // Con pestañas (pestanas.js), win es una Pestana y no una BaseWindow. de: la ventana (su `me`) desde la que se pide; aparte: en otra
 // ventana; fondo: sin pasar a ella; junto: a la derecha de esa
-function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = null, restore, de, aparte, fondo, junto, ajustesPag, desde, gestorDe = '' } = {}) {
+function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = null, restore, de, aparte, fondo, junto, ajustesPag, ajustesQ, desde, gestorDe = '' } = {}) {
   const iso = isolate && (isolate === true ? guard(temp(`aislada-${++isolated}`)) : isolate) // en el directorio temporal
   const own = perfil && profileSes(perfil) // --perfil=nombre (null si otro proceso lo tiene: entonces, lo de siempre)
   if (perfil && !own) console.error(t('argonauta: el perfil {p} está en uso por otro proceso; esta ventana no lo usa', { p: perfil }))
@@ -64,16 +64,16 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     ...(at && { x: v.x, y: v.y }), ...(ajustesPag && (a => ({ width: Math.min(1100, a.width - 40), height: Math.min(760, a.height - 40) }))(screen.getPrimaryDisplay().workAreaSize)), icon: APP_ICON, frame: false, backgroundColor: '#666' } // los ajustes, en una ventana de su tamaño
   const win = pestanas.donde({ de, aparte, fondo, junto, clave: iso || P, o: caja }) || new BaseWindow(caja), tab = !!win.marco
   // Los ajustes van en su propia pestaña (con pestañas) o en su propia ventana (sin ellas); ajustesPag: la sección. El panel, a todo
-  // el tamaño y sin Esc. Lo que depende de «esta página» (el host de Mocks o Credenciales, usar una sesión, abrir del historial) va a
+  // el tamaño y sin Esc. Lo que depende de «esta página» (el host de Mocks o Usuarios de prueba, usar una sesión, abrir del historial) va a
   // la ventana desde la que se abrieron (desde) o, si se cerró, a la última usada (de esta ventana con pestañas; si no, del perfil).
   // Si navega a otra cosa, deja de ser la de los ajustes
   let pag = !!ajustesPag, desdeV = desde
   const mismo = w => tab ? w.win.marco === win.marco : !w.win.marco && w.P === P
   const origen = () => desdeV && wins.has(desdeV) ? desdeV : [...wins].filter(w => w !== me && mismo(w) && !w.esAjustes()).sort((a, b) => b.used - a.used)[0] || null
-  const aPagina = name => { // abrir los ajustes: en la pestaña o la ventana que ya los tenga, o en una nueva
+  const aPagina = (name, q) => { // abrir los ajustes: en la pestaña o la ventana que ya los tenga, o en una nueva
     if (pag || (!tab && opciones.ajustesEncima)) return false
     const ya = [...wins].find(w => w.esAjustes() && mismo(w))
-    if (ya) { ya.desde(me); ya.ajustes(name); ya.focus() } else open('about:blank', false, { ...mio, ...(tab ? { junto: true } : { aparte: true }), ajustesPag: name, desde: me })
+    if (ya) { ya.desde(me); ya.ajustes(name, q); ya.focus() } else open('about:blank', false, { ...mio, ...(tab ? { junto: true } : { aparte: true }), ajustesPag: name, ajustesQ: q, desde: me })
     return true
   }
   const mem = { session: session.fromPartition('vistas') } // las vistas internas, en memoria
@@ -133,7 +133,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     isLocal: () => isLocalSes(ses), blank: () => blank(), chips: () => chips(), note: (s, o) => note(s, o), paintSoon: () => paintSoon(),
     paintTitle: () => paintTitle(), paintAll: () => paintAll(), layout: () => layout(), rest: () => rest(), onEsc: (v, f) => onEsc(v, f),
     msg: (v, f) => msg(v, f), wipe: () => wipe(), cors: () => cors(), users: show => users(show), usadoGestor: () => usadoGestor, rules: u => rules(u), twin: u => twin(u), nombrar: () => paleta.nombre(), nombreDe: u => portName(u),
-    get pagina() { return pag }, origen: () => origen(), aPagina: n => aPagina(n),
+    get pagina() { return pag }, origen: () => origen(), aPagina: (n, q) => aPagina(n, q),
     nav: u => nav(u), docs: () => verDocs(), bienvenida: () => bien.show(), useSession: n => paleta.usarSesion(n), reload: () => reload(), storage: () => alm.toggle(), inspector: () => ins.toggle(), get api() { return api }, sesionDe: u => iso || own || sessionFor(u), otro: () => paleta.otro(), params: () => params, marcadores: () => marcadores, marksChanged: () => listas.marksChanged(), iconos, favicon: () => fav.tomar(), tools: () => TOOLS,
     get htmlFull() { return htmlFull }, keys: (e, i) => keys(e, i), contexto: () => dv.contexto(), verChat: () => ia.ver('agente'),
     get me() { return me }, snap: () => snap(), setups, sesiones, prefsP, visits, vistas, olvidar, world: c => world(c), portName: u => portName(u),
@@ -290,7 +290,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (wc && !wc.isDestroyed()) campos()
   }
   const me = { iso, atajos: () => alDia(), releer: () => releer(), ia, P, PG, win, compartir: com, permisos: per, dialogo: dlg, campos: () => campos(), descargas: des, tiene: w => !!w && w === wc, descargo, cerrandose: () => cerrando, n: num, nDe: x => tab ? x.win.marco === win.marco ? win.lugar : 0 : x.win.marco ? 0 : num, // el número con que se va a ella desde x
-    teclas: (e, i) => keys(e, i), pestana: () => pestana(), tira: s => { tiraS = s; if (!title.webContents.isLoading()) title.webContents.executeJavaScript(`tabs(${JSON.stringify(s)})`).catch(() => {}) }, pastilla: x => iso ? dv.toggleInfo(x, 'iso') : panel.open('perfiles'), duplicar: () => dup(), recargar: () => reload(), reabrir: () => reopen(), used: Date.now(), thumb: null, perfil: () => iso ? apariencia.iso() : P && (a => ({ n: a.n, c: a.color, svg: a.svg }))(apariencia.de(P)), label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (s, o) => note(s, o), ajustes: s => panel.open(s), esAjustes: () => pag, desde: w => { desdeV = w }, irA: u => nav(u), usarSesion: n => paleta.usarSesion(n), users: s => users(s), rules: u => rules(u), focused: () => !win.isDestroyed() && win.isFocused(),
+    teclas: (e, i) => keys(e, i), pestana: () => pestana(), tira: s => { tiraS = s; if (!title.webContents.isLoading()) title.webContents.executeJavaScript(`tabs(${JSON.stringify(s)})`).catch(() => {}) }, pastilla: x => iso ? dv.toggleInfo(x, 'iso') : panel.open('perfiles'), duplicar: () => dup(), recargar: () => reload(), reabrir: () => reopen(), used: Date.now(), thumb: null, perfil: () => iso ? apariencia.iso() : P && (a => ({ n: a.n, c: a.color, svg: a.svg }))(apariencia.de(P)), label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (s, o) => note(s, o), ajustes: (s, q) => panel.open(s, q), esAjustes: () => pag, desde: w => { desdeV = w }, irA: u => nav(u), usarSesion: n => paleta.usarSesion(n), users: s => users(s), rules: u => rules(u), focused: () => !win.isDestroyed() && win.isFocused(),
     state: () => { // para reabrirla: URL, perfil e historial (no las aisladas: su sesión se borra; ni las en blanco)
       if (iso || !wc || wc.isDestroyed() || (blank() && !failed)) return null
       const h = wc.navigationHistory
@@ -811,7 +811,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       [t('Pestaña siguiente'), 'pest-siguiente', () => tab ? win.marco.ir(1) : pestana(), 'tab derecha cambiar'],
       [t('Pestaña anterior'), 'pest-anterior', () => tab ? win.marco.ir(-1) : pestana(), 'tab izquierda cambiar'],
       [t('Pasar esta pestaña a una ventana nueva'), 'pest-aparte', () => tab ? win.marco.aparte(win) : pestana(), 'tab separar sacar'],
-      [t('Pestañas: encenderlas, su estilo'), 'pestanas', () => panel.open('apariencia'), 'tabs ventanas modo configuracion'],
+      [t('Pestañas: encenderlas, su estilo'), 'pestanas', () => panel.open('apariencia', t('Pestañas')), 'tabs ventanas modo configuracion'],
       [t('Ventana aislada con esta página'), 'aislada', isoWin, 'incognito privada sesion'],
       [tab ? t('Otra pestaña con esta página') : t('Otra ventana con esta página'), 'duplicar', dup, 'duplicar copia'],
       [t('Siguiente ventana'), 'siguiente', () => sw.direct(1), 'cambiar alternar visor'],
@@ -873,11 +873,11 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       [t('Ajustes › Avisos y preguntas'), 'aj-avisos', () => panel.open('avisos'), 'notificaciones toasts preguntar cerrar'],
       [t('Ajustes › Perfiles: crear, renombrar, borrar y sincronizar con git'), 'aj-perfiles', () => panel.open('perfiles'), 'perfil profile sync git repo maquinas sincronizar'],
       [t('Ajustes › Atajos: cambiarlos o quitarlos'), 'aj-atajos', () => panel.open('atajos'), 'teclas teclado keymap shortcuts combinaciones reasignar'],
-      [t('Personalizar la barra: ordenar, mostrar u ocultar botones'), 'aj-barra', () => panel.open('apariencia'), 'barra titulo botones iconos ocultar'],
+      [t('Personalizar la barra: ordenar, mostrar u ocultar botones'), 'aj-barra', () => panel.open('apariencia', t('Barra de título')), 'barra titulo botones iconos ocultar'],
       [t('Ajustes › Búsqueda: elegir el buscador o agregar otro'), 'aj-busqueda', () => panel.open('busqueda'), 'duckduckgo google bing brave ecosia motor buscar'],
       [t('Ajustes › Historial: borrar visitas o todo'), 'aj-historial', () => panel.open('historial'), 'visitas limpiar'],
       [t('Ajustes › Marcadores: organizar en carpetas'), 'aj-marcadores', () => panel.open('marcadores'), 'favoritos bookmarks carpetas renombrar'],
-      [t('Ajustes › Credenciales'), 'credenciales', () => panel.open('credenciales'), 'usuarios claves login'],
+      [t('Ajustes › Usuarios de prueba'), 'credenciales', () => panel.open('credenciales'), 'credenciales claves login'],
       [t('Bóveda de Bitwarden: ver, copiar, crear y editar cuentas'), 'boveda', () => bov.toggle(), 'bitwarden contraseñas claves passwords vault 2fa totp otp passkeys generar'],
       [t('Ajustes › Contraseñas: Bitwarden en el desplegable de los login'), 'aj-contrasenas', () => panel.open('contrasenas'), 'bitwarden keepassxc gestor de contraseñas claves passwords vault'],
       [t('Ajustes › Autocompletado: ver y borrar lo guardado en los campos'), 'aj-campos', () => panel.open('campos'), 'formularios sugerencias olvidar valores autocompletar'],
@@ -1013,7 +1013,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   else mount(url), url === 'about:blank' ? wc.loadURL(url) : nav(url) // about:blank se carga igual: sin documento no llegan las teclas
   if (v?.maximized && (!tab || win.primera)) win.maximize() // después de mount: en Windows maximizar emite resize en el acto, y layout() necesita la página
   if (win.fondo) layout(), win.esconder()
-  else ask ? showBar() : pag ? panel.open(ajustesPag) : wc.focus()
+  else ask ? showBar() : pag ? panel.open(ajustesPag, ajustesQ) : wc.focus()
   if (tab && !win.fondo) win.real.show() // la que llega de otro programa (argo <url>) se ve
   if (!welcomed && (ajustes.firstRun || ajustes.novedades())) { welcomed = true; bien.show(!ajustes.firstRun) } // la primera vez, o con novedades
 }

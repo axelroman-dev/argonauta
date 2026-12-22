@@ -291,7 +291,7 @@ argo dist/index.html       # un archivo de tu equipo</code></pre>
   <section id="mocks">
     <h2><a href="#mocks">Mocks, CORS y encabezados</a></h2>
     <h3>Mocks</h3>
-    <p>Respuestas falsas para seguir trabajando sin el backend. La forma más rápida es «Guardar como mock» en Peticiones; también se escriben en Ajustes › Mocks de API, o en <code>mocks.json</code>:</p>
+    <p>Respuestas falsas para seguir trabajando sin el backend. La forma más rápida es «Guardar como mock» en Peticiones; también se escriben en Ajustes › Reglas por sitio › Mocks de API, o en <code>mocks.json</code>:</p>
 <pre><code>{
   "localhost:5173": [
     { "ruta": "/api/usuarios", "metodo": "GET", "json": [{ "id": 1, "nombre": "Ana" }] },
@@ -303,9 +303,9 @@ argo dist/index.html       # un archivo de tu equipo</code></pre>
     <h3>CORS</h3>
     <p><kbd>Ctrl+Shift+X</kbd> lo desactiva en esa ventana, solo en localhost.</p>
     <h3>Encabezados extra</h3>
-    <p>Ajustes › Encabezados agrega, por ejemplo, un <code>Authorization</code> a todas las peticiones a un host. El host es el de la petición, no el de la página.</p>
+    <p>Ajustes › Reglas por sitio › Encabezados agrega, por ejemplo, un <code>Authorization</code> a todas las peticiones a un host. El host es el de la petición, no el de la página.</p>
     <h3>URLs bloqueadas</h3>
-    <p>Ajustes › URLs bloqueadas prueba tu página sin analytics o con un servicio caído. Los patrones admiten <code>*</code>.</p>
+    <p>Ajustes › Reglas por sitio › URLs bloqueadas prueba tu página sin analytics o con un servicio caído. Los patrones admiten <code>*</code>.</p>
   </section>
 
   <section id="simular">

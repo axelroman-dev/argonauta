@@ -181,10 +181,10 @@
     return d
   }
 
-  // Credenciales y encabezados: cifrados, falta la frase (otra máquina la puso), o no viajan (se puede crear una)
+  // Usuarios de prueba y encabezados: cifrados, falta la frase (otra máquina la puso), o no viajan (se puede crear una)
   function cifrado(x) {
     const c = el('div', { className: 'cif ' + x.cifrado })
-    const txt = x.servidor ? '{{Todo va cifrado con tu contraseña}}' : { si: '{{Credenciales y encabezados: cifrados en el repo}}', falta: '{{Credenciales y encabezados cifrados en el repo: falta la frase para traerlos}}', no: '{{Credenciales y encabezados: no viajan}}' }[x.cifrado]
+    const txt = x.servidor ? '{{Todo va cifrado con tu contraseña}}' : { si: '{{Usuarios de prueba y encabezados: cifrados en el repo}}', falta: '{{Usuarios de prueba y encabezados cifrados en el repo: falta la frase para traerlos}}', no: '{{Usuarios de prueba y encabezados: no viajan}}' }[x.cifrado]
     const a = el('a', { textContent: x.servidor ? '' : x.cifrado === 'falta' ? '{{Poner la frase}}' : x.cifrado === 'no' ? '{{Cifrarlos con una frase}}' : '' })
     a.onclick = () => {
       const nueva = x.cifrado === 'no', f1 = el('input', { type: 'password', placeholder: nueva ? '{{frase nueva (8 o más)}}' : '{{frase del repo}}' })
