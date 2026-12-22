@@ -639,7 +639,18 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     // window.open con tamaño (OAuth, pagos…): un popup de verdad, que se cierra con esta ventana. Lo demás (window.open sin
     // tamaño, target=_blank también en formularios POST, rueda, Ctrl/Shift+clic): otra ventana de argonauta que adopta la
     // página ya creada, así conserva el POST (reportes de Jasper y similares), window.opener y el nombre de la ventana
-    wc.setWindowOpenHandler(({ disposition, features }) => {
+    // Bloqueador de ventanas, como el de Chrome (Electron no lo trae: una página abría todas las que quisiera, sin un clic): fuera de
+    // localhost, cada ventana que abre la página necesita un clic o una tecla del usuario en los últimos 5 s, y lo gasta
+    let activo = 0
+    wc.on('input-event', (e, i) => { if (/^(mouseDown|rawKeyDown|keyDown|touchStart|gestureTap)$/.test(i.type)) activo = Date.now() })
+    const bloquear = (url, postBody) => {
+      if (local(wc.getURL()) || Date.now() - activo < 5000) { activo = 0; return false }
+      const u = /^https?:/i.test(url) && !postBody ? url : ''
+      note(t('Se bloqueó una ventana que la página abrió sola'), { id: 'popup', tono: 'warn', ...(u && { boton: t('Abrirla'), accion: () => twin(u) }) })
+      return true
+    }
+    wc.setWindowOpenHandler(({ url, disposition, features, postBody }) => {
+      if (bloquear(url, postBody)) return { action: 'deny' }
       if (disposition === 'new-window' && features) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: '#fff' } }
       // foreground-tab: la decidió la página (target=_blank, window.open); background-tab y new-window: rueda, Ctrl/Shift+clic
       const from = disposition === 'foreground-tab' ? me : null

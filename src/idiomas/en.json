@@ -1936,5 +1936,7 @@
   "<b>El recorrido, cuando quieras</b>: ahora también desde Ajustes › Acerca de.": "<b>The tour, whenever you like</b>: now also from Settings › About.",
   "ese remoto no es una dirección de git": "that remote is not a git address",
   "Sin tus cookies: una petición de una colección solo las lleva a localhost o al sitio de la página abierta": "Without your cookies: a request from a collection only sends them to localhost or the site of the open page",
-  "el release no dice el sha256 del archivo: bájalo desde la página": "the release doesn’t give the file’s sha256: download it from the page"
+  "el release no dice el sha256 del archivo: bájalo desde la página": "the release doesn’t give the file’s sha256: download it from the page",
+  "Se bloqueó una ventana que la página abrió sola": "Blocked a window the page opened on its own",
+  "Abrirla": "Open it"
 }
