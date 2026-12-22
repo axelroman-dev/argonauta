@@ -2058,8 +2058,14 @@
   "Copiar código de verificación": "Copy verification code",
   "Generar una contraseña y escribirla": "Generate a password and type it",
   "Generar una contraseña (se copia)": "Generate a password (copied)",
-  "<b>Bitwarden</b>: tus claves en el desplegable de los login, el código de verificación, passkeys, guardar al entrar, la bóveda con el escudo (Ctrl+Shift+Y) y su submenú en el clic derecho.": "<b>Bitwarden</b>: your logins in the login dropdown, verification codes, passkeys, saving when you sign in, the vault behind the shield (Ctrl+Shift+Y) and its right-click submenu.",
+  "<b>Historial</b>: por día, con la hora y el ícono de cada sitio, en Ctrl+H y en los ajustes.": "<b>History</b>: by day, with the time and each site’s icon, in Ctrl+H and in the settings.",
+  "Ver el historial": "See the history",
+  "<b>Usuarios de prueba</b> (antes, Credenciales): todos a la vista, en una tarjeta por sitio. Autocompletado, igual.": "<b>Test users</b> (formerly Credentials): all in view, in one card per site. Autofill too.",
+  "Ver los usuarios": "See the users",
+  "<b>Reglas por sitio</b>: mocks, URLs bloqueadas y encabezados, juntos en una sola entrada de los ajustes.": "<b>Rules per site</b>: mocks, blocked URLs and headers, together in a single settings entry.",
+  "Ver las reglas": "See the rules",
+  "<b>Bitwarden</b>: ahora es de cada perfil; encenderlo en uno no lo enciende en los demás.": "<b>Bitwarden</b>: now it belongs to each profile; turning it on in one doesn’t turn it on in the others.",
   "Conectar Bitwarden": "Connect Bitwarden",
-  "<b>Extensiones</b>: un botón en la barra y un catálogo de las que funcionan en argonauta (React, Vue, Redux, Svelte y más).": "<b>Extensions</b>: a button in the bar and a catalog of the ones that work in argonauta (React, Vue, Redux, Svelte and more).",
-  "Ver el catálogo": "See the catalog"
+  "<b>Sincronización</b>: una conexión a la vez, un repo de git o un servidor.": "<b>Sync</b>: one connection at a time, a git repo or a server.",
+  "Ver el sync": "See the sync"
 }
