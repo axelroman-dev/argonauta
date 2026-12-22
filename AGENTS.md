@@ -80,7 +80,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   usan el mismo puerto). **Globales**: la interfaz, los avisos y las extensiones. Cada módulo de datos es una fábrica
   (`porPerfil(make)`: exporta el principal y `de(perfil)`); la ventana usa los de `P` (su perfil si es la dueña, si no
   el principal) y se lo pasa al panel (`x.P`) y a `red.watch`. Los encabezados se aplican por sesión según su perfil;
-  `headersFor(u)` sin perfil junta los de todos (para ocultarlos en el reporte). «principal» es un nombre reservado
+  `headersFor(u)` sin perfil junta los de todos (para ocultarlos en el reporte). **Los nombres de perfil (y de repo del sync) no empiezan con punto** (`/^[\w-][\w.-]*$/` en `perfiles.js`, `comun.js`, `sync.js` y `navegador.js`): «..» era `~/.config/argonauta` (revisión de seguridad del 21 de diciembre de 2026: un `.argonauta-perfil` de un repo ajeno podía pedirlo, y borrarlo habría borrado toda la configuración). «principal» es un nombre reservado
   (`--perfil=principal`: el principal, ignorando el archivo). **`.argonauta-perfil`** (`perfilDeArgs` en `comun.js`): sin
   `--perfil` ni `--temp`, el de ese archivo en la carpeta desde donde se corrió argo (`OWD` o `cwd`) o la más cercana
   de arriba; la primera línea con algo (`#` comenta). Desde el `.desktop` la carpeta es `HOME`.

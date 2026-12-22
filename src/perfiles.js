@@ -148,7 +148,7 @@ const profileSes = name => { // --perfil=nombre: null si otro proceso es el due�
 
 // Ajustes › Perfiles y Ctrl+Alt+P. El principal (localhost y lo temporal, con sus datos en DIR) y los que tienen nombre:
 // cada uno con su carpeta en perfiles/<nombre> (Chromium) y sus datos en perfiles/<nombre>/config (comun.datos).
-const NOMBRE = /^[\w.-]+$/
+const NOMBRE = /^[\w-][\w.-]*$/ // sin punto al principio: «.» y «..» serían otra carpeta (la de arriba)
 const valido = n => {
   if (!NOMBRE.test(n || '')) throw new Error(t('el nombre solo puede tener letras, números, ., _ y -'))
   if (n === PRINCIPAL) throw new Error(t('«principal» es el nombre del perfil de siempre'))

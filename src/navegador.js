@@ -30,7 +30,7 @@ app.whenReady().then(() => { // sin URL: ventana en blanco con la barra lista (y
   let { perfil, error, archivo } = perfilDeArgs(process.argv) // --perfil=, o el .argonauta-perfil del proyecto
   // Sin nada de eso ni URL: el último perfil usado (Ajustes › General), si todavía existe
   const aj = require('./ajustes').prefs, ult = aj.ultimoPerfil
-  if (!perfil && !error && !archivo && !arg && aj.perfilUltimo !== false && !process.argv.some(a => a.startsWith('--perfil=') || a === '--temp') && typeof ult === 'string' && /^[\w.-]+$/.test(ult) && fs.existsSync(path.join(PERFILES, ult))) perfil = ult
+  if (!perfil && !error && !archivo && !arg && aj.perfilUltimo !== false && !process.argv.some(a => a.startsWith('--perfil=') || a === '--temp') && typeof ult === 'string' && /^[\w-][\w.-]*$/.test(ult) && fs.existsSync(path.join(PERFILES, ult))) perfil = ult
   if (error) { console.error(`argonauta: ${error}`); return app.exit(2) }
   const u = arg ? fix(arg, true) : 'about:blank', mine = () => open(u, !arg, perfil ? { perfil } : {}), d = perfil ? path.join(PERFILES, perfil) : LOCAL
   // Al dueño del perfil: las del perfil con nombre, y las URLs de localhost y las ventanas en blanco (para que, al navegar, usen ese perfil)

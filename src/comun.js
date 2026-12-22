@@ -70,7 +70,7 @@ const abrir = { open: null }
 // Devuelve { perfil, archivo } (perfil undefined: el principal) o { error }.
 const ARCHIVO_PERFIL = '.argonauta-perfil'
 const perfilDeArgs = (argv, dir = process.env.OWD || process.cwd()) => {
-  const ok = n => /^[\w.-]+$/.test(n) && n !== PRINCIPAL
+  const ok = n => /^[\w-][\w.-]*$/.test(n) && n !== PRINCIPAL // sin punto al principio: «..» sería la carpeta de arriba
   const a = argv.find(x => x.startsWith('--perfil='))
   if (a !== undefined) {
     const n = a.slice(9); if (n === PRINCIPAL) return {}

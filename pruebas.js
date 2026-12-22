@@ -2159,6 +2159,10 @@ web.on('listening', () => tls.on('listening', () => {
       const q = (argv, d) => JSON.stringify(perfilDeArgs(argv, d))
       const sinArchivo = q([], sub)
       if (sinArchivo !== '{}' && !/"archivo"/.test(sinArchivo)) throw new Error(sinArchivo) // (sin uno en las carpetas de arriba del tmp)
+      // «.» y «..» (o cualquiera con punto al principio) serían otra carpeta: la de arriba de perfiles/
+      for (const n of ['..', '.', '.oculto']) if (!/error/.test(q(['--perfil=' + n], sub))) throw new Error('acepta --perfil=' + n)
+      fs.writeFileSync(path.join(t, '.argonauta-perfil'), '..\n'); if (!/error/.test(q([], sub))) throw new Error('acepta «..» en .argonauta-perfil')
+      { const P_ = require('./src/perfiles'); for (const n of ['..', '.x']) { let ok = false; try { P_.crear(n) } catch { ok = true } if (!ok) throw new Error('crea el perfil ' + n) } }
       fs.writeFileSync(path.join(t, '.argonauta-perfil'), '# el perfil de este proyecto\n\n  cliente-a  \n')
       const f = path.join(t, '.argonauta-perfil')
       if (q([], sub) !== JSON.stringify({ perfil: 'cliente-a', archivo: f })) throw new Error(q([], sub))

@@ -14,7 +14,7 @@ const { CFG } = require('./rutas')
 const servidor = require('./servidor'), { cifrar, descifrar } = servidor
 
 const RAMA = 'main', MARCA = 'argonauta-sync.json', PRINCIPAL = 'principal'
-const PERFIL = /^[\w.-]+$/ // los nombres de perfil (y de sus carpetas en el repo)
+const PERFIL = /^[\w-][\w.-]*$/ // los nombres de perfil (y de sus carpetas en el repo); sin punto al principio: «..» sería la carpeta de arriba
 
 // JSON con las claves de los objetos ordenadas: para comparar valores sin que importe el orden de sus claves
 const canon = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x)
@@ -356,7 +356,7 @@ module.exports = (cfg = CFG()) => {
   // desde: el nombre de otra conexión (repo o servidor) que esta reemplaza: se lleva sus perfiles, con sus carpetas, y la otra se
   // desconecta solo si todo salió bien (lo que ya tenía guardado allá sigue igual)
   const revisar = (n, perfiles, desde) => {
-    if (!/^[\w.-]+$/.test(n)) throw new Error(t('el nombre del repo solo puede tener letras, números, ., _ y -'))
+    if (!/^[\w-][\w.-]*$/.test(n)) throw new Error(t('el nombre del repo solo puede tener letras, números, ., _ y -'))
     if (leer(n)) throw new Error(t('ya hay un repo «{n}» conectado ({r})', { n, r: leer(n).remoto }))
     for (const p of perfiles || []) { if (!PERFIL.test(p)) throw new Error(t('«{p}» no es un nombre de perfil válido', { p })); const r = repoDe(p); if (r && r !== desde) throw new Error(t('el perfil {p} ya se sincroniza con «{r}»', { p, r })) }
   }
