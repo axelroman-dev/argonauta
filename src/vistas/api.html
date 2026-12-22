@@ -304,6 +304,7 @@
     else if (rtab === 'env') h.push(el('pre', { textContent: `${r.method} ${r.url}` }), h3('{{Encabezados}}'), tablaDe(r.reqHeaders || {}), ...(r.post ? [h3('{{Cuerpo}}'), $visor(r.post, '') || el('pre', { textContent: r.post })] : []))
     else if (rtab === 'pru') h.push(...pr.map(prueba))
     else {
+      if (r.sinCookies) h.push(nota('{{Sin tus cookies: una petición de una colección solo las lleva a localhost o al sitio de la página abierta}}'))
       if (r.faltan?.length) h.push(nota($t('{{Se envió tal cual, sin valor: {v}}}', { v: r.faltan.join(', ') }))); if (r.final) h.push(nota($t('{{Redirigida a {u}}}', { u: r.final }))); if (r.tomo) h.push(nota($t('{{Variables tomadas: {v}}}', { v: r.tomo.join(', ') })))
       h.push((r.body && $visor(r.body, r.mime)) || (r.error ? el('pre', { textContent: r.why }) : r.body ? el('pre', { textContent: r.body }) : el('div', { className: 'vacio', textContent: r.binaria ? '{{La respuesta es binaria: no se muestra}}' : '{{Sin cuerpo}}' })))
       if (r.cortada) h.push(nota('{{La respuesta es muy grande: se muestra solo el principio}}'))

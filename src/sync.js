@@ -164,7 +164,8 @@ const merge3 = (B, O, R, pend = {}) => {
   return { local: L, remote: U, conflictos }
 }
 
-const ENV = () => ({ ...process.env, GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C', // nunca se queda esperando una clave
+// GIT_ALLOW_PROTOCOL: el remoto lo pega el usuario (quizá de otro); ext:: y los demás ejecutarían comandos
+const ENV = () => ({ ...process.env, GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C', GIT_ALLOW_PROTOCOL: 'https:http:ssh:git:file', // nunca se queda esperando una clave
   GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND || 'ssh -o BatchMode=yes -o ConnectTimeout=15' })
 const git = (cwd, args, ms = 30000) => new Promise((ok, no) => execFile('git', args, { cwd, timeout: ms, windowsHide: true, maxBuffer: 64 << 20, env: ENV() },
   (e, out, err) => e ? no(Object.assign(new Error(e.code === 'ENOENT' ? t('no se encontró git: instálalo para sincronizar')
@@ -378,7 +379,8 @@ module.exports = (cfg = CFG()) => {
     await git(REPOS, ['--version']).catch(e => { throw e.git === 'ENOENT' ? e : new Error(t('no se pudo ejecutar git')) })
     borrarDir(clon(n))
     try {
-      await git(REPOS, ['clone', '-q', '--no-checkout', remoto, n], 120000)
+      if (typeof remoto !== 'string' || !remoto.trim() || remoto.trim().startsWith('-')) throw new Error(t('ese remoto no es una dirección de git'))
+      await git(REPOS, ['clone', '-q', '--no-checkout', '--', remoto.trim(), n], 120000) // --: un remoto que empiece con - no es una opción
       const theirs = await rev(clon(n), `refs/remotes/origin/${RAMA}`)
       if (!theirs && (await git(clon(n), ['branch', '-r'])).trim()) throw new Error(t('el repo no tiene la rama {r}: usa uno vacío o uno creado por argonauta', { r: RAMA }))
       if (theirs && !(await git(clon(n), ['ls-tree', '--name-only', theirs])).split('\n').includes(MARCA))

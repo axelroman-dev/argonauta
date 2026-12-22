@@ -45,7 +45,7 @@ const conectar = (s, pf = '') => { // en cada sesión, una vez; pf: el perfil co
   sesiones.set(s, { pf, dados })
   s.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'permisos-pagina.js') })
   s.setPermissionCheckHandler((w, p, o, d) => {
-    if (SAFE.has(p) || local(o + '/')) return true
+    if (SAFE.has(p) || (local(o + '/') && (!d.embeddingOrigin || local(d.embeddingOrigin + '/')))) return true // localhost, también la página de arriba: no un iframe tuyo dentro de otro sitio
     if (!/^https:/.test(o)) return false
     const k = dados.get(clave(o, d.embeddingOrigin || w?.getURL() || o)) || {}
     if (p === 'media') {
@@ -59,7 +59,7 @@ const conectar = (s, pf = '') => { // en cada sesión, una vez; pf: el perfil co
   })
   s.setPermissionRequestHandler((w, p, cb, d) => {
     const u = d.requestingUrl || '', si = r => { try { cb(r) } catch {} } // la página pudo irse mientras se preguntaba
-    if (SAFE.has(p) || local(u)) return si(true)
+    if (SAFE.has(p) || (local(u) && local(w?.getURL() || u))) return si(true) // ídem
     const que = p === 'media' ? (d.mediaTypes || []).map(media).filter(Boolean).sort() : Object.hasOwn(OTROS, p) ? [OTROS[p]] : []
     if (!que.length || !/^https:/.test(u)) return si(false)
     const k = clave(u, w?.getURL() || u), ya = dados.get(k) || {}

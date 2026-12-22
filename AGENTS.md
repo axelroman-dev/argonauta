@@ -172,7 +172,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   al panel** las simulaciones de cada ventana (red, CPU, región, móvil, CORS, esquema): son estados, con atajo y chip.
   `ajustes.json`: el modo de la URL (`siempre`/`cambio`/`nunca`, también `Ctrl+Shift+L` o `--url=`), la última ventana
   (`ventana`, al cerrar) y las extensiones desactivadas. `ajustes.save()` relee el archivo antes de escribir.
-- **Permisos y popups:** localhost recibe todos los permisos y acepta certificados propios; los sitios externos,
+- **Permisos y popups:** localhost recibe todos los permisos y acepta certificados propios (solo si la página de arriba también es localhost: un iframe de localhost dentro de otro sitio pregunta o se niega como ese sitio; revisión de seguridad del 21 de diciembre de 2026); los sitios externos,
   los inofensivos. **La cámara, el micrófono, la ubicación, las notificaciones y leer el portapapeles se preguntan** (18 de diciembre de
   2026, pedido del usuario; `permisos.js`; antes se negaban): con la tarjeta de `dialogo.js`, solo con https, por origen (un marco de otro
   sitio, aparte). Valen en esa sesión; en un perfil con nombre, lo permitido va a su `ajustes.json` (`permisos`, sin sync) y lo negado
@@ -235,7 +235,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   release de GitHub, cada 6 horas (`CADA`, al arrancar y con la app abierta: `vigilar()`; siempre consulta, sin caché, también al pulsar «Actualizar», para bajar la más nueva aunque el aviso sea de otra: pedido del usuario, 18 de diciembre de 2026) y cada versión avisada como mucho una vez al día (`avisadaV`), solo empaquetado (`ARGONAUTA_RELEASES` para las pruebas), tipo de aviso
   `version`; con el instalador de Windows (NSIS `/S --updated --force-run`, como electron-updater) o el AppImage
   (`APPIMAGE`: el nuevo se baja junto al actual y se renombra encima), «Actualizar y reiniciar» (`update()`, sin
-  dependencias): solo URLs de descarga del repo, tamaño y `digest` sha256 del release; `restart` se reemplaza en las
+  dependencias): solo URLs de descarga del repo, tamaño y `digest` sha256 del release (sin `digest` no se instala solo: hay que bajarlo de la página); `restart` se reemplaza en las
   pruebas. **Buscar actualizaciones** (Ajustes › Acerca de, 17 de diciembre de 2026: un parche salido el mismo día no se
   veía hasta pasadas 24 h): `buscar()` pregunta ya, sin la respuesta guardada ni mirar si el aviso está apagado, y el
   botón pasa a «Actualizar y reiniciar» o «Descargar» (`instalar()`). **Almacenamiento** (`Ctrl+Alt+S`, `almacen.js`): storage por el mundo aislado 1001 y cookies por la sesión
@@ -407,7 +407,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
 - **Probar una API** (21 de diciembre de 2026, pedido del usuario; `api.js` + `api.html`, `Ctrl+Alt+H`): sale de main con `session.fetch` y la sesión que tendría esa URL en la ventana (sin CORS, y los
   mocks no la tocan). Lee un curl pegado (`curl.js`). **Al estilo de Bruno** (mismo día, pedido del usuario; antes, «no es Postman: sin colecciones ni variables»): colecciones en **los formatos de Bruno**, no uno propio, para
   que la carpeta sirva en los dos y viva en el repo del proyecto. `bru.js` (leer y escribir, sin efectos: al guardar **solo se reescribe el bloque que cambió**), `colecciones.js` (el disco; `colecciones.json` por perfil, 600, sin sync:
-  carpetas abiertas, entorno elegido y valores de las secretas, que nunca van a la colección) y `peticion.js` (variables, herencia, autenticación, cuerpo, pruebas). **No se ejecuta código de una colección** (viene de un repo ajeno): las
+  carpetas abiertas, entorno elegido y valores de las secretas, que nunca van a la colección) y `peticion.js` (variables, herencia, autenticación, cuerpo, pruebas). **No se ejecuta código de una colección** (viene de un repo ajeno): sus peticiones llevan tus cookies solo a localhost o al host de la página abierta (las escritas a mano, siempre), así «Ejecutar todas» no puede leer un sitio donde tienes sesión y mandarlo afuera; las
   expresiones son rutas (`res.body.x`), y los scripts se conservan y se avisan. Los archivos de un multipart, solo de su carpeta. La vista manda rutas: `suya()` las valida contra las colecciones abiertas. Si el archivo cambió por fuera, se pregunta (`vio`).
   Una petición abierta a la vez, con las que tienen cambios marcadas; al cerrar la ventana se pregunta (`cambios`). Borrar va a la papelera. Fuera: OAuth 2, firma de AWS, gRPC y WebSocket.
   **YAML de Bruno** (mismo día, pedido del usuario: sus colecciones son todas `opencollection.yml` y no le abría ninguna): es el de las nuevas; `.bru` sigue sirviendo. `oc.js` tiene la misma interfaz que `bru.js` (`formato()` en `colecciones.js` elige) y
@@ -432,7 +432,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   compilar. argonauta abre esa misma página (`comun.urlDocs()`) desde el inicio, la paleta y Acerca de: en la ventana en blanco, o en otra si hay una página. **Al sumar un atajo, una utilidad o una función, agregarla en las dos**: una
   prueba («documentación») compara las secciones, los atajos (`KEYS`) y las utilidades.
 - **Sync entre máquinas con git** (diciembre de 2026, `sync.js`; frente a una carpeta sincronizada, un gist o un
-  servidor propio): `argo --sync <remoto>` en un repo del usuario (vacío o con `argonauta-sync.json`; uno con otros
+  servidor propio): `argo --sync <remoto>` en un repo del usuario (el remoto no puede empezar con `-` y `GIT_ALLOW_PROTOCOL` deja solo https, http, ssh, git y file: `ext::` ejecutaría comandos) (vacío o con `argonauta-sync.json`; uno con otros
   archivos se rechaza), una carpeta por perfil (`principal/`), un clon por repo en `repos/<nombre>/` y su estado en
   `repos/<nombre>.json` (600). **git solo guarda**: argonauta fusiona a tres vías en JS (base = último commit
   sincronizado) por elemento (`split`/`join` de cada archivo: mock por método y ruta, marcador por URL y carpeta por

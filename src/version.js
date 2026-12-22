@@ -72,6 +72,7 @@ const update = async a => {
   // El AppImage nuevo, en la misma carpeta (renombrarlo encima es atómico); el instalador, en los temporales
   const tmp = tg.kind === 'appimage' ? `${tg.file}.nuevo` : path.join(app.getPath('temp'), f.nombre.replace(/[^\w.-]/g, '_'))
   try {
+    if (!/^sha256:[0-9a-f]{64}$/.test(f.digest)) throw new Error(t('el release no dice el sha256 del archivo: bájalo desde la página')) // sin poder comprobarlo, no se instala solo
     if (!(bajada?.url === f.url && bajada.digest === f.digest && fs.existsSync(bajada.tmp))) {
       say(t('Descargando argonauta {v}…', { v }))
       const r = await net.fetch(f.url, { headers: { 'User-Agent': 'argonauta' } }); if (!r.ok) throw new Error(t('la descarga respondió {s}', { s: r.status }))
@@ -85,7 +86,7 @@ const update = async a => {
         }
       } finally { await new Promise((ok, no) => out.end(e => e ? no(e) : ok())) }
       if (f.size && got !== f.size) throw new Error(t('se bajaron {g} bytes de {n}', { g: got, n: f.size }))
-      if (/^sha256:/.test(f.digest) && f.digest !== 'sha256:' + hash.digest('hex')) throw new Error(t('el archivo no coincide con el del release (sha256)'))
+      if (f.digest !== 'sha256:' + hash.digest('hex')) throw new Error(t('el archivo no coincide con el del release (sha256)'))
       bajada = { url: f.url, digest: f.digest, tmp }
     }
     if (!await confirmar(v)) { busy = false; return say(t('argonauta {v} queda para después: está en Ajustes › Acerca de', { v }), { ms: 6000 }) }

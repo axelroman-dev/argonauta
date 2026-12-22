@@ -8,7 +8,7 @@ const { WebContentsView, clipboard, dialog, shell } = require('electron')
 const fs = require('fs'), path = require('path'), os = require('os')
 const { t } = require('./idioma')
 const { API, viva } = require('./vistas')
-const { fix, real } = require('./comun')
+const { fix, real, local } = require('./comun')
 const red = require('./red'), { curl, fetchOpts } = require('./reporte')
 const { deCurl } = require('./curl'), { armar, comprobar, tomadas, variables } = require('./peticion'), { vacio } = require('./bru'), colecciones = require('./colecciones')
 
@@ -48,9 +48,13 @@ module.exports = x => {
     const q = await armar(m, c, previas, u => red.headersFor(fix(u), x.P)), url = fix(q.url)
     if (!/^https?:\/\/./i.test(url)) throw new Error(t('Escribe una dirección http o https'))
     let r = { method: q.method, url, reqHeaders: q.headers, post: q.texto, multi: Buffer.isBuffer(q.body), faltan: q.faltan, page: x.failed || (x.blank() ? '' : x.wc.getURL()) }
+    // Las de una colección (quizá de un repo ajeno) llevan tus cookies solo a localhost o al host de la página abierta: si no, con
+    // «Ejecutar todas» una podría leer un sitio donde tienes sesión y otra mandar la respuesta afuera. Las escritas a mano, siempre
+    const host = s => { try { return new URL(s).host } catch { return '' } }, cookies = !dir || local(url) || (!!r.page && host(r.page) === host(url))
+    r.sinCookies = !cookies
     const t0 = Date.now()
     try {
-      const res = await x.sesionDe(url).fetch(url, { method: q.method, headers: q.headers, ...(q.body.length && { body: q.body }), credentials: 'include', cache: 'no-store', signal })
+      const res = await x.sesionDe(url).fetch(url, { method: q.method, headers: q.headers, ...(q.body.length && { body: q.body }), credentials: cookies ? 'include' : 'omit', cache: 'no-store', signal })
       const { datos, cortada } = await leer(res), ct = res.headers.get('content-type') || '', mime = ct.split(';')[0].trim().toLowerCase()
       r = { ...r, status: res.status, statusText: res.statusText, ms: Date.now() - t0, resHeaders: Object.fromEntries(res.headers), mime, size: datos.length, cortada, final: res.url && res.url !== url ? res.url : '' }
       const texto = /json|text|xml|javascript|urlencoded/.test(mime) || (!mime && !datos.includes(0))

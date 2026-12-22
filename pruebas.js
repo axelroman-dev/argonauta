@@ -1485,6 +1485,10 @@ web.on('listening', () => tls.on('listening', () => {
         await ev('A.m.auth = "bearer", A.m.datosAuth.bearer = { token: "{{clave}}" }, A.m.post = [{ n: "met", v: "res.body.metodo", on: true }], A.m.asserts = [{ n: "res.status", v: "eq 201", on: true }], cambio_(), 1'); await until(() => ev('!!arbol.querySelector(".fila.on s")'), 'el punto de sin guardar')
         await ev('ir.click(), 1'); await until(() => ev('/201 Created/.test(res.innerText) && /Variables tomadas: met/.test(res.innerText)'), 'la respuesta')
         const cuerpoR = JSON.parse(await ev('A.r.body')); if (cuerpoR.auth !== 'Bearer xyzzy' || cuerpoR.url !== '/rest/entrar?b=c%20d') throw new Error(JSON.stringify(cuerpoR))
+        // de una colección, a otro sitio (ni localhost ni el de la página): sin tus cookies, y lo dice
+        if (await ev('/Sin tus cookies/.test(res.innerText)')) throw new Error('sin cookies hacia localhost')
+        await escribe('url', `http://externo.test:${P}/rest/entrar?b=c%20d`); await ev('ir.click(), 1'); await until(() => ev('/Sin tus cookies/.test(res.innerText)'), 'a otro sitio, sin cookies')
+        await escribe('url', '{{base}}/rest/entrar?b=c%20d'); await ev('ir.click(), 1'); await until(() => ev('/201 Created/.test(res.innerText) && !/Sin tus cookies/.test(res.innerText)'), 'de vuelta a localhost')
         if (process.env.FOTOS) fs.writeFileSync(path.join(process.env.FOTOS, 'cliente.png'), (await a.webContents.capturePage()).toPNG())
         let preg = 0; dialog.showMessageBox = async (w, o) => { if (/sin guardar en Probar/.test(o.message)) preg++; return { response: 0 } }; await wait(200); win.close(); await until(() => preg === 1, 'pregunta al cerrar'); if (win.isDestroyed()) throw new Error('se cerró')
         a.webContents.focus(); key(a.webContents, 'S', ['control']); await until(() => /bearer/.test(fs.readFileSync(f, 'utf8')) && ev('gua.disabled'), 'guardada con Ctrl+S'); if (/xyzzy/.test(fs.readFileSync(f, 'utf8'))) throw new Error('la secreta en el archivo')
@@ -2845,6 +2849,9 @@ web.on('listening', () => tls.on('listening', () => {
       const w = (d, f, v) => fs.writeFileSync(path.join(d, f), JSON.stringify(v)), r = (d, f) => JSON.parse(fs.readFileSync(path.join(d, f), 'utf8'))
       const eq = (a, b, what) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${what}: ${JSON.stringify(a)}`) }
       const a = S(A), b = S(B)
+      // un «remoto» que es una opción de git (--upload-pack ejecutaría un comando) o un protocolo que ejecuta comandos: no
+      const marca = path.join(t, 'ejecutado')
+      for (const m of [`--upload-pack=touch ${marca}`, `ext::sh -c touch% ${marca}`]) { let no = false; try { await a.conectar(m, 'malo') } catch { no = true } if (!no || fs.existsSync(marca)) throw new Error('aceptó el remoto ' + m) }
       w(A, 'mocks.json', { 'localhost:5173': [{ ruta: '/api/u', json: [1] }, { ruta: '/api/x', metodo: 'POST' }] })
       w(A, 'marcadores.json', [{ nombre: 'Panel', url: 'http://localhost:5173/' }])
       w(A, 'ajustes.json', { nombres: { 'localhost:5173': 'Panel' }, ventana: { width: 900 } })
