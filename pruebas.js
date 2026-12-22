@@ -2116,6 +2116,19 @@ web.on('listening', () => tls.on('listening', () => {
       } finally { C.olvidar() }
       fs.rmSync(path.join(dir, 'argonauta', 'usuarios.json'))
     })
+    await check('ejecutables: bw y claude, solo en carpetas absolutas del PATH; su entorno, sin lo del AppImage', async () => {
+      const { ejecutable, entorno } = require('./src/ejecutables'), WIN = process.platform === 'win32', d = path.join(dir, 'ejecutables'), f = path.join(d, WIN ? 'argoprueba.exe' : 'argoprueba')
+      fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(f, ''); fs.chmodSync(f, 0o755)
+      const antes = { PATH: process.env.PATH, APPDIR: process.env.APPDIR, LD_LIBRARY_PATH: process.env.LD_LIBRARY_PATH }
+      try {
+        process.env.PATH = path.relative(process.cwd(), d); if (!path.isAbsolute(process.env.PATH) && ejecutable('argoprueba')) throw new Error('aceptó una ruta relativa')
+        process.env.PATH = d; if (ejecutable('argoprueba') !== f) throw new Error('no lo encontró: ' + ejecutable('argoprueba'))
+        if (!WIN) {
+          Object.assign(process.env, { APPDIR: '/tmp/.mount_argo', LD_LIBRARY_PATH: '/tmp/.mount_argo/usr/lib', PATH: '/tmp/.mount_argo:/usr/bin' })
+          const e = entorno(); if (e.APPDIR || e.LD_LIBRARY_PATH || e.PATH !== '/usr/bin') throw new Error(JSON.stringify([e.APPDIR, e.LD_LIBRARY_PATH, e.PATH]))
+        }
+      } finally { for (const [k, v] of Object.entries(antes)) v === undefined ? delete process.env[k] : process.env[k] = v }
+    })
     await check('contraseñas: Bitwarden (bw serve) en el desplegable, debajo de las de prueba; la clave no llega a la página; desbloquear con la tarjeta', async () => {
       const aj = require('./src/ajustes'), http = require('http'), pedidas = []
       let estado = 'unlocked'

@@ -7,23 +7,11 @@
 // x: win, mem, wc, failed, blank, note, twin, contexto (problemas.js), reload
 const { WebContentsView, dialog } = require('electron')
 const fs = require('fs'), os = require('os'), path = require('path'), { spawn } = require('child_process')
-const { t } = require('./idioma'), { home, local, real } = require('./comun'), { WIN } = require('./rutas')
+const { t } = require('./idioma'), { home, local, real } = require('./comun'), { ejecutable, entorno } = require('./ejecutables')
 const ajustes = require('./ajustes'), { AGENTE, viva } = require('./vistas')
 
-// El ejecutable: en el PATH o donde lo dejan sus instaladores (abierto desde el menú del escritorio, el PATH es más corto)
-const buscar = () => {
-  if (process.env.ARGONAUTA_CLAUDE) return process.env.ARGONAUTA_CLAUDE // las pruebas
-  const h = os.homedir(), n = WIN ? 'claude.exe' : 'claude' // un .cmd necesitaría un shell
-  const dirs = [...(process.env.PATH || '').split(path.delimiter), ...['.local/bin', '.claude/local', '.bun/bin', '.npm-global/bin'].map(d => path.join(h, d)), '/usr/local/bin']
-  return dirs.filter(path.isAbsolute).map(d => path.join(d, n)).find(f => { try { fs.accessSync(f, fs.constants.X_OK); return fs.statSync(f).isFile() } catch { return false } }) || ''
-}
-// Su entorno: sin lo que es de Electron, del AppImage o de otro Claude Code desde el que se haya abierto argonauta
-const entorno = () => {
-  const e = { ...process.env }, app = e.APPDIR
-  for (const k of Object.keys(e)) if (/^(CLAUDECODE|CLAUDE_CODE_(ENTRYPOINT|SSE_PORT|SESSION_ID|CHILD_SESSION)|ELECTRON_.*|APPDIR|APPIMAGE|ARGV0|OWD)$/.test(k)) delete e[k]
-  if (app) for (const k of ['PATH', 'LD_LIBRARY_PATH', 'XDG_DATA_DIRS', 'GSETTINGS_SCHEMA_DIR']) if (e[k]) { e[k] = e[k].split(':').filter(d => d && !d.startsWith(app)).join(':'); if (!e[k]) delete e[k] }
-  return e
-}
+// Un .cmd de Windows necesitaría un shell: no se busca. ARGONAUTA_CLAUDE: el de las pruebas
+const buscar = () => process.env.ARGONAUTA_CLAUDE || ejecutable('claude', { mas: ['.claude/local'] })
 
 // La carpeta del proceso que escucha en ese puerto (por /proc; '' si no se sabe: otro usuario, Docker, Windows), o la del
 // repo que la contiene. Nunca la personal ni una de arriba

@@ -7,8 +7,8 @@
 // Bitwarden: su CLI (bw) con `bw serve`, una API en 127.0.0.1 que rechaza las peticiones con Origin (una página no llega). Si no está
 // corriendo y bw está instalado, argonauta lo arranca y lo cierra al salir. Iniciar sesión es una vez, en la terminal (bw login);
 // desbloquear, con la contraseña maestra en la tarjeta de argonauta (dialogo.js), que va solo a bw.
-const http = require('http'), { spawn } = require('child_process'), fs = require('fs'), path = require('path')
-const { t } = require('./idioma'), ajustes = require('./ajustes'), { wait, porPerfil } = require('./comun')
+const http = require('http'), { spawn } = require('child_process'), fs = require('fs')
+const { t } = require('./idioma'), ajustes = require('./ajustes'), { wait, porPerfil } = require('./comun'), { ejecutable, entorno } = require('./ejecutables')
 
 const pedir = (puerto, metodo, ruta, cuerpo) => new Promise((ok, mal) => {
   const b = cuerpo && JSON.stringify(cuerpo)
@@ -20,22 +20,12 @@ const pedir = (puerto, metodo, ruta, cuerpo) => new Promise((ok, mal) => {
   })
   r.on('timeout', () => r.destroy(new Error(t('Bitwarden no respondió')))); r.on('error', mal); r.end(b)
 })
-// El ejecutable, si está instalado: en el PATH o donde lo dejan bun, npm, volta o pipx (abierto desde el menú de aplicaciones, el PATH
-// no trae las carpetas del usuario)
-const os = require('os'), H = os.homedir()
-const EXTRA = [path.join(H, '.bun', 'bin'), path.join(H, '.local', 'bin'), path.join(H, '.npm-global', 'bin'), path.join(H, '.volta', 'bin'), '/usr/local/bin',
-  ...(process.env.APPDATA ? [path.join(process.env.APPDATA, 'npm')] : [])]
-const enPath = n => {
-  for (const d of [...(process.env.PATH || '').split(path.delimiter), ...EXTRA]) for (const x of process.platform === 'win32' ? [n + '.exe', n + '.cmd'] : [n]) {
-    const f = path.join(d, x); try { fs.accessSync(f, fs.constants.X_OK); if (fs.statSync(f).isFile()) return f } catch {}
-  }
-  return ''
-}
+const elBw = () => process.env.ARGONAUTA_BW || ejecutable('bw', { cmd: true }) // ARGONAUTA_BW: el de las pruebas
 
 const hijos = new Map(), arrancando = new Map() // por puerto: cada perfil puede tener el suyo
 const arrancar = p => { if (!arrancando.has(p)) arrancando.set(p, iniciar(p).finally(() => arrancando.delete(p))); return arrancando.get(p) }
 const iniciar = async p => { // bw serve, si bw está instalado; true si responde
-  const bw = process.env.ARGONAUTA_BW || enPath('bw'); if (!bw) return false
+  const bw = elBw(); if (!bw) return false
   let hijo = hijos.get(p)
   if (!hijo || hijo.exitCode !== null) {
     // Instalado con bun o npm es un script de Node (#!/usr/bin/env node): corre con el Electron de argonauta como Node, así no hace
@@ -43,7 +33,7 @@ const iniciar = async p => { // bw serve, si bw está instalado; true si respond
     const real = fs.realpathSync(bw), js = /\.[cm]?js$/.test(real) || (() => { try { return /^#!.*\bnode\b/.test(fs.readFileSync(real, 'utf8').slice(0, 100)) } catch { return false } })()
     const args = ['serve', '--hostname', '127.0.0.1', '--port', String(p)]
     hijo = js ? spawn(process.execPath, [real, ...args], { stdio: 'ignore', windowsHide: true, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } })
-      : spawn(bw, args, { stdio: 'ignore', windowsHide: true, shell: /\.cmd$/i.test(bw) })
+      : spawn(bw, args, { env: entorno(), stdio: 'ignore', windowsHide: true, shell: /\.cmd$/i.test(bw) })
     hijo.on('error', () => {}); hijos.set(p, hijo)
   }
   for (let i = 0; i < 60; i++) { // tarda unos segundos en arrancar
@@ -59,7 +49,7 @@ const hacerBitwarden = cfg => ({
   id: 'bitwarden', nombre: 'Bitwarden',
   on: () => cfg().on === true,
   puerto: () => { const n = Number(cfg().puerto); return Number.isInteger(n) && n > 0 && n < 65536 ? n : 8087 },
-  instalado: () => !!(process.env.ARGONAUTA_BW || enPath('bw')),
+  instalado: () => !!elBw(),
   async estado() { // 'unlocked', 'locked', 'unauthenticated' o 'falta' (ni bw serve ni bw)
     const p = this.puerto(), de = r => r?.data?.template?.status || 'falta'
     try { return de(await pedir(p, 'GET', '/status')) } catch (e) {
