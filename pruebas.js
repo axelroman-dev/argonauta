@@ -2199,8 +2199,27 @@ web.on('listening', () => tls.on('listening', () => {
           await w2.users(true); await until(async () => /bwuser/.test(await iso2('JSON.stringify(window.__arg?.list || [])')), 'encendido en el perfil')
           await G.op({ op: 'on', id: 'bitwarden', on: false })
           if (aj.prefs.gestores.bitwarden.on || JSON.parse(fs.readFileSync(fp, 'utf8')).gestores?.bitwarden?.on !== true) throw new Error('apagarlo en el principal cambió el del perfil')
+          // una aislada, el del perfil desde el que se abrió: encendido desde este, apagado desde el principal
+          for (const [de, si] of [[p2, true], [wc(), false]]) {
+            const hay = new Set(wins); key(de, 'N', ['control', 'shift']); const wi = await until(() => [...wins].find(w => !hay.has(w)), 'la aislada')
+            const ti = wi.win.contentView.children[0].webContents; if (!wi.iso || wi.P) throw new Error('no es aislada')
+            await until(async () => { if (ti.isLoading()) return; wi.paint(); return await js(ti, 'typeof bov === "object" && bov.hidden') === !si }, `aislada ${si ? 'con' : 'sin'} escudo`)
+            wi.win.close(); await until(() => !wins.has(wi), 'aislada cerrada')
+          }
         } finally { w2.win.close(); await until(() => !wins.has(w2), 'cerrada') }
       } finally { aj.save({ gestores: undefined }); bw.close(); fs.rmSync(path.join(dir, 'argonauta', 'usuarios.json'), { force: true }); await go(`${L}/`, 'Inicio') }
+    })
+    if (process.platform !== 'win32') await check('Bitwarden: bw instalado sin sesión pide bw login; si falla por otra cosa, que no lo encuentra', async () => {
+      const aj = require('./src/ajustes'), g = require('./src/gestores').gestor('bitwarden'), f = path.join(dir, 'bw-falso'), antes = process.env.ARGONAUTA_BW
+      const libre = () => new Promise(r => { const s = require('net').createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)) }) })
+      try {
+        process.env.ARGONAUTA_BW = f
+        for (const [dice, estado, aviso] of [['You are not logged in.', 'unauthenticated', /bw login/], ['Otro error', 'falta', /No encuentro/]]) {
+          fs.writeFileSync(f, `#!/bin/sh\necho '${dice}' >&2\nexit 1\n`); fs.chmodSync(f, 0o755)
+          aj.save({ gestores: { bitwarden: { on: true, puerto: await libre() } } })
+          const e = await g.estado(), a = (await g.buscar(`${L}/`)).aviso?.texto; if (e !== estado || !aviso.test(a)) throw new Error(`${dice} → ${e}: ${a}`)
+        }
+      } finally { antes === undefined ? delete process.env.ARGONAUTA_BW : process.env.ARGONAUTA_BW = antes; aj.save({ gestores: undefined }) }
     })
     await check('bóveda de Bitwarden (Ctrl+Shift+Y, el escudo): este sitio, ver y copiar, el código, crear con una generada, editar sin perder las passkeys, borrar, bloquear', async () => {
       const aj = require('./src/ajustes'), http = require('http'), pedidas = []

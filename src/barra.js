@@ -23,7 +23,7 @@ const BOTONES = [ // [clave, nombre, atajo]
   ['ajus', t('Ajustes'), 'Ctrl+,'],
   ['mm', t('Minimizar y maximizar'), t('Desde el escritorio')],
 ]
-const conBw = p => require('./gestores').de(p).gestor('bitwarden').on() // p: el perfil de la ventana
+const conBw = p => require('./gestores').de(p).gestor('bitwarden').on() // p: el perfil de la ventana (PG)
 const ve = (k, p) => k === 'bov' ? conBw(p) && ajustes.prefs.barra?.bov !== false : k === 'ia' ? ia.boton() : k === 'tit' ? ajustes.prefs.barra?.tit === true : ajustes.prefs.barra?.[k] !== false
 const poner = (k, on) => {
   if (!BOTONES.some(b => b[0] === k)) return

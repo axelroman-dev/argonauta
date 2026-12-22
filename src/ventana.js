@@ -48,13 +48,14 @@ app.on('before-quit', () => {
 // restore: { entries, index } de una ventana cerrada (Ctrl+Shift+T), para volver con su historial
 // Con pestañas (pestanas.js), win es una Pestana y no una BaseWindow. de: la ventana (su `me`) desde la que se pide; aparte: en otra
 // ventana; fondo: sin pasar a ella; junto: a la derecha de esa
-function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = null, restore, de, aparte, fondo, junto, ajustesPag, desde } = {}) {
+function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = null, restore, de, aparte, fondo, junto, ajustesPag, desde, gestorDe = '' } = {}) {
   const iso = isolate && (isolate === true ? guard(temp(`aislada-${++isolated}`)) : isolate) // en el directorio temporal
   const own = perfil && profileSes(perfil) // --perfil=nombre (null si otro proceso lo tiene: entonces, lo de siempre)
   if (perfil && !own) console.error(t('argonauta: el perfil {p} está en uso por otro proceso; esta ventana no lo usa', { p: perfil }))
   // De qué perfil son sus datos (marcadores, mocks, credenciales, sesiones, nombres de puertos…): '' el principal
   const P = own ? perfil : ''
-  const { mocksFor } = mocksM.de(P), { usersFor, loose } = usuariosM.de(P), { blocksFor } = bloqueosM.de(P), gestoresM = gestoresTodos.de(P)
+  const PG = iso ? gestorDe : P // el del gestor de contraseñas: una aislada, el del perfil desde el que se abrió
+  const { mocksFor } = mocksM.de(P), { usersFor, loose } = usuariosM.de(P), { blocksFor } = bloqueosM.de(P), gestoresM = gestoresTodos.de(PG)
   const sesiones = sesionesM.de(P), marcadores = marcadoresM.de(P), iconos = iconosM.de(P), prefsP = ajustes.perfil(P), params = paramsM.de(P), { visits, vistas, remember, olvidar } = historialM.de(P)
   // Tamaño (y posición, en la primera ventana) de la última que se cerró
   const v = ajustes.prefs.ventana, ok = n => Number.isFinite(n) && n >= 200
@@ -125,7 +126,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   let area = null // el área de la página (y de las DevTools, si están dentro)
   // Lo que los módulos de la ventana (problemas.js, devtools.js, panel.js) leen de ella, siempre en el momento: wc y ses
   // cambian con mount. Las funciones van envueltas porque se declaran más abajo
-  const ctx = { win, mem, title, help, bar, pal, mkv, own, iso, perfil, P, over: () => over(null), front: v => front(v),
+  const ctx = { win, mem, title, help, bar, pal, mkv, own, iso, perfil, P, PG, over: () => over(null), front: v => front(v),
     get wc() { return wc }, get ses() { return ses }, get page() { return page }, get failed() { return failed }, get area() { return area },
     get pageTitle() { return pageTitle }, get status() { return status }, get statusText() { return statusText }, get device() { return device },
     get mocks() { return mocks }, get mockN() { return mockN }, get noCors() { return noCors }, get dt() { return dt },
@@ -159,7 +160,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const fullscreen = () => { full = f11 || htmlFull; win.setFullScreen(full); layout() }
   const blank = () => /^(about:blank)?$/.test(wc.getURL())
   // Otra ventana con el mismo perfil (o la misma sesión aislada): Ctrl+Alt+N, clic con la rueda, Ctrl+clic, el menú contextual
-  const mio = { de: null, ...(own ? { perfil } : iso ? { iso } : {}) } // de: se pone con me
+  const mio = { de: null, ...(own ? { perfil } : iso ? { iso, gestorDe: PG } : {}) } // de: se pone con me
   const twin = (u, o) => open(u, u === 'about:blank', { ...mio, junto: true, ...o })
   const dup = () => twin(failed || (blank() ? 'about:blank' : wc.getURL()))
   // Ctrl+T, con las pestañas: otra en esta ventana. Sin ellas, se ofrece encenderlas
@@ -225,7 +226,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (ot !== osTitle) { osTitle = ot; win.setTitle(ot) }
     const ap = P && apariencia.de(P)
     const o = { pf: iso ? apariencia.iso() : ap ? { n: ap.n, c: ap.color, svg: ap.svg } : null, num: n, title: shown, url: u, local: local(u), cand: local(u) || !/^https?:/.test(u) ? '' : failed ? /^https:/.test(u) && certDe(ses, u)?.error ? 'mal' : '' : /^https:/.test(u) ? 'si' : 'no', name: local(u) ? portName(u) : '', mode: ajustes.urlMode, changed: changed && !!u, chips: c.map(([a, b, d, tip, ...r]) => [a, b, d, atajosM.en(tip), ...r]), back: h.canGoBack(), fwd: h.canGoForward(),
-      loading: wc.isLoading() && !wc.getURL().startsWith('data:'), page: !!u, des: descargas.estado(P) || { n: 0, pct: 0, nueva: false }, oculto: barraM.ocultos(P), orden: barraM.orden(), bar: barraM.pintura(cmds()), casa: inicioM.cfg(), pest: tab && !pestanas.una(), ia: chatIA.boton() ? ia.estado() : '',
+      loading: wc.isLoading() && !wc.getURL().startsWith('data:'), page: !!u, des: descargas.estado(P) || { n: 0, pct: 0, nueva: false }, oculto: barraM.ocultos(PG), orden: barraM.orden(), bar: barraM.pintura(cmds()), casa: inicioM.cfg(), pest: tab && !pestanas.una(), ia: chatIA.boton() ? ia.estado() : '',
       mark: m ? m.f || t('Marcadores') : u ? '' : null }
     title.webContents.executeJavaScript(`state(${JSON.stringify(o)})`).catch(() => {})
     for (const w of wins) if (w.parent === me) w.soon() // su chip lleva este título
@@ -288,7 +289,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (['general', 'apariencia', 'avisos', 'atajos', 'busqueda', 'chatia', 'descargas'].includes(panel.shown) && !atajosM.captura) panel.fill(panel.shown)
     if (wc && !wc.isDestroyed()) campos()
   }
-  const me = { iso, atajos: () => alDia(), releer: () => releer(), ia, P, win, compartir: com, permisos: per, dialogo: dlg, campos: () => campos(), descargas: des, tiene: w => !!w && w === wc, descargo, cerrandose: () => cerrando, n: num, nDe: x => tab ? x.win.marco === win.marco ? win.lugar : 0 : x.win.marco ? 0 : num, // el número con que se va a ella desde x
+  const me = { iso, atajos: () => alDia(), releer: () => releer(), ia, P, PG, win, compartir: com, permisos: per, dialogo: dlg, campos: () => campos(), descargas: des, tiene: w => !!w && w === wc, descargo, cerrandose: () => cerrando, n: num, nDe: x => tab ? x.win.marco === win.marco ? win.lugar : 0 : x.win.marco ? 0 : num, // el número con que se va a ella desde x
     teclas: (e, i) => keys(e, i), pestana: () => pestana(), tira: s => { tiraS = s; if (!title.webContents.isLoading()) title.webContents.executeJavaScript(`tabs(${JSON.stringify(s)})`).catch(() => {}) }, pastilla: x => iso ? dv.toggleInfo(x, 'iso') : panel.open('perfiles'), duplicar: () => dup(), recargar: () => reload(), reabrir: () => reopen(), used: Date.now(), thumb: null, perfil: () => iso ? apariencia.iso() : P && (a => ({ n: a.n, c: a.color, svg: a.svg }))(apariencia.de(P)), label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (s, o) => note(s, o), ajustes: s => panel.open(s), esAjustes: () => pag, desde: w => { desdeV = w }, irA: u => nav(u), usarSesion: n => paleta.usarSesion(n), users: s => users(s), rules: u => rules(u), focused: () => !win.isDestroyed() && win.isFocused(),
     state: () => { // para reabrirla: URL, perfil e historial (no las aisladas: su sesión se borra; ni las en blanco)
       if (iso || !wc || wc.isDestroyed() || (blank() && !failed)) return null
@@ -785,7 +786,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   // Paleta de comandos (Ctrl+Shift+P): [nombre, clave del atajo, acción, otras palabras para encontrarla]. Lo último usado, primero
   // Otras ventanas de argonauta (de este proceso): Ctrl+Tab / Ctrl+Shift+Tab, o «Ir a» en la paleta
   const jump = n => { const w = [...wins].find(x => x.nDe(me) === n); if (!w) return note(tab ? t('No hay pestaña {n}', { n }) : t('No hay ventana {n}', { n })); if (w !== me) w.focus() }
-  const isoWin = () => blank() && !failed ? open('about:blank', true, { iso: true, de: me }) : open(failed || wc.getURL(), false, { iso: true, de: me })
+  const isoWin = () => blank() && !failed ? open('about:blank', true, { iso: true, gestorDe: PG, de: me }) : open(failed || wc.getURL(), false, { iso: true, gestorDe: PG, de: me })
   // Paleta de comandos: [nombre, su clave en atajos.js, acción, otras palabras, categoría]. Sin buscar se ven por categoría, en este orden
   const CMDS = Object.entries({
     [t('Navegar')]: [
@@ -949,7 +950,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const r = closedWins.pop(); if (!r) return note(t('No hay ventanas cerradas para reabrir'))
     devolver(r)
   }
-  const ctl = { perfil: () => panel.open('perfiles'), marcar: () => listas.marcar(), nombre: () => paleta.nombre(), back: () => hist(-1), fwd: () => hist(1), reload: () => reload(), hard, barramenu: () => barraM.menu(win, P, () => panel.open('apariencia')), recmenu: () => (!blank() || failed) && reloadMenu(win, { reload, hard }), stop: () => wc.stop(), casa: () => casa(), casamenu: () => inicioM.menu(win, { barra: () => panel.open('apariencia'), ocultar: () => barraM.poner('ini', false) }), bar: () => showBar(), inspector: () => ins.toggle(), ajustes: () => panel.toggle(), ext: () => panel.toggle('extensiones'), bov: () => bov.toggle(), min: () => win.minimize(),
+  const ctl = { perfil: () => panel.open('perfiles'), marcar: () => listas.marcar(), nombre: () => paleta.nombre(), back: () => hist(-1), fwd: () => hist(1), reload: () => reload(), hard, barramenu: () => barraM.menu(win, PG, () => panel.open('apariencia')), recmenu: () => (!blank() || failed) && reloadMenu(win, { reload, hard }), stop: () => wc.stop(), casa: () => casa(), casamenu: () => inicioM.menu(win, { barra: () => panel.open('apariencia'), ocultar: () => barraM.poner('ini', false) }), bar: () => showBar(), inspector: () => ins.toggle(), ajustes: () => panel.toggle(), ext: () => panel.toggle('extensiones'), bov: () => bov.toggle(), min: () => win.minimize(),
     max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => tab ? win.real.close() : win.close() } // con pestañas, la ✕ de la barra es la de la ventana
   const chip = { opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => panel.open('mocks'), device: () => setDevice(''), errs: () => dv.showErrors(),
     zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => panel.open('bloqueos'), headers: () => panel.open('encabezados'), theme: () => theme('system'), top }

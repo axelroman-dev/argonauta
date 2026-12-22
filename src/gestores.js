@@ -24,21 +24,22 @@ const elBw = () => process.env.ARGONAUTA_BW || ejecutable('bw', { cmd: true }) /
 
 const hijos = new Map(), arrancando = new Map() // por puerto: cada perfil puede tener el suyo
 const arrancar = p => { if (!arrancando.has(p)) arrancando.set(p, iniciar(p).finally(() => arrancando.delete(p))); return arrancando.get(p) }
-const iniciar = async p => { // bw serve, si bw está instalado; true si responde
+const iniciar = async p => { // bw serve, si bw está instalado: true si responde, 'unauthenticated' si se cerró porque falta bw login, o false
   const bw = elBw(); if (!bw) return false
   let hijo = hijos.get(p)
   if (!hijo || hijo.exitCode !== null) {
     // Instalado con bun o npm es un script de Node (#!/usr/bin/env node): corre con el Electron de argonauta como Node, así no hace
     // falta un node en el PATH (con fnm o nvm, solo existe en la terminal)
     const real = fs.realpathSync(bw), js = /\.[cm]?js$/.test(real) || (() => { try { return /^#!.*\bnode\b/.test(fs.readFileSync(real, 'utf8').slice(0, 100)) } catch { return false } })()
-    const args = ['serve', '--hostname', '127.0.0.1', '--port', String(p)]
-    hijo = js ? spawn(process.execPath, [real, ...args], { stdio: 'ignore', windowsHide: true, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } })
-      : spawn(bw, args, { env: entorno(), stdio: 'ignore', windowsHide: true, shell: /\.cmd$/i.test(bw) })
+    const args = ['serve', '--hostname', '127.0.0.1', '--port', String(p)], stdio = ['ignore', 'ignore', 'pipe']
+    hijo = js ? spawn(process.execPath, [real, ...args], { stdio, windowsHide: true, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } })
+      : spawn(bw, args, { env: entorno(), stdio, windowsHide: true, shell: /\.cmd$/i.test(bw) })
     hijo.on('error', () => {}); hijos.set(p, hijo)
+    const h = hijo; h.stderr.on('data', d => { if (/not logged in/i.test(d)) h.sinSesion = true }); h.fin = new Promise(r => h.once('close', r))
   }
   for (let i = 0; i < 60; i++) { // tarda unos segundos en arrancar
     await wait(250)
-    if (hijo.exitCode !== null) return false
+    if (hijo.exitCode !== null) { await hijo.fin; return hijo.sinSesion ? 'unauthenticated' : false }
     try { await pedir(p, 'GET', '/status'); return true } catch {}
   }
   return false
@@ -54,7 +55,7 @@ const hacerBitwarden = cfg => ({
     const p = this.puerto(), de = r => r?.data?.template?.status || 'falta'
     try { return de(await pedir(p, 'GET', '/status')) } catch (e) {
       if (e.code !== 'ECONNREFUSED') throw e
-      return await arrancar(p) ? de(await pedir(p, 'GET', '/status')) : 'falta'
+      const a = await arrancar(p); return a === true ? de(await pedir(p, 'GET', '/status')) : a || 'falta'
     }
   },
   async buscar(u) {

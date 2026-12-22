@@ -2,7 +2,7 @@
 // la ventanita de la extensión oficial, una tarjeta sobre la página: las cuentas de este sitio primero, buscar, ver (copiar el usuario,
 // la clave y el código), crear, editar y borrar, y generar contraseñas. Todo va por bw serve (gestores.js), que guarda en el servidor
 // de Bitwarden: argonauta no guarda nada. La vista (boveda.html) pide con arg:bov:{ n, op, … } y main contesta respuesta(n, datos).
-// x: win, P, front, mem, bar, pal, mkv, note, layout, rest, onEsc, msg, over, url (la de la página), twin (abrir en otra ventana)
+// x: win, PG, front, mem, bar, pal, mkv, note, layout, rest, onEsc, msg, over, url (la de la página), twin (abrir en otra ventana)
 const { clipboard } = require('electron')
 const { t } = require('./idioma'), gestores = require('./gestores'), totp = require('./totp')
 const { BOVEDA } = require('./vistas'), tarjeta = require('./tarjeta')
@@ -23,7 +23,7 @@ const copiar = async (s, secreto) => { // en Electron 45 el portapapeles es así
 }
 
 module.exports = Object.assign(x => {
-  const bw = () => gestores.de(x.P).gestor('bitwarden') // el del perfil de la ventana
+  const bw = () => gestores.de(x.PG).gestor('bitwarden') // el del perfil de la ventana
   const c = tarjeta(x, BOVEDA, 'bov', async o => {
     const f = Object.hasOwn(ops, o.op) && ops[o.op]; if (!f) return
     try { reply(o.n, { ok: await f(o) }) } catch (e) { reply(o.n, { error: e.message }) }

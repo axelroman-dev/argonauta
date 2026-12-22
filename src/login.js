@@ -8,7 +8,7 @@ const { t } = require('./idioma'), { local } = require('./comun'), guardar = req
 const atajosM = require('./atajos')
 
 module.exports = x => {
-  const { P, world, note, paintTitle } = x, bw_ = gestoresM.de(P).gestor('bitwarden')
+  const { P, world, note, paintTitle } = x, bw_ = gestoresM.de(x.PG).gestor('bitwarden')
   let asking = null, askT = null, pend = null, pendT = null // la pregunta en la barra; lo enviado, mientras se ve si funcionó
   const bwOn = () => bw_.on()
   const enCred = u => local(u) || !!x.own // Credenciales (usuarios.json, texto plano): solo para desarrollar

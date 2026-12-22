@@ -676,7 +676,7 @@ usa el que ya corres, en el puerto que pongas) y lo cierra al salir. Con la bóv
 login: nunca se guardan en argonauta ni se sincronizan, la página recibe solo el nombre y el usuario hasta que eliges uno, y
 «¿Guardar el inicio de sesión?» no ofrece guardar lo que vino del gestor. Las extensiones de Bitwarden o KeePassXC no
 funcionan en Electron (no tiene `webNavigation` ni native messaging); KeePassXC llegará después, de la misma forma.
-Se enciende en cada perfil por separado: tenerlo en el principal no lo enciende en los demás. `bw` es uno solo: los perfiles
+Se enciende en cada perfil por separado: tenerlo en el principal no lo enciende en los demás. Una ventana aislada sigue al perfil desde el que se abre. `bw` es uno solo: los perfiles
 que lo tengan encendido (en el mismo puerto) comparten la cuenta y si está desbloqueado.
 
 - **Códigos de verificación (TOTP):** al enfocar un campo de código (`one-time-code`, o con nombre `otp`, `2fa`, `code`…), el
