@@ -39,23 +39,42 @@ module.exports = porPerfil((dir, perfil) => {
   return { ICONOS, mapa, poner, quiere, limpiar }
 })
 
-// Los de una ventana. x: iconos (los de su perfil), ses, reducir (corre código en la barra de título), privada, pestana(png) (si es una pestaña: su ícono, esté o no en marcadores)
+// Corre en la página (mundo 1001): los que declara; sin ninguno, el de siempre, como hace Chromium
+const declarados = () => {
+  const l = [...document.querySelectorAll('link[rel~="icon" i][href]')].map(e => e.href).filter(Boolean)
+  return l.length ? l : /^https?:$/.test(location.protocol) ? [location.origin + '/favicon.ico'] : []
+}
+const REINTENTOS = [1000, 4000]
+
+// Los de una ventana. x: iconos (los de su perfil), ses, reducir (corre código en la barra de título), leer (corre código en la página, en el
+// mundo 1001), privada, pestana(png) (si es una pestaña: su ícono, esté o no en marcadores)
 module.exports.deVentana = x => {
-  let h = '', l = [] // la página de ahora: su host y los favicons que anunció
+  let h = '', l = [], vez = 0, dicho = false // la página de ahora: su host y sus favicons; vez: la última toma (las anteriores ya no cuentan); dicho: Chromium los anunció
   const bajar = async u => {
     if (/^data:image\//i.test(u)) return u.length < TOPE ? u : ''
     if (!/^https?:/i.test(u)) return ''
     const r = await x.ses.fetch(u, { signal: AbortSignal.timeout(8000) }), tipo = (r.headers.get('content-type') || '').split(';')[0].trim()
+    if (r.status >= 500 || r.status === 429 || r.status === 408) throw new Error(`HTTP ${r.status}`) // pasajero: se reintenta
     if (!r.ok || /^text\/html/i.test(tipo) || +r.headers.get('content-length') > TOPE) return ''
     const b = Buffer.from(await r.arrayBuffer()); if (b.length > TOPE) return ''
     return `data:${/^image\//i.test(tipo) ? tipo : /\.svg([?#]|$)/i.test(u) ? 'image/svg+xml' : 'image/x-icon'};base64,${b.toString('base64')}`
   }
-  // Al anunciarlos la página, y al guardarla en marcadores
-  const tomar = async () => {
-    const de = h, guarda = !x.privada?.() && x.iconos.quiere(de); if (!l.length || !(guarda || x.pestana)) return // las aisladas y --temp no guardan nada
-    const datos = (await Promise.all(l.slice(0, 5).map(u => bajar(u).catch(() => '')))).filter(Boolean)
-    if (!datos.length) return
-    const png = await x.reducir(`(${reducir})(${JSON.stringify(datos)})`); if (guarda) x.iconos.poner(de, png); if (de === h && PNG.test(png)) x.pestana?.(png)
+  const privada = () => !!x.privada?.(), guardado = () => !privada() && x.iconos.mapa()[h] || ''
+  // Al saber cuáles son, y al guardar la página en marcadores. Si ninguno se pudo bajar por algo pasajero (la red, un 5xx), otra vez en un rato; un 404 no
+  const tomar = async (intento = 0) => {
+    const v = ++vez, de = h, guarda = !privada() && x.iconos.quiere(de); if (!l.length || !(guarda || x.pestana)) return // las aisladas y --temp no guardan nada
+    let pasajero = false; const datos = (await Promise.all(l.slice(0, 5).map(u => bajar(u).catch(() => { pasajero = true; return '' })))).filter(Boolean)
+    const png = datos.length ? await x.reducir(`(${reducir})(${JSON.stringify(datos)})`) : ''
+    if (PNG.test(png)) { if (guarda) x.iconos.poner(de, png); if (v === vez) x.pestana?.(png) }
+    else if (pasajero && v === vez && REINTENTOS[intento]) setTimeout(() => { if (v === vez) tomar(intento + 1).catch(() => {}) }, REINTENTOS[intento]).unref()
   }
-  return { tomar: () => tomar().catch(() => {}), fuera: () => { h = ''; l = []; x.pestana?.('') }, anuncia(u, urls) { h = host(u); l = urls; this.tomar() } }
+  const poner = (u, urls) => { h = host(u); l = urls; tomar().catch(() => {}) }
+  return {
+    tomar: () => tomar().catch(() => {}),
+    // Otra página: mientras llega el suyo, el del mismo sitio se queda, y si no, el guardado
+    navega(u) { const antes = h; h = host(u); l = []; dicho = false; vez++; if (!h || h !== antes) x.pestana?.(guardado()) },
+    anuncia(u, urls) { dicho = true; poner(u, urls) },
+    // Chromium no anuncia los favicons si son los mismos que los de la página anterior (otra del mismo sitio, atrás, recargar), ni a una ventana adoptada: se leen de la página
+    async lista(u) { if (dicho) return; const v = vez, urls = await x.leer(`(${declarados})()`).catch(() => null); if (!dicho && v === vez && Array.isArray(urls)) poner(u, urls.filter(s => typeof s === 'string')) }
+  }
 }

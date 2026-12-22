@@ -90,6 +90,9 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
   mocks); ordenar y anidar es arrastrando por el asa (`move()`).
   **Favicons** (18 de diciembre de 2026, pedido del usuario; `iconos.js`, pieza `favicon.html`): `iconos.json` por perfil, por host, PNG de 32 px
   reducido en la barra de título; solo de lo que está en marcadores (y, desde el 22 de diciembre, en el historial) y solo al visitarlo o guardarlo (abrir la lista no pide nada a ningún sitio); sin sync.
+  Chromium no repite `page-favicon-updated` si los favicons son los mismos que los de la página anterior (otra del mismo sitio, atrás, recargar) y una ventana adoptada
+  puede perderse el aviso: la pestaña se quedaba sin ícono. En `dom-ready`, si no lo anunció, se leen de la página (`lista()`, mundo 1001); mientras, queda el del mismo sitio o
+  el guardado. Lo pasajero (red, 5xx, 429) se reintenta a 1 y 4 s; un 404 no, para no llenar el registro del servidor de desarrollo.
 - **Barra de título de 38 px** (18 de diciembre de 2026, pedido del usuario: antes 32 y apretada; la segunda fila, 28), con los botones más grandes y redondos.
 - **Reglas por sitio y Usuarios de prueba** (22 de diciembre de 2026, sugerido en una revisión y aceptado por el usuario): los ajustes tenían 20 entradas. Mocks, URLs
   bloqueadas y Encabezados son la misma idea (reglas por host) y van en una entrada con tres pestañas arriba; por dentro siguen siendo secciones aparte, con sus

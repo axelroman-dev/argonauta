@@ -26,7 +26,10 @@ for (const [f, c] of Object.entries({
 })) fs.writeFileSync(path.join(ext, f), c)
 
 const html = (t, body = '') => `<!doctype html><meta charset=utf-8><title>${t}</title>${body}`
+const pedidos = {} // cuántas veces se pidió cada /ico-…
 const routes = {
+  '/ico1': html('Ico1', '<link rel=icon href=/icono.svg><a id=a target=_blank href=/ico2>x</a>'), '/ico2': html('Ico2', '<link rel=icon href=/icono.svg>'),
+  '/icofalla': html('IcoFalla', '<link rel=icon href=/ico-falla.svg>'), '/iconada': html('IcoNada', '<link rel=icon href=/ico-nada.svg>'),
   '/': html('Inicio', 'hola mundo, hola'),
   '/sintitulo': '<!doctype html><meta charset=utf-8><p>sin título',
   '/dos': html('Dos', '<a id=a href="/destino" style="display:block;padding:20px">enlace</a>'),
@@ -92,6 +95,7 @@ const handler = (q, r) => {
     r.writeHead(q.method === 'DELETE' ? 409 : 201, { 'Content-Type': 'application/json' }).end(JSON.stringify({ metodo: q.method, url: q.url, tipo: q.headers['content-type'], cookie: q.headers.cookie, x: q.headers['x-prueba'], cuerpo: b, auth: q.headers.authorization })) }) }
   if (q.url === '/eco') return r.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }).end(JSON.stringify(q.headers))
   if (q.url.startsWith('/foto.png')) { fotos.push(q.headers.referer); return r.writeHead(200, { 'Content-Type': 'image/png' }).end(FOTO) }
+  if (/^\/ico-(falla|nada)/.test(q.url)) { const n = pedidos[q.url] = (pedidos[q.url] || 0) + 1; if (q.url === '/ico-nada.svg' || n === 1) return r.writeHead(q.url === '/ico-nada.svg' ? 404 : 503).end(); return r.writeHead(200, { 'Content-Type': 'image/svg+xml' }).end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path fill="#20e020" d="M0 0h10v10H0z"/></svg>') }
   if (q.url === '/icono.svg') return r.writeHead(200, { 'Content-Type': 'image/svg+xml' }).end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path fill="#e02020" d="M0 0h10v10H0z"/></svg>')
   if (q.url === '/viejo') return r.writeHead(302, { Location: '/dos' }).end()
   if (q.url.startsWith('/visor/')) { // lo que responde una API, para el visor de JSON y XML
@@ -2977,6 +2981,24 @@ web.on('listening', () => tls.on('listening', () => {
         key(wc(), 'T', ['control', 'shift']); await until(() => P_.marcos[0]?.act.me?.title() === 'Cambios', 'Ctrl+Shift+T la devuelve')
       } finally {
         dialog.showMessageBoxSync = pregunta; aj.save({ pestanas: undefined }); for (const w of [...wins]) if (!antes.has(w)) { w.win.removeAllListeners('close'); w.win.close() }
+        await until(() => !P_.marcos.length, 'todo cerrado')
+      }
+    })
+    await check('pestañas: el favicon no se pierde (otra página del sitio, atrás, recargar, target=_blank) y se reintenta si falla', async () => {
+      const aj = require('./src/ajustes'), P_ = require('./src/pestanas'), { wins, abrir } = require('./src/comun'), antes = new Set(wins)
+      try {
+        aj.save({ pestanas: true }); abrir.open(`${L}/ico1`); const m = await until(() => P_.marcos[0], 'el marco'), uno = m.act, w = () => uno.contentView.children[1].webContents
+        const con = (t, q, p = uno) => until(() => p.me.title() === t && !p.contentView.children[1].webContents.isLoading() && p.icono, q), va = async (f, t, q) => { const s = new Promise(r => w().once('did-navigate', r)); f(); await s; await con(t, q) }
+        // el ícono se quita antes de cada una: que lo ponga la página nueva, no lo que había
+        const quita = () => { uno.icono = ''; const I = require('./src/iconos').de('').ICONOS; try { fs.unlinkSync(I) } catch {} }
+        await con('Ico1', 'la primera')
+        quita(); await va(() => w().loadURL(`${L}/ico2`).catch(() => {}), 'Ico2', 'otra página del mismo sitio')
+        quita(); await va(() => w().navigationHistory.goBack(), 'Ico1', 'atrás'); quita(); await va(() => w().reload(), 'Ico1', 'recargar')
+        await js(w(), 'a.click(), 1'); await until(() => m.l.length === 2, 'target=_blank'); await con('Ico2', 'la de target=_blank', m.l[1])
+        m.activar(uno); quita(); await va(() => w().loadURL(`${L}/icofalla`).catch(() => {}), 'IcoFalla', 'tras un 503'); if (pedidos['/ico-falla.svg'] !== 2) throw new Error('pedidos: ' + pedidos['/ico-falla.svg'])
+        w().loadURL(`${L}/iconada`).catch(() => {}); await until(() => pedidos['/ico-nada.svg'], 'el 404'); await wait(1500); if (pedidos['/ico-nada.svg'] !== 1) throw new Error('un 404 se reintentó')
+      } finally {
+        aj.save({ pestanas: undefined }); for (const w of [...wins]) if (!antes.has(w)) { w.win.removeAllListeners('close'); w.win.close() }
         await until(() => !P_.marcos.length, 'todo cerrado')
       }
     })
