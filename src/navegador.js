@@ -4,6 +4,13 @@ const { t } = require('./idioma')
 const fs = require('fs'), os = require('os'), path = require('path'), net = require('net')
 const { TMP, rm, fix, persist, perfilDeArgs } = require('./comun'), { sockPath, vivo } = require('./rutas')
 
+// La consola puede no existir (en Windows, al abrirlo desde el menú o cerrar la terminal): escribir en ella da EPIPE, y sin esto Electron
+// lo muestra en un cuadro de error
+for (const s of ['stdout', 'stderr']) try { process[s].on('error', () => {}) } catch {}
+// Cada executeJavaScript espera con un listener a que la página termine de cargar: al recargar muchas veces seguidas pasan de 10 (el tope de Node
+// para avisar de una fuga) y se van solos. Con 200, una fuga de verdad se sigue viendo
+app.on('web-contents-created', (e, w) => w.setMaxListeners(200))
+
 // Perfil temporal en /tmp/argonauta-<pid>: se borra al salir, y al arrancar se limpian los restos de cierres bruscos
 for (const d of fs.readdirSync(os.tmpdir())) if (/^argonauta-\d+$/.test(d) && !vivo(+d.slice(10))) rm(path.join(os.tmpdir(), d))
 fs.mkdirSync(TMP, { recursive: true }); app.setPath('userData', TMP)

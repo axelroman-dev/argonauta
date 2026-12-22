@@ -766,6 +766,12 @@ web.on('listening', () => tls.on('listening', () => {
         win.setContentSize(1280, 700); await until(() => T('otros.hidden && !document.querySelector(".gu")'), 'ancha: todos de vuelta')
       } finally { win.setContentSize(...antes) }
     })
+    await check('recargar sin caché muchas veces seguidas no avisa de una fuga, y una consola cerrada (EPIPE) no es un error', async () => {
+      const l = [], ve = w => l.push(`${w.name}: ${w.message}`); await go(`${L}/dos`, 'Dos'); process.on('warning', ve)
+      try { for (let i = 0; i < 40; i++) { shift('R'); await wait(i % 2 ? 15 : 0) } await wait(500); await until(() => !wc().isLoading(), 'termina de cargar'); await titled('Dos') } finally { process.off('warning', ve) }
+      if (l.some(x => /MaxListeners/.test(x))) throw new Error(l.join('\n'))
+      for (const s of ['stdout', 'stderr']) process[s].emit('error', Object.assign(new Error('write EPIPE'), { code: 'EPIPE' })) // sin quien lo atienda, lanza
+    })
     await check('imprimir: Ctrl+P guarda como PDF (papel, orientación, carpeta), el original si ya es un PDF, y window.print() sin impresoras', async () => {
       const I = require('./src/imprimir'), aj = require('./src/ajustes'), D = require('./src/descargas'), real = { ...I.T }, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arg-pdf-')), pedidos = []
       const v = () => view('imprimir'), ev = c => js(v().webContents, c), abierta = async (n, pdf = false) => { await until(() => v()?.getVisible(), 'tarjeta'); await until(() => ev(`!imp.disabled === ${!!n} && ops.hidden === ${pdf} && (nota.hidden === ${!!n && !pdf})`), 'estado') }
