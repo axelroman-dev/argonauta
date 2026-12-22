@@ -78,7 +78,7 @@ json(path.join(A, 'colecciones.json'), { lista: [COL], entorno: { [COL]: 'local'
 
 srv.listen(P, () => {
   process.argv.push(`${L}/${PED}`)
-  require('./main.js')
+  require('./main.js'); require('./src/ventana').opciones.ajustesEncima = true // los ajustes, sobre la página (en uso van en su ventana)
   app.whenReady().then(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms))
     const until = async (f, what) => { for (let t = 0; t < 8000; t += 100) { try { const v = await f(); if (v) return v } catch {} await wait(100) } throw new Error(what) }
