@@ -1913,10 +1913,6 @@
   "El idioma cambia al reiniciar argonauta. ¿Reiniciar ahora?": "The language changes when argonauta restarts. Restart now?",
   "Las pestañas valen para las ventanas que se abran desde ahora. ¿Reiniciar para verlas ya?": "Tabs apply to windows opened from now on. Restart to see them now?",
   "Las ventanas abiertas siguen con pestañas hasta cerrarlas. ¿Reiniciar para quitarlas ya?": "Open windows keep their tabs until you close them. Restart to remove them now?",
-  "<b>Sigue donde lo dejaste</b>: al abrir argonauta, tus ventanas vuelven solas, en el último perfil que usaste.": "<b>Continue where you left off</b>: when argonauta opens, your windows come back on their own, in the last profile you used.",
-  "<b>Los ajustes, en su propia ventana</b>: o en su pestaña, si usas pestañas. Si un cambio necesita reiniciar, te lo pregunta.": "<b>Settings in their own window</b>: or in their own tab, if you use tabs. If a change needs a restart, it asks you.",
-  "<b>La URL, del ancho que quieras</b>: arrastra su borde en el editor de la barra.": "<b>The URL, as wide as you like</b>: drag its edge in the bar editor.",
-  "Editar la barra": "Edit the bar",
   "Bienvenida": "Welcome",
   "Ver el recorrido otra vez": "See the tour again",
   "Son dos minutos: lo esencial y un par de ajustes. Puedes saltarlo y volver a verlo desde la paleta o en Ajustes › Acerca de.": "It takes two minutes: the essentials and a couple of settings. You can skip it and see it again from the palette or in Settings › About.",
@@ -1934,5 +1930,8 @@
   "Personalizado": "Custom",
   "Lo que cambiaste a mano": "What you changed by hand",
   "Clic otra vez: reemplaza tu barra y tus pestañas": "Click again: replaces your bar and tabs",
-  "Las ventanas abiertas se ven así al reiniciar. ¿Reiniciar ahora?": "Open windows look like this after a restart. Restart now?"
+  "Las ventanas abiertas se ven así al reiniciar. ¿Reiniciar ahora?": "Open windows look like this after a restart. Restart now?",
+  "<b>Zen o clásico</b>: elige de un clic cómo se ve argonauta, cada página en su ventana o con pestañas arriba. Lo que cambies después queda como personalizado.": "<b>Zen or classic</b>: pick in one click how argonauta looks, each page in its own window or with tabs on top. Whatever you change afterwards stays as custom.",
+  "Elegir el modo": "Choose the mode",
+  "<b>El recorrido, cuando quieras</b>: ahora también desde Ajustes › Acerca de.": "<b>The tour, whenever you like</b>: now also from Settings › About."
 }
