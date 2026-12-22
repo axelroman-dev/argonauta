@@ -38,7 +38,10 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
 - **La URL es un campo que se edita en su lugar** (22 de diciembre de 2026, pedido del usuario: «como un navegador normal»; reemplaza a la flotante): clic o `Ctrl+L`, toda seleccionada y la lista debajo.
   No es un `<input>` en `titulo.html` (la lista no cabría en 38 px): es la misma vista de `barra.html`, transparente y sobre toda la ventana, puesta justo encima (`arg:lugar`, `ancla()`, `barEn`). Mientras se edita,
   la barra de título deja de ser zona de mover la ventana (`body.edita`): Electron la mira aunque haya otra vista encima. Un clic en un botón de la barra cierra el campo y le llega (`arg:bar:x:y`). Sin la URL a la vista
-  (modo «nunca», ventana angosta, pantalla completa) sigue la flotante, y en el inicio la grande. Sin tira de pestañas, el campo deja un hueco para mover la ventana.
+  (modo «nunca», pantalla completa) sigue la flotante, y en el inicio la grande. Sin tira de pestañas, el campo deja un hueco para mover la ventana.
+- **Ventana angosta o móvil: la URL primero y un menú ⋯** (22 de diciembre de 2026, pedido del usuario: los botones se montaban y la URL pasaba a ser la marca `localhost:puerto`). `cabe()` (`titulo.html`)
+  mide y pasa botones de a uno al menú (`GUARDA`, los menos usados primero) hasta que la URL tiene su lugar; atrás, recargar y los de la ventana no se guardan, y las descargas tampoco con algo que mostrar.
+  El menú es nativo (`barra.otros`) y cada entrada hace clic en el botón escondido (`.gu`), así hace lo mismo. Un botón nuevo de la barra: agregarlo también en `GUARDA`.
 - **Título de la página, oculto por defecto** (18 de diciembre de 2026: «ocupa mucho espacio»): con la URL a la vista no sale (está en la ayuda de la URL, la barra de
   tareas y `Ctrl+Tab`); sin URL (modo «nunca», ventana angosta o en blanco), sí. Se enciende como un botón más (`barra.tit`).
 - **Atajos configurables** (20 de diciembre de 2026, pedido del usuario; `atajos.js`, Ajustes › Atajos): la tabla `DEF` (comando → combinación) es la única: `keys()` pregunta `atajosM.de(i)`

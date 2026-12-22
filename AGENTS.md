@@ -15,7 +15,7 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
 
 ### Reglas que valen siempre
 - **Al agregar un atajo o comando:** la clave en `DEF` (`atajos.js`), el comando en `CMDS` (`ordenes.js`, en su categoría), la fila en `KEYS` (`teclas.js`), y si es
-  de desarrollo, en `TOOLS` (`ordenes.js`). Un botón de la barra, en `barra.js`. Las dos páginas de documentación (`docs/docs/`, `docs/es/docs/`) y los dos README, a la vez.
+  de desarrollo, en `TOOLS` (`ordenes.js`). Un botón de la barra, en `barra.js` y en `GUARDA` (`titulo.html`). Las dos páginas de documentación (`docs/docs/`, `docs/es/docs/`) y los dos README, a la vez.
 - **Una tarjeta nueva sobre la página:** `tarjeta.js`, y el módulo en `deHerramienta()`. Al usar algo nuevo de `win`, agregarlo en `Pestana`; en diálogos y menús, `real(win)`.
 - **Un dato nuevo:** por perfil (`porPerfil`, `P`) o de la máquina (`ajustes.json`; si no debe viajar, fuera de `COMPARTIDOS` y de `sync.js`). Con secretos, permisos 600.
 - **Textos:** en español con `t('…')` (main) o `{{…}}` (vistas) y su traducción en `en.json` (`bun run claves`). En un módulo que importa `t`, no usar `t` como nombre local.
@@ -67,7 +67,7 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
 ### Ajustes, barra, marcadores e historial → `notas/ajustes-y-barra.md`
 - Los ajustes van en su propia ventana, o en una pestaña si hay pestañas; las simulaciones de cada ventana no van ahí. Otro proceso que los cambia llega solo (`ajustes.vigilar()`).
 - Mocks, URLs bloqueadas y encabezados son una entrada, «Reglas por sitio», con pestañas (`data-g` en `marco.html`; siguen siendo tres secciones). `credenciales` se ve como «Usuarios de prueba». Lo común a las secciones de opciones, en `opciones.html`.
-- La URL se edita en su campo de la barra de título (la vista `barra.html`, encima); flotante solo si ahí no se ve.
+- La URL se edita en su campo de la barra de título (la vista `barra.html`, encima); flotante solo si ahí no se ve. Sin lugar, los botones van al menú ⋯ (`cabe()`), no la URL.
 - Barra libre (orden, lados, comandos, tamaño); cerrar no se oculta. La URL que se edita va en texto normal: colorearla tapaba el cursor.
 - Marcadores e historial tienen su propio buscador; los marcadores no se mezclan en `Ctrl+L`. Favicons solo de lo guardado o visitado (`iconos.json`), al visitarlo; borrar del historial los quita. Tarjeta por sitio en los ajustes: `sitios.html`.
 - El buscador decide en `busqueda()`, sin sugerencias: nada sale antes de Enter.

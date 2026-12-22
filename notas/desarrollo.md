@@ -76,7 +76,7 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
   solos y moverían la página. **localhost, la URL entera** (21 de diciembre de 2026, pedido del usuario: con tantas opciones, molestaba que el host y el puerto
   fueran aparte; antes, marca verde con host y puerto y la URL solo con la ruta): el host en verde y el puerto resaltado (`.lh`, `.pu`; `span`, no `b`:
   `b` son los botones de la ventana), sin `http://`. La marca verde (`#lo`) sale solo con un nombre para el puerto o si la URL no se ve (modo «nunca»,
-  entre cambios o ventana angosta: `.ang`); el nombre se pone desde el inspector de la URL («Darle un nombre…»), la paleta o un clic en la marca. La barra de
+  o entre cambios; en una ventana angosta la URL se queda, desde el 22 de diciembre de 2026); el nombre se pone desde el inspector de la URL («Darle un nombre…»), la paleta o un clic en la marca. La barra de
   URL flotante (`Ctrl+L`) muestra el texto normal: el host resaltado en azul (una copia coloreada debajo de un texto
   transparente) se quitó el 16 de diciembre de 2026 a pedido del usuario, porque tapaba el cursor.
 - **Sin detección de puertos:** se probó listar los puertos en escucha (de `/proc`) en la barra de URL y se quitó:

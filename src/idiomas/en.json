@@ -2067,5 +2067,7 @@
   "<b>Bitwarden</b>: ahora es de cada perfil; encenderlo en uno no lo enciende en los demás.": "<b>Bitwarden</b>: now it belongs to each profile; turning it on in one doesn’t turn it on in the others.",
   "Conectar Bitwarden": "Connect Bitwarden",
   "<b>Sincronización</b>: una conexión a la vez, un repo de git o un servidor.": "<b>Sync</b>: one connection at a time, a git repo or a server.",
-  "Ver el sync": "See the sync"
+  "Ver el sync": "See the sync",
+  "Editar el marcador": "Edit bookmark",
+  "Guardar en marcadores": "Save to bookmarks"
 }

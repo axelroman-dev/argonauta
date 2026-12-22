@@ -125,7 +125,7 @@ All of them can be changed in **Settings › Shortcuts** (except `Ctrl+Tab` and 
 also give one to a command that has none, or remove it: the key then reaches the page (handy if your app uses `Ctrl+K` or `Ctrl+P`). The palette, the
 help (`F1`) and the texts show yours. They are kept in `atajos`, in `ajustes.json`, and travel with the sync.
 
-To move the window, drag the title bar.
+To move the window, drag the title bar. In a narrow window, the buttons that don’t fit go into the `⋯` menu.
 
 Inside an editor on the page (`contenteditable` or an iframe), `Ctrl+B` and `Ctrl+U` reach the page (bold and
 underline) instead of being shortcuts.

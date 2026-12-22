@@ -137,4 +137,11 @@ const menu = (win, p, abrirAjustes) => Menu.buildFromTemplate([
   { type: 'separator' }, { label: t('Personalizar la barra…'), click: abrirAjustes },
 ]).popup({ window: real(win) })
 
-module.exports = { estilo, ponerEstilo, conNombre, alto, comandos, pintura, ETIQUETAS, restablecer, orden, ordenar, lista, poner, ve, ocultos, menu }
+// El menú ⋯ de una ventana angosta: los botones que no caben (titulo.html, cabe()). tocar(k): como un clic en el suyo
+const otros = (win, l, CMDS, tocar, abrirAjustes) => Menu.buildFromTemplate([
+  ...l.map(({ k, off, on }) => ({ label: k === 'adelante' ? t('Adelante') : k === 'mk' ? on ? t('Editar el marcador') : t('Guardar en marcadores') : BOTONES.find(b => b[0] === k)?.[1] || corto(CMDS.find(c => 'cmd:' + c[1] === k)?.[0] || k),
+    enabled: !off, ...(k === 'ia' && on ? { type: 'checkbox', checked: true } : {}), click: () => tocar(k) })),
+  { type: 'separator' }, { label: t('Personalizar la barra…'), click: abrirAjustes },
+]).popup({ window: real(win) })
+
+module.exports = { otros, estilo, ponerEstilo, conNombre, alto, comandos, pintura, ETIQUETAS, restablecer, orden, ordenar, lista, poner, ve, ocultos, menu }

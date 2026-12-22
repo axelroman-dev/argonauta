@@ -126,7 +126,7 @@ Todos se cambian en **Ajustes › Atajos** (salvo `Ctrl+Tab` y `Ctrl+1` … `Ctr
 poner uno a un comando que no trae, o quitarlo: la tecla le llega entonces a la página (útil si tu app usa `Ctrl+K` o `Ctrl+P`). La paleta, la
 ayuda (`F1`) y los textos muestran los tuyos. Quedan en `atajos`, en `ajustes.json`, y viajan con el sync.
 
-Para mover la ventana, arrastra la barra de título.
+Para mover la ventana, arrastra la barra de título. En una ventana angosta, los botones que no caben pasan al menú `⋯`.
 
 Dentro de un editor de la página (`contenteditable` o un iframe), `Ctrl+B` y `Ctrl+U` le llegan a la página
 (negrita y subrayado) en lugar de ser atajos.

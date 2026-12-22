@@ -747,6 +747,25 @@ web.on('listening', () => tls.on('listening', () => {
         key(wc(), 'L', ['control']); await until(() => bar().getVisible() && bj('!document.body.classList.contains("en")'), 'flotante'); key(bar().webContents, 'Escape'); await oculta()
       } finally { await T(`state({ ...last, mode: ${JSON.stringify(modo)} }), 1`) }
     })
+    await check('ventana angosta (móvil): la URL sigue a la vista y se edita; los botones que no caben, en el menú ⋯, funcionan', async () => {
+      const T = c => js(title.webContents, c), antes = win.getContentSize(), orden = 'JSON.stringify([...r1.querySelectorAll(".nv, b, #u")].filter(e => e.getClientRects().length).map(e => [e.id, e.getBoundingClientRect().left, e.getBoundingClientRect().right]).sort((a, b) => a[1] - b[1]))'
+      await go(`${L}/dos`, 'Dos')
+      try {
+        for (const ancho of [375, 480, 620, 800]) {
+          win.setContentSize(ancho, 700); await until(async () => Math.abs(await T('innerWidth') - ancho) < 3, `ancho ${ancho}`); await wait(100)
+          const l = JSON.parse(await T(orden)), u = l.find(x => x[0] === 'u'); if (!u || u[2] - u[1] < 120) throw new Error(`${ancho}: la URL ${JSON.stringify(u)}`)
+          if (await T('u.textContent') !== `localhost:${P}/dos` || !await T('lo.getClientRects().length === 0')) throw new Error(ancho + ': sale la marca')
+          l.forEach((x, i) => { if (x[2] > ancho + 1 || (i && x[1] < l[i - 1][2] - 1)) throw new Error(`${ancho}: ${x[0]} se monta: ${JSON.stringify(l)}`) })
+          for (const k of ['atras', 'rec', 'cerr', ...(ancho < 600 ? ['otros'] : [])]) if (!l.some(x => x[0] === k)) throw new Error(`${ancho}: falta ${k}`)
+        }
+        win.setContentSize(375, 700); await until(() => T('innerWidth < 380 && guardados.includes("her")'), 'la llave, guardada')
+        shown = null; await T('otros.click(), 1'); const m = await until(() => shown, 'el menú'), it = n => m.items.find(i => i.label === n)
+        for (const n of ['Herramientas de desarrollo', 'Utilidades', 'Ajustes', 'Personalizar la barra…']) if (!it(n)) throw new Error(`sin «${n}»: ${m.items.map(i => i.label)}`)
+        it('Herramientas de desarrollo').click(); const h = await until(() => view('herramientas')?.getVisible() && view('herramientas'), 'la llave desde el menú'); key(h.webContents, 'Escape'); await until(() => !h.getVisible(), 'cerrada')
+        await T('u.click(), 1'); const b = await until(() => view('barra')?.getVisible() && view('barra'), 'editar'); await until(() => js(b.webContents, 'document.body.classList.contains("en") && k.getBoundingClientRect().right <= innerWidth && i.value.endsWith("/dos")'), 'en su lugar'); key(b.webContents, 'Escape'); await until(() => !b.getVisible(), 'cerrado')
+        win.setContentSize(1280, 700); await until(() => T('otros.hidden && !document.querySelector(".gu")'), 'ancha: todos de vuelta')
+      } finally { win.setContentSize(...antes) }
+    })
     await check('imprimir: Ctrl+P guarda como PDF (papel, orientación, carpeta), el original si ya es un PDF, y window.print() sin impresoras', async () => {
       const I = require('./src/imprimir'), aj = require('./src/ajustes'), D = require('./src/descargas'), real = { ...I.T }, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arg-pdf-')), pedidos = []
       const v = () => view('imprimir'), ev = c => js(v().webContents, c), abierta = async (n, pdf = false) => { await until(() => v()?.getVisible(), 'tarjeta'); await until(() => ev(`!imp.disabled === ${!!n} && ops.hidden === ${pdf} && (nota.hidden === ${!!n && !pdf})`), 'estado') }
@@ -1045,7 +1064,7 @@ web.on('listening', () => tls.on('listening', () => {
         await ev(`document.querySelector('#bar [data-k=her]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true })), 1`); await until(() => T('her.hidden'), 'oculto')
         await until(() => ev('!!document.querySelector("#bandeja [data-k=her]")'), 'en la bandeja'); await suelta('her', 'des', true); await until(async () => await ids('der') === 'mk,bov,ext,des,her' && await T('!her.hidden'), 'de la bandeja a la derecha')
         const c = await T('(() => { const c = [...document.querySelectorAll("#r1 b")].at(-1).getBoundingClientRect(); return c.right <= innerWidth + 1 })()'); if (!c) throw new Error('cerrar quedó afuera')
-        const b0 = title.getBounds(); try { title.setBounds({ ...b0, width: 377 }); await until(() => T('innerWidth <= 377'), 'angosta'); const m = await T('[...document.querySelectorAll("#r1 .nv, #r1 b")].filter(e => !e.hidden && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().width < 20)).length'); if (m) throw new Error(m + ' botones afuera o aplastados en una ventana angosta') } finally { title.setBounds(b0) }
+        const b0 = title.getBounds(); try { title.setBounds({ ...b0, width: 377 }); await until(() => T('innerWidth <= 377'), 'angosta'); const m = await T('[...document.querySelectorAll("#r1 .nv, #r1 b")].filter(e => !e.hidden && !e.classList.contains("gu") && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().width < 20)).length'); if (m) throw new Error(m + ' botones afuera o aplastados en una ventana angosta') } finally { title.setBounds(b0) }
         if (process.env.FOTOS) fs.writeFileSync(path.join(process.env.FOTOS, 'apariencia.png'), (await g.webContents.capturePage()).toPNG())
         aj.save({ barraOrden: ['uti', '|', 'nav', 'inventado'] }); for (const w of require('./src/comun').wins) w.paint(); await until(async () => await ids('der') === 'atras,adelante,mk,bov,ext,des,ajus' && await ids('nav') === 'uti,rec,ini,inf,her,ia,pf', 'un orden viejo, sin botones nuevos')
         await ev('ordn.click(), 1'); await until(async () => await ids('nav') === 'atras,adelante,rec,ini,inf,her,uti,ia,pf', 'el de siempre'); if ('barraOrden' in aj.prefs && aj.prefs.barraOrden) throw new Error('guardado'); key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'cerrado')
