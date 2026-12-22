@@ -670,6 +670,8 @@ the one you already run, on the port you set) and stops it on quit. When the vau
 focus a login field: they are never stored in argonauta or synced, the page gets only the name and username until you
 pick one, and "Save the login?" doesn't offer to save what came from the manager. The extensions of Bitwarden or
 KeePassXC don't work in Electron (it lacks `webNavigation` and native messaging); KeePassXC will come later, the same way.
+Each profile turns it on separately: having it on in the main one doesn't turn it on in the others. `bw` itself is a
+single one, so the profiles that have it on (on the same port) share the account and its unlocked state.
 
 - **Verification codes (TOTP):** when you focus a code field (`one-time-code`, or named `otp`, `2fa`, `code`…), the dropdown
   offers the current code of the site's logins, with the seconds left; it also fills the six-box ones. argonauta computes

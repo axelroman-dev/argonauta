@@ -13,7 +13,7 @@ const { ready } = require('./extensiones')
 const camposM = require('./campos')
 const mocksM = require('./mocks'), { mockHit, fulfill } = mocksM, usuariosM = require('./usuarios')
 require('./passkeys') // las passkeys de Bitwarden en las páginas (ipcMain)
-const { picker, pickerT } = require('./selector'), gestoresM = require('./gestores'), boveda = require('./boveda'), totpM = require('./totp'), vacia = require('./vacia'), visorM = require('./visor')
+const { picker, pickerT } = require('./selector'), gestoresTodos = require('./gestores'), boveda = require('./boveda'), totpM = require('./totp'), vacia = require('./vacia'), visorM = require('./visor')
 const bloqueosM = require('./bloqueos'), paramsM = require('./params')
 const { NETS, SIZES, CPUS, REGIONS, active, emulate: cdp, fullShot, responsive } = require('./emulacion')
 const { contextMenu, reloadMenu, chatMenu } = require('./menu')
@@ -54,7 +54,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   if (perfil && !own) console.error(t('argonauta: el perfil {p} está en uso por otro proceso; esta ventana no lo usa', { p: perfil }))
   // De qué perfil son sus datos (marcadores, mocks, credenciales, sesiones, nombres de puertos…): '' el principal
   const P = own ? perfil : ''
-  const { mocksFor } = mocksM.de(P), { usersFor, loose } = usuariosM.de(P), { blocksFor } = bloqueosM.de(P)
+  const { mocksFor } = mocksM.de(P), { usersFor, loose } = usuariosM.de(P), { blocksFor } = bloqueosM.de(P), gestoresM = gestoresTodos.de(P)
   const sesiones = sesionesM.de(P), marcadores = marcadoresM.de(P), iconos = iconosM.de(P), prefsP = ajustes.perfil(P), params = paramsM.de(P), { visits, vistas, remember, olvidar } = historialM.de(P)
   // Tamaño (y posición, en la primera ventana) de la última que se cerró
   const v = ajustes.prefs.ventana, ok = n => Number.isFinite(n) && n >= 200
@@ -225,7 +225,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (ot !== osTitle) { osTitle = ot; win.setTitle(ot) }
     const ap = P && apariencia.de(P)
     const o = { pf: iso ? apariencia.iso() : ap ? { n: ap.n, c: ap.color, svg: ap.svg } : null, num: n, title: shown, url: u, local: local(u), cand: local(u) || !/^https?:/.test(u) ? '' : failed ? /^https:/.test(u) && certDe(ses, u)?.error ? 'mal' : '' : /^https:/.test(u) ? 'si' : 'no', name: local(u) ? portName(u) : '', mode: ajustes.urlMode, changed: changed && !!u, chips: c.map(([a, b, d, tip, ...r]) => [a, b, d, atajosM.en(tip), ...r]), back: h.canGoBack(), fwd: h.canGoForward(),
-      loading: wc.isLoading() && !wc.getURL().startsWith('data:'), page: !!u, des: descargas.estado(P) || { n: 0, pct: 0, nueva: false }, oculto: barraM.ocultos(), orden: barraM.orden(), bar: barraM.pintura(cmds()), casa: inicioM.cfg(), pest: tab && !pestanas.una(), ia: chatIA.boton() ? ia.estado() : '',
+      loading: wc.isLoading() && !wc.getURL().startsWith('data:'), page: !!u, des: descargas.estado(P) || { n: 0, pct: 0, nueva: false }, oculto: barraM.ocultos(P), orden: barraM.orden(), bar: barraM.pintura(cmds()), casa: inicioM.cfg(), pest: tab && !pestanas.una(), ia: chatIA.boton() ? ia.estado() : '',
       mark: m ? m.f || t('Marcadores') : u ? '' : null }
     title.webContents.executeJavaScript(`state(${JSON.stringify(o)})`).catch(() => {})
     for (const w of wins) if (w.parent === me) w.soon() // su chip lleva este título
@@ -564,7 +564,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   }
   // El submenú de Bitwarden del clic derecho (menu.js), como el de la extensión: rellenar, copiar, el código, generar y la bóveda
   const bwMenu = async p => {
-    const u = wc.getURL(), g = gestoresM.de('bitwarden'); if (!/^https?:/.test(u) || !g.on()) return null
+    const u = wc.getURL(), g = gestoresM.gestor('bitwarden'); if (!/^https?:/.test(u) || !g.on()) return null
     const boveda_ = { label: t('Abrir la bóveda'), click: () => bov.show() }
     const r = await g.buscar(u)
     if (r.aviso) return [r.aviso.accion ? { label: t('Desbloquear…'), click: () => desbloquear('bitwarden') } : { label: r.aviso.texto, enabled: false }, { type: 'separator' }, boveda_]
@@ -583,7 +583,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     ]
   }
   const desbloquear = async id => { // la contraseña maestra, en la tarjeta de argonauta; va solo al gestor
-    const g = gestoresM.de(id); if (!g) return
+    const g = gestoresM.gestor(id); if (!g) return
     for (;;) {
       const c = await dlg.clave({ titulo: t('Desbloquear {g}', { g: g.nombre }), texto: t('Tu contraseña maestra va solo a {g}, en este equipo; argonauta no la guarda.', { g: g.nombre }), boton: t('Desbloquear') })
       if (!c) return
@@ -949,7 +949,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const r = closedWins.pop(); if (!r) return note(t('No hay ventanas cerradas para reabrir'))
     devolver(r)
   }
-  const ctl = { perfil: () => panel.open('perfiles'), marcar: () => listas.marcar(), nombre: () => paleta.nombre(), back: () => hist(-1), fwd: () => hist(1), reload: () => reload(), hard, barramenu: () => barraM.menu(win, () => panel.open('apariencia')), recmenu: () => (!blank() || failed) && reloadMenu(win, { reload, hard }), stop: () => wc.stop(), casa: () => casa(), casamenu: () => inicioM.menu(win, { barra: () => panel.open('apariencia'), ocultar: () => barraM.poner('ini', false) }), bar: () => showBar(), inspector: () => ins.toggle(), ajustes: () => panel.toggle(), ext: () => panel.toggle('extensiones'), bov: () => bov.toggle(), min: () => win.minimize(),
+  const ctl = { perfil: () => panel.open('perfiles'), marcar: () => listas.marcar(), nombre: () => paleta.nombre(), back: () => hist(-1), fwd: () => hist(1), reload: () => reload(), hard, barramenu: () => barraM.menu(win, P, () => panel.open('apariencia')), recmenu: () => (!blank() || failed) && reloadMenu(win, { reload, hard }), stop: () => wc.stop(), casa: () => casa(), casamenu: () => inicioM.menu(win, { barra: () => panel.open('apariencia'), ocultar: () => barraM.poner('ini', false) }), bar: () => showBar(), inspector: () => ins.toggle(), ajustes: () => panel.toggle(), ext: () => panel.toggle('extensiones'), bov: () => bov.toggle(), min: () => win.minimize(),
     max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => tab ? win.real.close() : win.close() } // con pestañas, la ✕ de la barra es la de la ventana
   const chip = { opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => panel.open('mocks'), device: () => setDevice(''), errs: () => dv.showErrors(),
     zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => panel.open('bloqueos'), headers: () => panel.open('encabezados'), theme: () => theme('system'), top }

@@ -1,15 +1,14 @@
 // Gestores de contraseñas: sus claves en el desplegable de los login (selector.js), en su propio grupo, debajo de las de prueba
 // (usuarios.json). No se guardan en argonauta ni viajan con el sync: se le piden al gestor al enfocar un login, y la página solo
 // recibe el nombre y el usuario (la clave se escribe al elegir, como las de prueba). Una extensión no sirve: Electron no tiene
-// webNavigation ni native messaging (probado con la de Bitwarden). ajustes.json → gestores: { bitwarden: { on, puerto } }, de la máquina.
+// webNavigation ni native messaging (probado con la de Bitwarden). ajustes.json → gestores: { bitwarden: { on, puerto } }, de la máquina
+// y de cada perfil (porPerfil): encenderlo en uno no lo enciende en los demás. bw es uno solo: los perfiles que lo tengan encendido en el
+// mismo puerto comparten la cuenta y si está desbloqueado.
 // Bitwarden: su CLI (bw) con `bw serve`, una API en 127.0.0.1 que rechaza las peticiones con Origin (una página no llega). Si no está
 // corriendo y bw está instalado, argonauta lo arranca y lo cierra al salir. Iniciar sesión es una vez, en la terminal (bw login);
 // desbloquear, con la contraseña maestra en la tarjeta de argonauta (dialogo.js), que va solo a bw.
 const http = require('http'), { spawn } = require('child_process'), fs = require('fs'), path = require('path')
-const { t } = require('./idioma'), ajustes = require('./ajustes'), { wait } = require('./comun')
-
-const cfg = k => ajustes.prefs.gestores?.[k] || {}
-const poner = (k, o) => ajustes.save({ gestores: { ...ajustes.prefs.gestores, [k]: { ...cfg(k), ...o } } })
+const { t } = require('./idioma'), ajustes = require('./ajustes'), { wait, porPerfil } = require('./comun')
 
 const pedir = (puerto, metodo, ruta, cuerpo) => new Promise((ok, mal) => {
   const b = cuerpo && JSON.stringify(cuerpo)
@@ -33,33 +32,33 @@ const enPath = n => {
   return ''
 }
 
-let hijo = null, arrancando = null
-const arrancar = p => arrancando ||= (async () => { // bw serve, si bw está instalado; true si responde
-  try {
-    const bw = process.env.ARGONAUTA_BW || enPath('bw'); if (!bw) return false
-    if (!hijo || hijo.exitCode !== null) {
-      // Instalado con bun o npm es un script de Node (#!/usr/bin/env node): corre con el Electron de argonauta como Node, así no hace
-      // falta un node en el PATH (con fnm o nvm, solo existe en la terminal)
-      const real = fs.realpathSync(bw), js = /\.[cm]?js$/.test(real) || (() => { try { return /^#!.*\bnode\b/.test(fs.readFileSync(real, 'utf8').slice(0, 100)) } catch { return false } })()
-      const args = ['serve', '--hostname', '127.0.0.1', '--port', String(p)]
-      hijo = js ? spawn(process.execPath, [real, ...args], { stdio: 'ignore', windowsHide: true, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } })
-        : spawn(bw, args, { stdio: 'ignore', windowsHide: true, shell: /\.cmd$/i.test(bw) })
-      hijo.on('error', () => {})
-    }
-    for (let i = 0; i < 60; i++) { // tarda unos segundos en arrancar
-      await wait(250)
-      if (hijo.exitCode !== null) return false
-      try { await pedir(p, 'GET', '/status'); return true } catch {}
-    }
-    return false
-  } finally { arrancando = null }
-})()
-process.on('exit', () => { try { hijo?.kill() } catch {} })
+const hijos = new Map(), arrancando = new Map() // por puerto: cada perfil puede tener el suyo
+const arrancar = p => { if (!arrancando.has(p)) arrancando.set(p, iniciar(p).finally(() => arrancando.delete(p))); return arrancando.get(p) }
+const iniciar = async p => { // bw serve, si bw está instalado; true si responde
+  const bw = process.env.ARGONAUTA_BW || enPath('bw'); if (!bw) return false
+  let hijo = hijos.get(p)
+  if (!hijo || hijo.exitCode !== null) {
+    // Instalado con bun o npm es un script de Node (#!/usr/bin/env node): corre con el Electron de argonauta como Node, así no hace
+    // falta un node en el PATH (con fnm o nvm, solo existe en la terminal)
+    const real = fs.realpathSync(bw), js = /\.[cm]?js$/.test(real) || (() => { try { return /^#!.*\bnode\b/.test(fs.readFileSync(real, 'utf8').slice(0, 100)) } catch { return false } })()
+    const args = ['serve', '--hostname', '127.0.0.1', '--port', String(p)]
+    hijo = js ? spawn(process.execPath, [real, ...args], { stdio: 'ignore', windowsHide: true, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } })
+      : spawn(bw, args, { stdio: 'ignore', windowsHide: true, shell: /\.cmd$/i.test(bw) })
+    hijo.on('error', () => {}); hijos.set(p, hijo)
+  }
+  for (let i = 0; i < 60; i++) { // tarda unos segundos en arrancar
+    await wait(250)
+    if (hijo.exitCode !== null) return false
+    try { await pedir(p, 'GET', '/status'); return true } catch {}
+  }
+  return false
+}
+process.on('exit', () => { for (const h of hijos.values()) try { h.kill() } catch {} })
 
-const bitwarden = {
+const hacerBitwarden = cfg => ({
   id: 'bitwarden', nombre: 'Bitwarden',
-  on: () => cfg('bitwarden').on === true,
-  puerto: () => { const n = Number(cfg('bitwarden').puerto); return Number.isInteger(n) && n > 0 && n < 65536 ? n : 8087 },
+  on: () => cfg().on === true,
+  puerto: () => { const n = Number(cfg().puerto); return Number.isInteger(n) && n > 0 && n < 65536 ? n : 8087 },
   instalado: () => !!(process.env.ARGONAUTA_BW || enPath('bw')),
   async estado() { // 'unlocked', 'locked', 'unauthenticated' o 'falta' (ni bw serve ni bw)
     const p = this.puerto(), de = r => r?.data?.template?.status || 'falta'
@@ -105,29 +104,33 @@ const bitwarden = {
     return { ok: true }
   },
   async bloquear() { await pedir(this.puerto(), 'POST', '/lock') },
-}
+})
 
-const GESTORES = [bitwarden]
-const de = id => GESTORES.find(g => g.id === id)
-const activos = () => GESTORES.filter(g => g.on())
-// Lo de cada gestor activo para esa URL: [{ id, g: nombre, items: [{ n, u, p }], aviso: { texto, accion } }]
-const buscar = u => Promise.all(activos().map(async g => {
-  try { return { id: g.id, g: g.nombre, items: [], ...await g.buscar(u) } }
-  catch (e) { return { id: g.id, g: g.nombre, items: [], aviso: { texto: e.message } } }
-}))
-// Para Ajustes › Contraseñas
-const lista = async () => Promise.all(GESTORES.map(async g => {
-  const o = { id: g.id, nombre: g.nombre, on: g.on(), puerto: g.puerto(), instalado: g.instalado() }
-  if (o.on) try { o.estado = await g.estado() } catch (e) { o.estado = 'error'; o.error = e.message }
-  return o
-}))
-const op = async ({ op: k, id, on, puerto, clave }) => { // devuelve el mensaje
-  const g = de(id); if (!g) return ''
-  if (k === 'on') { poner(id, { on: !!on }); return t(on ? '{g}: activado. Sus claves salen en el desplegable de los login' : '{g}: desactivado', { g: g.nombre }) }
-  if (k === 'puerto') { const n = Number(puerto); if (!Number.isInteger(n) || n < 1 || n > 65535) throw new Error(t('Puerto no válido')); poner(id, { puerto: n === 8087 ? undefined : n }); return t('Puerto guardado') }
-  if (k === 'desbloquear') { const r = await g.desbloquear(String(clave || '')); if (r.error) throw new Error(r.error); return t('{g}: desbloqueado', { g: g.nombre }) }
-  if (k === 'bloquear') { await g.bloquear(); return t('{g}: bloqueado', { g: g.nombre }) }
-  return ''
-}
+module.exports = porPerfil((dir, perfil) => {
+  const aj = ajustes.perfil(perfil), cfg = k => aj.prefs.gestores?.[k] || {}
+  const poner = (k, o) => aj.save({ gestores: { ...aj.prefs.gestores, [k]: { ...cfg(k), ...o } } })
+  const GESTORES = [hacerBitwarden(() => cfg('bitwarden'))]
+  const gestor = id => GESTORES.find(g => g.id === id)
+  const activos = () => GESTORES.filter(g => g.on())
+  // Lo de cada gestor activo para esa URL: [{ id, g: nombre, items: [{ n, u, p }], aviso: { texto, accion } }]
+  const buscar = u => Promise.all(activos().map(async g => {
+    try { return { id: g.id, g: g.nombre, items: [], ...await g.buscar(u) } }
+    catch (e) { return { id: g.id, g: g.nombre, items: [], aviso: { texto: e.message } } }
+  }))
+  // Para Ajustes › Contraseñas
+  const lista = async () => Promise.all(GESTORES.map(async g => {
+    const o = { id: g.id, nombre: g.nombre, on: g.on(), puerto: g.puerto(), instalado: g.instalado() }
+    if (o.on) try { o.estado = await g.estado() } catch (e) { o.estado = 'error'; o.error = e.message }
+    return o
+  }))
+  const op = async ({ op: k, id, on, puerto, clave }) => { // devuelve el mensaje
+    const g = gestor(id); if (!g) return ''
+    if (k === 'on') { poner(id, { on: !!on }); return t(on ? '{g}: activado. Sus claves salen en el desplegable de los login' : '{g}: desactivado', { g: g.nombre }) }
+    if (k === 'puerto') { const n = Number(puerto); if (!Number.isInteger(n) || n < 1 || n > 65535) throw new Error(t('Puerto no válido')); poner(id, { puerto: n === 8087 ? undefined : n }); return t('Puerto guardado') }
+    if (k === 'desbloquear') { const r = await g.desbloquear(String(clave || '')); if (r.error) throw new Error(r.error); return t('{g}: desbloqueado', { g: g.nombre }) }
+    if (k === 'bloquear') { await g.bloquear(); return t('{g}: bloqueado', { g: g.nombre }) }
+    return ''
+  }
 
-module.exports = { GESTORES, de, activos, buscar, lista, op }
+  return { gestor, activos, buscar, lista, op }
+})

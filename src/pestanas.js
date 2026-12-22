@@ -129,7 +129,7 @@ class Marco {
     if (o.op === 'max') return this.win.isMaximized() ? this.win.unmaximize() : this.win.maximize()
     if (o.op === 'salir') return this.win.close()
     if (o.op === 'perfil') return this.act?.me?.pastilla(o.x | 0)
-    if (o.op === 'barramenu') return barraM.menu(this.win, () => this.act?.me?.ajustes('apariencia'))
+    if (o.op === 'barramenu') return barraM.menu(this.win, this.act?.me?.P, () => this.act?.me?.ajustes('apariencia'))
     const p = this.l.find(p => p.me?.n === o.id); if (!p) return
     if (o.op === 'ir') { this.activar(p); if (this.win.isFocused()) p.emit('focus') } // también si ya estaba: el foco vuelve a la página
     else if (o.op === 'cerrar') p.close()

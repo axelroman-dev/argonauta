@@ -2,12 +2,11 @@
 // la ventanita de la extensión oficial, una tarjeta sobre la página: las cuentas de este sitio primero, buscar, ver (copiar el usuario,
 // la clave y el código), crear, editar y borrar, y generar contraseñas. Todo va por bw serve (gestores.js), que guarda en el servidor
 // de Bitwarden: argonauta no guarda nada. La vista (boveda.html) pide con arg:bov:{ n, op, … } y main contesta respuesta(n, datos).
-// x: win, front, mem, bar, pal, mkv, note, layout, rest, onEsc, msg, over, url (la de la página), twin (abrir en otra ventana)
+// x: win, P, front, mem, bar, pal, mkv, note, layout, rest, onEsc, msg, over, url (la de la página), twin (abrir en otra ventana)
 const { WebContentsView, clipboard } = require('electron')
 const { t } = require('./idioma'), gestores = require('./gestores'), totp = require('./totp')
 const { BOVEDA, viva } = require('./vistas')
 
-const bw = () => gestores.de('bitwarden')
 // Lo que se muestra en la lista (sin la clave ni el secreto del código)
 const resumen = i => ({ id: i.id, n: String(i.name || ''), u: String(i.login?.username || ''), uri: String(i.login?.uris?.[0]?.uri || ''), tipo: i.type,
   fav: !!i.favorite, totp: !!i.login?.totp, pk: !!i.login?.fido2Credentials?.length, carpeta: i.folderId || '' })
@@ -24,6 +23,7 @@ const copiar = async (s, secreto) => { // en Electron 45 el portapapeles es así
 }
 
 module.exports = Object.assign(x => {
+  const bw = () => gestores.de(x.P).gestor('bitwarden') // el del perfil de la ventana
   let v = null
   const reply = (n, r) => { try { v.webContents.executeJavaScript(`respuesta(${n | 0}, ${JSON.stringify(r)})`).catch(() => {}) } catch {} }
   const ops = {

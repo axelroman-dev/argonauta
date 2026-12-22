@@ -23,8 +23,8 @@ const BOTONES = [ // [clave, nombre, atajo]
   ['ajus', t('Ajustes'), 'Ctrl+,'],
   ['mm', t('Minimizar y maximizar'), t('Desde el escritorio')],
 ]
-const conBw = () => require('./gestores').de('bitwarden').on()
-const ve = k => k === 'bov' ? conBw() && ajustes.prefs.barra?.bov !== false : k === 'ia' ? ia.boton() : k === 'tit' ? ajustes.prefs.barra?.tit === true : ajustes.prefs.barra?.[k] !== false
+const conBw = p => require('./gestores').de(p).gestor('bitwarden').on() // p: el perfil de la ventana
+const ve = (k, p) => k === 'bov' ? conBw(p) && ajustes.prefs.barra?.bov !== false : k === 'ia' ? ia.boton() : k === 'tit' ? ajustes.prefs.barra?.tit === true : ajustes.prefs.barra?.[k] !== false
 const poner = (k, on) => {
   if (!BOTONES.some(b => b[0] === k)) return
   if (k === 'ia') return ia.ponerBoton(on) // repinta
@@ -130,10 +130,10 @@ const pintura = CMDS => {
   const nom = e.nombres === 'todos' ? Object.keys(et) : e.nombres === 'algunos' ? e.con : []
   return { tam: e.tam, alto: ALTOS[e.tam], vent: e.ventana, url: e.url, ancho: e.ancho, nom, et, ex }
 }
-const lista = () => BOTONES.filter(([k]) => k !== 'bov' || conBw()).map(([k, n, d]) => ({ k, n, d: atajosM.en(d), on: ve(k) })) // sin Bitwarden, el de la bóveda no se ofrece
-const ocultos = () => BOTONES.map(b => b[0]).filter(k => !ve(k))
-const menu = (win, abrirAjustes) => Menu.buildFromTemplate([
-  ...lista().map(b => ({ label: b.n, type: 'checkbox', checked: b.on, click: () => poner(b.k, !ve(b.k)) })),
+const lista = p => BOTONES.filter(([k]) => k !== 'bov' || conBw(p)).map(([k, n, d]) => ({ k, n, d: atajosM.en(d), on: ve(k, p) })) // sin Bitwarden, el de la bóveda no se ofrece
+const ocultos = p => BOTONES.map(b => b[0]).filter(k => !ve(k, p))
+const menu = (win, p, abrirAjustes) => Menu.buildFromTemplate([
+  ...lista(p).map(b => ({ label: b.n, type: 'checkbox', checked: b.on, click: () => poner(b.k, !ve(b.k, p)) })),
   { type: 'separator' }, { label: t('Personalizar la barra…'), click: abrirAjustes },
 ]).popup({ window: real(win) })
 

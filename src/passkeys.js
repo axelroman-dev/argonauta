@@ -36,29 +36,31 @@ const rpValido = (rp, host) => !!rp && (rp === host || (host.endsWith('.' + rp) 
 const flags = (at = false) => 0x01 | 0x04 | 0x08 | 0x10 | (at ? 0x40 : 0) // presente, verificado, con respaldo (sincronizada); AT: trae la clave
 const datosAut = (rp, at) => { const c = Buffer.alloc(4); return Buffer.concat([sha256(Buffer.from(rp)), Buffer.from([flags(!!at)]), c, ...(at ? [at] : [])]) }
 
-const bw = () => gestores.de('bitwarden')
-let cache = null // las cuentas con passkeys, unos segundos (un get y su reintento no piden dos veces)
-const conPasskeys = async () => {
-  if (cache && Date.now() - cache.t < 5000) return cache.l
-  const l = (await bw().lista()).filter(i => i.type === 1 && i.login?.fido2Credentials?.length)
-  cache = { t: Date.now(), l }; return l
+const bwDe = w => gestores.de(w.P).gestor('bitwarden') // el del perfil de la ventana
+let cache = null // { t, l, bw }: las cuentas con passkeys, unos segundos (un get y su reintento no piden dos veces)
+const conPasskeys = async bw => {
+  if (cache && cache.bw === bw && Date.now() - cache.t < 5000) return cache.l
+  const l = (await bw.lista()).filter(i => i.type === 1 && i.login?.fido2Credentials?.length)
+  cache = { t: Date.now(), l, bw }; return l
 }
 // Desbloqueada, o null si el usuario no quiso (la tarjeta pide la contraseña maestra)
 const lista = async w => {
-  let e = await bw().estado()
+  const bw = bwDe(w)
+  let e = await bw.estado()
   while (e === 'locked') {
     const c = await w.dialogo.clave({ titulo: t('Desbloquear {g}', { g: 'Bitwarden' }), texto: t('Para usar tu passkey. Tu contraseña maestra va solo a {g}, en este equipo; argonauta no la guarda.', { g: 'Bitwarden' }), boton: t('Desbloquear') })
     if (!c) return null
-    const r = await bw().desbloquear(c); if (r.error) w.note(`Bitwarden: ${r.error}`, 'err'); e = await bw().estado()
+    const r = await bw.desbloquear(c); if (r.error) w.note(`Bitwarden: ${r.error}`, 'err'); e = await bw.estado()
   }
   return e === 'unlocked'
 }
 
 const entrar = async (w, o, { origen, host }) => {
+  const bw = bwDe(w)
   const rp = String(o.rpId || host); if (!rpValido(rp, host)) return { error: 'SecurityError' }
   if (!await lista(w)) return { error: 'NotAllowedError' }
   const permitidas = (o.allow || []).map(s => deB64u(s))
-  const pks = (await conPasskeys()).flatMap(i => i.login.fido2Credentials.filter(f => f.rpId === rp && f.keyValue).map(f => ({ i, f })))
+  const pks = (await conPasskeys(bw)).flatMap(i => i.login.fido2Credentials.filter(f => f.rpId === rp && f.keyValue).map(f => ({ i, f })))
     .filter(({ f }) => !permitidas.length || permitidas.some(b => b.equals(idBytes(f.credentialId))))
   if (!pks.length) return null // sin passkeys de Bitwarden para el sitio: lo de Electron (una llave USB, por ejemplo)
   const k = await w.dialogo.elegir({ titulo: t('¿Entrar en {s} con tu passkey?', { s: rp }), texto: t('De tu bóveda de Bitwarden'),
@@ -72,15 +74,16 @@ const entrar = async (w, o, { origen, host }) => {
 }
 
 const crear = async (w, o, { origen, host }) => {
+  const bw = bwDe(w)
   const rp = String(o.rp?.id || host); if (!rpValido(rp, host)) return { error: 'SecurityError' }
   if (!(o.algs || []).includes(-7)) return null // solo ES256, como Bitwarden
   if (!await lista(w)) return { error: 'NotAllowedError' }
-  const todas = await conPasskeys(), excluir = (o.exclude || []).map(s => deB64u(s))
+  const todas = await conPasskeys(bw), excluir = (o.exclude || []).map(s => deB64u(s))
   if (todas.some(i => i.login.fido2Credentials.some(f => f.rpId === rp && excluir.some(b => b.equals(idBytes(f.credentialId)))))) {
     await w.dialogo.elegir({ titulo: t('Ya tienes una passkey para {s}', { s: rp }), texto: t('Está en tu bóveda de Bitwarden'), opciones: [t('Entendido')] })
     return { error: 'InvalidStateError' }
   }
-  const usuario = String(o.user?.name || ''), delSitio = ((await bw().buscar(origen)).items || [])
+  const usuario = String(o.user?.name || ''), delSitio = ((await bw.buscar(origen)).items || [])
   const destino = delSitio.find(i => i.u === usuario) || (delSitio.length === 1 && !delSitio[0].pk.length ? delSitio[0] : null)
   const k = await w.dialogo.elegir({ titulo: t('¿Guardar una passkey para {s} en Bitwarden?', { s: rp }),
     texto: destino ? t('Usuario: {u} · en tu cuenta «{c}»', { u: usuario, c: destino.n }) : t('Usuario: {u} · en una cuenta nueva', { u: usuario }), opciones: [t('Guardar')] })
@@ -92,8 +95,8 @@ const crear = async (w, o, { origen, host }) => {
   const pk = { credentialId: uuid, keyType: 'public-key', keyAlgorithm: 'ECDSA', keyCurve: 'P-256', keyValue: b64u(privateKey.export({ format: 'der', type: 'pkcs8' })),
     rpId: rp, userHandle: o.user?.id ? String(o.user.id) : null, userName: usuario || null, counter: '0', rpName: String(o.rp?.name || rp), userDisplayName: String(o.user?.displayName || '') || null,
     discoverable: residente ? 'true' : 'false', creationDate: new Date().toISOString() }
-  if (destino) { const i = await bw().item(destino.id); await bw().editar(destino.id, { ...i, login: { ...i.login, fido2Credentials: [...(i.login.fido2Credentials || []), pk] } }) }
-  else await bw().crear({ type: 1, name: String(o.rp?.name || rp), notes: null, favorite: false, folderId: null, login: { username: usuario || null, password: null, totp: null, uris: [{ match: null, uri: origen }], fido2Credentials: [pk] } })
+  if (destino) { const i = await bw.item(destino.id); await bw.editar(destino.id, { ...i, login: { ...i.login, fido2Credentials: [...(i.login.fido2Credentials || []), pk] } }) }
+  else await bw.crear({ type: 1, name: String(o.rp?.name || rp), notes: null, favorite: false, folderId: null, login: { username: usuario || null, password: null, totp: null, uris: [{ match: null, uri: origen }], fido2Credentials: [pk] } })
   cache = null
   const cose = cbor(new Map([[1, 2], [3, -7], [-1, 1], [-2, deB64u(jwk.x)], [-3, deB64u(jwk.y)]]))
   const largo = Buffer.alloc(2); largo.writeUInt16BE(id.length)
@@ -105,10 +108,11 @@ const crear = async (w, o, { origen, host }) => {
 
 // op: 'activo' (hay un gestor: la página ofrece passkeys), 'get' o 'create'. null: que siga lo de Electron
 ipcMain.handle('arg:passkey', async (e, op, o) => {
-  if (!bw().on()) return op === 'activo' ? false : null
-  if (op === 'activo') return true
-  const w = [...wins].find(w => w.tiene(e.sender)), d = e.senderFrame && e.senderFrame === e.sender.mainFrame && origenDe(e.senderFrame)
-  if (!w || !d) return null // un popup sin ventana, o un iframe: lo de Electron
+  const w = [...wins].find(w => w.tiene(e.sender)), on = !!w && bwDe(w).on()
+  if (op === 'activo') return on
+  if (!on) return null // apagado en este perfil, o un popup sin ventana: lo de Electron
+  const d = e.senderFrame && e.senderFrame === e.sender.mainFrame && origenDe(e.senderFrame)
+  if (!d) return null // un iframe: lo de Electron
   try { return op === 'get' ? await entrar(w, o || {}, d) : op === 'create' ? await crear(w, o || {}, d) : null }
   catch (x) { w.note(`Bitwarden: ${x.message}`, 'err'); return { error: 'NotAllowedError' } }
 })

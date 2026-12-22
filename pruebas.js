@@ -2171,6 +2171,22 @@ web.on('listening', () => tls.on('listening', () => {
         await until(async () => [T.codigo('JBSWY3DPEHPK3PXP').codigo, T.codigo('JBSWY3DPEHPK3PXP', Date.now() - 30000).codigo].includes(await js(wc(), '[...cj.children].map(e => e.value).join("")')), 'un dígito en cada cajita')
         aj.save({ gestores: { bitwarden: { on: false, puerto: bw.address().port } } })
         await carga(); await wait(600); if (/bwuser|Bitwarden/.test(await lista())) throw new Error('sigue Bitwarden apagado')
+        // de cada perfil: encendido en el principal, no lo está en otro (ni el escudo, ni la lista, ni las passkeys); y al revés
+        const G = require('./src/gestores'), { wins, abrir } = require('./src/comun'), fp = path.join(dir, 'argonauta', 'perfiles', 'conbw', 'config', 'ajustes.json'), on = { bitwarden: { on: true, puerto: bw.address().port } }
+        aj.save({ gestores: on }); const antes = new Set(wins)
+        abrir.open(`${L}/login`, false, { perfil: 'conbw' }); const w2 = await until(() => [...wins].find(w => !antes.has(w)), 'la ventana del perfil')
+        try {
+          if (w2.P !== 'conbw') throw new Error('perfil: ' + w2.P)
+          const p2 = await until(() => w2.win.contentView.children[1]?.webContents, 'su página'), t2 = w2.win.contentView.children[0].webContents, iso2 = c => p2.executeJavaScriptInIsolatedWorld(1001, [{ code: c }])
+          const escudo = si => until(async () => { w2.paint(); return await js(t2, 'bov.hidden') === !si }, si ? 'con escudo' : 'sin escudo')
+          await until(() => w2.title() === 'Login', 'el login en el perfil'); await escudo(false)
+          const n = pedidas.length; await w2.users(true); await wait(400)
+          if (/Bitwarden/.test(await iso2('JSON.stringify(window.__arg?.list || [])')) || pedidas.length !== n) throw new Error('el principal lo encendió en el otro perfil')
+          await G.de('conbw').op({ op: 'puerto', id: 'bitwarden', puerto: bw.address().port }); await G.de('conbw').op({ op: 'on', id: 'bitwarden', on: true }); await escudo(true)
+          await w2.users(true); await until(async () => /bwuser/.test(await iso2('JSON.stringify(window.__arg?.list || [])')), 'encendido en el perfil')
+          await G.op({ op: 'on', id: 'bitwarden', on: false })
+          if (aj.prefs.gestores.bitwarden.on || JSON.parse(fs.readFileSync(fp, 'utf8')).gestores?.bitwarden?.on !== true) throw new Error('apagarlo en el principal cambió el del perfil')
+        } finally { w2.win.close(); await until(() => !wins.has(w2), 'cerrada') }
       } finally { aj.save({ gestores: undefined }); bw.close(); fs.rmSync(path.join(dir, 'argonauta', 'usuarios.json'), { force: true }); await go(`${L}/`, 'Inicio') }
     })
     await check('bóveda de Bitwarden (Ctrl+Shift+Y, el escudo): este sitio, ver y copiar, el código, crear con una generada, editar sin perder las passkeys, borrar, bloquear', async () => {

@@ -8,7 +8,7 @@ const { t } = require('./idioma')
 const atajosM = require('./atajos')
 const fs = require('fs'), os = require('os')
 const comun = require('./comun'), { DIR, home, fix, readJson } = comun, idioma = require('./idioma'), pkg = require('../package.json')
-const gestoresM = require('./gestores'), camposM = require('./campos'), ia = require('./ia'), descargas = require('./descargas'), buscador = require('./buscador')
+const gestoresTodos = require('./gestores'), camposM = require('./campos'), ia = require('./ia'), descargas = require('./descargas'), buscador = require('./buscador')
 const ajustes = require('./ajustes'), { MODES } = ajustes, salir = require('./salir')
 const pestanasM = require('./pestanas'), modo = require('./modo')
 const { SECTIONS, SECTION, viva, textos } = require('./vistas')
@@ -34,7 +34,7 @@ module.exports = x => {
   // Los datos del perfil de la ventana (x.P: '' el principal)
   const { HIST, vistas, olvidar, clear } = historialM.de(x.P)
   const { MOCKS, saveMocks } = mocksM.de(x.P), { USERS, readUsers, saveUsers } = usuariosM.de(x.P), { BLOCKS, saveBlocks } = bloqueosM.de(x.P)
-  const sesiones = sesionesM.de(x.P), marcadores = marcadoresM.de(x.P), HEADERS = red.HEADERS(x.P)
+  const sesiones = sesionesM.de(x.P), marcadores = marcadoresM.de(x.P), HEADERS = red.HEADERS(x.P), gestoresM = gestoresTodos.de(x.P)
   const secs = {} // sección -> { v, ready }
   let shown = '', last = 'general'
   const secView = name => secs[name] ||= (() => {
@@ -58,7 +58,7 @@ module.exports = x => {
   let choque = null // Ajustes › Atajos: la combinación recién grabada ya es de otro comando
   // General, Apariencia y Avisos y preguntas: los mismos datos (cada una muestra lo suyo) y la misma función para lo que avisan
   const datosGen = (text, bad) => { const mio = modo.barraPropia()
-    return { idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })).map(a => ({ ...a, d: atajosM.en(a.d) })), botones: barra.lista(), orden: barra.orden(), estilo: barra.estilo(), et: barra.ETIQUETAS(), cat: barra.comandos(x.CMDS), casa: inicio.cfg(), restaurar: ajustes.prefs.restaurar === 'seguir' ? 'seguir' : ajustes.prefs.restaurar === true ? 'ofrecer' : 'blanco', ultimo: ajustes.prefs.perfilUltimo !== false, visor: ajustes.prefs.visor !== false, externos: ajustes.prefs.externos !== false, preguntas: ajustes.PREGUNTAS.map(([k, n, d]) => ({ k, n, d, on: ajustes.pregunta(k) })), dir: home(DIR), desk: desktopInstalled(), propio: mio, modo: modo.actual(), pest: { on: pestanasM.activas(), ...pestanasM.cfg() }, msg: text, bad }
+    return { idioma: { eleccion: idioma.eleccion(), destino: idioma.resolver(), actual: idioma.actual, repo: pkg.homepage }, url: ajustes.urlMode, avisos: ajustes.AVISOS.map(([k, n, d]) => ({ k, n, d, on: ajustes.aviso(k) })).map(a => ({ ...a, d: atajosM.en(a.d) })), botones: barra.lista(x.P), orden: barra.orden(), estilo: barra.estilo(), et: barra.ETIQUETAS(), cat: barra.comandos(x.CMDS), casa: inicio.cfg(), restaurar: ajustes.prefs.restaurar === 'seguir' ? 'seguir' : ajustes.prefs.restaurar === true ? 'ofrecer' : 'blanco', ultimo: ajustes.prefs.perfilUltimo !== false, visor: ajustes.prefs.visor !== false, externos: ajustes.prefs.externos !== false, preguntas: ajustes.PREGUNTAS.map(([k, n, d]) => ({ k, n, d, on: ajustes.pregunta(k) })), dir: home(DIR), desk: desktopInstalled(), propio: mio, modo: modo.actual(), pest: { on: pestanasM.activas(), ...pestanasM.cfg() }, msg: text, bad }
   }
   const fill = (name, text = '', bad = false, busy = false) => ({ // le pasa a la sección sus datos (y un mensaje para el pie)
     general: () => run(name, `load(${JSON.stringify(datosGen(text, bad))})`), apariencia: () => run(name, `load(${JSON.stringify(datosGen(text, bad))})`), avisos: () => run(name, `load(${JSON.stringify(datosGen(text, bad))})`),
@@ -290,7 +290,7 @@ module.exports = x => {
   const indice = () => {
     const o = Object.fromEntries(SECTIONS.map(s => [s, textos(s)]))
     o.avisos.push(...ajustes.AVISOS.flatMap(([, n, d]) => [n, atajosM.en(d)]), ...ajustes.PREGUNTAS.flatMap(([, n, d]) => [n, d]))
-    o.apariencia.push(...barra.lista().map(b => b.n)); o.atajos.push(...comandos().map(c => c[0])); o.chatia.push(...ia.lista().map(s => s.n))
+    o.apariencia.push(...barra.lista(x.P).map(b => b.n)); o.atajos.push(...comandos().map(c => c[0])); o.chatia.push(...ia.lista().map(s => s.n))
     for (const s in o) o[s] = [...new Set(o[s].filter(x => x.length > 2 && !/^[\W\d]+$/.test(x)))]
     return o
   }

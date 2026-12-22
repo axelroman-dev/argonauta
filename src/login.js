@@ -4,13 +4,13 @@
 // desplegable de credenciales)
 // Con Bitwarden encendido (gestores.js) pregunta también en los sitios externos, y ofrece guardarlo ahí (o actualizar la clave si ya tiene
 // ese usuario); en Credenciales, solo en localhost y en los perfiles con nombre, como siempre.
-const { t } = require('./idioma'), { local } = require('./comun'), guardar = require('./guardar'), gestores = require('./gestores')
+const { t } = require('./idioma'), { local } = require('./comun'), guardar = require('./guardar'), gestoresM = require('./gestores')
 const atajosM = require('./atajos')
 
 module.exports = x => {
-  const { P, world, note, paintTitle } = x
+  const { P, world, note, paintTitle } = x, bw_ = gestoresM.de(P).gestor('bitwarden')
   let asking = null, askT = null, pend = null, pendT = null // la pregunta en la barra; lo enviado, mientras se ve si funcionó
-  const bwOn = () => gestores.de('bitwarden').on()
+  const bwOn = () => bw_.on()
   const enCred = u => local(u) || !!x.own // Credenciales (usuarios.json, texto plano): solo para desarrollar
   const canAsk = u => /^https?:/.test(u) && !x.iso && !process.argv.includes('--temp') && (enCred(u) || bwOn()) && !guardar.never(new URL(u).host, P) // las aisladas y --temp no guardan nada
   const watch = () => canAsk(x.wc.getURL()) && world(`(${guardar.watcher})()`)
@@ -32,7 +32,7 @@ module.exports = x => {
     const cred = enCred(here) && !guardar.hasCred(host, u, p, P) // en Credenciales, si no estaba
     let bw = false, act = null // en Bitwarden: nueva, o actualizar la clave de ese usuario
     if (bwOn()) try {
-      const r = await gestores.de('bitwarden').buscar(url), l = r.items || []
+      const r = await bw_.buscar(url), l = r.items || []
       if (!r.aviso && !l.some(i => i.u === u && i.p === p)) { bw = true; act = l.find(i => i.u === u)?.id || null }
     } catch {}
     if (!cred && !bw) return
@@ -44,7 +44,7 @@ module.exports = x => {
       try { note(guardar.saveCred(a.host, a.u, a.p, P) ? t('Clave de «{u}» actualizada en Credenciales', { u: a.u }) : atajosM.en(t('«{u}» guardado en Credenciales · Ctrl+U lo ofrece en el login', { u: a.u || t('usuario') })), 'ok'); x.users(false) }
       catch (e) { note(t('No se pudo guardar: {e}', { e: e.message }), 'err') }
     } else if (k === 'gbw') {
-      const g = gestores.de('bitwarden')
+      const g = bw_
       ;(async () => {
         if (a.act) { const i = await g.item(a.act); await g.editar(a.act, { ...i, login: { ...i.login, password: a.p } }); return t('Clave de «{u}» actualizada en Bitwarden', { u: a.u }) }
         await g.crear({ type: 1, name: a.host, notes: null, favorite: false, folderId: null, login: { username: a.u || null, password: a.p, totp: null, uris: [{ match: null, uri: a.origen }] } })

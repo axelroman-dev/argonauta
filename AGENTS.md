@@ -139,7 +139,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   `~/.bun/bin`, `~/.local/bin`, npm y volta (desde el menú de aplicaciones el PATH no las trae), y si es un script de Node (bun, npm) lo corre con
   `process.execPath` y `ELECTRON_RUN_AS_NODE` (el `node` de fnm o nvm solo existe en la terminal; probado con el `bw` del usuario). `bw login`, una vez en la
   terminal; desbloquear, con la contraseña maestra en la tarjeta de `dialogo.js` (modo `clave`, `dlg.clave()`), desde el desplegable o los ajustes.
-  `ajustes.json` → `gestores: { bitwarden: { on, puerto } }`, de la máquina. **KeePassXC, pendiente** (ver Pendiente).
+  `ajustes.json` → `gestores: { bitwarden: { on, puerto } }`, de la máquina y **de cada perfil** (22 de diciembre de 2026, pedido del usuario: encendido en el principal no lo enciende en los demás; `gestores.de(P).gestor('bitwarden')`; las aisladas, el del principal). `bw` es uno: en el mismo puerto comparten cuenta y desbloqueo. **KeePassXC, pendiente** (ver Pendiente).
   **Bitwarden al 100 %** (mismo día, pedido del usuario: el OTP, las passkeys y «una ventana como la extensión oficial»):
   - **OTP** (`totp.js`, RFC 6238, otpauth:// y Steam, probado con los vectores del RFC): el desplegable reconoce los campos de código (`codigo()` en
     `selector.js`) y pide `arg:otp:buscar` en cada foco (los códigos cambian; main lo confirma con `__arg.otpPide`); main calcula y manda solo los códigos
