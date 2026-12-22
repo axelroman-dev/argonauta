@@ -4,7 +4,21 @@ const { t } = require('./idioma')
 
 // ~/.config/argonauta (%APPDATA%\argonauta en Windows), el mismo que app.getPath('appData')/argonauta dentro de Electron
 const { CFG } = require('./rutas')
-const STORE = { react: 'fmkadmapgofadopljbjfkapdkoienihi', vue: 'nhdogjmejiglipccpnnnanhbledajbpd', redux: 'lmhkpmbekcpmknklioeibfkpmmfibljd' }
+// El catálogo: las probadas en argonauta (Electron solo implementa parte de la API de extensiones: las que viven en su ventanita,
+// como Dark Reader o Wappalyzer, o las que usan webNavigation, como Bitwarden, Angular DevTools o Ember Inspector, no funcionan;
+// probado el 21 de diciembre de 2026). Todas suman un panel a las DevTools. [clave, id, nombre, descripción]
+const CATALOGO = [
+  ['react', 'fmkadmapgofadopljbjfkapdkoienihi', 'React Developer Tools', t('Componentes y profiler de React')],
+  ['vue', 'nhdogjmejiglipccpnnnanhbledajbpd', 'Vue.js devtools', t('Componentes, Pinia y el router de Vue')],
+  ['redux', 'lmhkpmbekcpmknklioeibfkpmmfibljd', 'Redux DevTools', t('Acciones y estado de Redux, con viaje en el tiempo')],
+  ['svelte', 'kfidecgcdjjfpeckbblhmfkhmlgecoff', 'Svelte DevTools', t('Componentes y estado de Svelte')],
+  ['solid', 'kmcfjchnmmaeeagadbhoofajiopoceel', 'Solid Devtools', t('Componentes y señales de Solid')],
+  ['preact', 'ilcajpmogmhpliinlbcdebhbcanbghmd', 'Preact Developer Tools', t('Componentes de Preact')],
+  ['mobx', 'pfgnfdagidkfgccljigdamigbcnndkod', 'MobX Developer Tools', t('Observables y reacciones de MobX')],
+  ['apollo', 'jdkknkkbebbapilgoeccciglkfbmbnfm', 'Apollo Client Devtools', t('Consultas, caché y mutaciones de GraphQL')],
+  ['axe', 'lhdoppojpmngadmnindnejefpokejbdd', 'axe DevTools', t('Revisión de accesibilidad de la página')],
+]
+const STORE = Object.fromEntries(CATALOGO.map(c => [c[0], c[1]]))
 const storeId = n => STORE[n] || (/^[a-p]{32}$/.test(n) ? n : '') // nombre conocido o id de 32 letras
 
 // Descarga una extensión y la desempaqueta en dest (CRX = cabecera + zip). Escribe en dest.nueva y después la renombra,
@@ -38,4 +52,4 @@ async function crx(id, dest) {
   return m
 }
 
-module.exports = { CFG, STORE, storeId, crx }
+module.exports = { CFG, CATALOGO, STORE, storeId, crx }

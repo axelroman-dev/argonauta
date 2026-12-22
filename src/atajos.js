@@ -19,8 +19,8 @@ const DEF = { // comando -> su atajo de siempre; si hay más, los otros también
   tamano: ['Ctrl+Shift+M'], esquema: ['Ctrl+Shift+D'], red: ['Ctrl+Shift+O'], cpu: ['Ctrl+Shift+C'], region: ['Ctrl+Shift+G'], cors: ['Ctrl+Shift+X'],
   captura: ['Ctrl+Shift+S'], 'captura-entera': ['Ctrl+Shift+Alt+S'], capturas: ['Ctrl+Alt+M'],
   acercar: ['Ctrl+=', 'Ctrl++'], alejar: ['Ctrl+-'], 'zoom-100': ['Ctrl+0'], pantalla: ['F11'], borde: ['Ctrl+B'], 'url-modo': ['Ctrl+Shift+L'],
-  paleta: ['Ctrl+Shift+P'], ajustes: ['Ctrl+,'], credenciales: ['Ctrl+Shift+U'], extensiones: ['Ctrl+Shift+K'],
-  'aj-general': [], 'aj-apariencia': [], 'aj-avisos': [], 'aj-perfiles': [], 'aj-barra': [], 'aj-atajos': [], 'aj-busqueda': [], 'aj-historial': [], 'aj-marcadores': [], 'aj-campos': [], 'aj-sesiones': [], 'aj-mocks': [],
+  paleta: ['Ctrl+Shift+P'], ajustes: ['Ctrl+,'], credenciales: ['Ctrl+Shift+U'], extensiones: ['Ctrl+Shift+K'], boveda: ['Ctrl+Shift+Y'],
+  'aj-general': [], 'aj-apariencia': [], 'aj-avisos': [], 'aj-perfiles': [], 'aj-barra': [], 'aj-atajos': [], 'aj-busqueda': [], 'aj-historial': [], 'aj-marcadores': [], 'aj-campos': [], 'aj-contrasenas': [], 'aj-sesiones': [], 'aj-mocks': [],
   'aj-bloqueos': [], 'aj-descargas': [], 'aj-ia': [], 'aj-encabezados': [], 'aj-acerca': [],
   ayuda: ['F1'], docs: [], bienvenida: [], novedades: [],
 }

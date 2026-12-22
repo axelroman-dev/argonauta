@@ -6,7 +6,8 @@ const atajosM = require('./atajos'), { real } = require('./comun')
 
 // p: los parámetros del evento context-menu; hist(d): atrás/adelante; reload(): recargar (o reintentar si falló);
 // guardar(url): descargarla (sin ella, no se ofrece); twin(url): abrir en otra ventana con el mismo perfil; devtools(): abrirlas donde corresponda (dentro de la ventana o aparte)
-const contextMenu = (win, wc, p, { hist, reload, twin, devtools, guardar, pestana }) => {
+// bitwarden: async () => el submenú de Bitwarden (como el de la extensión), o null sin Bitwarden; se espera un poco antes de mostrar el menú
+const contextMenu = async (win, wc, p, { hist, reload, twin, devtools, guardar, pestana, bitwarden }) => {
   const baja = u => guardar && /^(https?|blob|data):/.test(u || '')
   const f = p.editFlags, h = wc.navigationHistory, items = []
   const copy = t => clipboard.writeText(t).catch(() => {}) // Electron 45: el portapapeles es asíncrono
@@ -22,6 +23,9 @@ const contextMenu = (win, wc, p, { hist, reload, twin, devtools, guardar, pestan
     { label: t('Copiar dirección de la imagen'), click: () => copy(p.srcURL) })
   if (!items.length) items.push({ label: t('Atrás'), enabled: h.canGoBack(), click: () => hist(-1) },
     { label: t('Adelante'), enabled: h.canGoForward(), click: () => hist(1) }, { label: t('Recargar'), click: reload })
+  const bw = bitwarden && await Promise.race([bitwarden().catch(e => [{ label: e.message, enabled: false }]), new Promise(r => setTimeout(() => r([{ label: t('Bitwarden no respondió'), enabled: false }]), 2000))])
+  if (bw) items.push({ type: 'separator' }, { label: 'Bitwarden', submenu: bw })
+  if (win.isDestroyed?.()) return
   items.push({ type: 'separator' }, { label: t('Inspeccionar'), click: () => {
     devtools(); wc.inspectElement(p.x, p.y)
   } })

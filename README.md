@@ -114,6 +114,7 @@ In the URL bar, what isn't an address is searched: `weather tomorrow`, `node.js`
 | `Ctrl+Shift+G`   | Region (language and time zone): system → New York → Madrid → UTC → Tokyo → Kolkata → Cairo |
 | `Ctrl+Shift+X`   | Disable or enable CORS in this window (localhost only) |
 | `Ctrl+Shift+K`   | Settings › extensions |
+| `Ctrl+Shift+Y`   | The Bitwarden vault (with Bitwarden on) |
 | `Ctrl+Shift+A`   | Always on top (X11 only; see below) |
 | `Ctrl+Shift+E`   | Copy the network URL (the local IP instead of localhost) |
 | `F12` or `Ctrl+Shift+I` | DevTools inside the window, docked as in Chrome: its ⋮ menu › "Dock side", `Ctrl+Shift+D` and its divider work, and the side is remembered |
@@ -453,7 +454,7 @@ format, and the same in every language.
 - **Window:** the size and position of the last window closed are remembered (in `ajustes.json`; the position only
   for the first window and where the system allows it: not on Wayland).
 
-### Extensions (React, Vue, Redux DevTools)
+### Extensions (React, Vue, Redux DevTools…)
 
 ```sh
 argo --instalar react vue redux   # downloads from the Chrome Web Store (also updates them)
@@ -462,14 +463,17 @@ argo --instalar <id>              # any other one, by its Chrome Web Store id (3
 argo --quitar vue
 ```
 
-They are also managed from Settings › Extensions (`Ctrl+Shift+K`): install by name or id, enable and disable, update
+The puzzle button in the bar opens Settings › Extensions (`Ctrl+Shift+K`), with a catalog of the ones tested in
+argonauta (React, Vue, Redux, Svelte, Solid, Preact, MobX, Apollo and axe DevTools: their names also work with
+`--instalar`). There they are managed too: install from the catalog or by id, enable and disable, update
 and remove, without restarting; the changes show when the page reloads and, the panels, when the DevTools reopen.
 The disabled ones are remembered in `ajustes.json`.
 
 They live in `~/.config/argonauta/extensiones/<name>` (you can also put an unpacked extension there) and load in every
 window at startup; what you install from the terminal applies after restarting argonauta. Their panels appear in the
 DevTools (`F12`): React's Components and Profiler, Vue, Redux. Electron implements only part of the extensions API:
-the DevTools ones work; others may not. There are no extension buttons or popups.
+the DevTools ones work; the ones that live in their popup (Dark Reader, Wappalyzer) or use `webNavigation` (Bitwarden,
+Angular DevTools) don't. There are no buttons for each extension or popups.
 
 ### API mocks and CORS
 
@@ -652,9 +656,34 @@ even if the form appears without a reload. A click, or the arrows and `Enter`, f
 can also be just `"localhost"` for any port. The file is reread on every page, so no restart is needed.
 
 - Passwords are stored in plain text: use it only with test users and `chmod 600` it (otherwise the dropdown warns).
-  For real passwords, KeePassXC with Auto-Type.
+  For real passwords, a password manager (below), or KeePassXC with Auto-Type.
 - The page only receives the name and username; the password is typed into the field when you pick one. The
   dropdown runs in an isolated world: the page's JavaScript doesn't see its code.
+
+### Password manager (Bitwarden)
+
+Settings › Passwords: turn on Bitwarden and its logins for the site show in the same dropdown, in their own group,
+below the test users. It uses the Bitwarden CLI (`bw`, installed with `npm install -g @bitwarden/cli`, `bun add -g @bitwarden/cli`
+or its standalone binary; argonauta also finds it in `~/.bun/bin` and runs it with its own Node, without a `node` in the PATH): log in once in a terminal with `bw login`; argonauta starts `bw serve` on `127.0.0.1:8087` when needed (or uses
+the one you already run, on the port you set) and stops it on quit. When the vault is locked, the dropdown offers
+"Locked: unlock…", which asks for the master password in a card; it goes only to `bw`. The logins are asked for when you
+focus a login field: they are never stored in argonauta or synced, the page gets only the name and username until you
+pick one, and "Save the login?" doesn't offer to save what came from the manager. The extensions of Bitwarden or
+KeePassXC don't work in Electron (it lacks `webNavigation` and native messaging); KeePassXC will come later, the same way.
+
+- **Verification codes (TOTP):** when you focus a code field (`one-time-code`, or named `otp`, `2fa`, `code`…), the dropdown
+  offers the current code of the site's logins, with the seconds left; it also fills the six-box ones. argonauta computes
+  it (RFC 6238, also `otpauth://` and Steam): the secret never reaches the page.
+- **The vault** (the shield button, which shows with Bitwarden on, or `Ctrl+Shift+Y`, like the official extension): this site's
+  logins first, search, view (copy the username, the password or the live code; the clipboard clears in 60 s), create
+  (with a generated password), edit, delete, folders, sync and lock. Everything goes through `bw serve` to your server.
+- **Right click:** a Bitwarden submenu, like the extension's: fill in the login, copy the username, password or code,
+  generate a password (typed into the field you clicked, and copied) and open the vault.
+- **Saving:** after a login that works, "Save the login?" offers "Save in Bitwarden", on any site (not in isolated
+  windows), or to update the password if Bitwarden already has that user.
+- **Passkeys:** `navigator.credentials` uses the passkeys stored in Bitwarden: signing in asks in a card which one to use,
+  and creating one saves it in the site's login (or a new one). Only the main frame, and the site's own domain; the
+  counter stays at 0, like synced passkeys. Without a Bitwarden passkey for the site, Electron's own behavior continues.
 
 ### Saved sessions
 

@@ -115,6 +115,7 @@ En la barra de URL, lo que no es una dirección se busca: `clima mañana`, `node
 | `Ctrl+Shift+G`   | Región (idioma y zona horaria): sistema → Nueva York → Madrid → UTC → Tokio → Calcuta → El Cairo |
 | `Ctrl+Shift+X`   | Desactivar o activar CORS en esta ventana (solo localhost) |
 | `Ctrl+Shift+K`   | Ajustes › extensiones |
+| `Ctrl+Shift+Y`   | La bóveda de Bitwarden (con Bitwarden encendido) |
 | `Ctrl+Shift+A`   | Siempre encima (solo X11; ver abajo) |
 | `Ctrl+Shift+E`   | Copiar la URL de red (IP local en lugar de localhost) |
 | `F12` o `Ctrl+Shift+I` | DevTools dentro de la ventana, acopladas como en Chrome: su menú ⋮ › «Dock side», `Ctrl+Shift+D` y su divisor funcionan, y el lado se recuerda |
@@ -460,7 +461,7 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
 - **Ventana:** se recuerdan el tamaño y la posición de la última ventana que se cerró (en `ajustes.json`; la
   posición, solo para la primera ventana y donde el sistema lo permite: en Wayland no).
 
-### Extensiones (React, Vue, Redux DevTools)
+### Extensiones (React, Vue, Redux DevTools…)
 
 ```sh
 argo --instalar react vue redux   # descarga de la Chrome Web Store (también sirve para actualizarlas)
@@ -469,14 +470,17 @@ argo --instalar <id>              # cualquier otra, por su id de la Chrome Web S
 argo --quitar vue
 ```
 
-También se manejan desde Ajustes › Extensiones (`Ctrl+Shift+K`): instalar por nombre o id,
+El botón de la pieza en la barra abre Ajustes › Extensiones (`Ctrl+Shift+K`), con un catálogo de las probadas en
+argonauta (React, Vue, Redux, Svelte, Solid, Preact, MobX, Apollo y axe DevTools: sus nombres también sirven con
+`--instalar`). Ahí también se manejan: instalar del catálogo o por id,
 activar y desactivar, actualizar y quitar, sin reiniciar; los cambios se ven al recargar la página y, los paneles,
 al reabrir las DevTools. Las desactivadas se recuerdan en `ajustes.json`.
 
 Quedan en `~/.config/argonauta/extensiones/<nombre>` (también puedes poner ahí una extensión desempaquetada) y se
 cargan en todas las ventanas al arrancar; lo instalado desde la terminal se aplica al reiniciar argonauta. Sus paneles aparecen en las
 DevTools (`F12`): Components y Profiler de React, Vue, Redux. Electron implementa solo una parte de la API de
-extensiones: las de DevTools funcionan; otras pueden no hacerlo. No hay botones de cada extensión ni popups.
+extensiones: las de DevTools funcionan; las que viven en su ventanita (Dark Reader, Wappalyzer) o usan `webNavigation`
+(Bitwarden, Angular DevTools), no. No hay botones de cada extensión ni popups.
 
 ### Mocks de API y CORS
 
@@ -657,9 +661,35 @@ con `Shift` (`Shift+clic`, `Shift+Enter`) además se envía; `Esc` cierra. `Ctrl
 `"localhost"` para cualquier puerto. El archivo se relee en cada página, así que no hace falta reiniciar.
 
 - Las claves quedan en texto plano: úsalo solo con usuarios de prueba y dale `chmod 600` (si no, el desplegable lo avisa).
-  Para contraseñas reales, KeePassXC con Auto-Type.
+  Para contraseñas reales, un gestor de contraseñas (abajo), o KeePassXC con Auto-Type.
 - La página solo recibe nombre y usuario; la clave se escribe en el campo al elegir. El desplegable corre en un
   mundo aislado: el JavaScript de la página no ve su código.
+
+### Gestor de contraseñas (Bitwarden)
+
+Ajustes › Contraseñas: enciende Bitwarden y sus claves del sitio salen en el mismo desplegable, en su propio grupo, debajo
+de los usuarios de prueba. Usa la CLI de Bitwarden (`bw`, con `npm install -g @bitwarden/cli`, `bun add -g @bitwarden/cli`
+o su ejecutable; argonauta también lo encuentra en `~/.bun/bin` y lo corre con su propio Node, sin un `node` en el PATH):
+inicia sesión una vez en la terminal con `bw login`; argonauta arranca `bw serve` en `127.0.0.1:8087` cuando hace falta (o
+usa el que ya corres, en el puerto que pongas) y lo cierra al salir. Con la bóveda bloqueada, el desplegable ofrece
+«Bloqueado: desbloquear…», que pide la contraseña maestra en una tarjeta; va solo a `bw`. Las claves se piden al enfocar un
+login: nunca se guardan en argonauta ni se sincronizan, la página recibe solo el nombre y el usuario hasta que eliges uno, y
+«¿Guardar el inicio de sesión?» no ofrece guardar lo que vino del gestor. Las extensiones de Bitwarden o KeePassXC no
+funcionan en Electron (no tiene `webNavigation` ni native messaging); KeePassXC llegará después, de la misma forma.
+
+- **Códigos de verificación (TOTP):** al enfocar un campo de código (`one-time-code`, o con nombre `otp`, `2fa`, `code`…), el
+  desplegable ofrece el código actual de las cuentas del sitio, con los segundos que le quedan; también rellena los de seis
+  cajitas. Lo calcula argonauta (RFC 6238, también `otpauth://` y Steam): el secreto no llega a la página.
+- **La bóveda** (el botón del escudo, que sale con Bitwarden encendido, o `Ctrl+Shift+Y`, como la extensión oficial): las cuentas
+  de este sitio primero, buscar, ver (copiar el usuario, la clave o el código en vivo; el portapapeles se vacía a los 60 s), crear
+  (con una contraseña generada), editar, borrar, carpetas, sincronizar y bloquear. Todo va por `bw serve` a tu servidor.
+- **Clic derecho:** un submenú de Bitwarden, como el de la extensión: rellenar el login, copiar el usuario, la clave o el código,
+  generar una contraseña (se escribe en el campo del clic y se copia) y abrir la bóveda.
+- **Guardar:** tras un login que funciona, «¿Guardar el inicio de sesión?» ofrece «Guardar en Bitwarden», en cualquier sitio
+  (no en las ventanas aisladas), o actualizar la clave si Bitwarden ya tiene ese usuario.
+- **Passkeys:** `navigator.credentials` usa las passkeys guardadas en Bitwarden: entrar pregunta en una tarjeta con cuál, y crear
+  una la guarda en la cuenta del sitio (o en una nueva). Solo en el marco principal y en el dominio del sitio; el contador queda
+  en 0, como en las passkeys sincronizadas. Sin una passkey de Bitwarden para el sitio, sigue lo de Electron.
 
 ### Sesiones guardadas
 

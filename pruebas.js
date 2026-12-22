@@ -39,6 +39,12 @@ const routes = {
     '<input id=s placeholder="Buscar producto"><button id=ir type=button>Ir</button><dialog id=d><input id=m name=cliente></dialog>'),
   '/login': html('Login', '<form onsubmit="event.preventDefault(); document.title = u.value + \':\' + p.value">' +
     '<input id=u style="margin:40px"><input id=p type=password><button>Entrar</button></form>'),
+  // el código de verificación (OTP) de un gestor: un campo, y seis cajitas de a un dígito
+  '/codigo': html('Código', '<input id=c name=otp style="margin:40px"><div id=cj style="margin:40px">' + '<input maxlength=1 inputmode=numeric size=1>'.repeat(6) + '</div>'),
+  // passkeys (WebAuthn): entrar y crear, con el resultado como JSON (o el nombre del error)
+  '/passkey': html('Passkey', '<script>const fin = p => p.then(c => JSON.stringify({ json: c.toJSON(), es: c instanceof PublicKeyCredential }), e => "ERR " + e.name);' +
+    'window.entrar = () => fin(navigator.credentials.get({ publicKey: { challenge: new Uint8Array([1, 2, 3, 4]), rpId: "localhost" } }));' +
+    'window.crear = () => fin(navigator.credentials.create({ publicKey: { challenge: new Uint8Array([9, 9]), rp: { name: "Prueba" }, user: { id: new Uint8Array([7, 7, 7]), name: "pk@x", displayName: "PK" }, pubKeyCredParams: [{ type: "public-key", alg: -7 }], authenticatorSelection: { residentKey: "required" } } }))</script>'),
   // logins para «¿guardar el inicio de sesión?»: uno que funciona (el formulario se va, como en una SPA) y uno que falla
   '/acceso': html('Acceso', '<form id=f><input id=u><input id=p type=password><button>Entrar</button></form>' +
     '<script>f.onsubmit = e => { e.preventDefault(); setTimeout(() => { f.remove(); document.title = "Dentro" }, 100) }</script>'),
@@ -963,13 +969,13 @@ web.on('listening', () => tls.on('listening', () => {
       await go(`${L}/dos`, 'Dos')
       try {
         shown = null; await T('inf.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })), 1'); const m = await until(() => shown, 'menú')
-        if (m.items.filter(i => i.type === 'checkbox').length !== 12 || !m.items.every(i => i.type !== 'checkbox' || i.checked === (i.label !== 'Título de la página'))) throw new Error('casillas')
+        if (m.items.filter(i => i.type === 'checkbox').length !== 13 || !m.items.every(i => i.type !== 'checkbox' || i.checked === (i.label !== 'Título de la página'))) throw new Error('casillas')
         m.items.find(i => i.label === 'Herramientas de desarrollo').click(); await until(() => T('her.hidden && !inf.hidden && !des.hidden'), 'la llave, oculta')
         m.items.find(i => i.label === 'Chat con IA').click(); await until(() => T('ia.hidden'), 'el chat, oculto')
         if (aj.prefs.barra?.her !== false || aj.prefs.ia?.boton !== false) throw new Error('sin guardar')
         shown.items.at(-1).click(); const g = await until(() => view('apariencia')?.getVisible() && view('apariencia'), 'Ajustes › Apariencia'), ev = c => js(g.webContents, c)
         const hay = () => ev('[...document.querySelectorAll("#bar .it")].map(e => e.dataset.k).join() + " / " + [...document.querySelectorAll("#bandeja .it")].map(e => e.dataset.k).join()')
-        await until(async () => await hay() === 'nav,rec,ini,inf,uti,pf,mk,des,ajus / her,ia' && await ev('!ordn.hidden && document.querySelectorAll("#fijos .sw").length === 2'), 'la barra y la bandeja')
+        await until(async () => await hay() === 'nav,rec,ini,inf,uti,pf,mk,ext,des,ajus / her,ia' && await ev('!ordn.hidden && document.querySelectorAll("#fijos .sw").length === 2'), 'la barra y la bandeja')
         if (!await ev('/Herramientas/.test(document.querySelector("#bandeja [data-k=her]").textContent) && !!document.querySelector("#bar [data-k=nav] svg + svg")')) throw new Error('íconos o nombres')
         // que se puedan arrastrar de verdad: Chromium no arrastra un <button>, ni nada con all: unset sin -webkit-user-drag (las pruebas mandan los eventos a mano)
         if (!await ev('[...document.querySelectorAll(".it")].every(e => e.tagName !== "BUTTON" && e.draggable && getComputedStyle(e).webkitUserDrag === "element")')) throw new Error('los botones no se pueden arrastrar')
@@ -989,25 +995,25 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('barra de título: ordenar los botones y pasarlos al otro lado, arrastrando o con el teclado', async () => {
       const aj = require('./src/ajustes'), T = c => js(title.webContents, c), ids = d => T(`[...${d}.children].map(e => e.id).join()`)
-      await go(`${L}/dos`, 'Dos'); if (await ids('nav') !== 'atras,adelante,rec,ini,inf,her,uti,ia,pf' || await ids('der') !== 'mk,des,ajus') throw new Error(await ids('nav') + ' ' + await ids('der'))
+      await go(`${L}/dos`, 'Dos'); if (await ids('nav') !== 'atras,adelante,rec,ini,inf,her,uti,ia,pf' || await ids('der') !== 'mk,bov,ext,des,ajus') throw new Error(await ids('nav') + ' ' + await ids('der'))
       try {
         ;[...require('./src/comun').wins].find(w => w.win === win).ajustes('apariencia'); const g = await until(() => view('apariencia')?.getVisible() && view('apariencia'), 'Apariencia'), ev = c => js(g.webContents, c)
         // suelta a sobre b, a su izquierda (o a su derecha); de la bandeja también
         const suelta = (a, b, der) => ev(`(() => { const f = k => document.querySelector('#bar [data-k=' + k + '], #bandeja [data-k=' + k + ']'), dt = new DataTransfer(), a = f('${a}'), b = f('${b}'), r = b.getBoundingClientRect(), o = { bubbles: true, cancelable: true, dataTransfer: dt, clientX: ${der} ? r.right - 2 : r.left + 2, clientY: r.top + 5 }
           a.dispatchEvent(new DragEvent('dragstart', o)); b.dispatchEvent(new DragEvent('dragover', o)); b.dispatchEvent(new DragEvent('drop', o)); a.dispatchEvent(new DragEvent('dragend', o)); return 1 })()`)
-        await until(() => ev('ordn.hidden && document.querySelectorAll("#bar .it").length === 11'), 'los que se mueven')
-        await suelta('uti', 'mk', false); await until(async () => await ids('der') === 'uti,mk,des,ajus', 'a la derecha')
+        await until(() => ev('ordn.hidden && document.querySelectorAll("#bar .it").length === 12'), 'los que se mueven')
+        await suelta('uti', 'mk', false); await until(async () => await ids('der') === 'uti,mk,bov,ext,des,ajus', 'a la derecha')
         await until(() => ev('der.firstChild?.dataset.k === "uti"'), 'el editor, al día'); await suelta('ajus', 'nav', false); await until(async () => /^ajus,atras,adelante/.test(await ids('nav')), 'al principio')
         await until(() => ev('izq.firstChild?.dataset.k === "ajus"'), 'el editor, al día')
         const fl = (k, t) => ev(`document.querySelector('#bar [data-k=${k}]').dispatchEvent(new KeyboardEvent('keydown', { key: '${t}', shiftKey: true, bubbles: true, cancelable: true })), 1`)
         await fl('uti', 'ArrowLeft'); await until(async () => /pf,uti$/.test(await ids('nav')), 'con el teclado, al otro lado'); await until(() => ev('document.activeElement.dataset.k === "uti"'), 'el foco lo sigue')
         // de la bandeja a un lugar de la barra
         await ev(`document.querySelector('#bar [data-k=her]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true })), 1`); await until(() => T('her.hidden'), 'oculto')
-        await until(() => ev('!!document.querySelector("#bandeja [data-k=her]")'), 'en la bandeja'); await suelta('her', 'des', true); await until(async () => await ids('der') === 'mk,des,her' && await T('!her.hidden'), 'de la bandeja a la derecha')
+        await until(() => ev('!!document.querySelector("#bandeja [data-k=her]")'), 'en la bandeja'); await suelta('her', 'des', true); await until(async () => await ids('der') === 'mk,bov,ext,des,her' && await T('!her.hidden'), 'de la bandeja a la derecha')
         const c = await T('(() => { const c = [...document.querySelectorAll("#r1 b")].at(-1).getBoundingClientRect(); return c.right <= innerWidth + 1 })()'); if (!c) throw new Error('cerrar quedó afuera')
         const b0 = title.getBounds(); try { title.setBounds({ ...b0, width: 377 }); await until(() => T('innerWidth <= 377'), 'angosta'); const m = await T('[...document.querySelectorAll("#r1 .nv, #r1 b")].filter(e => !e.hidden && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().width < 20)).length'); if (m) throw new Error(m + ' botones afuera o aplastados en una ventana angosta') } finally { title.setBounds(b0) }
         if (process.env.FOTOS) fs.writeFileSync(path.join(process.env.FOTOS, 'apariencia.png'), (await g.webContents.capturePage()).toPNG())
-        aj.save({ barraOrden: ['uti', '|', 'nav', 'inventado'] }); for (const w of require('./src/comun').wins) w.paint(); await until(async () => await ids('der') === 'atras,adelante,mk,des,ajus' && await ids('nav') === 'uti,rec,ini,inf,her,ia,pf', 'un orden viejo, sin botones nuevos')
+        aj.save({ barraOrden: ['uti', '|', 'nav', 'inventado'] }); for (const w of require('./src/comun').wins) w.paint(); await until(async () => await ids('der') === 'atras,adelante,mk,bov,ext,des,ajus' && await ids('nav') === 'uti,rec,ini,inf,her,ia,pf', 'un orden viejo, sin botones nuevos')
         await ev('ordn.click(), 1'); await until(async () => await ids('nav') === 'atras,adelante,rec,ini,inf,her,uti,ia,pf', 'el de siempre'); if ('barraOrden' in aj.prefs && aj.prefs.barraOrden) throw new Error('guardado'); key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'cerrado')
       } finally { aj.save({ barraOrden: undefined, barra: undefined }); for (const w of require('./src/comun').wins) w.paint() }
     })
@@ -1629,7 +1635,7 @@ web.on('listening', () => tls.on('listening', () => {
       if (await wc2.executeJavaScript('localStorage.x ?? "vacío"') !== 'vacío') throw new Error('comparte el storage')
       const e = await wc2.executeJavaScript('document.documentElement.dataset.din') // sesión temporal: también con extensiones
       if (e !== 'dinamico') throw new Error(`sin la extensión en la sesión temporal: ${e}`)
-      // sin chip en la segunda fila: la pastilla «Aislada» con la línea a rayas, y su clic abre la tarjeta que explica qué es
+      // sin chip en la segunda fila: la pastilla «Aislada» con su línea morada, y su clic abre la tarjeta que explica qué es
       const tb = w2.contentView.children[0].webContents
       await until(async () => await tb.executeJavaScript('!pf.hidden && pf.classList.contains("iso") && pl.classList.contains("iso") && pf.innerText.includes("Aislada")'), 'pastilla de la aislada')
       if ((await chips(w2)).includes('aislada')) throw new Error('sigue el chip de la segunda fila')
@@ -2110,6 +2116,200 @@ web.on('listening', () => tls.on('listening', () => {
       } finally { C.olvidar() }
       fs.rmSync(path.join(dir, 'argonauta', 'usuarios.json'))
     })
+    await check('contraseñas: Bitwarden (bw serve) en el desplegable, debajo de las de prueba; la clave no llega a la página; desbloquear con la tarjeta', async () => {
+      const aj = require('./src/ajustes'), http = require('http'), pedidas = []
+      let estado = 'unlocked'
+      const bw = http.createServer((q, r) => { // como bw serve: rechaza las peticiones con Origin
+        let b = ''; q.on('data', c => b += c); q.on('end', () => {
+          pedidas.push(q.method + ' ' + q.url); const j = o => r.end(JSON.stringify(o))
+          if (q.headers.origin) { r.statusCode = 403; return j({ success: false }) }
+          if (q.url === '/status') return j({ success: true, data: { object: 'template', template: { status: estado } } })
+          if (q.url === '/unlock') { const ok = JSON.parse(b).password === 'maestra'; if (ok) estado = 'unlocked'; return j(ok ? { success: true, data: {} } : { success: false, message: 'Invalid master password.' }) }
+          if (q.url.startsWith('/list/object/items?url=')) return j(estado !== 'unlocked' ? { success: false, message: 'Vault is locked.' } : { success: true, data: { object: 'list', data: [
+            { type: 1, id: 'i1', name: 'Mi cuenta', login: { username: 'bwuser', password: 'secreto-bw', totp: 'JBSWY3DPEHPK3PXP' } }, { type: 2, name: 'Una nota' }] } })
+          j({ success: true })
+        })
+      })
+      await new Promise(r => bw.listen(0, '127.0.0.1', r))
+      fs.writeFileSync(path.join(dir, 'argonauta', 'usuarios.json'), JSON.stringify({ [`localhost:${P}`]: [{ nombre: 'Ana', usuario: 'ana', clave: 'a1' }] }), { mode: 0o600 })
+      const iso = c => wc().executeJavaScriptInIsolatedWorld(1001, [{ code: c }]), lista = () => iso('JSON.stringify(window.__arg?.list || [])')
+      const carga = async () => { await go(`${L}/login`, 'Login'); await until(() => iso('!!window.__arg?.box'), 'el desplegable listo'); await js(wc(), 'u.focus(), 1') }
+      try {
+        aj.save({ gestores: { bitwarden: { on: true, puerto: bw.address().port } } })
+        await carga()
+        await until(async () => /bwuser/.test(await lista()), 'lo de Bitwarden en la lista')
+        const l = await lista(); if (/secreto/.test(l)) throw new Error('la clave llegó a la página: ' + l)
+        if (JSON.stringify(JSON.parse(l).map(x => [x.u, x.g])) !== '[["ana",""],["bwuser","Bitwarden"]]') throw new Error(l)
+        if (!pedidas.some(x => x.startsWith('GET /list/object/items?url=' + encodeURIComponent(`${L}/login`)))) throw new Error(pedidas.join(', '))
+        await until(() => iso('__arg.visible()'), 'abierto')
+        if (process.env.FOTOS) { await wait(300); fs.writeFileSync(path.join(process.env.FOTOS, 'desplegable-bitwarden.png'), (await wc().capturePage()).toPNG()) }
+        key(wc(), 'Down'); key(wc(), 'Enter')
+        await until(async () => await js(wc(), 'u.value + ":" + p.value') === 'bwuser:secreto-bw', 'rellenado desde Bitwarden')
+        // bloqueado: «desbloquear…» abre la tarjeta con la contraseña maestra; después, sus claves
+        estado = 'locked'; await carga()
+        await until(async () => /desbloquear/.test(await lista()), 'la acción de desbloquear'); await until(() => iso('__arg.visible()'), 'abierto')
+        key(wc(), 'Down'); key(wc(), 'Enter')
+        const dv = () => win.contentView.children.find(v => v.webContents.getURL().endsWith('#dialogo') && v.getVisible())
+        await until(async () => dv() && await js(dv().webContents, 'i.type === "password" && !i.hidden'), 'la tarjeta pide la clave')
+        await js(dv().webContents, 'i.value = "maestra", dar("si"), 1')
+        await until(async () => /bwuser/.test(await lista()), 'desbloqueado: sus claves'); if (estado !== 'unlocked') throw new Error('no se desbloqueó')
+        await until(async () => (await avisos()).includes('Bitwarden: desbloqueado'), 'aviso de desbloqueado')
+        // Ajustes › Contraseñas: el estado; apagarlo saca el grupo
+        ;[...require('./src/comun').wins].find(w => w.win === win).ajustes('contrasenas'); await until(() => view('contrasenas')?.getVisible(), 'Ajustes › Contraseñas')
+        await until(() => js(view('contrasenas').webContents, '/Desbloqueado/.test(lista.innerText)'), 'su estado')
+        if (process.env.FOTOS) fs.writeFileSync(path.join(process.env.FOTOS, 'contrasenas.png'), (await view('contrasenas').webContents.capturePage()).toPNG())
+        await js(view('contrasenas').webContents, 'document.querySelector(".sw.on").click(), 1')
+        await until(() => aj.prefs.gestores?.bitwarden?.on === false, 'apagado en ajustes.json'); key(view('contrasenas').webContents, 'Escape')
+        // el código de verificación: en un campo y en seis cajitas; el secreto no llega a la página
+        aj.save({ gestores: { bitwarden: { on: true, puerto: bw.address().port } } })
+        const T = require('./src/totp'), otps = () => iso('JSON.stringify(window.__arg?.otps || [])')
+        await go(`${L}/codigo`, 'Código'); await until(() => iso('!!window.__arg?.box'), 'el desplegable listo'); await js(wc(), 'c.focus(), 1')
+        await until(async () => /bwuser/.test(await otps()), 'los códigos'); if (/JBSW/.test(await otps())) throw new Error('el secreto llegó a la página')
+        await until(() => iso('__arg.visible() && __arg.modo() === "otp"'), 'abierto con los códigos'); key(wc(), 'Enter')
+        await until(async () => [T.codigo('JBSWY3DPEHPK3PXP').codigo, T.codigo('JBSWY3DPEHPK3PXP', Date.now() - 30000).codigo].includes(await js(wc(), 'c.value')), 'el código en el campo')
+        await js(wc(), 'cj.firstChild.focus(), 1'); await until(() => iso('__arg.visible() && __arg.modo() === "otp"'), 'abierto en las cajitas'); key(wc(), 'Enter')
+        await until(async () => [T.codigo('JBSWY3DPEHPK3PXP').codigo, T.codigo('JBSWY3DPEHPK3PXP', Date.now() - 30000).codigo].includes(await js(wc(), '[...cj.children].map(e => e.value).join("")')), 'un dígito en cada cajita')
+        aj.save({ gestores: { bitwarden: { on: false, puerto: bw.address().port } } })
+        await carga(); await wait(600); if (/bwuser|Bitwarden/.test(await lista())) throw new Error('sigue Bitwarden apagado')
+      } finally { aj.save({ gestores: undefined }); bw.close(); fs.rmSync(path.join(dir, 'argonauta', 'usuarios.json'), { force: true }); await go(`${L}/`, 'Inicio') }
+    })
+    await check('bóveda de Bitwarden (Ctrl+Shift+Y, el escudo): este sitio, ver y copiar, el código, crear con una generada, editar sin perder las passkeys, borrar, bloquear', async () => {
+      const aj = require('./src/ajustes'), http = require('http'), pedidas = []
+      let estado = 'unlocked', n = 2
+      const items = [{ type: 1, id: 'i1', name: 'Mi cuenta', folderId: null, login: { username: 'bwuser', password: 'secreto-bw', totp: 'JBSWY3DPEHPK3PXP', uris: [{ match: null, uri: `${L}/login` }],
+        fido2Credentials: [{ credentialId: 'c1', rpId: 'localhost', userName: 'bwuser', keyValue: 'k' }] } }]
+      const bw = http.createServer((q, r) => {
+        let b = ''; q.on('data', c => b += c); q.on('end', () => {
+          const j = (data, ok = true) => r.end(JSON.stringify(ok ? { success: true, data } : { success: false, message: data })), u = new URL(q.url, 'http://x'), id = u.pathname.split('/')[3]
+          pedidas.push({ m: q.method, p: u.pathname, b: b && JSON.parse(b) })
+          if (u.pathname === '/status') return j({ template: { status: estado } })
+          if (u.pathname === '/unlock') { if (JSON.parse(b).password !== 'maestra') return j('Invalid master password.', false); estado = 'unlocked'; return j({}) }
+          if (u.pathname === '/lock') { estado = 'locked'; return j({}) }
+          if (estado !== 'unlocked') return j('Vault is locked.', false)
+          if (u.pathname === '/list/object/items') return j({ data: items.filter(i => !u.searchParams.get('search') || i.name.toLowerCase().includes(u.searchParams.get('search').toLowerCase())) })
+          if (u.pathname === '/list/object/folders') return j({ data: [{ id: null, name: 'No Folder' }, { id: 'f1', name: 'Trabajo' }] })
+          if (u.pathname === '/generate') return j({ data: 'Gen3rada!Clave' })
+          if (u.pathname === '/object/item' && q.method === 'POST') { const it = { ...JSON.parse(b), id: 'i' + n++ }; items.push(it); return j(it) }
+          if (u.pathname.startsWith('/object/item/')) {
+            const k = items.findIndex(i => i.id === id); if (k < 0) return j('Not found.', false)
+            if (q.method === 'GET') return j(items[k])
+            if (q.method === 'PUT') { items[k] = { ...JSON.parse(b), id }; return j(items[k]) }
+            if (q.method === 'DELETE') { items.splice(k, 1); return j(null) }
+          }
+          j({})
+        })
+      })
+      await new Promise(r => bw.listen(0, '127.0.0.1', r))
+      const tb = win.contentView.children[0].webContents, V = () => view('boveda'), ev = c => js(V().webContents, c)
+      try {
+        if (!await tb.executeJavaScript('bov.hidden')) throw new Error('el escudo se ve con Bitwarden apagado')
+        aj.save({ gestores: { bitwarden: { on: true, puerto: bw.address().port } } }); for (const w of require('./src/comun').wins) w.paint()
+        await until(() => tb.executeJavaScript('!bov.hidden'), 'el escudo en la barra')
+        await go(`${L}/login`, 'Login'); key(wc(), 'Y', ['control', 'shift'])
+        await until(() => V()?.getVisible(), 'la bóveda'); await until(() => ev('/Este sitio · localhost/i.test(filas.innerText) && /Mi cuenta/.test(filas.innerText)'), 'las de este sitio')
+        if (process.env.FOTOS) fs.writeFileSync(path.join(process.env.FOTOS, 'boveda.png'), (await V().webContents.capturePage()).toPNG())
+        await ev('filas.querySelector(".r").click(), 1'); await until(() => ev('!det.hidden && /bwuser/.test(campos.innerText) && /^\\d{3} \\d{3}$/.test(campos.querySelector(".cod")?.textContent || "")'), 'la cuenta, con su código')
+        if (!await ev('/localhost · bwuser/.test(campos.innerText)')) throw new Error('sin la passkey')
+        if (await ev('campos.innerText.includes("secreto-bw")')) throw new Error('la clave a la vista sin pedirla')
+        await ev('[...campos.querySelectorAll(".f")].find(f => /Contraseña/.test(f.innerText)).querySelector("button[title=Copiar]").click(), 1')
+        await until(async () => await require('electron').clipboard.readText() === 'secreto-bw', 'la clave copiada')
+        // nueva, con una contraseña generada
+        await ev('nuevo.click(), 1'); await until(() => ev('!ed.hidden'), 'el editor')
+        await ev('eN.value = "Nueva"; eU.value = "nu"; gen.click(), 1'); await until(() => ev('eP.value === "Gen3rada!Clave"'), 'la generada')
+        await ev('guardar.click(), 1'); await until(() => ev('!det.hidden && /Nueva/.test(tit.textContent)'), 'guardada y abierta')
+        const post = pedidas.find(x => x.m === 'POST' && x.p === '/object/item')?.b
+        if (post?.name !== 'Nueva' || post.login.username !== 'nu' || post.login.password !== 'Gen3rada!Clave' || post.login.uris[0]?.uri !== 'https://localhost') throw new Error(JSON.stringify(post))
+        // editar la primera: no se pierden sus passkeys
+        await ev('atras.click(), 1'); await until(() => ev('!lst.hidden && /Mi cuenta/.test(filas.innerText)'), 'la lista')
+        await ev('filas.querySelector(".r").click(), 1'); await until(() => ev('!det.hidden && /Mi cuenta/.test(tit.textContent)'), 'la cuenta')
+        await ev('editar.click(), 1'); await until(() => ev('!ed.hidden && eU.value === "bwuser"'), 'el editor con sus datos')
+        await ev('eU.value = "bwuser2"; guardar.click(), 1'); await until(() => items[0].login.username === 'bwuser2', 'editada')
+        if (items[0].login.fido2Credentials?.[0]?.keyValue !== 'k' || items[0].login.totp !== 'JBSWY3DPEHPK3PXP') throw new Error('perdió las passkeys o el código: ' + JSON.stringify(items[0]))
+        // borrar la nueva (dos clics)
+        await ev('atras.click(), 1'); await until(() => ev('/Nueva/.test(filas.innerText)'), 'la lista con la nueva')
+        await ev('[...filas.querySelectorAll(".r")].find(r => /Nueva/.test(r.innerText)).click(), 1'); await until(() => ev('!det.hidden && /Nueva/.test(tit.textContent)'), 'la nueva')
+        await ev('borrar.click(), borrar.click(), 1'); await until(() => items.length === 1 && ev('!lst.hidden'), 'borrada')
+        // bloquear y desbloquear
+        await ev('bloq.click(), 1'); await until(() => ev('!desb.hidden'), 'bloqueada')
+        await ev('clave.value = "mal"; desb.requestSubmit(), 1'); await until(() => ev('!err.hidden && /Invalid/.test(err.textContent)'), 'clave incorrecta')
+        await ev('clave.value = "maestra"; desb.requestSubmit(), 1'); await until(() => ev('!lst.hidden'), 'desbloqueada')
+        key(V().webContents, 'Escape'); await until(() => !V().getVisible(), 'cerrada')
+      } finally { aj.save({ gestores: undefined }); for (const w of require('./src/comun').wins) w.paint(); bw.close(); await go(`${L}/`, 'Inicio') }
+    })
+    await check('passkeys de Bitwarden: entrar (la tarjeta pregunta con cuál; firma válida), cancelar, y crear una que se guarda en la bóveda', async () => {
+      const aj = require('./src/ajustes'), http = require('http'), crypto = require('crypto'), pedidas = []
+      const par = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }), uuid = crypto.randomUUID()
+      const items = [{ type: 1, id: 'i1', name: 'Mi cuenta', login: { username: 'bwuser', uris: [{ uri: L }], fido2Credentials: [{ credentialId: uuid, keyType: 'public-key', keyAlgorithm: 'ECDSA', keyCurve: 'P-256',
+        keyValue: par.privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64url'), rpId: 'localhost', userHandle: Buffer.from('u1').toString('base64url'), userName: 'bwuser', counter: '0' }] } }]
+      const bw = http.createServer((q, r) => {
+        let b = ''; q.on('data', c => b += c); q.on('end', () => {
+          const j = d => r.end(JSON.stringify({ success: true, data: d })), u = new URL(q.url, 'http://x')
+          pedidas.push({ m: q.method, p: u.pathname, b: b && JSON.parse(b) })
+          if (u.pathname === '/status') return j({ template: { status: 'unlocked' } })
+          if (u.pathname === '/list/object/items') return j({ data: items })
+          if (u.pathname === '/object/item' && q.method === 'POST') { const it = { ...JSON.parse(b), id: 'n' + items.length }; items.push(it); return j(it) }
+          j({})
+        })
+      })
+      await new Promise(r => bw.listen(0, '127.0.0.1', r))
+      const ver = (s, pub, reto, tipo) => { // la firma y lo que se firmó, como lo comprueba un servidor
+        const o = JSON.parse(s), cd = Buffer.from(o.json.response.clientDataJSON, 'base64url'), ad = Buffer.from(o.json.response.authenticatorData, 'base64url'), c = JSON.parse(cd)
+        if (!o.es || c.type !== tipo || c.challenge !== reto || c.origin !== L) throw new Error(s)
+        if (!ad.subarray(0, 32).equals(crypto.createHash('sha256').update('localhost').digest()) || !(ad[32] & 5)) throw new Error('authenticatorData')
+        if (tipo === 'webauthn.get' && !crypto.verify('sha256', Buffer.concat([ad, crypto.createHash('sha256').update(cd).digest()]), { key: pub, dsaEncoding: 'der' }, Buffer.from(o.json.response.signature, 'base64url'))) throw new Error('firma inválida')
+        return o
+      }
+      try {
+        aj.save({ gestores: { bitwarden: { on: true, puerto: bw.address().port } } })
+        await go(`${L}/passkey`, 'Passkey')
+        let r = js(wc(), 'entrar()'); await pregunta('¿Entrar en localhost con tu passkey?'); await toca('bwuser')
+        const o = ver(await r, par.publicKey, 'AQIDBA', 'webauthn.get')
+        if (o.json.id !== Buffer.from(uuid.replace(/-/g, ''), 'hex').toString('base64url') || Buffer.from(o.json.response.userHandle, 'base64url').toString() !== 'u1') throw new Error(JSON.stringify(o.json))
+        r = js(wc(), 'entrar()'); await pregunta('¿Entrar en localhost'); await toca('Cancelar'); if (await r !== 'ERR NotAllowedError') throw new Error(await r)
+        // crear: va a la bóveda (una cuenta nueva: no hay otra con ese usuario) y después sirve para entrar
+        r = js(wc(), 'crear()'); await pregunta('¿Guardar una passkey para localhost en Bitwarden?'); await toca('Guardar')
+        const c = ver(await r, null, 'CQk', 'webauthn.create'), post = pedidas.find(x => x.m === 'POST')?.b, f = post?.login?.fido2Credentials?.[0]
+        if (!f || f.rpId !== 'localhost' || f.userName !== 'pk@x' || f.discoverable !== 'true' || f.userHandle !== Buffer.from([7, 7, 7]).toString('base64url')) throw new Error(JSON.stringify(post))
+        if (!Buffer.from(c.json.response.attestationObject, 'base64url').includes(Buffer.from('none'))) throw new Error('sin la atestación «none»')
+        const pub = crypto.createPublicKey(crypto.createPrivateKey({ key: Buffer.from(f.keyValue, 'base64url'), format: 'der', type: 'pkcs8' }))
+        if (!pub.export({ format: 'der', type: 'spki' }).equals(Buffer.from(c.json.response.publicKey, 'base64url'))) throw new Error('la clave pública no coincide')
+        r = js(wc(), 'entrar()'); await pregunta('pk@x'); await toca('pk@x'); ver(await r, pub, 'AQIDBA', 'webauthn.get')
+      } finally { aj.save({ gestores: undefined }); bw.close(); await go(`${L}/`, 'Inicio') }
+    })
+    await check('Bitwarden en el clic derecho: rellenar el login, copiar el código, generar y escribir una contraseña', async () => {
+      const aj = require('./src/ajustes'), http = require('http'), { Menu, clipboard } = require('electron'), real = Menu.buildFromTemplate
+      const bw = http.createServer((q, r) => { const u = new URL(q.url, 'http://x'), j = d => r.end(JSON.stringify({ success: true, data: d }))
+        if (u.pathname === '/status') return j({ template: { status: 'unlocked' } })
+        if (u.pathname === '/list/object/items') return j({ data: [{ type: 1, id: 'i1', name: 'Mi cuenta', login: { username: 'bwuser', password: 'secreto-bw', totp: 'JBSWY3DPEHPK3PXP' } }] })
+        if (u.pathname === '/generate') return j({ data: 'Gen3rada!Clave' })
+        j({}) })
+      await new Promise(r => bw.listen(0, '127.0.0.1', r))
+      let menu = null; Menu.buildFromTemplate = t => { menu = t; return { popup() {} } }
+      const abrir = async () => { menu = null; wc().emit('context-menu', {}, { isEditable: true, editFlags: {}, x: 50, y: 50, linkURL: '', srcURL: '', mediaType: 'none', selectionText: '' })
+        await until(() => menu, 'el menú'); const b = menu.find(i => i.label === 'Bitwarden'); if (!b) throw new Error(menu.map(i => i.label).join(', ')); return b.submenu }
+      const op = (l, n, m) => { const i = l.find(x => x.label === n); if (!i) throw new Error(l.map(x => x.label).join(', ')); return m ? i.submenu.find(x => x.label === m).click() : i.click() }
+      try {
+        aj.save({ gestores: { bitwarden: { on: true, puerto: bw.address().port } } })
+        await go(`${L}/login`, 'Login'); await until(() => wc().executeJavaScriptInIsolatedWorld(1001, [{ code: '!!window.__arg?.rellenarAqui' }]), 'el desplegable listo')
+        await js(wc(), 'u.focus(), 1'); op(await abrir(), 'Rellenar el login', 'bwuser · Mi cuenta')
+        await until(async () => await js(wc(), 'u.value + ":" + p.value') === 'bwuser:secreto-bw', 'rellenado desde el menú')
+        op(await abrir(), 'Copiar código de verificación', 'bwuser · Mi cuenta'); await until(async () => /^\d{6}$/.test(await clipboard.readText()), 'el código copiado')
+        await js(wc(), 'p.value = ""; p.focus(), 1'); op(await abrir(), 'Generar una contraseña y escribirla')
+        await until(async () => await js(wc(), 'p.value') === 'Gen3rada!Clave' && await clipboard.readText() === 'Gen3rada!Clave', 'generada, escrita y copiada')
+        aj.save({ gestores: undefined }); menu = null; wc().emit('context-menu', {}, { isEditable: true, editFlags: {}, x: 50, y: 50, linkURL: '', srcURL: '', mediaType: 'none', selectionText: '' })
+        await until(() => menu, 'el menú'); if (menu.some(i => i.label === 'Bitwarden')) throw new Error('Bitwarden con Bitwarden apagado')
+      } finally { Menu.buildFromTemplate = real; aj.save({ gestores: undefined }); bw.close(); await go(`${L}/`, 'Inicio') }
+    })
+    await check('extensiones: el botón de la barra abre el gestor, con el catálogo de las probadas', async () => {
+      const tb = win.contentView.children[0].webContents
+      if (await tb.executeJavaScript('ext.hidden')) throw new Error('el botón no se ve')
+      await tb.executeJavaScript("ext.click(), 1"); await until(() => view('extensiones')?.getVisible(), 'Ajustes › Extensiones')
+      const n = await until(() => js(view('extensiones').webContents, 'cat.children.length || 0'), 'el catálogo')
+      if (n !== require('./src/crx').CATALOGO.length) throw new Error(`${n} en el catálogo`)
+      if (!await js(view('extensiones').webContents, '/React Developer Tools/.test(cat.innerText) && /Instalar/.test(cat.innerText)')) throw new Error('sin React')
+      if (process.env.FOTOS) fs.writeFileSync(path.join(process.env.FOTOS, 'extensiones.png'), (await view('extensiones').webContents.capturePage()).toPNG())
+      key(view('extensiones').webContents, 'Escape')
+    })
     await check('campos: lo enviado se ofrece la próxima vez (clic, escribir, flechas), la ✕ lo quita; ni claves ni sitios externos', async () => {
       const C = require('./src/campos'), aj = require('./src/ajustes'), h = `localhost:${P}`, file = () => C.camposDe(h)
       const iso = c => wc().executeJavaScriptInIsolatedWorld(1001, [{ code: c }]), caja = () => iso('__argC.host.style.display === "block" && JSON.stringify((r => ({ x: r.x, y: r.y, w: r.width, h: r.height }))(__argC.host.getBoundingClientRect()))').then(r => r && JSON.parse(r))
@@ -2243,6 +2443,32 @@ web.on('listening', () => tls.on('listening', () => {
         require('./src/ajustes').save({ noGuardar: [] })
         for (const [f, v] of [['usuarios.json', before.u], ['sesiones.json', before.s]]) v ? fs.writeFileSync(path.join(A, f), v) : fs.rmSync(path.join(A, f), { force: true })
       }
+    })
+    await check('con Bitwarden: tras un login ofrece guardarlo ahí, también fuera de localhost, o actualizar la clave de ese usuario', async () => {
+      const aj = require('./src/ajustes'), http = require('http'), pedidas = []
+      const items = [{ type: 1, id: 'a1', name: 'local', login: { username: 'ana', password: 'vieja', uris: [{ uri: L }] } }]
+      const bw = http.createServer((q, r) => {
+        let b = ''; q.on('data', c => b += c); q.on('end', () => {
+          const j = d => r.end(JSON.stringify({ success: true, data: d })), u = new URL(q.url, 'http://x'), id = u.pathname.split('/')[3]
+          pedidas.push({ m: q.method, p: u.pathname, b: b && JSON.parse(b) })
+          if (u.pathname === '/status') return j({ template: { status: 'unlocked' } })
+          if (u.pathname === '/list/object/items') return j({ data: /localhost/.test(u.searchParams.get('url')) ? items : [] })
+          if (u.pathname === '/object/item' && q.method === 'POST') return j({ ...JSON.parse(b), id: 'n1' })
+          if (u.pathname === '/object/item/a1') return q.method === 'PUT' ? (items[0] = { ...JSON.parse(b), id: 'a1' }, j(items[0])) : j(items[0])
+          j({})
+        })
+      })
+      await new Promise(r => bw.listen(0, '127.0.0.1', r))
+      try {
+        aj.save({ gestores: { bitwarden: { on: true, puerto: bw.address().port } }, noGuardar: [] })
+        await go(`http://externo.test:${P}/acceso`, 'Acceso'); await js(wc(), 'u.value = "x"; p.value = "y"; document.querySelector("button").click(), 1'); await titled('Dentro')
+        await pregunta('Guardar en Bitwarden'); if ((await tarjeta()).includes('En Credenciales')) throw new Error('Credenciales fuera de localhost')
+        await toca('Guardar en Bitwarden')
+        await until(() => pedidas.some(x => x.m === 'POST' && x.b.login?.username === 'x' && x.b.login.password === 'y' && x.b.login.uris[0].uri === `http://externo.test:${P}`), 'creada en Bitwarden')
+        await go(`${L}/acceso`, 'Acceso'); await js(wc(), 'u.value = "ana"; p.value = "nueva"; document.querySelector("button").click(), 1'); await titled('Dentro')
+        await pregunta('¿Actualizar la clave de «ana» en Bitwarden?'); await pregunta('En Credenciales'); await toca('Actualizar')
+        await until(() => items[0].login.password === 'nueva' && items[0].login.uris[0].uri === L, 'clave actualizada, sin perder lo demás')
+      } finally { aj.save({ gestores: undefined, noGuardar: [] }); bw.close(); await go(`${L}/`, 'Inicio') }
     })
     await check('chat con IA (Ctrl+Alt+A): apagado hasta elegir uno, al lado de la página, con su sesión; ancho, error y apagarlo', async () => {
       const ia = require('./src/ia'), ajustes = require('./src/ajustes'), antes = JSON.stringify(ia.SERVICIOS), alt = () => key(wc(), 'A', ['control', 'alt'])
@@ -2397,7 +2623,7 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('bienvenida: seis pasos (zen o clásico; Tus máquinas conecta un repo), desde la paleta; Esc la cierra y queda anotada; las novedades', async () => {
       const ajustes = require('./src/ajustes')
-      if (!ajustes.novedades('0.7.2') || !ajustes.novedades('0.11.2') || !ajustes.novedades('0.23.0') || ajustes.novedades('0.24.0') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.24.0' || ajustes.vista('0.24.1') !== '0.24.1') throw new Error('novedades()')
+      if (!ajustes.novedades('0.7.2') || !ajustes.novedades('0.11.2') || !ajustes.novedades('0.24.1') || ajustes.novedades('0.25.0') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.25.0' || ajustes.vista('0.25.1') !== '0.25.1') throw new Error('novedades()')
       if (require('./src/ajustes').firstRun) throw new Error('con ajustes.json no es la primera vez')
       shift('P'); const pal = await until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta')
       await js(pal.webContents, 'i.value = "bienvenida"; i.oninput(), 1'); key(pal.webContents, 'Return')
@@ -2434,8 +2660,8 @@ web.on('listening', () => tls.on('listening', () => {
       const aire = () => ev('Math.round(document.querySelector("#nov h1").getBoundingClientRect().top - card.getBoundingClientRect().top)')
       if (await aire() < 24) throw new Error(`el título, a ${await aire()} px del borde`)
       await ev('card.style.height = "320px", 1'); if (await aire() < 24) throw new Error(`con poco alto, a ${await aire()} px`); await ev('card.style.height = "", 1')
-      await ev('document.querySelector("#nov a[data-s=apariencia]").click(), 1')
-      const gen = await until(() => view('apariencia')?.getVisible() && view('apariencia'), 'Apariencia')
+      await ev('document.querySelector("#nov a[data-s=contrasenas]").click(), 1')
+      const gen = await until(() => view('contrasenas')?.getVisible() && view('contrasenas'), 'Contraseñas')
       if (w.getVisible()) throw new Error('las novedades siguen abiertas')
       key(gen.webContents, 'Escape'); await until(() => !gen.getVisible(), 'ajustes cerrados')
     })

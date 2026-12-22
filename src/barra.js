@@ -17,11 +17,14 @@ const BOTONES = [ // [clave, nombre, atajo]
   ['uti', t('Utilidades'), 'Ctrl+Alt+J'],
   ['ia', t('Chat con IA'), 'Ctrl+Alt+A'],
   ['mk', t('Marcador (la estrella)'), 'Ctrl+D'],
+  ['bov', t('Bóveda de Bitwarden'), 'Ctrl+Shift+Y'], // solo con Bitwarden encendido (Ajustes › Contraseñas)
+  ['ext', t('Extensiones'), 'Ctrl+Shift+K'],
   ['des', t('Descargas'), 'Ctrl+J'],
   ['ajus', t('Ajustes'), 'Ctrl+,'],
   ['mm', t('Minimizar y maximizar'), t('Desde el escritorio')],
 ]
-const ve = k => k === 'ia' ? ia.boton() : k === 'tit' ? ajustes.prefs.barra?.tit === true : ajustes.prefs.barra?.[k] !== false
+const conBw = () => require('./gestores').de('bitwarden').on()
+const ve = k => k === 'bov' ? conBw() && ajustes.prefs.barra?.bov !== false : k === 'ia' ? ia.boton() : k === 'tit' ? ajustes.prefs.barra?.tit === true : ajustes.prefs.barra?.[k] !== false
 const poner = (k, on) => {
   if (!BOTONES.some(b => b[0] === k)) return
   if (k === 'ia') return ia.ponerBoton(on) // repinta
@@ -30,7 +33,7 @@ const poner = (k, on) => {
 // Lo que se ordena: los botones de siempre, la pastilla del perfil ('pf', no se oculta) y '|' (la URL: lo de antes va a su izquierda).
 // Además, piezas que el usuario agrega desde el editor: separadores ('sep:1'), espacios flexibles ('esp:1') y cualquier comando de la
 // paleta ('cmd:captura', su id en CMDS). Las piezas se quitan sacándolas de la lista; los botones de siempre se ocultan (barra).
-const ORDEN = ['nav', 'rec', 'ini', 'inf', 'her', 'uti', 'ia', 'pf', '|', 'mk', 'des', 'ajus']
+const ORDEN = ['nav', 'rec', 'ini', 'inf', 'her', 'uti', 'ia', 'pf', '|', 'mk', 'bov', 'ext', 'des', 'ajus']
 const PIEZA = /^(?:(?:sep|esp):\d{1,4}|cmd:[\w-]{1,40})$/
 const valido = l => Array.isArray(l) && l.length <= 80 && new Set(l).size === l.length && l.every(k => ORDEN.includes(k) || PIEZA.test(k)) && ORDEN.every(k => l.includes(k))
 const orden = () => { // el del usuario; un botón que no conocía (de una versión nueva), en su lado; la pastilla, junto a la URL
@@ -70,7 +73,7 @@ const restablecer = () => { // la de siempre: el orden, los botones (también el
   ajustes.save({ barra: undefined, barraOrden: undefined, barraEstilo: undefined }); if (!ia.boton()) ia.ponerBoton(true); repintar()
 }
 // El nombre corto de cada uno, para mostrarlo junto al ícono
-const ETIQUETAS = () => ({ rec: t('Recargar'), ini: t('Inicio'), inf: t('Información'), her: t('Herramientas'), uti: t('Utilidades'), ia: t('IA'), mk: t('Marcador'), des: t('Descargas'), ajus: t('Ajustes') })
+const ETIQUETAS = () => ({ rec: t('Recargar'), ini: t('Inicio'), inf: t('Información'), her: t('Herramientas'), uti: t('Utilidades'), ia: t('IA'), mk: t('Marcador'), bov: 'Bitwarden', ext: t('Extensiones'), des: t('Descargas'), ajus: t('Ajustes') })
 // Íconos de los comandos más a mano (16×16, trazo); los demás llevan su inicial
 const P = d => `<svg width=14 height=14 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.3 stroke-linecap=round stroke-linejoin=round>${d}</svg>`
 const ICONOS = {
@@ -115,7 +118,7 @@ const inicial = n => `<svg width=14 height=14 viewBox="0 0 16 16"><rect x=1.5 y=
 const corto = n => n.split(/[:(]/)[0].trim() // «Captura de lo visible», «Red», «Ajustes › Mocks de API»
 // Los comandos que pueden ir en la barra (de CMDS: [nombre, id, acción, palabras, categoría]), con su ícono
 // los que ya tienen botón, con el mismo ícono (sacado de titulo.html por vistas.js)
-const MISMO = { inicio: 'ini', recargar: 'rec', info: 'inf', herramientas: 'her', utilidades: 'uti', ia: 'ia', marcar: 'mk', descargas: 'des', ajustes: 'ajus' }
+const MISMO = { inicio: 'ini', recargar: 'rec', info: 'inf', herramientas: 'her', utilidades: 'uti', ia: 'ia', marcar: 'mk', boveda: 'bov', extensiones: 'ext', descargas: 'des', ajustes: 'ajus' }
 const icono = (id, n) => { const b = require('./vistas').iconosBarra()
   return ICONOS[id] ? P(ICONOS[id]) : MISMO[id] && b[MISMO[id]] ? b[MISMO[id]] : id === 'atras' && b.nav ? b.nav[0] : id === 'adelante' && b.nav ? b.nav[1] : inicial(n) }
 const comandos = CMDS => CMDS.filter(c => c[2]).map(([n, id, , , g]) => ({ k: 'cmd:' + id, n: corto(n), largo: n, g, d: atajosM.texto(id), svg: icono(id, corto(n)) }))
@@ -127,7 +130,7 @@ const pintura = CMDS => {
   const nom = e.nombres === 'todos' ? Object.keys(et) : e.nombres === 'algunos' ? e.con : []
   return { tam: e.tam, alto: ALTOS[e.tam], vent: e.ventana, url: e.url, ancho: e.ancho, nom, et, ex }
 }
-const lista = () => BOTONES.map(([k, n, d]) => ({ k, n, d: atajosM.en(d), on: ve(k) }))
+const lista = () => BOTONES.filter(([k]) => k !== 'bov' || conBw()).map(([k, n, d]) => ({ k, n, d: atajosM.en(d), on: ve(k) })) // sin Bitwarden, el de la bóveda no se ofrece
 const ocultos = () => BOTONES.map(b => b[0]).filter(k => !ve(k))
 const menu = (win, abrirAjustes) => Menu.buildFromTemplate([
   ...lista().map(b => ({ label: b.n, type: 'checkbox', checked: b.on, click: () => poner(b.k, !ve(b.k)) })),

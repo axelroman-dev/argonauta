@@ -1,0 +1,64 @@
+<!--
+  Ajustes › Contraseñas: los gestores de contraseñas (gestores.js), cuyas claves salen en el desplegable de los login junto a las
+  de prueba (Credenciales). main llama a load({ l: [{ id, nombre, on, puerto, instalado, estado, error }], msg, bad }).
+  Avisa arg:gestores:{ op: on | puerto | desbloquear | bloquear | estado, id, on, puerto, clave }.
+-->
+<style>
+  .g { padding: 14px 0; border-bottom: 1px solid #242428 }
+  .top { display: flex; align-items: center; gap: 12px; cursor: pointer }
+  .top b { color: #eee; font-weight: 500 } .top p { margin: 2px 0 0; color: #777; font-size: 12px; line-height: 1.45 }
+  .det { margin: 12px 0 0 46px; display: grid; gap: 10px }
+  .est { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: #aaa }
+  .pt { width: 7px; height: 7px; border-radius: 50%; background: #77777d; flex: none }
+  .pt.ok { background: #81c995 } .pt.warn { background: #e3c47d } .pt.err { background: #f28b82 }
+  .fila { display: flex; align-items: center; gap: 8px }
+  .fila input { width: 90px } .fila input[type=password] { width: 220px }
+  .ayuda { color: #777; font-size: 12px; line-height: 1.5 }
+  .nota { color: #777; font-size: 12px; line-height: 1.5; padding: 14px 0 }
+</style>
+<header>
+  <h1>{{Contraseñas}}</h1>
+</header>
+<div id=rows>
+  <div class=nota>{{Las claves de tu gestor de contraseñas salen en el desplegable de los login, en su propio grupo, debajo de las de prueba (Credenciales). argonauta no las guarda ni las sincroniza: se las pide al gestor al enfocar un login, y la página recibe la clave solo al elegir.}}</div>
+  <div id=lista></div>
+  <div class=nota>{{KeePassXC, más adelante. Las extensiones de los gestores no funcionan en argonauta: Electron no tiene las funciones de Chrome que usan.}}</div>
+</div>
+<footer><span id=st></span></footer>
+<script>
+  const send = o => console.log('arg:gestores:' + JSON.stringify(o))
+  const ESTADO = { unlocked: ['ok', '{{Desbloqueado}}'], locked: ['warn', '{{Bloqueado}}'], unauthenticated: ['warn', '{{Sin sesión: bw login en la terminal}}'],
+    falta: ['err', '{{No encuentro bw serve}}'], error: ['err', '{{Error}}'] }
+
+  function load(o) {
+    status(o.msg || '{{Se guarda solo, en esta máquina}}', o.bad)
+    lista.replaceChildren(...o.l.map(gestor))
+  }
+
+  function gestor(g) {
+    const d = el('div', { className: 'g' }), top = el('label', { className: 'top' }), tx = el('div')
+    const sw = el('button', { className: 'sw' + (g.on ? ' on' : ''), title: g.on ? '{{Apagar}}' : '{{Encender}}', onclick: () => send({ op: 'on', id: g.id, on: !g.on }) })
+    tx.append(el('b', { textContent: g.nombre }), el('p', { textContent: '{{Con su CLI (bw): argonauta arranca bw serve si hace falta y lo cierra al salir.}}' }))
+    top.append(sw, tx); d.append(top)
+    if (!g.on) return d
+    const det = el('div', { className: 'det' }), [c, txt] = ESTADO[g.estado] || ESTADO.error
+    const est = el('div', { className: 'est' }); est.append(el('span', { className: 'pt ' + c }), el('span', { textContent: g.error ? txt + ': ' + g.error : txt }))
+    est.append(el('button', { textContent: '{{Comprobar}}', onclick: () => send({ op: 'estado', id: g.id }) }))
+    if (g.estado === 'unlocked') est.append(el('button', { textContent: '{{Bloquear}}', onclick: () => send({ op: 'bloquear', id: g.id }) }))
+    det.append(est)
+    if (g.estado === 'locked') { // desbloquear aquí mismo (también desde el desplegable del login)
+      const f = el('div', { className: 'fila' }), cl = el('input', { type: 'password', placeholder: '{{Contraseña maestra}}', autocomplete: 'off' })
+      const ir = () => { if (cl.value) send({ op: 'desbloquear', id: g.id, clave: cl.value }), cl.value = '' }
+      cl.onkeydown = e => { if (e.key === 'Enter') ir() }
+      f.append(cl, el('button', { className: 'pri', textContent: '{{Desbloquear}}', onclick: ir })); det.append(f)
+    }
+    if (g.estado === 'falta' || g.estado === 'unauthenticated') {
+      det.append(el('div', { className: 'ayuda', textContent: g.instalado ? '{{Inicia sesión una vez en la terminal: bw login}}'
+        : '{{Instala la CLI de Bitwarden (npm install -g @bitwarden/cli) e inicia sesión una vez en la terminal con bw login. Si ya corres bw serve, pon su puerto abajo.}}' }))
+    }
+    const p = el('div', { className: 'fila' }), pi = el('input', { type: 'number', min: 1, max: 65535, value: g.puerto })
+    pi.onchange = () => send({ op: 'puerto', id: g.id, puerto: +pi.value })
+    p.append(el('span', { className: 'ayuda', textContent: '{{Puerto de bw serve}}' }), pi); det.append(p)
+    d.append(det); return d
+  }
+</script>

@@ -8,13 +8,13 @@ const { t } = require('./idioma')
 const atajosM = require('./atajos')
 const fs = require('fs'), os = require('os')
 const comun = require('./comun'), { DIR, home, fix, readJson } = comun, idioma = require('./idioma'), pkg = require('../package.json')
-const camposM = require('./campos'), ia = require('./ia'), descargas = require('./descargas'), buscador = require('./buscador')
+const gestoresM = require('./gestores'), camposM = require('./campos'), ia = require('./ia'), descargas = require('./descargas'), buscador = require('./buscador')
 const ajustes = require('./ajustes'), { MODES } = ajustes, salir = require('./salir')
 const pestanasM = require('./pestanas'), modo = require('./modo')
 const { SECTIONS, SECTION, viva, textos } = require('./vistas')
 const perfiles = require('./perfiles'), apariencia = require('./apariencia')
 const historialM = require('./historial'), barra = require('./barra'), inicio = require('./inicio')
-const { extList, extOp } = require('./extensiones')
+const { extList, catalogo, extOp } = require('./extensiones')
 const mocksM = require('./mocks'), usuariosM = require('./usuarios'), bloqueosM = require('./bloqueos')
 const { desktopInstalled, installDesktop, removeDesktop } = require('./comandos')
 const sesionesM = require('./sesiones'), marcadoresM = require('./marcadores'), iconosM = require('./iconos'), red = require('./red')
@@ -64,7 +64,7 @@ module.exports = x => {
     general: () => run(name, `load(${JSON.stringify(datosGen(text, bad))})`), apariencia: () => run(name, `load(${JSON.stringify(datosGen(text, bad))})`), avisos: () => run(name, `load(${JSON.stringify(datosGen(text, bad))})`),
     atajos: () => run(name, `load(${JSON.stringify({ l: comandos().map(([n, id, , , g]) => ({ id, n, g, c: atajosM.texto(id), fijo: id in atajosM.FIJOS, cambiado: atajosM.cambiado(id) })), hay: atajosM.hay(), choque, msg: text, bad })})`),
     credenciales: () => fileLoad(name, readUsers(), USERS),
-    extensiones: () => run(name, `render(${JSON.stringify(extList())}, ${JSON.stringify(text)}, ${bad}, ${busy})`),
+    extensiones: () => run(name, `render(${JSON.stringify(extList())}, ${JSON.stringify(text)}, ${bad}, ${busy}, ${JSON.stringify(catalogo())})`),
     mocks: () => fileLoad(name, readJson(MOCKS), MOCKS),
     bloqueos: () => fileLoad(name, readJson(BLOCKS), BLOCKS),
     chatia: () => { const { agente, web } = ia.pref()
@@ -94,6 +94,7 @@ module.exports = x => {
       return run(name, `load(${JSON.stringify({ repos, msg: text, bad, busy })})`) },
     campos: () => { const c = camposM.de(x.P), { all, err } = c.todo(), f = home(c.CAMPOS_F)
       return run(name, `load(${JSON.stringify({ all, host: hostOf(), on: camposM.activo(), file: f, err: notFixed(err, c.CAMPOS_F, f), msg: text, bad })})`) },
+    contrasenas: async () => run(name, `load(${JSON.stringify({ l: await gestoresM.lista(), msg: text, bad })})`),
     sesiones: () => { const { all, err } = sesiones.summary(), f = home(sesiones.SESIONES)
       return run(name, `load(${JSON.stringify({ all, host: hostOf(), file: f, err: notFixed(err, sesiones.SESIONES, f), msg: text, bad })})`) },
   })[name]()
@@ -245,6 +246,12 @@ module.exports = x => {
     } catch (e) { text = e.message; bad = true }
     fill('atajos', text, bad)
   }
+  const gestoresOp = async o => { // Ajustes › Contraseñas
+    let text = '', bad = false
+    if (o.op !== 'estado') try { text = await gestoresM.op(o) } catch (e) { text = e.message; bad = true }
+    for (const w of comun.wins) { w.users?.(false); w.paint?.() } // las páginas abiertas: el desplegable sabe si hay un gestor; la barra, el botón de la bóveda
+    fill('contrasenas', text, bad)
+  }
   const camposOp = o => { // Ajustes › Autocompletado
     let text = '', bad = false; const c = camposM.de(x.P)
     try {
@@ -307,6 +314,7 @@ module.exports = x => {
     else if (name === 'atajos' && j[1] === 'atajos') atajosOp(o)
     else if (name === 'chatia' && j[1] === 'chatia') chatia(o)
     else if (name === 'campos' && j[1] === 'campos') camposOp(o)
+    else if (name === 'contrasenas' && j[1] === 'gestores') gestoresOp(o)
     else if (name === 'busqueda' && j[1] === 'busqueda') {
       let text = '', bad = false
       try {

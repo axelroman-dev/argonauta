@@ -145,6 +145,7 @@ argo dist/index.html       # un archivo de tu equipo</code></pre>
       <tr><td><kbd>Ctrl+Shift+G</kbd></td><td>Región: idioma y zona horaria (Nueva York, Madrid, UTC, Tokio, Calcuta, El Cairo)</td></tr>
       <tr><td><kbd>Ctrl+Shift+X</kbd></td><td>Desactivar/activar CORS en esta ventana (solo localhost)</td></tr>
       <tr><td><kbd>Ctrl+Shift+K</kbd></td><td>Ajustes › extensiones</td></tr>
+      <tr><td><kbd>Ctrl+Shift+Y</kbd></td><td>La bóveda de Bitwarden: ver, copiar, crear y editar cuentas (con Bitwarden encendido)</td></tr>
       <tr><td><kbd>Ctrl+Shift+A</kbd></td><td>Siempre encima (en X11; en Wayland, desde el escritorio)</td></tr>
       <tr><td><kbd>Ctrl+Shift+E</kbd></td><td>Copiar la URL de red (la IP local en lugar de localhost)</td></tr>
       <tr><td><kbd>F12</kbd> / <kbd>Ctrl+Shift+I</kbd></td><td>DevTools dentro de la ventana (su menú ⋮ cambia el lado; se recuerda)</td></tr>
@@ -161,7 +162,7 @@ argo dist/index.html       # un archivo de tu equipo</code></pre>
       <li><strong>Números:</strong> con más de una ventana, cada una lleva su número y <kbd>Ctrl+1</kbd> a <kbd>Ctrl+9</kbd> va a ella.</li>
       <li><strong>Otra ventana desde un enlace:</strong> clic con la rueda, Ctrl+clic o Shift+clic.</li>
       <li><strong>Reabrir:</strong> <kbd>Ctrl+Shift+T</kbd> recupera la última que cerraste, con su historial.</li>
-      <li><strong>Ventana aislada</strong> (<kbd>Ctrl+Shift+N</kbd>): el modo incógnito. Tiene su propia sesión, no guarda nada y se borra al cerrarla. Se reconoce por su pastilla morada y la línea a rayas.</li>
+      <li><strong>Ventana aislada</strong> (<kbd>Ctrl+Shift+N</kbd>): el modo incógnito. Tiene su propia sesión, no guarda nada y se borra al cerrarla. Se reconoce por su pastilla y su línea moradas.</li>
       <li><strong>Inicio</strong> (<kbd>Alt+Inicio</kbd> o la casa): vuelve a la página de inicio en la misma ventana.</li>
     </ul>
     <h3>Pestañas, si las prefieres</h3>
@@ -210,6 +211,7 @@ argo dist/index.html       # un archivo de tu equipo</code></pre>
     <ul>
       <li><strong>Tus sesiones se quedan</strong> al cerrar argonauta, en localhost y en los demás sitios. Ajustes › General puede hacer temporales las de los sitios externos.</li>
       <li><strong>Usuarios de prueba</strong> (<kbd>Ctrl+U</kbd>): se guardan por host y aparecen al hacer clic en el campo del login. Con Shift, además lo envía. Se editan con <kbd>Ctrl+Shift+U</kbd>.</li>
+      <li><strong>Gestor de contraseñas</strong> (Ajustes › Contraseñas): las claves de Bitwarden salen en el mismo desplegable, en su propio grupo, debajo de las de prueba. Usa su CLI (<code>bw</code>, con <code>bw login</code> una vez): argonauta arranca <code>bw serve</code> y, si está bloqueado, pide la contraseña maestra en una tarjeta. No guarda ni sincroniza esas claves. También ofrece el <strong>código de verificación</strong> al enfocar el campo, guarda o actualiza el login en Bitwarden tras entrar, y usa y crea <strong>passkeys</strong>. La <strong>bóveda</strong> (el escudo o <kbd>Ctrl+Shift+Y</kbd>) muestra, copia, crea y edita tus cuentas, como la extensión oficial, y el clic derecho tiene su submenú (rellenar, copiar, generar).</li>
       <li><strong>Sesiones guardadas</strong> (<kbd>Ctrl+Alt+U</kbd>): guarda la sesión actual con un nombre, por ejemplo «admin», y cambia de usuario sin volver a iniciar sesión.</li>
       <li><strong>Autocompletar:</strong> en localhost y los perfiles con nombre, los campos ofrecen lo que ya escribiste. Nunca contraseñas, códigos ni tarjetas.</li>
     </ul>
@@ -358,9 +360,9 @@ argo dist/index.html       # un archivo de tu equipo</code></pre>
 
   <section id="extensiones">
     <h2><a href="#extensiones">Extensiones</a></h2>
-    <p>React, Vue y Redux DevTools se instalan en Ajustes › Extensiones (<kbd>Ctrl+Shift+K</kbd>) o desde la terminal:</p>
-<pre><code>argo --instalar react vue redux</code></pre>
-    <p>Aparecen como paneles en las DevTools. Otras de la Chrome Web Store se instalan por su id, pero Electron admite solo una parte de las extensiones y puede que no funcionen.</p>
+    <p>El botón de la pieza en la barra (o <kbd>Ctrl+Shift+K</kbd>) abre Ajustes › Extensiones, con un catálogo de las probadas en argonauta: React, Vue, Redux, Svelte, Solid, Preact, MobX, Apollo y axe DevTools. También desde la terminal:</p>
+<pre><code>argo --instalar react vue redux svelte solid preact mobx apollo axe</code></pre>
+    <p>Aparecen como paneles en las DevTools. Otras de la Chrome Web Store se instalan por su id, pero Electron admite solo una parte de las extensiones: las que viven en su ventanita (Dark Reader, Wappalyzer) o las de los gestores de contraseñas no funcionan.</p>
   </section>
 
   <section id="ajustes">

@@ -71,6 +71,7 @@ const guard = (s, pf) => { // permisos y extensiones, una vez por sesión; pf: s
   if (guarded.has(s)) return s
   guarded.add(s)
   s.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'dialogo-pagina.js') }) // prompt()
+  s.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'passkeys-pagina.js') }) // las passkeys de Bitwarden (passkeys.js)
   require('./permisos').conectar(s, pf)
   s.setDisplayMediaRequestHandler((q, cb) => require('./compartir').pedir(q, cb))
   const m = new Map(); certs.set(s, m)

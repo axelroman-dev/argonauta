@@ -48,13 +48,13 @@
   }
   let o = {}, desde = 0
   const lista = () => o.modal || performance.now() - desde > 400 // recién aparecida, un clic que iba a la página no contesta
-  const dar = k => { if (lista()) console.log('arg:dlg:' + JSON.stringify({ id: o.id, k, texto: i.value, callar: ca.checked })) }
+  const dar = k => { if (lista()) console.log('arg:dlg:' + JSON.stringify({ id: o.id, k, texto: i.value, callar: ca.checked })), o.clave && (i.value = '') } // la clave no queda en el campo
   function medir(ancho) { c.style.width = ancho - 32 + 'px'; console.log(`arg:dlg-alto:${o.id}:${c.offsetTop + c.offsetHeight + 30}`) }
   function open(d) {
     o = d; desde = performance.now(); document.body.className = o.modal ? 'm' : ''
     c.setAttribute('role', o.modal ? 'alertdialog' : 'dialog'); h.textContent = o.titulo; p.textContent = o.texto; p.hidden = !o.texto
     ic.hidden = !o.icono; ic.innerHTML = o.icono ? `<svg width=21 height=21 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.3 stroke-linecap=round stroke-linejoin=round>${ICO[o.icono]}</svg>` : ''
-    i.hidden = o.entrada == null; i.value = o.entrada ?? ''; la.hidden = !o.callar; ca.checked = false; x.hidden = !!o.modal
+    i.hidden = o.entrada == null; i.type = o.clave ? 'password' : 'text'; i.value = o.entrada ?? ''; la.hidden = !o.callar; ca.checked = false; x.hidden = !!o.modal
     b.replaceChildren(...o.botones.map(y => { const e = document.createElement('button'); e.textContent = y.n; e.className = y.pri ? 'pri' : ''; e.dataset.k = y.k; e.onclick = () => dar(y.k); return e }))
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) c.animate([{ opacity: 0, transform: o.modal ? 'scale(.97)' : 'translateY(-14px)' }, {}], { duration: o.modal ? 110 : 220, easing: 'cubic-bezier(.2, .9, .3, 1.15)' })
     if (o.modal) { c.style.width = ''; p.scrollTop = 0; o.entrada == null ? b.querySelector('.pri').focus() : (i.focus(), i.select()) } else medir(o.ancho)

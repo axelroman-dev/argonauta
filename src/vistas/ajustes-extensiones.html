@@ -1,9 +1,10 @@
 <!--
-  Ajustes › Extensiones (Ctrl+Shift+K): lista con activar/desactivar, actualizar y quitar; arriba, instalar. Va dentro de marco.html.
-  main llama a render(lista, mensaje, esError, ocupado); avisa arg:ext:{ op, dir, on }.
+  Ajustes › Extensiones (Ctrl+Shift+K): lista con activar/desactivar, actualizar y quitar; debajo, el catálogo (las probadas en
+  argonauta) y, al final, instalar por id (avanzado: muchas de la tienda no funcionan). Va dentro de marco.html.
+  main llama a render(lista, mensaje, esError, ocupado, catálogo); avisa arg:ext:{ op, dir, on }.
 -->
 <style>
-  #rows { padding: 6px 8px }
+  #sc { flex: 1; overflow: auto } #rows { padding: 6px 8px; flex: none; overflow: visible } #cat { padding: 0 8px }
   .r { display: flex; align-items: center; gap: 12px; padding: 9px 8px; border-radius: 8px }
   .r:hover { background: #222226 }
   .r.off .t { opacity: .45 }
@@ -14,25 +15,40 @@
   .n small { color: #777; margin-left: 8px; font: 12px ui-monospace, monospace }
   .d { color: #888; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px }
   .e { padding: 14px 8px }
-  #n { width: 220px }
+  #n { width: 260px }
+  h2 { font-size: 12px; font-weight: 600; color: #888; text-transform: uppercase; letter-spacing: .04em; margin: 18px 16px 4px }
+  .nota { color: #777; font-size: 12px; margin: 0 16px 6px; line-height: 1.45 }
+  #av { display: flex; gap: 8px; align-items: center; padding: 4px 16px 16px }
 </style>
 <header>
   <h1>{{Extensiones}}</h1>
-  <input id=n list=k placeholder="{{react, vue, redux o id}}" spellcheck=false>
-  <datalist id=k><option value=react><option value=vue><option value=redux></datalist>
-  <button id=i class=pri>{{Instalar}}</button>
 </header>
+<div id=sc>
 <div id=rows></div>
+<h2 id=hc>{{Catálogo}}</h2>
+<div class=nota>{{Las probadas en argonauta: suman un panel a las DevTools (Ctrl+Shift+I).}}</div>
+<div id=cat></div>
+<h2>{{Otra de la Chrome Web Store}}</h2>
+<div class=nota>{{Por su id (las 32 letras de su dirección en la tienda). Muchas no funcionan: argonauta no tiene la ventanita de cada extensión ni toda la API de Chrome.}}</div>
+<div id=av><input id=n placeholder="{{id de la extensión}}" spellcheck=false><button id=i>{{Instalar}}</button></div>
+</div>
 <footer><span id=st></span></footer>
 <script>
   const ask = o => console.log('arg:ext:' + JSON.stringify(o))
   let busy = false
 
-  function render(list, msg, bad, b) { // b: hay una operación en curso (botones desactivados)
+  function render(list, msg, bad, b, catalogo = []) { // b: hay una operación en curso (botones desactivados)
     busy = b; i.disabled = busy
     status(msg || '{{Se guardan en ~/.config/argonauta/extensiones}}', bad)
     rows.replaceChildren(...(list.length ? list.map(row) : [el('div', { className: 'e',
-      textContent: '{{No hay extensiones. Instala React, Vue o Redux DevTools escribiendo su nombre arriba.}}' })]))
+      textContent: '{{No hay extensiones instaladas. Elige una del catálogo.}}' })]))
+    hc.hidden = !catalogo.length; hc.nextElementSibling.hidden = !catalogo.length
+    cat.replaceChildren(...catalogo.map(c => {
+      const r = el('div', { className: 'r' }), t = el('div', { className: 't' })
+      t.append(el('div', { className: 'n', textContent: c.n }), el('div', { className: 'd', textContent: c.d }))
+      r.append(t, el('button', { textContent: '{{Instalar}}', disabled: busy, onclick: () => ask({ op: 'install', dir: c.k }) }))
+      return r
+    }))
   }
 
   function row(x) {
@@ -48,7 +64,7 @@
     return r
   }
 
-  const install = () => { const v = n.value.trim().toLowerCase(); if (v && !busy) ask({ op: 'install', dir: v }), n.value = '' }
+  const install = () => { const v = n.value.trim().toLowerCase().replace(/^.*\/([a-p]{32})(?:[/?#].*)?$/, '$1'); /* también la dirección entera de la tienda */ if (v && !busy) ask({ op: 'install', dir: v }), n.value = '' }
   i.onclick = install
   n.onkeydown = e => { if (e.key === 'Enter') install() } // sin devolver false: cancelaría la tecla
 </script>

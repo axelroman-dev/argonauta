@@ -3,7 +3,7 @@
 const { WebContentsView } = require('electron')
 const { t } = require('./idioma')
 const fs = require('fs'), path = require('path')
-const { DIR, wait } = require('./comun'), ajustes = require('./ajustes'), { STORE, storeId, crx } = require('./crx')
+const { DIR, wait } = require('./comun'), ajustes = require('./ajustes'), { CATALOGO, STORE, storeId, crx } = require('./crx')
 
 const EXTS = path.join(DIR, 'extensiones')
 const loading = new WeakMap() // sesión -> promesa de su carga
@@ -62,6 +62,8 @@ const extInfo = d => { // nombre y versión del manifest (con __MSG_x__ resuelto
   const loc = v => String(v ?? '').replace(/^__MSG_(\w+)__$/, (x, k) => Object.entries(msgs).find(([n]) => n.toLowerCase() === k.toLowerCase())?.[1].message ?? x)
   return { dir: d, name: loc(m.name) || d, version: m.version || '', desc: loc(m.description), on: !off().has(d), store: !!storeId(d) }
 }
+// Las del catálogo que no están instaladas (por su clave o por su id)
+const catalogo = () => { const h = new Set(extDirs()); return CATALOGO.filter(([k, id]) => !h.has(k) && !h.has(id)).map(([k, , n, d]) => ({ k, n, d })) }
 const extList = () => extDirs().map(d => { try { return extInfo(d) } catch { return null } }).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name))
 
 const extOp = async ({ op, dir, on }) => { // toggle, remove, install o update; devuelve el mensaje para el gestor
@@ -87,4 +89,4 @@ const extOp = async ({ op, dir, on }) => { // toggle, remove, install o update; 
   return t(op === 'update' ? '{n} {v}: actualizada. Recarga la página y reabre las DevTools para verla' : '{n} {v}: instalada. Recarga la página y reabre las DevTools para verla', { n: x.name, v: m.version })
 }
 
-module.exports = { ready, loadExts, extList, extOp }
+module.exports = { ready, loadExts, extList, catalogo, extOp }

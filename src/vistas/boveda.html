@@ -1,0 +1,206 @@
+<!--
+  La bóveda de Bitwarden (boveda.js): una tarjeta debajo del botón del escudo, como la ventanita de la extensión oficial. La vista
+  ocupa el área de la página; un clic fuera la cierra. Pide con arg:bov:{ n, op, … } (estado, lista, item, codigo, guardar, borrar,
+  generar, carpeta, desbloquear, bloquear, sincronizar, copiar, abrir, ajustes) y main contesta respuesta(n, { ok } o { error }).
+  main llama a abrir() al mostrarla. Las claves solo llegan al abrir una cuenta, y se copian por main (el portapapeles se vacía a los 60 s).
+-->
+<style>
+  :root { color-scheme: dark }
+  body { margin: 0; height: 100vh; overflow: hidden; background: #0000; font: 13px system-ui; color: #ccc }
+  [hidden] { display: none !important }
+  #c {
+    position: absolute; top: 4px; right: 8px; box-sizing: border-box; width: 400px; max-width: calc(100vw - 16px); height: min(600px, calc(100vh - 16px));
+    display: flex; flex-direction: column; background: #1c1c1f; border: 1px solid #3a3a40; border-radius: 10px; box-shadow: 0 14px 36px #000b; overflow: hidden
+  }
+  @media (min-width: 900px) { #c { right: 150px } }
+  button { all: unset; box-sizing: border-box; cursor: pointer; border-radius: 6px }
+  button:focus-visible { outline: 2px solid #8ab4f8; outline-offset: -2px }
+  header { display: flex; align-items: center; gap: 2px; padding: 10px 8px 10px 14px; border-bottom: 1px solid #2a2a2e }
+  h1 { flex: 1; margin: 0; font-size: 14px; font-weight: 600; color: #fff; display: flex; align-items: center; gap: 8px; min-width: 0 }
+  h1 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .ic { width: 28px; height: 28px; display: grid; place-items: center; color: #9a9aa2 } .ic:hover { background: #2a2a2e; color: #fff }
+  .ic svg { width: 15px; height: 15px }
+  input, textarea, select { box-sizing: border-box; width: 100%; background: #141416; border: 1px solid #3a3a40; border-radius: 6px; color: #eee; font: inherit; padding: 7px 9px; outline: none }
+  input:focus, textarea:focus, select:focus { border-color: #8ab4f8 }
+  textarea { resize: vertical; min-height: 60px }
+  #q { margin: 10px 12px 4px; width: calc(100% - 24px) }
+  .sc { flex: 1; overflow: auto; padding: 4px 6px 10px }
+  h2 { margin: 12px 8px 4px; font-size: 11px; font-weight: 600; color: #888; text-transform: uppercase; letter-spacing: .04em }
+  .r { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; cursor: pointer }
+  .r:hover, .r:focus-visible { background: #26262a; outline: none }
+  .av { flex: none; width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; background: #2a2d33; color: #9fb6d6; font: 600 12px system-ui; text-transform: uppercase }
+  .tx { flex: 1; min-width: 0 } .tx b { display: block; color: #eee; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .tx small { display: block; color: #7a7a82; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .tag { flex: none; font-size: 10.5px; color: #8ab4f8; border: 1px solid #34465f; border-radius: 4px; padding: 0 4px }
+  .vac { padding: 14px 10px; color: #777 }
+  .msg { padding: 26px 22px; display: grid; gap: 12px; color: #aaa; line-height: 1.5 }
+  .msg b { color: #fff; font-size: 14px }
+  .pri { background: #2b4f80; color: #fff; padding: 7px 14px; text-align: center } .pri:hover { background: #335d96 }
+  .sec { color: #8ab4f8; padding: 7px 10px } .sec:hover { background: #2a2a2e }
+  .peligro { color: #f28b82; padding: 7px 10px } .peligro:hover { background: #3a2222 }
+  .f { padding: 8px 10px; border-radius: 8px } .f + .f { border-top: 1px solid #242428 }
+  .f label { display: block; color: #7a7a82; font-size: 11.5px; margin-bottom: 3px }
+  .fv { display: flex; align-items: center; gap: 6px } .fv span { flex: 1; min-width: 0; color: #eee; overflow-wrap: anywhere; user-select: text }
+  .mono { font: 13px ui-monospace, monospace; letter-spacing: .02em }
+  .cod { font: 600 18px ui-monospace, monospace; color: #fff; letter-spacing: .12em }
+  .rel { flex: none; width: 22px; height: 22px } .rel circle { fill: none; stroke-width: 3 } .rel .bg { stroke: #333 } .rel .fg { stroke: #8ab4f8; transition: stroke-dashoffset 1s linear }
+  .pie { display: flex; gap: 8px; justify-content: flex-end; align-items: center; padding: 10px 12px; border-top: 1px solid #2a2a2e }
+  .pie .es { flex: 1 }
+  .ed { padding: 6px 12px; display: grid; gap: 10px } .ed label { display: grid; gap: 4px; color: #888; font-size: 12px }
+  .con { display: flex; gap: 6px } .con input { flex: 1 }
+  .chk { display: flex !important; grid-template-columns: none; align-items: center; gap: 8px; color: #bbb !important } .chk input { width: auto }
+  #err { color: #f28b82; padding: 0 14px 8px; font-size: 12px }
+</style>
+<div id=c>
+  <header>
+    <button class=ic id=atras title="{{Volver}}" hidden><svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.6 stroke-linecap=round stroke-linejoin=round><path d="M10 3L5 8l5 5"/></svg></button>
+    <h1><svg width=16 height=16 viewBox="0 0 16 16" fill=none stroke=#8ab4f8 stroke-width=1.4 stroke-linejoin=round><path d="M8 1.5l5.5 2v4.2c0 3.3-2.3 5.8-5.5 6.8-3.2-1-5.5-3.5-5.5-6.8V3.5z"/></svg><span id=tit>Bitwarden</span></h1>
+    <button class=ic id=nuevo title="{{Nueva cuenta}}"><svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.6 stroke-linecap=round><path d="M8 3v10M3 8h10"/></svg></button>
+    <button class=ic id=sinc title="{{Sincronizar con el servidor}}"><svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round stroke-linejoin=round><path d="M13.5 8a5.5 5.5 0 0 1-9.6 3.7M2.5 8a5.5 5.5 0 0 1 9.6-3.7M12.5 1.8v2.8H9.7M3.5 14.2v-2.8h2.8"/></svg></button>
+    <button class=ic id=bloq title="{{Bloquear}}"><svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4 stroke-linejoin=round><rect x=3 y=7 width=10 height=7 rx=1.5 /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg></button>
+    <button class=ic id=cerrar title="{{Cerrar (Esc)}}"><svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.6 stroke-linecap=round><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+  </header>
+  <div id=err hidden></div>
+  <!-- sin configurar, bloqueado -->
+  <div id=aviso class=msg hidden></div>
+  <form id=desb class=msg hidden><b>{{La bóveda está bloqueada}}</b><span>{{Tu contraseña maestra va solo a Bitwarden (bw), en este equipo.}}</span>
+    <input id=clave type=password placeholder="{{Contraseña maestra}}" autocomplete=off><button class=pri id=desbOk>{{Desbloquear}}</button></form>
+  <!-- la lista -->
+  <div id=lst hidden style="display:flex;flex-direction:column;min-height:0;flex:1">
+    <input id=q placeholder="{{Buscar en la bóveda}}" spellcheck=false>
+    <div class=sc id=filas></div>
+  </div>
+  <!-- una cuenta -->
+  <div id=det hidden style="display:flex;flex-direction:column;min-height:0;flex:1"><div class=sc id=campos></div>
+    <div class=pie><button class=peligro id=borrar>{{Borrar}}</button><span class=es></span><button class=pri id=editar>{{Editar}}</button></div></div>
+  <!-- crear o editar -->
+  <form id=ed hidden style="display:flex;flex-direction:column;min-height:0;flex:1"><div class="sc ed">
+    <label>{{Nombre}}<input id=eN></label>
+    <label>{{Usuario}}<input id=eU autocomplete=off spellcheck=false></label>
+    <label>{{Contraseña}}<span class=con><input id=eP type=password autocomplete=off spellcheck=false><button type=button class=ic id=ver title="{{Mostrar}}"><svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx=8 cy=8 r=2 /></svg></button><button type=button class=ic id=gen title="{{Generar una contraseña}}"><svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round stroke-linejoin=round><path d="M13.5 8a5.5 5.5 0 0 1-9.6 3.7M2.5 8a5.5 5.5 0 0 1 9.6-3.7M12.5 1.8v2.8H9.7M3.5 14.2v-2.8h2.8"/></svg></button></span></label>
+    <label>{{Clave del código de verificación (TOTP)}}<input id=eT class=mono placeholder="{{base32 u otpauth://…}}" autocomplete=off spellcheck=false></label>
+    <label>{{Direcciones (una por línea)}}<textarea id=eW spellcheck=false></textarea></label>
+    <label>{{Carpeta}}<select id=eC></select><input id=eCN placeholder="{{Nombre de la carpeta nueva · Enter la crea}}" hidden></label>
+    <label class=chk><input type=checkbox id=eF>{{Favorito}}</label>
+    <label>{{Notas}}<textarea id=eO></textarea></label>
+  </div><div class=pie><span class=es id=edE></span><button type=button class=sec id=cancelar>{{Cancelar}}</button><button class=pri id=guardar>{{Guardar}}</button></div></form>
+</div>
+<script>
+  const $ = id => document.getElementById(id)
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e }
+  let N = 0; const pend = new Map()
+  const pide = (op, o = {}) => new Promise((ok, no) => { const n = ++N; pend.set(n, { ok, no }); console.log('arg:bov:' + JSON.stringify({ n, op, ...o })) })
+  function respuesta(n, r) { const p = pend.get(n); if (!p) return; pend.delete(n); r.error != null ? p.no(new Error(r.error)) : p.ok(r.ok) }
+  const error = m => { err.textContent = m || ''; err.hidden = !m }
+  let E = {}, actual = null, tic = null, buscarT = null
+  const ver = (id, tit) => { // una pantalla a la vez
+    for (const p of ['aviso', 'desb', 'lst', 'det', 'ed']) $(p).hidden = p !== id
+    atras.hidden = !['det', 'ed'].includes(id); $('tit').textContent = tit || 'Bitwarden'
+    const ok = E.estado === 'unlocked'; nuevo.hidden = sinc.hidden = bloq.hidden = !ok || id === 'ed'
+    clearInterval(tic); error('')
+  }
+  async function abrir() {
+    try { E = await pide('estado') } catch (e) { E = { estado: 'error', error: e.message } }
+    if (E.estado === 'unlocked') return lista()
+    if (E.estado === 'locked') { ver('desb'); clave.value = ''; return clave.focus() }
+    aviso.replaceChildren(el('b', '', E.estado === 'apagado' ? '{{Bitwarden está apagado}}' : E.estado === 'unauthenticated' ? '{{Sin sesión en Bitwarden}}' : '{{No encuentro Bitwarden}}'),
+      el('span', '', E.estado === 'apagado' ? '{{Enciéndelo en Ajustes › Contraseñas para ver tu bóveda aquí.}}' : E.estado === 'unauthenticated' ? '{{Inicia sesión una vez en la terminal: bw login}}' : E.error || '{{Instala la CLI de Bitwarden (npm install -g @bitwarden/cli) e inicia sesión una vez en la terminal con bw login. Si ya corres bw serve, pon su puerto abajo.}}'))
+    const b = el('button', 'pri', '{{Abrir Ajustes › Contraseñas}}'); b.onclick = () => pide('ajustes'); aviso.append(b); ver('aviso')
+  }
+  // La lista: las de este sitio, y todas (o lo buscado)
+  const fila = i => {
+    const r = el('div', 'r'); r.tabIndex = 0
+    const t = el('div', 'tx'); t.append(el('b', '', i.n), el('small', '', i.u || i.uri || (i.tipo === 2 ? '{{Nota segura}}' : '')))
+    r.append(el('div', 'av', (i.n || '?').trim()[0] || '?'), t)
+    if (i.totp) r.append(el('span', 'tag', '2FA')); if (i.pk) r.append(el('span', 'tag', 'passkey'))
+    r.onclick = () => cuenta(i.id); r.onkeydown = e => { if (e.key === 'Enter') cuenta(i.id) }
+    return r
+  }
+  async function lista() {
+    ver('lst'); q.focus(); await pintar()
+  }
+  async function pintar() {
+    const s = q.value.trim(), out = []
+    if (!s && E.sitio?.length) out.push(el('h2', '', $t('{{Este sitio · {h}}}', { h: E.host })), ...E.sitio.map(fila))
+    let l = []; try { l = await pide('lista', { q: s }) } catch (e) { error(e.message) }
+    out.push(el('h2', '', s ? '{{Resultados}}' : '{{Todas}}'), ...(l.length ? l.map(fila) : [el('div', 'vac', s ? '{{Nada coincide}}' : '{{La bóveda está vacía}}')]))
+    filas.replaceChildren(...out)
+  }
+  q.oninput = () => { clearTimeout(buscarT); buscarT = setTimeout(pintar, 200) }
+  q.onkeydown = e => { if (e.key === 'ArrowDown') { e.preventDefault(); filas.querySelector('.r')?.focus() } }
+  filas.onkeydown = e => { const l = [...filas.querySelectorAll('.r')], i = l.indexOf(document.activeElement)
+    if (e.key === 'ArrowDown') { e.preventDefault(); l[i + 1]?.focus() } else if (e.key === 'ArrowUp') { e.preventDefault(); (l[i - 1] || q).focus() } }
+  // Una cuenta
+  const copia = (s, secreto) => pide('copiar', { s, secreto }).catch(() => {})
+  const BOT = { cop: '<svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4><rect x=5 y=5 width=8.5 height=9 rx=1.3 /><path d="M3 11V3a1.3 1.3 0 0 1 1.3-1.3H10"/></svg>',
+    ver: '<svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx=8 cy=8 r=2 /></svg>',
+    ir: '<svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round stroke-linejoin=round><path d="M9 2.5h4.5V7M13.5 2.5L7 9M11 9.5V13a.8.8 0 0 1-.8.8H3a.8.8 0 0 1-.8-.8V5.8A.8.8 0 0 1 3 5h3.5"/></svg>' }
+  const boton = (k, title, f) => { const b = el('button', 'ic'); b.innerHTML = BOT[k]; b.title = title; b.onclick = f; return b }
+  const campo = (lab, ...hijos) => { const f = el('div', 'f'), v = el('div', 'fv'); f.append(el('label', '', lab)); v.append(...hijos); f.append(v); return f }
+  async function cuenta(id) {
+    let i; try { i = await pide('item', { id }) } catch (e) { return error(e.message) }
+    actual = i; ver('det', i.n); const out = []
+    if (i.u) out.push(campo('{{Usuario}}', el('span', '', i.u), boton('cop', '{{Copiar}}', () => copia(i.u))))
+    if (i.p) { const s = el('span', 'mono', '••••••••••'); let vis = false
+      out.push(campo('{{Contraseña}}', s, boton('ver', '{{Mostrar}}', () => { vis = !vis; s.textContent = vis ? i.p : '••••••••••' }), boton('cop', '{{Copiar}}', () => copia(i.p, true)))) }
+    if (i.codigo) { // el código, con lo que le queda: al vencer se pide el siguiente
+      const s = el('span', 'cod'), rel = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), C = 2 * Math.PI * 9
+      rel.setAttribute('viewBox', '0 0 22 22'); rel.classList.add('rel'); rel.innerHTML = `<circle class=bg cx=11 cy=11 r=9 /><circle class=fg cx=11 cy=11 r=9 stroke-dasharray=${C} transform="rotate(-90 11 11)"/>`
+      let c = i.codigo, hasta = Date.now() + c.resta * 1000
+      const pinta = async () => {
+        let r = Math.ceil((hasta - Date.now()) / 1000)
+        if (r <= 0) { try { c = await pide('codigo', { id }); hasta = Date.now() + c.resta * 1000; r = c.resta } catch { return } }
+        s.textContent = c.codigo.length === 6 ? c.codigo.slice(0, 3) + ' ' + c.codigo.slice(3) : c.codigo; rel.lastChild.style.strokeDashoffset = C * (1 - r / 30)
+      }
+      pinta(); tic = setInterval(pinta, 1000)
+      out.push(campo('{{Código de verificación}}', s, rel, boton('cop', '{{Copiar}}', () => copia(c.codigo, true))))
+    }
+    for (const u of i.uris) out.push(campo('{{Dirección}}', el('span', '', u), ...(/^https?:\/\//i.test(u) ? [boton('ir', '{{Abrir en otra ventana}}', () => pide('abrir', { u }))] : []), boton('cop', '{{Copiar}}', () => copia(u))))
+    for (const p of i.pks) out.push(campo('{{Passkey}}', el('span', '', p.rp + (p.u ? ' · ' + p.u : ''))))
+    if (i.notas) out.push(campo('{{Notas}}', el('span', '', i.notas)))
+    if (!out.length) out.push(el('div', 'vac', '{{Sin datos para mostrar}}'))
+    campos.replaceChildren(...out); editar.focus()
+  }
+  // Crear o editar
+  function edicion(i) {
+    actual = i; ver('ed', i?.id ? '{{Editar}}' : '{{Nueva cuenta}}')
+    eN.value = i?.n || ''; eU.value = i?.u || ''; eP.value = i?.p || ''; eP.type = 'password'; eT.value = i?.secreto || ''; eO.value = i?.notas || ''; eF.checked = !!i?.fav
+    eW.value = (i?.uris || (i?.id ? [] : E.host ? ['https://' + E.host] : [])).join('\n')
+    eC.replaceChildren(el('option', '', '{{Sin carpeta}}'), ...(E.carpetas || []).map(c => Object.assign(el('option', '', c.n), { value: c.id })), Object.assign(el('option', '', '{{+ Carpeta nueva…}}'), { value: '+' }))
+    eC.firstChild.value = ''; eC.value = i?.carpeta || ''; eCN.hidden = true; edE.textContent = ''
+    eN.focus()
+  }
+  eC.onchange = () => { eCN.hidden = eC.value !== '+'; if (!eCN.hidden) { eCN.value = ''; eCN.focus() } }
+  eCN.onkeydown = async e => {
+    if (e.key === 'Escape') { e.stopPropagation(); eCN.hidden = true; eC.value = ''; return }
+    if (e.key !== 'Enter') return
+    e.preventDefault(); const n = eCN.value.trim(); if (!n) return
+    try { const c = await pide('carpeta', { n }); E.carpetas = [...(E.carpetas || []), c]; eC.insertBefore(Object.assign(el('option', '', c.n), { value: c.id }), eC.lastChild); eC.value = c.id; eCN.hidden = true } catch (x) { error(x.message) }
+  }
+  $('ver').onclick = () => { eP.type = eP.type === 'password' ? 'text' : 'password' }
+  gen.onclick = async () => { try { eP.value = await pide('generar', {}); eP.type = 'text' } catch (e) { error(e.message) } }
+  ed.onsubmit = async e => {
+    e.preventDefault(); guardar.disabled = true; edE.textContent = '{{Guardando…}}'
+    try {
+      const r = await pide('guardar', { d: { id: actual?.id, n: eN.value, u: eU.value, p: eP.value, secreto: eT.value, uris: eW.value.split('\n'), carpeta: eC.value || null, fav: eF.checked, notas: eO.value } })
+      E = await pide('estado').catch(() => E); cuenta(r.id)
+    } catch (x) { edE.textContent = ''; error(x.message) } finally { guardar.disabled = false }
+  }
+  cancelar.onclick = () => actual?.id ? cuenta(actual.id) : lista()
+  editar.onclick = () => actual && edicion(actual)
+  borrar.onclick = async () => {
+    if (borrar.dataset.seguro !== '1') { borrar.dataset.seguro = '1'; borrar.textContent = '{{¿Borrar? Clic otra vez}}'; setTimeout(() => { borrar.dataset.seguro = ''; borrar.textContent = '{{Borrar}}' }, 3000); return }
+    borrar.dataset.seguro = ''; borrar.textContent = '{{Borrar}}'
+    try { await pide('borrar', { id: actual.id }); E = await pide('estado').catch(() => E); lista() } catch (e) { error(e.message) }
+  }
+  nuevo.onclick = () => edicion(null)
+  atras.onclick = () => !ed.hidden && actual?.id ? cuenta(actual.id) : lista()
+  sinc.onclick = async () => { sinc.disabled = true; try { await pide('sincronizar'); E = await pide('estado'); if (!lst.hidden) pintar() } catch (e) { error(e.message) } finally { sinc.disabled = false } }
+  bloq.onclick = async () => { try { await pide('bloquear') } catch (e) { return error(e.message) } abrir() }
+  desb.onsubmit = async e => {
+    e.preventDefault(); const c = clave.value; clave.value = ''; if (!c) return
+    desbOk.disabled = true; try { await pide('desbloquear', { clave: c }); await abrir() } catch (x) { error(x.message); clave.focus() } finally { desbOk.disabled = false }
+  }
+  cerrar.onclick = () => console.log('arg:bov-close')
+  document.body.onmousedown = e => { if (e.target === document.body) console.log('arg:bov-close') } // un clic fuera de la tarjeta
+</script>
