@@ -1,6 +1,7 @@
-// Los favicons de los marcadores: iconos.json en los datos del perfil, { "localhost:5173": "data:image/png;base64,…" }, por host
+// Los favicons de los marcadores y del historial: iconos.json (600: dice qué sitios se visitaron) en los datos del perfil, { "localhost:5173": "data:image/png;base64,…" }, por host
 // (sin www.), reducidos a 32 px. Se toman de la página al visitarla o al guardarla, nunca por abrir la lista: ningún sitio se entera
-// de que está en marcadores. Solo de los hosts que están en marcadores; los demás se quitan al escribir. No viaja con el sync.
+// de que está en la lista. Solo de los hosts que están en marcadores o en el historial; los demás se quitan al escribir y al borrar
+// del historial. Los del historial se piden una vez por host y proceso. No viaja con el sync.
 const path = require('path')
 const { readJson, writeJson, porPerfil } = require('./comun')
 
@@ -26,12 +27,16 @@ const reducir = async l => {
 
 module.exports = porPerfil((dir, perfil) => {
   const ICONOS = path.join(dir, 'iconos.json'), marcados = () => new Set(require('./marcadores').de(perfil).flat().map(x => host(x.u)))
+  const visitados = () => new Set(require('./historial').de(perfil).visits().map(x => host(x.u))), tomados = new Set()
+  const guardar = all => { const hay = new Set([...marcados(), ...visitados()]); writeJson(ICONOS, Object.fromEntries(Object.entries(all).filter(([k]) => hay.has(k))), 0o600) }
   const mapa = () => Object.fromEntries(Object.entries(readJson(ICONOS).all).filter(([, v]) => PNG.test(v)))
   const poner = (h, png) => {
-    const hay = marcados(), all = mapa(); if (!PNG.test(png) || !hay.has(h) || all[h] === png) return
-    writeJson(ICONOS, Object.fromEntries(Object.entries({ ...all, [h]: png }).filter(([k]) => hay.has(k))))
+    const all = mapa(); if (!PNG.test(png) || !quiere(h, true)) return
+    tomados.add(h); if (all[h] !== png) guardar({ ...all, [h]: png })
   }
-  return { ICONOS, mapa, poner, marcado: h => !!h && marcados().has(h) }
+  const quiere = (h, ya) => !!h && (marcados().has(h) || ((ya || !tomados.has(h)) && visitados().has(h)))
+  const limpiar = () => { const all = mapa(), hay = new Set([...marcados(), ...visitados()]); if (Object.keys(all).some(h => !hay.has(h))) guardar(all) }
+  return { ICONOS, mapa, poner, quiere, limpiar }
 })
 
 // Los de una ventana. x: iconos (los de su perfil), ses, reducir (corre código en la barra de título), privada, pestana(png) (si es una pestaña: su ícono, esté o no en marcadores)
@@ -47,7 +52,7 @@ module.exports.deVentana = x => {
   }
   // Al anunciarlos la página, y al guardarla en marcadores
   const tomar = async () => {
-    const de = h, guarda = !x.privada?.() && x.iconos.marcado(de); if (!l.length || !(guarda || x.pestana)) return // las aisladas y --temp no guardan nada
+    const de = h, guarda = !x.privada?.() && x.iconos.quiere(de); if (!l.length || !(guarda || x.pestana)) return // las aisladas y --temp no guardan nada
     const datos = (await Promise.all(l.slice(0, 5).map(u => bajar(u).catch(() => '')))).filter(Boolean)
     if (!datos.length) return
     const png = await x.reducir(`(${reducir})(${JSON.stringify(datos)})`); if (guarda) x.iconos.poner(de, png); if (de === h && PNG.test(png)) x.pestana?.(png)

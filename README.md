@@ -252,7 +252,9 @@ Development, More). The search box above them looks inside every section: pickin
   window or delete it. Without the cookie values.
 - **Notifications and prompts:** the notifications that arrive by themselves, by type, and the questions before closing.
 - **About** (the last one): the version, the author, the repository and the Electron and Chromium versions.
-- **Test users** (`Ctrl+Shift+U`), **Extensions** (`Ctrl+Shift+K`), **API mocks**, **Blocked URLs** and **Headers**:
+- **History:** by day, with the time and each site's icon; search, open, delete one or everything.
+- **Test users** (`Ctrl+Shift+U`): all of them, in one card per site, the page's first; search by user or site.
+- **Extensions** (`Ctrl+Shift+K`), **API mocks**, **Blocked URLs** and **Headers**:
   editors per host (the page's comes preselected; "Also in" leads to the others that have data).
 
 Everything saves by itself, to the same files in `~/.config/argonauta` (which you can still edit by hand). An invalid

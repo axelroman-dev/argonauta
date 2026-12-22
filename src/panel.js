@@ -50,9 +50,9 @@ module.exports = x => {
   const ir = u => { const o = x.pagina && x.origen(); if (o) { o.irA(u); o.focus() } else x.nav(u) }
   const hostOf = () => { const u = aqui(); return /^https?:/.test(u) ? new URL(u).host : '' } // la sección abre con este host
   const notFixed = (err, file, short) => err && t('{e}. Corrígelo a mano: así no se sobrescribe', { e: err.replace(file, short) })
-  const fileLoad = (name, { all, err }, file) => { // credenciales, mocks, bloqueos y encabezados: load(datos, host, archivo, error)
+  const fileLoad = (name, { all, err }, file, ...mas) => { // credenciales, mocks, bloqueos y encabezados: load(datos, host, archivo, error)
     const short = home(file)
-    return run(name, `load(${[all, hostOf(), short, notFixed(err, file, short) || ''].map(v => JSON.stringify(v))})`)
+    return run(name, `load(${[all, hostOf(), short, notFixed(err, file, short) || '', ...mas].map(v => JSON.stringify(v))})`)
   }
   const comandos = () => { const i = x.CMDS.findIndex(c => c[1] === 'ayuda'); return x.CMDS.toSpliced(i, 0, [t('Paleta de comandos'), 'paleta', null, '', x.CMDS[i][4]]) } // la paleta no se ofrece a sí misma
   let choque = null // Ajustes › Atajos: la combinación recién grabada ya es de otro comando
@@ -63,7 +63,7 @@ module.exports = x => {
   const fill = (name, text = '', bad = false, busy = false) => ({ // le pasa a la sección sus datos (y un mensaje para el pie)
     general: () => run(name, `load(${JSON.stringify(datosGen(text, bad))})`), apariencia: () => run(name, `load(${JSON.stringify(datosGen(text, bad))})`), avisos: () => run(name, `load(${JSON.stringify(datosGen(text, bad))})`),
     atajos: () => run(name, `load(${JSON.stringify({ l: comandos().map(([n, id, , , g]) => ({ id, n, g, c: atajosM.texto(id), fijo: id in atajosM.FIJOS, cambiado: atajosM.cambiado(id) })), hay: atajosM.hay(), choque, msg: text, bad })})`),
-    credenciales: () => fileLoad(name, readUsers(), USERS),
+    credenciales: () => fileLoad(name, readUsers(), USERS, iconosM.de(x.P).mapa()),
     extensiones: () => run(name, `render(${JSON.stringify(extList())}, ${JSON.stringify(text)}, ${bad}, ${busy}, ${JSON.stringify(catalogo())})`),
     mocks: () => fileLoad(name, readJson(MOCKS), MOCKS),
     bloqueos: () => fileLoad(name, readJson(BLOCKS), BLOCKS),
@@ -73,7 +73,7 @@ module.exports = x => {
     descargas: () => { const c = descargas.cfg()
       return run(name, `load(${JSON.stringify({ preguntar: descargas.preguntar(), carpeta: home(descargas.carpeta()), propia: !!c.carpeta, pdf: c.pdf === 'descargar', sitios: Object.entries(c.sitios || {}).map(([h, d]) => [h, home(d)]), host: hostOf(), msg: text, bad })})`) },
     encabezados: () => fileLoad(name, readJson(HEADERS), HEADERS),
-    historial: () => run(name, `load(${JSON.stringify({ list: vistas(), file: home(HIST), max: historialM.MAX })})`),
+    historial: () => run(name, `load(${JSON.stringify({ list: vistas(), iconos: iconosM.de(x.P).mapa(), file: home(HIST), max: historialM.MAX })})`),
     acerca: () => { const p = require('../package.json')
       return run(name, `load(${JSON.stringify({ version: p.version, autor: p.author, repo: p.homepage, docs: comun.urlDocs(), electron: process.versions.electron,
         chrome: process.versions.chrome, plataforma: `${os.type()} ${os.release()} (${process.arch})` })})`) },
@@ -93,7 +93,7 @@ module.exports = x => {
         return { n, remoto: st.remoto, servidor: st.tipo === 'servidor', correo: st.correo, fuera: !!st.fuera, ultimo: st.ultimo, error: st.error, cifrado: st.cifrado || 'no', conflictos, perfiles: Object.keys(st.perfiles || {}).map(ap) } })
       return run(name, `load(${JSON.stringify({ repos, msg: text, bad, busy })})`) },
     campos: () => { const c = camposM.de(x.P), { all, err } = c.todo(), f = home(c.CAMPOS_F)
-      return run(name, `load(${JSON.stringify({ all, host: hostOf(), on: camposM.activo(), file: f, err: notFixed(err, c.CAMPOS_F, f), msg: text, bad })})`) },
+      return run(name, `load(${JSON.stringify({ all, host: hostOf(), on: camposM.activo(), iconos: iconosM.de(x.P).mapa(), file: f, err: notFixed(err, c.CAMPOS_F, f), msg: text, bad })})`) },
     contrasenas: async () => run(name, `load(${JSON.stringify({ l: await gestoresM.lista(), msg: text, bad })})`),
     sesiones: () => { const { all, err } = sesiones.summary(), f = home(sesiones.SESIONES)
       return run(name, `load(${JSON.stringify({ all, host: hostOf(), file: f, err: notFixed(err, sesiones.SESIONES, f), msg: text, bad })})`) },

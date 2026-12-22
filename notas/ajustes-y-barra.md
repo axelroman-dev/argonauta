@@ -89,9 +89,13 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
   (sin atajo: «Organizar…» del buscador o la paleta) edita el árbol entero y lo manda completo (como credenciales y
   mocks); ordenar y anidar es arrastrando por el asa (`move()`).
   **Favicons** (18 de diciembre de 2026, pedido del usuario; `iconos.js`, pieza `favicon.html`): `iconos.json` por perfil, por host, PNG de 32 px
-  reducido en la barra de título; solo de lo que está en marcadores y solo al visitarlo o guardarlo (abrir la lista no pide nada a ningún sitio); sin sync.
+  reducido en la barra de título; solo de lo que está en marcadores (y, desde el 22 de diciembre, en el historial) y solo al visitarlo o guardarlo (abrir la lista no pide nada a ningún sitio); sin sync.
 - **Barra de título de 38 px** (18 de diciembre de 2026, pedido del usuario: antes 32 y apretada; la segunda fila, 28), con los botones más grandes y redondos.
 - **Reglas por sitio y Usuarios de prueba** (22 de diciembre de 2026, sugerido en una revisión y aceptado por el usuario): los ajustes tenían 20 entradas. Mocks, URLs
   bloqueadas y Encabezados son la misma idea (reglas por host) y van en una entrada con tres pestañas arriba; por dentro siguen siendo secciones aparte, con sus
   nombres y avisos (`open('bloqueos')`). «Credenciales» se confundía con «Contraseñas»: ahora es «Usuarios de prueba» (la sección, el comando y el atajo siguen siendo `credenciales`).
   «Pestañas» y «Personalizar la barra», en la paleta, llevan a su parte de Apariencia (`panel.open(sección, texto)` la señala).
+- **Historial, Autocompletado y Usuarios de prueba** (22 de diciembre de 2026, pedido del usuario): el historial, por día y con la hora (`f`, la última visita; las
+  entradas anteriores no la tienen y van al final, «Antes (sin fecha)») y el favicon. Por eso `iconos.json` guarda también los de los sitios del historial, tomados al
+  visitarlos (una vez por host y proceso), ahora con permisos 600, y borrar del historial quita los que sobran (`iconos.limpiar()`). Autocompletado (no le gustaban las
+  pastillas) y Usuarios de prueba (quería verlos todos, no uno por host) usan la misma tarjeta por sitio, `sitios.html`; el de la ventana, primero.

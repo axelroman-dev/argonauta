@@ -940,6 +940,19 @@ web.on('listening', () => tls.on('listening', () => {
       await go(`${L}/`, 'Inicio'); await go(`${L}/editor`, 'Editor'); await go(`${L}/dos`, 'Dos')
       key(wc(), ',', ['control']); await until(() => view('historial')?.getVisible(), 'historial visible (Ctrl+, abre la última)')
       await until(async () => (await urls()).slice(0, 3).join() === [`${L}/dos`, `${L}/editor`, `${L}/`].join(), 'lo último primero')
+      // por día (hoy, ayer, la fecha y las de antes, sin fecha), con la hora y el ícono del sitio; borrar el último de un sitio quita su ícono
+      if (!(file().length && JSON.parse(fs.readFileSync(f, 'utf8'))[0].f > Date.now() - 6e4)) throw new Error('sin la fecha de la visita')
+      const de = JSON.parse(fs.readFileSync(f, 'utf8')), IC = path.join(dir, 'argonauta', 'iconos.json'), ics = () => JSON.parse(fs.readFileSync(IC, 'utf8')), PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+      const D = new Date(), ay = new Date(D.getFullYear(), D.getMonth(), D.getDate() - 1, 15, 4).getTime()
+      fs.writeFileSync(f, JSON.stringify([...de.slice(0, 3), { u: 'https://ayer.test/a', t: 'De ayer', f: ay }, { u: 'https://viejo.test/', t: 'Vieja' }]))
+      const hI = require('./src/iconos').de(''); hI.poner('ayer.test', PNG); hI.poner('nunca.test', PNG); if (!ics()['ayer.test'] || ics()['nunca.test']) throw new Error('íconos: ' + Object.keys(ics()))
+      if (process.platform !== 'win32' && fs.statSync(IC).mode & 0o077) throw new Error('iconos.json legible por otros')
+      key(view('historial').webContents, 'Escape'); await until(() => !view('historial').getVisible(), 'cerrado'); key(wc(), ',', ['control'])
+      await until(async () => /^Hoy · .+\|Ayer · .+\|Antes \(sin fecha\)$/.test(await ev('[...document.querySelectorAll(".dia")].map(d => d.textContent).join("|")')), 'los días')
+      const fila = JSON.parse(await ev(`(r => JSON.stringify([r.querySelector('b').textContent, r.querySelector('small').textContent, r.querySelector('time').textContent, !!r.querySelector('.fv').style.backgroundImage]))(document.querySelector('.v[title="https://ayer.test/a"]'))`))
+      if (fila[0] !== 'De ayer' || fila[1] !== 'ayer.test/a' || !/0?3:04|15:04/.test(fila[2]) || !fila[3]) throw new Error(JSON.stringify(fila))
+      if (process.env.FOTOS) { await wait(500); fs.writeFileSync(path.join(process.env.FOTOS, 'historial.png'), (await view('historial').webContents.capturePage()).toPNG()) }
+      await ev(`document.querySelector('.v[title="https://ayer.test/a"]').parentNode.querySelector('button').click(), 1`); await until(() => !ics()['ayer.test'], 'sin el ícono del sitio borrado')
       await ev('q.value = "edit"; q.oninput()'); if ((await urls()).join() !== `${L}/editor`) throw new Error('la búsqueda no filtra')
       await ev('document.querySelector(".r button").click()')
       await until(async () => !(await urls()).length, 'borrada de la lista')
@@ -1876,9 +1889,9 @@ web.on('listening', () => tls.on('listening', () => {
       key(bar.webContents, 'Escape'); await until(() => !bar.getVisible(), 'barra oculta')
       shift('B'); const mkv = await until(() => view('marcadores-buscar')?.getVisible() && view('marcadores-buscar'), 'buscador visible')
       const mb = c => js(mkv.webContents, c)
-      // el favicon: el de la página marcada (el SVG, en PNG de 32 px), en el buscador; el de un sitio sin marcar no se guarda
+      // el favicon: el de la página marcada (el SVG, en PNG de 32 px), en el buscador
       const ics = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'argonauta', 'iconos.json'), 'utf8')) } catch { return {} } }, hL = new URL(L).host
-      await until(() => Object.keys(ics()).join() === hL && ics()[hL].startsWith('data:image/png;base64,'), 'iconos.json con el de localhost')
+      await until(() => ics()[hL]?.startsWith('data:image/png;base64,'), 'iconos.json con el de localhost')
       const pixel = await js(title.webContents, `new Promise(r => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'), g = c.getContext('2d'); g.drawImage(i, 0, 0); r([i.width, ...g.getImageData(16, 16, 1, 1).data].join()) }; i.src = ${JSON.stringify(ics()[hL])} })`)
       if (pixel !== '32,224,32,32,255') throw new Error('favicon: ' + pixel)
       await until(() => mb('[...document.querySelectorAll(".m .fv")].filter(e => e.style.backgroundImage.startsWith("url(") && !e.dataset.l).length === 2'), 'favicons en el buscador')
@@ -2394,13 +2407,19 @@ web.on('listening', () => tls.on('listening', () => {
         await go(`http://externo.test:${P}/campos`, 'Campos'); await wait(300); if (await iso('!!window.__argC')) throw new Error('activo en un sitio externo')
         await carga(); key(wc(), ',', ['control']); const any = await until(() => win.contentView.children.find(v => v.getVisible() && require('./src/vistas').SECTIONS.includes(v.webContents.getURL().split('#').pop())), 'ajustes')
         await js(any.webContents, 'document.querySelector("nav [data-s=campos]").click(), 1'); const g = await until(() => view('campos')?.getVisible() && view('campos'), 'Autocompletado'), ev = c => js(g.webContents, c)
-        const ve = () => ev('[...lista.querySelectorAll(".h, .r")].map(r => r.className === "h" ? "#" + r.querySelector("b").textContent : r.querySelector(".k").textContent + "=" + [...r.querySelectorAll(".v span")].map(x => x.textContent)).join("|")')
+        const ve = () => ev('[...lista.querySelectorAll(".h, .r")].map(r => r.matches(".h") ? "#" + r.querySelector("b").textContent : r.querySelector(".k").textContent + "=" + [...r.querySelectorAll(".v span")].map(x => x.textContent)).join("|")')
         C.aplicar('otro:1', [{ k: 'ciudad', v: 'León' }]); C.aplicar(h, [{ k: 'cliente', v: '<b>x</b>' }]); key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'cerrada'); key(wc(), ',', ['control'])
         const queda = file().cliente.at(-1); await until(async () => await ve() === `#${h}|buscar producto=tornillo|cliente=<b>x</b>,${queda}|#otro:1|ciudad=León`, 'lo guardado, el de esta ventana primero')
         await ev('q.value = "leó"; q.oninput(), 1'); if (await ve() !== '#otro:1|ciudad=León') throw new Error('buscar: ' + await ve()); await ev('q.value = ""; q.oninput(), 1')
         await ev('lista.querySelectorAll(".v button")[1].click(), 1'); await until(() => file().cliente.join() === queda, 'un valor quitado'); await until(async () => (await ve()).includes(`cliente=${queda}|`), 'y en la lista')
-        await ev('lista.querySelector(".r > button").click(), lista.querySelector(".rm").click(), 1'); await until(() => !file()['buscar producto'] && file().cliente, 'un campo olvidado')
+        await ev('lista.querySelector(".r .k button").click(), lista.querySelector(".rm").click(), 1'); await until(() => !file()['buscar producto'] && file().cliente, 'un campo olvidado')
         await until(async () => (await ve()).startsWith(`#${h}|cliente`), 'sin el campo'); await ev('lista.querySelectorAll(".h button")[1].click(), lista.querySelector(".rm").click(), 1'); await until(() => !C.todo().all['otro:1'] && C.todo().all[h], 'un sitio olvidado')
+        // plegar un sitio; con muchos valores, los primeros y «Ver más»
+        C.aplicar(h, [...'abcdefgh'].map(v => ({ k: 'largo', v: 'valor ' + v }))); key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'cerrada'); key(wc(), ',', ['control'])
+        const largo = () => ev('[...lista.querySelectorAll(".r")].find(r => r.querySelector(".k").textContent === "largo")?.querySelectorAll(".v").length'); await until(async () => await largo() === 5, 'los primeros cinco')
+        if (process.env.FOTOS) { await wait(500); fs.writeFileSync(path.join(process.env.FOTOS, 'campos.png'), (await view('campos').webContents.capturePage()).toPNG()) }
+        await ev('lista.querySelector(".mas").click(), 1'); if (await largo() !== 8) throw new Error('Ver más'); await ev('lista.querySelector(".h").click(), 1')
+        if (await ev('!!lista.querySelector(".r").offsetParent')) throw new Error('no se plegó'); await ev('lista.querySelector(".h").click(), 1'); if (await ev('!lista.querySelector(".r").offsetParent')) throw new Error('no se desplegó')
         await ev('sw.click(), 1'); await until(() => aj.prefs.campos === false, 'apagado'); await until(() => iso('!__argC.on'), 'apagado en la página'); await until(() => ev('!sw.classList.contains("on")'), 'interruptor')
         await ev('sw.click(), 1'); await until(() => iso('__argC.on'), 'encendido'); await ev('todo.click(), lista.querySelector(".rm").click(), 1'); await until(() => !fs.existsSync(C.CAMPOS_F), 'olvidado'); await until(() => ev('!todo.offsetParent && !!lista.querySelector(".e")'), 'sin nada que olvidar')
         key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'cerrados')
@@ -2858,7 +2877,20 @@ web.on('listening', () => tls.on('listening', () => {
       await ev('bloqueos', 'document.querySelector(".add").click()'); await type('bloqueos', '.r input', '*/bloq-panel*')
       await until(() => read('bloqueos.json')['*']?.[0] === '*/bloq-panel*', 'patrón en bloqueos.json'); await has('Bloqueadas')
       shift('U', view('bloqueos').webContents); await shown('credenciales'); await hidden('bloqueos')
+      // Usuarios de prueba: todos los sitios a la vista, el de la página primero; buscar, agregar uno y otro sitio, borrar un sitio
       shift('U', view('credenciales').webContents); await hidden('credenciales')
+      const UF = path.join(A, 'usuarios.json'), H = `localhost:${P}`, us = () => read('usuarios.json'), cr = c => ev('credenciales', c), sitios = () => cr('[...lista.children].filter(c => c.dataset.h).map(c => c.dataset.h + "=" + [...c.querySelectorAll(".r")].map(r => r.querySelectorAll("input")[1].value)).join("|")')
+      try {
+        fs.writeFileSync(UF, JSON.stringify({ 'localhost:9001': [{ nombre: 'Admin', usuario: 'admin', clave: 'x1' }, { nombre: 'QA', usuario: 'qa@test.com', clave: 'x2' }], 'app.test': [{ nombre: 'Demo', usuario: 'demo', clave: 'x3' }], raro: 'no es una lista' }))
+        shift('U'); await shown('credenciales'); await until(async () => await sitios() === `${H}=|app.test=demo|localhost:9001=admin,qa@test.com`, 'todos los sitios').catch(async e => { throw new Error(e.message + ': ' + await sitios()) })
+        if (process.env.FOTOS) { await wait(500); fs.writeFileSync(path.join(process.env.FOTOS, 'usuarios.png'), (await view('credenciales').webContents.capturePage()).toPNG()) }
+        await cr('q.value = "qa@", q.oninput(), 1'); if (await sitios() !== 'localhost:9001=qa@test.com') throw new Error('buscar: ' + await sitios()); await cr('lista.querySelector(".r [type=password]").value = "nueva", lista.querySelector(".r [type=password]").oninput(), q.value = "", q.oninput(), 1')
+        await until(() => us()['localhost:9001'][1].clave === 'nueva' && us()['localhost:9001'][0].clave === 'x1', 'editar con la búsqueda puesta'); if (us().raro !== 'no es una lista') throw new Error('tocó lo que no entiende')
+        await cr('host.value = "http://Otro.test:81/login?x=1", mas.click(), 1'); if (await cr('document.activeElement.closest(".si")?.dataset.h') !== 'otro.test:81') throw new Error('agregar un sitio')
+        await cr('{ const i = document.activeElement; i.value = "Nuevo"; i.oninput() }'); await until(() => us()['otro.test:81']?.[0].nombre === 'Nuevo', 'guardado en otro sitio')
+        await cr(`(c => { c.querySelector('.h button').click(); c.querySelector('.rm').click() })([...lista.children].find(c => c.dataset.h === 'localhost:9001')), 1`); await until(() => !us()['localhost:9001'] && us()['app.test'], 'un sitio borrado')
+        shift('U', view('credenciales').webContents); await hidden('credenciales')
+      } finally { fs.rmSync(UF, { force: true }) }
       fs.rmSync(path.join(A, 'mocks.json')); fs.rmSync(path.join(A, 'bloqueos.json')); await go(`${L}/dos`, 'Dos'); await hasnt('Mocks'); await hasnt('Bloqueadas')
     })
     await check('atajos: cambiarlos, quitarlos, conflictos y restablecer en Ajustes › Atajos; las teclas, la paleta y los textos', async () => {

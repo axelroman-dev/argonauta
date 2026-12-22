@@ -1,0 +1,30 @@
+<!--
+  Una tarjeta por sitio: la pieza que comparten Ajustes › Autocompletado y Ajustes › Usuarios de prueba (vistas.js la pone donde dice
+  sitios, con la del favicon). sitio(host, { aqui, cuenta, cerrar }) da { s, h }: la tarjeta y su cabecera (ícono, host, «esta ventana» y
+  la cuenta), para agregarle botones y filas. cerrar: { cerrado, f } si se pliega con un clic en la cabecera.
+-->
+<!--favicon-->
+<style>
+  .si { margin-bottom: 10px; border: 1px solid #2a2a2e; border-radius: 10px; background: #202023 }
+  .si .h { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 7px 8px 7px 12px }
+  .si .h b { min-width: 0; color: #eee; font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .si .h small { color: #777; font-size: 12px; white-space: nowrap } .si .h i { flex: 1 }
+  .si .h .aq { padding: 2px 8px; border-radius: 9px; background: #1f3326; color: #81c995; font-size: 11px }
+  .si .h.pl { cursor: pointer; user-select: none } .si .h.pl:hover b { color: #fff }
+  .si .fl { flex: none; width: 14px; height: 14px; color: #777; transition: transform .12s } .si.cerrado .fl { transform: rotate(-90deg) }
+  .si.cerrado > :not(.h) { display: none }
+  .si .q { visibility: hidden } .si .h:hover .q, .si .r:hover .q, .si .q:focus-visible { visibility: visible } /* los botones de borrar, al pasar por encima */
+</style>
+<script>
+  function sitio(host, { aqui, cuenta, cerrar } = {}) {
+    const s = el('div', { className: 'si' + (cerrar?.cerrado ? ' cerrado' : '') }), h = el('div', { className: 'h' + (cerrar ? ' pl' : '') }); s.dataset.h = host
+    if (cerrar) {
+      h.append(el('span', { className: 'fl', innerHTML: svg(ICON.more) }))
+      h.onclick = e => { if (!e.target.closest('button, .cf')) cerrar.f(s.classList.toggle('cerrado')) }
+    }
+    h.append(favicon(host), el('b', { textContent: host, title: host }))
+    if (aqui) h.append(el('span', { className: 'aq', textContent: '{{esta ventana}}' }))
+    h.append(el('small', { textContent: cuenta }), el('i')); s.append(h)
+    return { s, h }
+  }
+</script>

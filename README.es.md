@@ -255,7 +255,9 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
   usarla en esta ventana o borrarla. Sin los valores de las cookies.
 - **Avisos y preguntas:** los avisos que llegan solos, por tipo, y las preguntas antes de cerrar.
 - **Acerca de** (la última): la versión, el autor, el repositorio y las versiones de Electron y Chromium.
-- **Usuarios de prueba** (`Ctrl+Shift+U`), **Extensiones** (`Ctrl+Shift+K`), **Mocks de API** y **URLs bloqueadas**: editores
+- **Historial:** por día, con la hora y el ícono de cada sitio; buscar, abrir, borrar una o todo.
+- **Usuarios de prueba** (`Ctrl+Shift+U`): todos, en una tarjeta por sitio, el de la página primero; se buscan por usuario o sitio.
+- **Extensiones** (`Ctrl+Shift+K`), **Mocks de API** y **URLs bloqueadas**: editores
   por host (viene puesto el de la página; «También en» lleva a los otros que tienen datos).
 
 Todo se guarda solo, en los mismos archivos de `~/.config/argonauta` (que se pueden seguir editando a mano). Un campo

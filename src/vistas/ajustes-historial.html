@@ -1,15 +1,19 @@
 <!--
-  Ajustes › Historial (Ctrl+H): el historial del perfil de la ventana (historial.json, lo último primero). Va dentro de marco.html.
-  main llama a load({ list: [{ u, t }], file, max }).
+  Ajustes › Historial (Ctrl+H): el historial del perfil de la ventana (historial.json, lo último primero), por día. Va dentro de marco.html.
+  main llama a load({ list: [{ u, t, f (la última visita, en ms; las viejas no la tienen), q y m si fue una búsqueda }], iconos, file, max }).
   Avisa arg:historial:{"op":"go"|"del","u":…} o {"op":"clear"}. Clic en una entrada: la abre en esta ventana.
 -->
+<!--favicon-->
 <style>
+  #rows { padding-top: 0 }
+  .dia { position: sticky; top: 0; z-index: 1; margin: 0 -4px; padding: 14px 14px 6px; background: #1c1c1f; color: #999; font-size: 12px; font-weight: 600 } .dia::first-letter { text-transform: uppercase }
   #q { width: 260px }
   .r { display: grid; grid-template-columns: minmax(0, 1fr) 30px; gap: 6px; align-items: center; border-radius: 6px }
   .r:hover { background: #242428 }
-  .v { display: flex; gap: 14px; padding: 7px 10px; cursor: pointer; overflow: hidden; white-space: nowrap }
-  .v b { font: 400 13px ui-monospace, monospace; color: #eee; flex: none; max-width: 65%; overflow: hidden; text-overflow: ellipsis }
-  .v span { color: #777; overflow: hidden; text-overflow: ellipsis }
+  .v { display: flex; align-items: center; gap: 12px; padding: 7px 10px; cursor: pointer; overflow: hidden; white-space: nowrap }
+  .v time { flex: none; width: 4.7em; color: #777; font-size: 12px; font-variant-numeric: tabular-nums }
+  .v b { flex: 0 1 auto; min-width: 0; color: #eee; font-weight: 400; overflow: hidden; text-overflow: ellipsis }
+  .v small { flex: 1 1 0; min-width: 25%; color: #777; font-size: 12px; overflow: hidden; text-overflow: ellipsis }
   .r button { visibility: hidden }
   .r:hover button, .r button:focus { visibility: visible }
   #vaciar { color: #e88; padding: 0 10px; height: 26px }
@@ -25,8 +29,8 @@
   let list = []
   const send = o => console.log('arg:historial:' + JSON.stringify(o))
 
-  function load({ list: l, file, max }) {
-    list = l
+  function load({ list: l, iconos: i, file, max }) {
+    list = l; iconos = i
     status($t('{{{n} de {m}}}', { n: l.length, m: max }) + ' · ' + file)
     vaciar.disabled = !l.length
     render(); if (document.activeElement === document.body) q.focus()
@@ -35,13 +39,23 @@
   function render() {
     const s = q.value.trim().toLowerCase()
     const shown = s ? list.filter(x => `${x.u} ${x.t} ${x.q || ''} ${x.m || ''}`.toLowerCase().includes(s)) : list
-    rows.replaceChildren(...(shown.length ? shown.map(row) : [el('div', { className: 'e',
+    rows.replaceChildren(...(shown.length ? porDia(shown) : [el('div', { className: 'e',
       textContent: s ? '{{Nada coincide}}' : '{{Vacío. Se guardan las páginas que abres en este perfil, menos las de ventanas aisladas}}' })]))
   }
 
+  const dia = f => { // el título del grupo: hoy, ayer o la fecha (con el año, si es otro)
+    if (!f) return '{{Antes (sin fecha)}}'
+    const d = new Date(f), n = new Date(), ayer = new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1)
+    const larga = d.toLocaleDateString($lang, { weekday: 'long', day: 'numeric', month: 'long', ...(d.getFullYear() !== n.getFullYear() && { year: 'numeric' }) })
+    return d.toDateString() === n.toDateString() ? '{{Hoy}} · ' + larga : d.toDateString() === ayer.toDateString() ? '{{Ayer}} · ' + larga : larga
+  }
+  const porDia = l => { let antes = null; return l.flatMap(x => { const d = dia(x.f), r = row(x); return d === antes ? [r] : (antes = d, [el('div', { className: 'dia', textContent: d }), r]) }) }
+
   function row(x) {
     const r = el('div', { className: 'r' }), v = el('div', { className: 'v', title: x.u, onclick: () => send({ op: 'go', u: x.u }) })
-    v.append(el('b', { textContent: x.q || x.u.replace(/^https?:\/\//, '') }), el('span', { textContent: x.m || x.t }))
+    const url = x.u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''), d = x.f && new Date(x.f)
+    v.append(el('time', { textContent: d ? d.toLocaleTimeString($lang, { hour: '2-digit', minute: '2-digit' }) : '', title: d ? d.toLocaleString($lang) : '' }),
+      favicon(x.u), el('b', { textContent: x.q || x.t || url }), el('small', { textContent: x.m || (x.t ? url : '') }))
     r.append(v, el('button', { title: '{{Borrar del historial}}', innerHTML: svg(ICON.del), onclick: () => send({ op: 'del', u: x.u }) }))
     return r
   }
