@@ -1,7 +1,7 @@
 <!--
   Barra de título (38 px) y, debajo, una segunda fila (28 px) con los estados de la ventana, que main muestra
   agrandando la vista solo si hay alguno. Se arrastra para mover la ventana. Avisa a main con console.log("arg:…"):
-  arg:perfil (clic en la pastilla del perfil), arg:nombre (clic en la marca de localhost), arg:marcar (la estrella), arg:back y arg:fwd (las flechas), arg:reload, arg:hard (Shift+clic), arg:recmenu (clic derecho) y arg:stop (recargar/detener), arg:casa y arg:casamenu (la casa: clic y clic derecho; casa: { accion, url }, inicio.js), arg:info:<x> (el botón ⓘ, con su posición), arg:her:<x> (la llave: herramientas de desarrollo), arg:uti (las llaves: utilidades, también sin página), arg:bar (clic en la URL), arg:inspector (clic derecho en la URL), arg:chip:<acción> (clic en un chip), arg:ajustes, arg:min,
+  arg:perfil (clic en la pastilla del perfil), arg:nombre (clic en la marca de localhost), arg:marcar (la estrella), arg:back y arg:fwd (las flechas), arg:reload, arg:hard (Shift+clic), arg:recmenu (clic derecho) y arg:stop (recargar/detener), arg:casa y arg:casamenu (la casa: clic y clic derecho; casa: { accion, url }, inicio.js), arg:info:<x> (el botón ⓘ, con su posición), arg:her:<x> (la llave: herramientas de desarrollo), arg:uti (las llaves: utilidades, también sin página), arg:bar (clic en la URL), arg:lugar:<JSON> (dónde está el campo de la URL, { x, y, w, h }, o null si no se ve), arg:inspector (clic derecho en la URL), arg:chip:<acción> (clic en un chip), arg:ajustes, arg:min,
   arg:max, arg:close. main la pinta con state({ title, url, local, name (del puerto), mode, changed, chips, back, fwd, loading, page, mark });
   oculto: los botones que el usuario ocultó, y orden, dónde va cada uno, con las piezas que agregó (barra.js: separadores, espacios y comandos, que avisan arg:cmd:<id>);
   bar: cómo se ve (barra.pintura: tam, alto, vent, url, nom, et, ex); pest: es una pestaña (los botones de la ventana van en la tira, pestanas.html); clic derecho en uno avisa arg:barramenu.
@@ -82,10 +82,13 @@
   }
   #s { color: #444; margin: 0 4px 0 10px }
   #u {
-    flex: 0 1 auto; min-width: 0; font: 12.5px ui-monospace, "JetBrains Mono", monospace; color: #a0a0a8;
+    flex: 0 1 auto; min-width: 0; box-sizing: border-box; font: 12.5px ui-monospace, "JetBrains Mono", monospace; color: #a0a0a8;
     -webkit-app-region: no-drag; cursor: text; padding: 5px 8px; border-radius: 8px;
   }
-  #u:hover { background: #262629 }
+  #u { flex: 1 1 auto; max-width: calc(100% - 56px); background: #232326; border: 1px solid #303035; padding: 4px 9px } #u:hover { background: #28282c; border-color: #3c3c43 } /* un campo: clic y se edita ahí (barra.html se pone encima). Queda un hueco para mover la ventana… */
+  body.pest #u { max-width: none } body.uaj #u { flex: 0 1 auto; max-width: none } /* …que no hace falta con la tira de pestañas */
+  body.tabs #u { background: none; border-color: transparent } /* en una sola barra, el campo es la pestaña */
+  body.edita, body.edita * { -webkit-app-region: no-drag !important } /* al editar: si no, la zona de mover la ventana se queda con los clics del campo, aunque lo tenga encima */
   #ca { flex: none; display: flex; align-items: center; padding: 6px 5px; margin: 0 3px; border-radius: 8px; color: #7c7c86; cursor: pointer; -webkit-app-region: no-drag } /* el candado */
   #ca.si { color: #81c995 } #ca.no { color: #c99a4b } #ca.mal { color: #f28b82 } #ca:hover { background: #262629; color: #ddd } #ca[hidden] { display: none }
   /* Por importancia: el dominio en blanco; el subdominio y la ruta, en gris; https:// y la query, tenues. http:// en ámbar */
@@ -118,12 +121,11 @@
   .ch span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent) }
   .ch img, .ch svg.g, .ch i, #fi { flex: none; width: 14px; height: 14px; border-radius: 3px } svg.g { color: #66666f }
   .ch i, #fi.c { box-sizing: border-box; border: 2px solid #3a3a40; border-top-color: #8ab4f8; border-radius: 50%; animation: g .8s linear infinite } @keyframes g { to { transform: rotate(1turn) } }
-  #fi { margin-right: 8px } #fi.c { background: none }
+  #fi { margin-right: 8px; -webkit-app-region: no-drag } #fi.c { background: none }
   .ch.av span::before { content: '● '; color: #e3c47d }
   .ch em, #tx { all: unset; flex: none; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 5px; -webkit-app-region: no-drag; color: #999 }
   .ch em:hover, #tx:hover { background: #3a3a40; color: #fff }
   body.xh .ch em { display: none } body.xh .ch:hover em { display: grid } body.xh #tx { opacity: 0 } body.xh #t:hover #tx { opacity: 1 }
-  .ch.va { opacity: .45 } .ch.izq { box-shadow: -2px 0 #8ab4f8 } .ch.der { box-shadow: 2px 0 #8ab4f8 }
   #mas { margin: 0 4px 0 2px } body:not(.tabs) #tx, body:not(.tabs) #fi { display: none }
   [hidden] { display: none !important }
   b { -webkit-app-region: no-drag; width: 46px; height: 100%; display: grid; place-items: center }
@@ -158,6 +160,7 @@
 </div>
 <div id=r2></div>
 <div id=pl hidden></div>
+<!--arrastre-->
 <script>
   let flash = false, tm, last, orden = '', PIEZAS = {}
   const FIJOS = { rec, ini, inf, her, uti, ia, mk, bov, ext, des, ajus, pf }, FLECHAS = [atras, adelante] // fuera de la página un rato, su id no los nombra
@@ -239,7 +242,14 @@
     }
     k.replaceChildren(...o.chips.filter(x => x[4] === 't').map(chip))
     r2.replaceChildren(...o.chips.filter(x => x[4] !== 't').map(chip))
+    document.body.classList.toggle('pest', !!o.pest); ubica()
   }
+  let sitio = ''
+  function ubica() { // el candado va dentro: al editar lo reemplaza el ícono de lo escrito
+    const r = u.getClientRects()[0], c = ca.getClientRects()[0], s = JSON.stringify(r ? { x: Math.round(c ? c.left : r.left), y: Math.round(r.top), w: Math.round(r.right - (c ? c.left : r.left)), h: Math.round(r.height) } : null)
+    if (s !== sitio) console.log('arg:lugar:' + (sitio = s))
+  }
+  new ResizeObserver(ubica).observe(document.getElementById('t')); addEventListener('resize', ubica)
 
   // Clic derecho en un botón: elegir cuáles se ven (recargar, la casa y el chat tienen su propio menú)
   addEventListener('contextmenu', e => { if (e.target.closest('.nv:not(#rec, #ia, #ini), b, .sep, .esp')) e.preventDefault(), console.log('arg:barramenu') })
@@ -248,33 +258,33 @@
   // Las pestañas, si van en esta barra (estilo «una sola barra»); null: sin ellas. o: lo mismo que state() de pestanas.html
   const pest = o => console.log('arg:pest:' + JSON.stringify(o)), X = '<svg width=8 height=8 fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round><path d="M1 1l6 6M7 1l-6 6"/></svg>'
   const MUNDO = '<svg class=g viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.3><circle cx=8 cy=8 r=6 /><path d="M2 8h12M8 2c2 2 2.6 4 2.6 6S10 12 8 14C6 12 5.4 10 5.4 8S6 4 8 2z"/></svg>'
-  let lleva = 0, actual = 0
-  const limpia = () => { for (const x of document.querySelectorAll('.izq, .der')) x.classList.remove('izq', 'der') }
-  const chip = (p, todas) => {
+  let actual = 0, espera
+  // Las de la barra, en orden: la de la vista es #t. Mientras se arrastra una no se vuelven a pintar (se perdería la que se lleva)
+  const lista = () => [...pi.children, t, ...pd.children].map(e => ({ id: e === t ? actual : +e.dataset.id, e })), fin = () => { if (espera !== undefined) { const o = espera; espera = undefined; tabs(o) } }
+  const chip = p => {
     const e = document.createElement('div'), s = document.createElement('span'), c = document.createElement('em'), id = p.id
-    e.className = 'ch' + (p.av ? ' av' : ''); e.draggable = true; s.textContent = p.t; c.innerHTML = X; c.title = '{{Cerrar la pestaña}}'
+    e.className = 'ch' + (p.av ? ' av' : ''); e.dataset.id = id; s.textContent = p.t; c.innerHTML = X; c.title = '{{Cerrar la pestaña}}'
     if (p.carga) e.append(document.createElement('i')); else if (p.ic) { const i = document.createElement('img'); i.src = p.ic; e.append(i) } else e.insertAdjacentHTML('beforeend', MUNDO)
     e.append(s, c); e.title = p.t + (p.u && p.u !== p.t ? '\n' + p.u : '') + (p.n ? '\nCtrl+' + p.n : '')
     c.onclick = v => { v.stopPropagation(); pest({ op: 'cerrar', id }) }
-    e.onmousedown = v => { if (v.button === 1) v.preventDefault(); if (v.button === 0 && !v.target.closest('em')) pest({ op: 'ir', id }) }
+    e.onmousedown = v => { if (v.button === 1) v.preventDefault() }
+    e.onclick = () => pest({ op: 'ir', id }) // al soltar: elegirla cambia de barra, y no se podría arrastrar
     e.onauxclick = v => { if (v.button === 1) pest({ op: 'cerrar', id }) }
     e.oncontextmenu = v => { v.preventDefault(); pest({ op: 'menu', id }) }
-    const antes = v => { const r = e.getBoundingClientRect(); return v.clientX < r.left + r.width / 2 }
-    e.ondragstart = v => { lleva = id; v.dataTransfer.setData('text/x-pestana', String(id)); e.classList.add('va') }
-    e.ondragend = () => { lleva = 0; e.classList.remove('va'); limpia() }
-    e.ondragover = v => { if (!lleva || lleva === id) return; v.preventDefault(); limpia(); e.classList.add(antes(v) ? 'izq' : 'der') }
-    e.ondrop = v => { v.preventDefault(); if (!lleva || lleva === id) return; const l = todas.filter(x => x !== lleva); pest({ op: 'mover', id: lleva, a: l.indexOf(id) + (antes(v) ? 0 : 1) }); limpia() }
+    arrastra(e, { id: () => id, lista, ask: pest, fin })
     return e
   }
   function tabs(o) {
+    if (lleva) { espera = o; return }
     document.body.classList.toggle('tabs', !!o); mas.hidden = !o
     if (!o) { pi.replaceChildren(); pd.replaceChildren(); return }
     document.body.classList.toggle('xh', o.x === 'hover'); document.body.classList.toggle('aj', o.ancho === 'ajustar')
-    const i = o.l.findIndex(p => p.act), ids = o.l.map(p => p.id), a = o.l[i]; actual = a?.id || 0
-    pi.replaceChildren(...o.l.slice(0, i).map(p => chip(p, ids))); pd.replaceChildren(...o.l.slice(i + 1).map(p => chip(p, ids)))
+    const i = o.l.findIndex(p => p.act), a = o.l[i]; actual = a?.id || 0
+    pi.replaceChildren(...o.l.slice(0, i).map(p => chip(p))); pd.replaceChildren(...o.l.slice(i + 1).map(p => chip(p)))
     fi.className = a?.carga ? 'c' : ''; fi.hidden = !a?.carga && !a?.ic; if (a?.ic && !a.carga) fi.src = a.ic; else fi.removeAttribute('src')
     mas.title = '{{Pestaña nueva}}' + (o.nueva ? ` (${o.nueva})` : ''); tx.title = '{{Cerrar la pestaña}}' + (o.cerrar ? ` (${o.cerrar})` : '')
   }
+  arrastra(fi, { id: () => actual, lista, ask: pest, fin }) // la de la vista, por su ícono: el resto de #t mueve la ventana
   mas.onclick = () => pest({ op: 'nueva' }); tx.onclick = e => { e.stopPropagation(); pest({ op: 'cerrar', id: actual }) }
   t.oncontextmenu = e => { if (actual && !e.target.closest('#u')) { e.preventDefault(); pest({ op: 'menu', id: actual }) } }
   t.onauxclick = e => { if (actual && e.button === 1) pest({ op: 'cerrar', id: actual }) }

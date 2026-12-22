@@ -15,7 +15,8 @@ const data = (html, name) => { const u = BASE + encodeURIComponent(VARS + html) 
 const viva = u => { const i = u.lastIndexOf('#'), h = decodeURIComponent(u.slice(BASE.length, i)), n = en(h); return n === h ? u : BASE + encodeURIComponent(n) + u.slice(i) }
 
 const FAVICON = read('favicon'), DIAS = read('dias'), conFavicon = html => html.replace('<!--favicon-->', () => FAVICON).replace('<!--dias-->', () => DIAS) // el ícono de un sitio, y el día y la hora de una visita
-const TITLE = data(read('titulo'), 'titulo'), BAR = data(conFavicon(read('barra')), 'barra'), FIND = data(read('buscar'), 'buscar')
+const ARRASTRE = read('arrastre'), conArrastre = html => html.replace('<!--arrastre-->', () => ARRASTRE) // ordenar y sacar pestañas
+const TITLE = data(conArrastre(read('titulo')), 'titulo'), BAR = data(conFavicon(read('barra')), 'barra'), FIND = data(read('buscar'), 'buscar')
 const DECODIFICAR = read('decodificar') // JWT, JSON y base64: la pieza que comparten el inspector, Almacenamiento y Problemas
 const conDecodificar = html => html.replace('<!--decodificar-->', () => DECODIFICAR)
 const VISOR = require('./visor').pieza(), conVisor = html => html.replace('<!--visor-->', () => VISOR) // el árbol de JSON y XML ($visor)
@@ -26,7 +27,7 @@ const ALMACEN = data(conDecodificar(read('almacen')), 'almacen'), INSPECTOR = da
 const DIALOGO = data(read('dialogo'), 'dialogo')
 const ICON = fs.readFileSync(path.join(__dirname, '..', 'build', 'icon.svg'), 'utf8') // la vela, en Acerca de y en la bienvenida
 const WELCOME = data(read('bienvenida').replace('<!--icono-->', () => ICON), 'bienvenida')
-const PESTANAS = data(read('pestanas'), 'pestanas')
+const PESTANAS = data(conArrastre(read('pestanas')), 'pestanas')
 const AUTH = data(read('auth'), 'auth'), PALETTE = data(read('paleta'), 'paleta'), MARKS = data(conFavicon(read('marcadores-buscar')), 'marcadores-buscar'), MARCAR = data(read('marcar'), 'marcar')
 const HELP = data(read('ayuda').replace('<!--teclas-->', KEYS.map(([k, d]) => `<tr><td>${esc(k)}<td>${esc(d)}`).join('')), 'ayuda')
 

@@ -28,6 +28,7 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
 - `argo` sin URL abre el inicio (pastilla del perfil, cuatro botones y marcadores; el historial, solo al hacer clic en la barra). `Alt+Inicio` vuelve a él en la misma ventana.
 - Pestañas opcionales, apagadas por defecto (tres estilos). Una pestaña es una ventana entera en un `View` de una `BaseWindow` compartida (`Marco`, `Pestana`). Sin ellas, cada página en su ventana.
 - `target=_blank` y `window.open` sin tamaño abren otra ventana que adopta la página de Chromium; solo con tamaño es un popup real (OAuth).
+- Arrastrar una pestaña fuera de la barra la pasa a otra ventana (`arrastre.html`, con el puntero capturado).
 - `Ctrl+Tab`: visor en grid por uso reciente mientras Ctrl está apretado (sin `preventDefault`: se pierden los `keyUp`). Números de ventana y `Ctrl+1…9`.
 - El incógnito es la ventana aislada (sesión propia, no guarda nada, morada); `--temp`, lo mismo para todo el proceso.
 - Ventanas de la última vez, por perfil; se ofrecen solo si se enciende (o «seguir donde lo dejaste»). `Ctrl+Shift+T` reabre. Sin URL, abre en el último perfil usado.
@@ -66,7 +67,8 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
 ### Ajustes, barra, marcadores e historial → `notas/ajustes-y-barra.md`
 - Los ajustes van en su propia ventana, o en una pestaña si hay pestañas; las simulaciones de cada ventana no van ahí. Otro proceso que los cambia llega solo (`ajustes.vigilar()`).
 - Mocks, URLs bloqueadas y encabezados son una entrada, «Reglas por sitio», con pestañas (`data-g` en `marco.html`; siguen siendo tres secciones). `credenciales` se ve como «Usuarios de prueba». Lo común a las secciones de opciones, en `opciones.html`.
-- Barra libre (orden, lados, comandos, tamaño); cerrar no se oculta. La barra de URL flotante va en texto normal: colorearla tapaba el cursor.
+- La URL se edita en su campo de la barra de título (la vista `barra.html`, encima); flotante solo si ahí no se ve.
+- Barra libre (orden, lados, comandos, tamaño); cerrar no se oculta. La URL que se edita va en texto normal: colorearla tapaba el cursor.
 - Marcadores e historial tienen su propio buscador; los marcadores no se mezclan en `Ctrl+L`. Favicons solo de lo guardado o visitado (`iconos.json`), al visitarlo; borrar del historial los quita. Tarjeta por sitio en los ajustes: `sitios.html`.
 - El buscador decide en `busqueda()`, sin sugerencias: nada sale antes de Enter.
 - Al cambiar la tarjeta de novedades, subir `NOVEDADES` en `ajustes.js`.

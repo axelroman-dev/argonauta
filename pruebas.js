@@ -711,7 +711,7 @@ web.on('listening', () => tls.on('listening', () => {
     await check('historial de localhost en la barra de URL', async () => {
       await go(`${L}/editor`, 'Editor'); await go(`${L}/dos`, 'Dos')
       key(wc(), 'L', ['control']); const bar = await until(() => view('barra')?.getVisible() && view('barra'), 'barra visible')
-      await until(async () => await js(bar.webContents, `i.value === '${L}/dos' && i.selectionStart === i.value.length && i.selectionEnd === i.value.length`), 'al abrir, el cursor al final')
+      await until(async () => await js(bar.webContents, `i.value === '${L}/dos' && i.selectionStart === 0 && i.selectionEnd === i.value.length`), 'al abrir, toda seleccionada')
       const all = () => until(async () => { // Ctrl+A; recién abierta la vista, la primera tecla se puede perder
         if (await js(bar.webContents, 'i.selectionStart === 0 && i.selectionEnd === i.value.length')) return true
         key(bar.webContents, 'A', ['control']); await wait(100) }, 'Ctrl+A')
@@ -730,6 +730,22 @@ web.on('listening', () => tls.on('listening', () => {
       await until(async () => (await val())[0] === `localhost:${P}/editor`, 'completa la ruta')
       key(bar.webContents, 'Backspace'); await until(async () => (await val())[0] === `localhost:${P}/e`, 'Retroceso quita lo completado')
       key(bar.webContents, 'Escape'); await until(() => !bar.getVisible(), 'barra oculta')
+    })
+    await check('la URL se edita en su campo de la barra de título; un clic en otro botón lo cierra y hace lo suyo; si no se ve, flotante', async () => {
+      const aj = require('./src/ajustes'), T = c => js(title.webContents, c), bar = () => view('barra'), bj = c => js(bar().webContents, c), oculta = () => until(() => !bar().getVisible(), 'cerrada')
+      await go(`${L}/editor`, 'Editor'); await go(`${L}/dos`, 'Dos'); const r = JSON.parse(await until(async () => { const s = await T('sitio'); return s !== 'null' && s }, 'el campo'))
+      await T('u.click(), 1'); await until(() => bar()?.getVisible() && bj('document.body.classList.contains("en")'), 'en su lugar')
+      const c = JSON.parse(await bj('JSON.stringify([c.getBoundingClientRect(), i.selectionStart, i.selectionEnd - i.value.length, i.value])'))
+      if (Math.abs(c[0].x - r.x) > 1 || Math.abs(c[0].y - r.y) > 1 || Math.abs(c[0].height - r.h) > 1 || c[0].width < r.w - 1 || c[1] || c[2] || c[3] !== `${L}/dos`) throw new Error(JSON.stringify([r, c]))
+      if (!await T('document.body.classList.contains("edita")')) throw new Error('la zona de mover la ventana sigue activa')
+      // un clic en «atrás», con el campo abierto: se cierra y navega
+      const a = JSON.parse(await T('JSON.stringify(atras.getBoundingClientRect())')), xy = { x: Math.round(a.x + a.width / 2), y: Math.round(a.y + a.height / 2) }
+      for (const type of ['mouseDown', 'mouseUp']) bar().webContents.sendInputEvent({ type, ...xy, button: 'left', clickCount: 1 }); await titled('Editor'); await oculta()
+      await until(async () => !await T('document.body.classList.contains("edita")'), 'se puede mover la ventana de nuevo')
+      const modo = aj.urlMode; try { // sin la URL a la vista, la flotante de siempre
+        await T('state({ ...last, mode: "nunca" }), 1'); await until(async () => await T('sitio') === 'null', 'sin campo'); await wait(100)
+        key(wc(), 'L', ['control']); await until(() => bar().getVisible() && bj('!document.body.classList.contains("en")'), 'flotante'); key(bar().webContents, 'Escape'); await oculta()
+      } finally { await T(`state({ ...last, mode: ${JSON.stringify(modo)} }), 1`) }
     })
     await check('imprimir: Ctrl+P guarda como PDF (papel, orientación, carpeta), el original si ya es un PDF, y window.print() sin impresoras', async () => {
       const I = require('./src/imprimir'), aj = require('./src/ajustes'), D = require('./src/descargas'), real = { ...I.T }, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arg-pdf-')), pedidos = []
@@ -3002,6 +3018,26 @@ web.on('listening', () => tls.on('listening', () => {
         await until(() => !P_.marcos.length, 'todo cerrado')
       }
     })
+    await check('pestañas: arrastrarlas las ordena, y soltarlas fuera de la barra las pasa a otra ventana sin recargarlas (la tira y una sola barra)', async () => {
+      const aj = require('./src/ajustes'), P_ = require('./src/pestanas'), { wins, abrir } = require('./src/comun'), antes = new Set(wins)
+      for (const estilo of ['arriba', 'una']) try {
+        aj.save({ pestanas: true, pest: { estilo } }); abrir.open(`${L}/dos`); const m = await until(() => P_.marcos[0], 'el marco'), uno = m.act, pag = p => p.contentView.children[1].webContents
+        await until(() => uno.me?.title() === 'Dos', 'Dos'); await js(pag(uno), 'window.open("/editor"), 1'); await until(() => m.l.length === 2 && m.l[1].me?.title() === 'Editor', 'Editor'); const dos = m.l[1]; await js(pag(uno), 'window.sigo = 1')
+        const w = estilo === 'una' ? await until(() => dos.contentView.children.find(c => c.webContents?.getURL().endsWith('#titulo'))?.webContents, 'su barra') : m.tira.webContents, q = estilo === 'una' ? 'pi.firstElementChild' : 'l.children[0]'
+        m.activar(dos); await until(() => js(w, `${q}?.textContent.includes("Dos")`), 'pintadas')
+        const caja = async s => JSON.parse(await js(w, `JSON.stringify(${s}.getBoundingClientRect())`)), raton = (type, x, y) => w.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1, modifiers: type === 'mouseMove' ? ['leftButtonDown'] : [] })
+        const lleva = async (x, y) => { const c = await caja(q); raton('mouseDown', c.x + 30, c.y + 14); raton('mouseMove', c.x + 45, c.y + 14); raton('mouseMove', x, y); await wait(100) }
+        // un temblor no la saca; más allá de la otra, se ordena
+        const o = await caja(estilo === 'una' ? 't' : 'l.children[1]'), c = await caja(q); await lleva(c.x + 40, c.y + 22); raton('mouseUp', c.x + 40, c.y + 22); await wait(200); if (P_.marcos.length !== 1 || m.l[0] !== uno) throw new Error('se movió sola')
+        m.activar(dos); await lleva(o.x + o.width - 8, o.y + 14); raton('mouseUp', o.x + o.width - 8, o.y + 14); await until(() => m.l[1] === uno, 'ordenada'); m.op({ op: 'mover', id: uno.me.n, a: 0 }); await wait(200)
+        m.activar(dos); await until(() => js(w, `${q}?.textContent.includes("Dos")`), 'de vuelta')
+        await lleva(200, 300); await until(() => js(w, '!!document.querySelector(".sale")'), 'avisa que sale'); raton('mouseUp', 200, 300)
+        await until(() => P_.marcos.length === 2 && uno.marco !== m && m.l.length === 1, 'su propia ventana'); if (await js(pag(uno), 'window.sigo') !== 1) throw new Error('se recargó')
+      } finally {
+        aj.save({ pestanas: undefined, pest: undefined }); for (const w of [...wins]) if (!antes.has(w)) { w.win.removeAllListeners('close'); w.win.close() }
+        await until(() => !P_.marcos.length, 'todo cerrado')
+      }
+    })
     await check('sin pestañas, los ajustes en su propia ventana (una sola, sin Esc); lo de la página va a la de origen', async () => {
       const V = require('./src/ventana'), { wins } = require('./src/comun'), antes = new Set(wins), yo = [...wins].find(w => w.win === win), otras = () => [...wins].filter(w => !antes.has(w))
       const sec = (w, n) => w.contentView.children.find(c => c.getVisible() && c.webContents.getURL().endsWith('#' + n))
@@ -3053,7 +3089,7 @@ web.on('listening', () => tls.on('listening', () => {
         if (m.tira.getVisible()) throw new Error('la tira se ve'); if (await js(pag(uno), 'innerHeight') !== m.win.getContentBounds().height - 38) throw new Error('alto')
         uno.me.pestana(); await until(() => m.l.length === 2, 'otra'); const dos = m.act
         await until(() => js(ti(dos), 'document.body.classList.contains("tabs") && pi.children.length === 1 && pd.children.length === 0 && pi.firstChild.textContent.includes("Dos") && !mas.hidden && !cerr.hidden'), 'los chips en la barra')
-        await js(ti(dos), 'pi.firstChild.onmousedown({ button: 0, target: pi.firstChild.firstChild }), 1'); await until(() => m.act === uno, 'clic en el chip')
+        await js(ti(dos), 'pi.firstChild.click(), 1'); await until(() => m.act === uno, 'clic en el chip')
         await until(() => js(ti(uno), 'pd.children.length === 1 && pi.children.length === 0'), 'del otro lado')
         if (process.env.FOTOS) { await wait(400); fs.writeFileSync(path.join(process.env.FOTOS, 'una.png'), (await ti(uno).capturePage()).toPNG()) }
         // abajo y arriba, en caliente; la página ocupa lo que deja la tira

@@ -1,0 +1,39 @@
+<!--
+  Arrastrar una pestaña: la pieza que comparten la tira (pestanas.html) y la barra en el estilo «una sola barra» (titulo.html); vistas.js la pone
+  donde dice arrastre. arrastra(e, { id, lista, ask, fin }): e, lo que se agarra; id(), su pestaña; lista(), todas en orden ([{ id, e }]); fin(), al
+  soltar. Avisa { op: 'mover', id, a } al soltarla entre otras y { op: 'sacar', id, x, y } (de la pantalla) fuera de la barra. Con el puntero capturado y no con el
+  arrastre de HTML: ese no dice dónde se soltó fuera de la ventana (en Wayland, nunca), y la página de abajo podía quedarse con la pestaña.
+-->
+<style>
+  .va { opacity: .5 } .sale { opacity: 1; outline: 1px dashed #8ab4f8; outline-offset: -1px; color: #8ab4f8 } .izq { box-shadow: -2px 0 #8ab4f8 !important } .der { box-shadow: 2px 0 #8ab4f8 !important }
+</style>
+<script>
+  let lleva = 0 // la que se arrastra
+  const limpia = () => { for (const x of document.querySelectorAll('.izq, .der')) x.classList.remove('izq', 'der') }
+  function arrastra(e, { id, lista, ask, fin = () => {} }) {
+    const FUERA = 24 // lo que hay que alejarse de la barra: menos es ordenar con mal pulso
+    e.style.touchAction = 'none'; e.ondragstart = v => v.preventDefault()
+    e.onpointerdown = v => {
+      if (v.button || v.target.closest('button, em')) return
+      const x0 = v.clientX, y0 = v.clientY, yo = id(); let lugar = -1, fuera = false; e.setPointerCapture(v.pointerId)
+      const mueve = v => {
+        if (!lleva && Math.hypot(v.clientX - x0, v.clientY - y0) < 6) return
+        const l = lista(), otras = l.filter(p => p.id !== yo); if (!otras.length) return // la única: su ventana ya es suya
+        lleva = yo; limpia(); lugar = -1
+        fuera = v.clientX < -FUERA || v.clientY < -FUERA || v.clientX > innerWidth + FUERA || v.clientY > innerHeight + FUERA
+        e.classList.add('va'); e.classList.toggle('sale', fuera); if (fuera) return
+        const i = otras.findIndex(p => { const r = p.e.getBoundingClientRect(); return v.clientX < r.left + r.width / 2 }), a = i < 0 ? otras.length : i
+        if (a === l.findIndex(p => p.id === yo)) return // donde estaba
+        lugar = a; i < 0 ? otras.at(-1).e.classList.add('der') : otras[i].e.classList.add('izq')
+      }
+      const suelta = v => {
+        e.onpointermove = e.onpointerup = e.onpointercancel = e.onlostpointercapture = null; if (!lleva) return
+        lleva = 0; limpia(); e.classList.remove('va', 'sale')
+        const no = c => c.stopPropagation(); addEventListener('click', no, { capture: true, once: true }); setTimeout(() => removeEventListener('click', no, true)) // soltarla no es un clic
+        if (v.type === 'pointerup') { if (fuera) ask({ op: 'sacar', id: yo, x: Math.round(v.screenX), y: Math.round(v.screenY) }); else if (lugar >= 0) ask({ op: 'mover', id: yo, a: lugar }) }
+        fin()
+      }
+      e.onpointermove = mueve; e.onpointerup = e.onpointercancel = e.onlostpointercapture = suelta
+    }
+  }
+</script>

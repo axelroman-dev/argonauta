@@ -35,6 +35,10 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
   URL de siempre y se reconoce al mostrarla (barra, `Ctrl+H`, Ajustes), también las ya guardadas. Las repetidas se juntan y se borran juntas (`olvidar`).
 - **URL de la barra de título** (18 de diciembre de 2026, pedido del usuario: el `https://` en gris, «más bonito sin perder funcionalidad»): el texto completo, por
   importancia: dominio en blanco, subdominio y ruta en gris, esquema y query tenues; `http://` externo en ámbar. La flotante sigue en texto normal.
+- **La URL es un campo que se edita en su lugar** (22 de diciembre de 2026, pedido del usuario: «como un navegador normal»; reemplaza a la flotante): clic o `Ctrl+L`, toda seleccionada y la lista debajo.
+  No es un `<input>` en `titulo.html` (la lista no cabría en 38 px): es la misma vista de `barra.html`, transparente y sobre toda la ventana, puesta justo encima (`arg:lugar`, `ancla()`, `barEn`). Mientras se edita,
+  la barra de título deja de ser zona de mover la ventana (`body.edita`): Electron la mira aunque haya otra vista encima. Un clic en un botón de la barra cierra el campo y le llega (`arg:bar:x:y`). Sin la URL a la vista
+  (modo «nunca», ventana angosta, pantalla completa) sigue la flotante, y en el inicio la grande. Sin tira de pestañas, el campo deja un hueco para mover la ventana.
 - **Título de la página, oculto por defecto** (18 de diciembre de 2026: «ocupa mucho espacio»): con la URL a la vista no sale (está en la ayuda de la URL, la barra de
   tareas y `Ctrl+Tab`); sin URL (modo «nunca», ventana angosta o en blanco), sí. Se enciende como un botón más (`barra.tit`).
 - **Atajos configurables** (20 de diciembre de 2026, pedido del usuario; `atajos.js`, Ajustes › Atajos): la tabla `DEF` (comando → combinación) es la única: `keys()` pregunta `atajosM.de(i)`

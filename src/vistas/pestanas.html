@@ -1,7 +1,7 @@
 <!--
   La tira de pestañas (pestanas.js), arriba de la barra de título; se arrastra para mover la ventana. main llama a
   state({ l: [{ id, t: título, u: URL, carga, av (una pregunta esperando), ic: favicon (PNG) o '', act, n: su número }], x (la ✕: siempre o hover), ancho (fijo o ajustar), pf: el perfil de la ventana ({ n, c: color, svg }), el de una aislada ({ …, iso: true }) o null (el principal no se marca), max, mm (minimizar y maximizar a la vista),
-  nueva, cerrar (sus atajos) }). Avisa arg:pest:{ op }: ir, cerrar, menu y mover ({ id, a: lugar }); nueva, min, max, salir, barramenu y perfil ({ x }: dónde está la pastilla).
+  nueva, cerrar (sus atajos) }). Avisa arg:pest:{ op }: ir, cerrar, menu, mover ({ id, a: lugar }) y sacar ({ id, x, y }: soltada fuera, arrastre.html); nueva, min, max, salir, barramenu y perfil ({ x }: dónde está la pastilla).
 -->
 <style>
   body { margin: 0; height: 38px; overflow: hidden; display: flex; align-items: stretch; background: #111113; color: #9a9aa2; font: 12.5px system-ui; user-select: none; -webkit-app-region: drag }
@@ -20,7 +20,6 @@
   .p button { flex: none; width: 20px; height: 20px } body.xh .p button { opacity: 0 } body.xh .p:hover button, body.xh .p.on button, .p button:focus-visible { opacity: 1 }
   body.aj #l { flex: 1 1 0 } body.aj .p { width: auto; flex: 1 1 0; max-width: 240px } .p button:hover { background: #34343a; color: #fff }
   #l.chicas .p:not(.on) button { display: none }
-  .p.va { opacity: .45 } .p.izq { box-shadow: -2px 0 #8ab4f8 } .p.der { box-shadow: 2px 0 #8ab4f8 }
   #mas { flex: none; width: 28px; height: 28px; margin: 6px 4px 0 } #mas:hover { background: #26262a; color: #fff }
   #aire { flex: 1; min-width: 30px }
   #v { display: flex; flex: none } #v button { width: 46px; height: 100%; border-radius: 0; color: #bbb } #v button:hover { background: #333 } #v button:last-child:hover { background: #c42b1c; color: #fff }
@@ -36,24 +35,20 @@
   <button id=maxi title="{{Maximizar}}"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1.5 1.5h7v7h-7z"/></svg></button>
   <button id=sal title="{{Cerrar la ventana y sus pestañas}}"><svg width=10 height=10 fill=none stroke=currentColor><path d="M1 1l8 8M9 1l-8 8"/></svg></button>
 </div>
+<!--arrastre-->
 <script>
   const ask = o => console.log('arg:pest:' + JSON.stringify(o)), X = '<svg width=9 height=9 fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round><path d="M1.5 1.5l6 6M7.5 1.5l-6 6"/></svg>'
   const MUNDO = '<svg class=g viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.3><circle cx=8 cy=8 r=6 /><path d="M2 8h12M8 2c2 2 2.6 4 2.6 6S10 12 8 14C6 12 5.4 10 5.4 8S6 4 8 2z"/></svg>'
-  const hechas = new Map(); let lleva = 0, cual = 0 // id -> su elemento; lleva: la que se arrastra; cual: la que estaba a la vista
+  const hechas = new Map(); let cual = 0 // id -> su elemento; cual: la que estaba a la vista
   const crea = id => {
-    const e = document.createElement('div'), s = document.createElement('span'), b = document.createElement('button'); e.className = 'p'; e.dataset.id = id; e.setAttribute('role', 'tab'); e.tabIndex = -1; e.draggable = true
+    const e = document.createElement('div'), s = document.createElement('span'), b = document.createElement('button'); e.className = 'p'; e.dataset.id = id; e.setAttribute('role', 'tab'); e.tabIndex = -1
     b.innerHTML = X; b.tabIndex = -1; b.onclick = v => { v.stopPropagation(); ask({ op: 'cerrar', id }) }; e.append(document.createElement('b'), s, b)
     e.onmousedown = v => { if (v.button === 1) v.preventDefault(); if (v.button === 0 && !v.target.closest('button')) ask({ op: 'ir', id }) }
     e.onauxclick = v => { if (v.button === 1) ask({ op: 'cerrar', id }) }
     e.oncontextmenu = v => { v.preventDefault(); ask({ op: 'menu', id }) }
-    e.ondragstart = v => { lleva = id; v.dataTransfer.setData('text/x-pestana', String(id)); v.dataTransfer.effectAllowed = 'move'; e.classList.add('va') }
-    e.ondragend = () => { lleva = 0; e.classList.remove('va'); limpia() }
-    const antes = v => { const r = e.getBoundingClientRect(); return v.clientX < r.left + r.width / 2 }
-    e.ondragover = v => { if (!lleva || lleva === id) return; v.preventDefault(); limpia(); e.classList.add(antes(v) ? 'izq' : 'der') }
-    e.ondrop = v => { v.preventDefault(); if (!lleva || lleva === id) return; const l = [...document.querySelectorAll('.p')].map(x => +x.dataset.id).filter(x => x !== lleva); ask({ op: 'mover', id: lleva, a: l.indexOf(id) + (antes(v) ? 0 : 1) }); limpia() }
+    arrastra(e, { id: () => id, lista: () => [...l.children].map(e => ({ id: +e.dataset.id, e })), ask })
     hechas.set(id, e); return e
   }
-  const limpia = () => { for (const x of document.querySelectorAll('.izq, .der')) x.classList.remove('izq', 'der') }
   function state(o) {
     pf.hidden = !o.pf; document.body.classList.toggle('xh', o.x === 'hover'); document.body.classList.toggle('aj', o.ancho === 'ajustar')
     if (o.pf) {

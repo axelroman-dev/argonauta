@@ -123,6 +123,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   let border = false, helping = false, page, wc, ses, failed = null // failed: URL que no cargó (se muestra la página de error)
   let f11 = false, htmlFull = false, full = false // pantalla completa (F11 o un video): sin barra de título ni borde
   let two = false // la segunda fila de la barra de título (estados) está visible
+  let lugarU = null, barEn = null // dónde está el campo de la URL en la barra de título, y dónde se está editando (null: flotante o el inicio)
   let area = null // el área de la página (y de las DevTools, si están dentro)
   // Lo que los módulos de la ventana (problemas.js, devtools.js, panel.js) leen de ella, siempre en el momento: wc y ses
   // cambian con mount. Las funciones van envueltas porque se declaran más abajo
@@ -142,6 +143,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const fav = iconosM.deVentana({ iconos, privada: () => !!iso || process.argv.includes('--temp'), get ses() { return wc.session }, ...(tab && { pestana: png => win.ponerIcono(png) }), reducir: c => title.webContents.executeJavaScript(c), leer: async c => wc.executeJavaScriptInIsolatedWorld(1001, [{ code: c }]) })
   const paleta = paletaDe(ctx), listas = listasDe(ctx), bien = bienvenida(ctx), log = login(ctx), per = permisos.deVentana(ctx), dlg = dialogo({ win, mem, per, log, get wc() { return wc }, over: () => over(null), encima: () => over(OVER.at(-1)), layout: () => layout(), rest: () => rest(), onEsc: (v, f) => onEsc(v, f), msg: (v, f) => msg(v, f), pausa: () => col.imprimiendo() })
   const rel = rellenar(Object.assign(Object.create(ctx), { dlg, bov })), { users } = rel
+  const barLugar = () => { if (!area) return; const { width, height } = win.getContentBounds(), b = border && !full ? 1 : 0; bar.setBounds(barEn ? { x: b, y: b, width: width - 2 * b, height: height - 2 * b } : area) }
   const layout = () => {
     if (tab && wc && !wc.isDestroyed()) aLaTira()
     if (win.isDestroyed()) return // p. ej. la imagen de un toast que termina de cargar con la ventana ya cerrada
@@ -151,7 +153,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const r = area = { x: b, y: b + top, width: w - 2 * b - iw, height: h - 2 * b - top }, pr = dt.pageRect(r)
     ia.bounds({ x: r.x + r.width, y: r.y, width: iw, height: r.height })
     dt.view?.setBounds(r); page?.setBounds(pr) // page: aún no, al abrir
-    for (const v of [help, auth, bar, pal, mkv, bien.view, ...deHerramienta(), ...panel.views()]) v?.setBounds(r)
+    if (full && barEn) barEn = null, bar.webContents.executeJavaScript('ancla(null)').catch(() => {}) // sin barra de título, flotante
+    barLugar(); for (const v of [help, auth, pal, mkv, bien.view, ...deHerramienta(), ...panel.views()]) v?.setBounds(r)
     sw.views()[0]?.setBounds({ x: 0, y: 0, width: w, height: h }) // el visor de ventanas, sobre toda la ventana
     dlg.bounds(pr)
     find.setBounds({ x: pr.x + Math.max(0, pr.width - 380), y: pr.y, width: Math.min(380, pr.width), height: 58 }) // solo el rincón
@@ -358,10 +361,13 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (!force && idle()) return bar.webContents.executeJavaScript('i.value = ""; hist = false; show(); i.focus()').catch(() => {}) // Esc: solo borra
     bar.setVisible(false); wc.focus()
   }
+  // La URL se edita en su campo de la barra de título (lugarU: dónde está, lo avisa titulo.html): la vista cubre toda la ventana, transparente
+  const barFija = m => { try { lugarU = JSON.parse(m) } catch { return } if (barEn && lugarU && bar.getVisible()) barEn = lugarU, bar.webContents.executeJavaScript(`ancla(${m})`).catch(() => {}) }
+  { const ver = bar.setVisible; let edita = false; bar.setVisible = b => { ver(b); if (edita !== (b && !!barEn)) edita = !edita, title.webContents.isDestroyed() || title.webContents.executeJavaScript(`document.body.classList.toggle('edita', ${edita})`).catch(() => {}) } }
   const showBar = () => { // con el historial del perfil, para sugerir
-    mkv.setVisible(false); bar.setVisible(true); bar.webContents.focus()
+    barEn = idle() || full ? null : lugarU; barLugar(); mkv.setVisible(false); bar.setVisible(true); bar.webContents.focus()
     const a = iso ? { ...apariencia.iso(), color: apariencia.iso().c } : apariencia.de(P), pf = { n: a.n, c: a.color, svg: a.svg, principal: a.principal, iso: !!iso } // en el inicio, arriba de la barra
-    bar.webContents.executeJavaScript(`busqueda = ${buscador.busqueda}; i.value=${JSON.stringify(failed || (blank() ? '' : wc.getURL()))};i.focus();i.setSelectionRange(i.value.length,i.value.length);i.scrollLeft=i.scrollWidth;` +
+    bar.webContents.executeJavaScript(`busqueda = ${buscador.busqueda}; i.value=${JSON.stringify(failed || (blank() ? '' : wc.getURL()))};ancla(${JSON.stringify(barEn)});i.focus();i.select();i.scrollLeft=0;` +
       `recent(${JSON.stringify(vistas())}, ${idle()}, ${idle()}, ${JSON.stringify(lastOffer())}, ${JSON.stringify(marcadores.flat())}, ${JSON.stringify(pf)}, ${JSON.stringify({ n: buscador.actual().n, hosts: cortos() })}, ${JSON.stringify(iconos.mapa())})`).catch(() => {})
   }
   // Los hosts de una palabra que ya se visitaron o están en marcadores (http://backend/): se abren, no se buscan
@@ -696,7 +702,11 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     })
     // Los botones del inicio (barra.html)
     const cmd = { docs: () => verDocs(), paleta: () => paleta.show(), marcadores: () => listas.marcadores(), historial: () => listas.historial(), perfil: () => paleta.perfiles(), ajustes: () => panel.open('general') }
-    msg(v, m => m === 'arg:bar' ? idle() || hideBar() : m === 'arg:go' ? go() : m === 'arg:restaurar' ? restoreLast()
+    const fuera = m => { // un clic en la barra de título, de paso, hace lo suyo
+      const [x, y] = m.slice(8).split(':').map(Number); if (idle()) return; hideBar()
+      if (barEn && y < title.getBounds().height) for (const type of ['mouseDown', 'mouseUp']) title.webContents.sendInputEvent({ type, x, y, button: 'left', clickCount: 1 })
+    }
+    msg(v, m => m === 'arg:bar' ? idle() || hideBar() : m.startsWith('arg:bar:') ? fuera(m) : m === 'arg:go' ? go() : m === 'arg:restaurar' ? restoreLast()
       : m.startsWith('arg:cmd:') ? cmd[m.slice(8)]?.()
       : m.startsWith('arg:nueva:') ? twin(fix(JSON.parse(m.slice(10))))
       : m.startsWith('arg:forget:') && olvidar(JSON.parse(m.slice(11))))
@@ -749,7 +759,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => tab ? win.real.close() : win.close() } // con pestañas, la ✕ de la barra es la de la ventana
   const chip = { opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => panel.open('mocks'), device: () => setDevice(''), errs: () => dv.showErrors(),
     zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => panel.open('bloqueos'), headers: () => panel.open('encabezados'), theme: () => theme('system'), top }
-  msg(title, m => { if (m.startsWith('arg:pest:')) { if (tab) try { win.marco.op(JSON.parse(m.slice(9))) } catch {} return } if (m === 'arg:uti') return uti.toggle(); if (m.startsWith('arg:cmd:')) return CMDS.find(c => c[1] === m.slice(8))?.[2]?.(); if (m === 'arg:des') return des.toggle(); if (m === 'arg:ia') return ia.toggle()
+  msg(title, m => { if (m.startsWith('arg:lugar:')) return barFija(m.slice(10)); if (m.startsWith('arg:pest:')) { if (tab) try { win.marco.op(JSON.parse(m.slice(9))) } catch {} return } if (m === 'arg:uti') return uti.toggle(); if (m.startsWith('arg:cmd:')) return CMDS.find(c => c[1] === m.slice(8))?.[2]?.(); if (m === 'arg:des') return des.toggle(); if (m === 'arg:ia') return ia.toggle()
     if (m === 'arg:iamenu') return chatMenu(win, { barra: () => panel.open('apariencia'), ajustes: () => panel.open('chatia'), ocultar: () => { chatIA.ponerBoton(false)
       note(t('Botón oculto: Ctrl+Alt+A sigue abriendo el chat; vuelve a mostrarlo en Ajustes › IA'), { id: 'ia', ms: 6000 }) } })
     const x = /^arg:(info|her|cand|iso):(\d+)$/.exec(m); if (x) return x[1] === 'her' ? her.toggle(+x[2]) : dv.toggleInfo(+x[2], x[1] === 'info' ? false : x[1])

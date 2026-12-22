@@ -1,5 +1,6 @@
 <!--
-  Barra de URL flotante (Ctrl+L): la URL en texto normal, con el cursor al final y, con la lista abierta, en una sola
+  La URL que se edita (Ctrl+L o clic en ella): encima del campo de la barra de título, del mismo tamaño (ancla({ x, y, w, h }): la vista ocupa toda
+  la ventana), o flotante si ahí no se ve (null). En texto normal, toda seleccionada, como en cualquier navegador, y, con la lista abierta, en una sola
   tarjeta con ella; a la izquierda, qué es lo escrito (buscar, localhost u otro sitio) y, a la derecha, lo que hace Enter (antes, el host resaltado en azul con
   una copia coloreada debajo de un texto transparente: el usuario pidió quitarlo, tapaba el cursor). Debajo, el historial del perfil, que además completa en línea lo que se escribe
   (el resto queda seleccionado: Enter lo acepta, Supr/Retroceso lo quita, Tab o → lo dejan para seguir escribiendo).
@@ -11,7 +12,7 @@
   vacía). Arriba, el perfil de la ventana (clic: otro perfil); debajo, los comandos más usados con su atajo y, mientras
   no se escribe, los marcadores en tarjetas, una por carpeta (no se mezclan con el historial). El historial no sale al
   abrirla (el usuario prefirió ver comandos y marcadores): aparece al hacer clic en la barra, con ↓ o al escribir.
-  Avisa arg:bar (clic fuera: cerrar), arg:go (clic en una sugerencia o un marcador), arg:nueva:<url JSON> (un marcador con
+  Avisa arg:bar (clic fuera: cerrar; sobre la barra de título, arg:bar:<x>:<y>, para que el clic le llegue), arg:go (clic en una sugerencia o un marcador), arg:nueva:<url JSON> (un marcador con
   Ctrl+clic o la rueda: en otra ventana), arg:forget:<url JSON> (Shift+Supr) y arg:cmd:<comando> (los botones).
 -->
 <!--favicon-->
@@ -63,6 +64,11 @@
   .cd a small { display: block; color: #66666e; font: 11px ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   [hidden] { display: none !important }
   body.inicio { background: none }
+  /* En la barra de título: el campo mide lo mismo que la URL de titulo.html, y la lista cuelga de él */
+  body.en { background: none } body.en #k { position: absolute; margin: 0; filter: drop-shadow(0 8px 14px #000a) }
+  body.en #c { height: var(--h); padding: 0 8px; gap: 8px; border-radius: 8px; background: #1a1a1d } body.en.ab #c { border-radius: 8px 8px 0 0 }
+  body.en #i { height: calc(var(--h) - 2px); font: 12.5px/calc(var(--h) - 2px) ui-monospace, "JetBrains Mono", monospace }
+  body.en #l { border-radius: 0 0 10px 10px; background: #1a1a1d; max-height: calc(100vh - 60px) } body.en #qh { font-size: 11px } body.en #qh kbd { font-size: 10.5px; padding: 0 5px }
   body.inicio #k { margin-top: 0 } body.inicio:not(.ab) #k { filter: none }
   body.inicio #c { height: 56px; padding: 0 16px 0 20px; border-radius: 18px }
   body.inicio #i { height: 54px; font-size: 16px; line-height: 54px }
@@ -125,6 +131,11 @@
 
   let all = [], marks = [], shown = [], sel = -1, typed = false, start = false, home = false, hist = false
   let busqueda = () => '', motor = { n: '', hosts: [] }, busca = '', texto = '' // busca: lo que se buscaría con Enter; texto: lo escrito
+  function ancla(r) {
+    document.body.classList.toggle('en', !!r); if (!r) return k.style.cssText = ''
+    const w = Math.min(Math.max(r.w, 460), innerWidth - 12) // con la URL ajustada al texto, el lugar para escribir otra
+    k.style.cssText = `left:${Math.max(6, Math.min(r.x, innerWidth - w - 6))}px;top:${r.y}px;width:${w}px;--h:${r.h}px`
+  }
   function recent(list, blank, inicio, last, m = [], p = null, b = motor, ics = {}) {
     motor = b; iconos = ics
     rs.classList.toggle('si', !!last)
@@ -135,7 +146,7 @@
     }
     all = list; marks = m; cards(); profile(inicio && p); start = blank; home = !!inicio; hist = false; typed = false; sel = -1
     document.body.classList.toggle('inicio', home); show()
-    if (!home && !matchMedia('(prefers-reduced-motion: reduce)').matches) c.animate([{ opacity: 0, transform: 'translateY(-8px)' }, {}], { duration: 130, easing: 'ease-out' })
+    if (!home && !document.body.classList.contains('en') && !matchMedia('(prefers-reduced-motion: reduce)').matches) c.animate([{ opacity: 0, transform: 'translateY(-8px)' }, {}], { duration: 130, easing: 'ease-out' })
   }
   // Lo escrito, sin la parte completada (la selección que llega al final)
   const own = () => i.selectionEnd === i.value.length && i.selectionStart < i.selectionEnd ? i.value.slice(0, i.selectionStart) : i.value
@@ -208,5 +219,5 @@
   }
   i.onmousedown = () => { if (home && !hist) hist = true, show() } // el historial del inicio: al hacer clic en la barra
   c.onmousedown = e => { if (e.target !== i) e.preventDefault(), i.focus() } // el ícono y los bordes también son la caja
-  onmousedown = e => { if (!c.contains(e.target) && !l.contains(e.target) && !mk.contains(e.target)) console.log('arg:bar') }
+  onmousedown = e => { if (!c.contains(e.target) && !l.contains(e.target) && !mk.contains(e.target)) console.log('arg:bar' + (document.body.classList.contains('en') && !e.button ? `:${e.clientX}:${e.clientY}` : '')) }
 </script>

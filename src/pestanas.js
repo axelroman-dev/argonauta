@@ -9,7 +9,7 @@
 // debajo de la página); nueva: 'junto' a la que la abrió o al 'final'; cerrar: a la vista queda la de la 'derecha' o la 'ultima'
 // usada; x: la ✕ 'siempre' o al pasar ('hover'); ancho: 'fijo' o 'ajustar' (que quepan todas); avisar: al cerrar una ventana con varias.
 // Además de los de BaseWindow, una Pestana emite 'medida' (cambió de tamaño sin estar a la vista) y recibe 'se-queda' (no se cerró).
-const { BaseWindow, View, WebContentsView, Menu, session, app, dialog } = require('electron')
+const { BaseWindow, View, WebContentsView, Menu, session, app, dialog, screen } = require('electron')
 const { EventEmitter } = require('events')
 const { t } = require('./idioma'), ajustes = require('./ajustes'), atajosM = require('./atajos'), barraM = require('./barra'), { wins } = require('./comun'), { PESTANAS, viva } = require('./vistas')
 
@@ -118,9 +118,11 @@ class Marco {
     if (this.cierre === g) this.cierre = null
   }
   ir(d) { const n = this.l.length; if (n > 1) this.activar(this.l[(this.l.indexOf(this.act) + d + n) % n]) }
-  aparte(p) { // a una ventana nueva, con lo que tiene: la página no se recarga
+  aparte(p, en) { // a una ventana nueva, con lo que tiene: la página no se recarga. en: donde se soltó al arrastrarla (en Wayland la pone el sistema)
     if (this.l.length < 2) return
-    const b = this.win.getBounds(), { x, y, ...o } = this.o, m = new Marco({ ...o, width: b.width, height: b.height }, this.clave)
+    const { width, height } = this.win.getNormalBounds(), { x, y, ...o } = this.o
+    if (en) { const a = screen.getDisplayNearestPoint(en).workArea; o.x = Math.max(a.x, Math.min(en.x - 120, a.x + a.width - width)); o.y = Math.max(a.y, Math.min(en.y - 18, a.y + a.height - height)) }
+    const m = new Marco({ ...o, width, height }, this.clave)
     this.soltar(p); p.madre = null; m.poner(p, 0, true); for (const w of wins) w.paint()
   }
   op(o) {
@@ -134,6 +136,7 @@ class Marco {
     if (o.op === 'ir') { this.activar(p); if (this.win.isFocused()) p.emit('focus') } // también si ya estaba: el foco vuelve a la página
     else if (o.op === 'cerrar') p.close()
     else if (o.op === 'mover') { this.l.splice(this.l.indexOf(p), 1); this.l.splice(Math.max(0, Math.min(this.l.length, o.a | 0)), 0, p); this.pintar() }
+    else if (o.op === 'sacar') this.aparte(p, { x: o.x | 0, y: o.y | 0 })
     else if (o.op === 'menu') this.menu(p)
   }
   menu(p) {

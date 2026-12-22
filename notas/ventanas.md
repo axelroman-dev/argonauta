@@ -16,6 +16,9 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
   diálogos y menús de Electron, `real(win)` (`comun.js`). El ajuste vale para lo que se abra desde entonces. `Ctrl+N`, Shift+clic, otro perfil y las aisladas: otra ventana (cada una de un solo perfil o sesión, `clave`); lo demás, pestaña
   (`target=_blank` junto a la suya; rueda y Ctrl+clic, detrás: `fondo`). `Ctrl+1…9` es el lugar (`me.nDe(x)`), sin números en la barra. Cerrar la ventana pide permiso pestaña por pestaña (`Marco.cerrar`, `se-queda`) y guarda todas para la próxima vez.
   La página de un `window.open` se cree a la vista aunque su `View` esté oculto: `esconder()`.
+  **Arrastrarlas** (22 de diciembre de 2026, pedido del usuario; `arrastre.html`, la pieza que comparten la tira y «una sola barra»): entre otras las ordena; soltarla a más de 24 px de la barra la pasa a una ventana nueva
+  (`aparte(p, punto)`, sin recargar). Con el puntero capturado, no con el arrastre de HTML: ese no dice dónde se soltó fuera de la ventana. En Wayland el lugar de la ventana nueva lo decide el sistema. En «una sola
+  barra» un chip se elige al soltar (elegirlo cambia de barra) y la de la vista se arrastra por su ícono (el resto de `#t` mueve la ventana). Sin hacer: soltarla en otra ventana de argonauta (en Wayland no se sabe cuál hay debajo).
 - **Sin pestañas (por defecto):** Ctrl+N abre otra ventana en blanco (en el perfil de la ventana: antes, siempre el principal) y el gestor de ventanas hace el resto. Ctrl+Alt+N, el clic con
   la rueda, Ctrl+clic y Shift+clic en un enlace (`background-tab` o `new-window` sin tamaño) abren otra ventana con el
   mismo perfil. `target=_blank` y `window.open` sin tamaño también (antes iban a la misma ventana; se cambió por los

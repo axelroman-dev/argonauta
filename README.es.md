@@ -75,7 +75,7 @@ En la barra de URL, lo que no es una dirección se busca: `clima mañana`, `node
 | `Ctrl+P`         | Imprimir la página o guardarla como PDF |
 | `Ctrl+Shift+B`   | Buscar en marcadores, agrupados por carpeta: Enter abre, `Ctrl+Enter` en otra ventana; «Organizar en carpetas…» lleva a los ajustes |
 | `Ctrl+Shift+P`   | Paleta de comandos: busca cualquier acción por su nombre (sin tildes) y la ejecuta, con su atajo al lado |
-| `Ctrl+L`         | Barra de URL (Enter confirma; Esc o clic fuera cierra) |
+| `Ctrl+L`         | Editar la URL en la barra de título, como con un clic en ella (Enter confirma; Esc o clic fuera cierra) |
 | `Alt+←` / `Alt+→` | Atrás / adelante (también las flechas de la barra de título y los botones laterales del ratón) |
 | `Alt+Inicio`     | Volver a la página de inicio en esta misma ventana (también la casa de la barra de título); `Alt+←` regresa a la página |
 | `Ctrl+W`         | Cerrar la ventana                   |
@@ -181,7 +181,7 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
 - **Pestañas, opcionales** (apagadas por defecto; Ajustes › Apariencia › Pestañas, la bienvenida o `Ctrl+T`): varias páginas en una
   ventana, cada una con todas sus herramientas. Los enlaces que abren otra página van en una pestaña junto a la tuya; con
   la rueda o `Ctrl`+clic, en segundo plano; con `Shift`+clic, en una ventana. `Ctrl+1`…`Ctrl+9` van por su lugar,
-  `Ctrl+Tab` a la anterior que usaste, `Ctrl+W` cierra la pestaña y `Ctrl+Shift+W` la ventana. Se ordenan arrastrándolas;
+  `Ctrl+Tab` a la anterior que usaste, `Ctrl+W` cierra la pestaña y `Ctrl+Shift+W` la ventana. Se ordenan arrastrándolas, y si las sueltas fuera de la barra pasan a su propia ventana;
   con clic derecho se duplican, se pasan a una ventana nueva (sin recargarlas) o se cierran las otras. Cada perfil y cada
   sesión aislada tiene su ventana. Tres estilos: **arriba** (la tira sobre la barra), **una sola barra** (dentro de la barra de siempre:
   la de la vista muestra la URL y las demás son chips a sus lados) y **abajo** (debajo de la página); también dónde se abren las
