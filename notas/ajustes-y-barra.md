@@ -13,7 +13,7 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
   (`ventana`, al cerrar) y las extensiones desactivadas. `ajustes.save()` relee el archivo antes de escribir.
 - **Paleta de comandos** (`Ctrl+Shift+P`, `paleta.html`): para no tener que recordar ~35 atajos. Se eligió frente a
   mover la ayuda de F1 a los ajustes con un buscador: la paleta ejecuta, y muestra el atajo para aprenderlo. Los
-  comandos están en `CMDS` (ventana.js), **por categoría** (diciembre de 2026, pedido del usuario: Navegar, Ventanas,
+  comandos están en `CMDS` (`ordenes.js`), **por categoría** (diciembre de 2026, pedido del usuario: Navegar, Ventanas,
   Perfiles y sesiones, Desarrollo, Simular, Capturas, Vista, Ajustes, Ayuda); al agregar un atajo, sumarlo ahí también, en
   la suya. Sin buscar se ven con títulos: las ventanas abiertas, «Recientes» (los 5 últimos usados) y las categorías; al
   buscar, una lista sola por coincidencia con la categoría al lado.

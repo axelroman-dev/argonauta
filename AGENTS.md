@@ -14,8 +14,8 @@ Un resumen por decisión. **Antes de tocar una de estas partes, leer su archivo 
 y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el detalle en `notas/`, y aquí una línea.
 
 ### Reglas que valen siempre
-- **Al agregar un atajo o comando:** la clave en `DEF` (`atajos.js`), el comando en `CMDS` (`ventana.js`, en su categoría), la fila en `KEYS` (`teclas.js`), y si es
-  de desarrollo, en `TOOLS`. Un botón de la barra, en `barra.js`. Las dos páginas de documentación (`docs/docs/`, `docs/es/docs/`) y los dos README, a la vez.
+- **Al agregar un atajo o comando:** la clave en `DEF` (`atajos.js`), el comando en `CMDS` (`ordenes.js`, en su categoría), la fila en `KEYS` (`teclas.js`), y si es
+  de desarrollo, en `TOOLS` (`ordenes.js`). Un botón de la barra, en `barra.js`. Las dos páginas de documentación (`docs/docs/`, `docs/es/docs/`) y los dos README, a la vez.
 - **Una tarjeta nueva sobre la página:** `tarjeta.js`, y el módulo en `deHerramienta()`. Al usar algo nuevo de `win`, agregarlo en `Pestana`; en diálogos y menús, `real(win)`.
 - **Un dato nuevo:** por perfil (`porPerfil`, `P`) o de la máquina (`ajustes.json`; si no debe viajar, fuera de `COMPARTIDOS` y de `sync.js`). Con secretos, permisos 600.
 - **Textos:** en español con `t('…')` (main) o `{{…}}` (vistas) y su traducción en `en.json` (`bun run claves`). En un módulo que importa `t`, no usar `t` como nombre local.
@@ -98,6 +98,7 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
     El 18 de diciembre de 2026 había vuelto a pasar de 1100: salieron `paleta.js` (la paleta y sus modos), `listas.js` (los
     buscadores de marcadores e historial), `bienvenida.js` y `login.js` (la pregunta tras un login); quedó en ~870. Los
     módulos con una vista de herramienta van en `deHerramienta()`, la única lista (antes eran cuatro copias).
+    El 22 de diciembre de 2026, de 1021 a ~820: `ordenes.js` (las listas de la paleta y de la llave; las acciones le llegan) y `rellenar.js` (el desplegable de los login, los códigos y el submenú de Bitwarden).
     **Una tarjeta nueva sobre la página** se hace con `tarjeta.js` (`tarjeta(x, VISTA, 'pre', op)`: crearla, mostrarla, cerrarla, sus
     avisos `arg:pre:` y `run('función', datos)`), y los programas del usuario (`bw`, `claude`) se buscan con `ejecutables.js`.
   - Datos: `perfiles.js` (dueño único, socket, sesiones, permisos), `extensiones.js`, `mocks.js`, `usuarios.js`,

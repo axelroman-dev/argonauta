@@ -5,22 +5,22 @@ const { app, BaseWindow, WebContentsView, session, clipboard, ClipboardItem, nat
 const { t } = require('./idioma')
 const fs = require('fs'), path = require('path'), net = require('net')
 const { persist, home, fix, local, lanIp, wins, abrir, urlDocs, wait } = require('./comun')
-const ajustes = require('./ajustes'), { MODES } = ajustes, apariencia = require('./apariencia')
+const ajustes = require('./ajustes'), apariencia = require('./apariencia')
 const { TITLE, HELP, BAR, FIND, TOAST, AUTH, PALETTE, MARKS, errorPage, why, viva: alMostrar, PASIVAS } = require('./vistas')
 const { certDe, LOCAL, holder, PERFILES, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, abrirEn } = require('./perfiles')
 const historialM = require('./historial'), barraM = require('./barra'), inicioM = require('./inicio'), atajosM = require('./atajos'), buscador = require('./buscador')
 const { ready } = require('./extensiones')
 const camposM = require('./campos')
-const mocksM = require('./mocks'), { mockHit, fulfill } = mocksM, usuariosM = require('./usuarios')
+const mocksM = require('./mocks'), { mockHit, fulfill } = mocksM
 require('./passkeys') // las passkeys de Bitwarden en las páginas (ipcMain)
-const { picker, pickerT } = require('./selector'), gestoresTodos = require('./gestores'), boveda = require('./boveda'), totpM = require('./totp'), vacia = require('./vacia'), visorM = require('./visor')
+const boveda = require('./boveda'), vacia = require('./vacia'), visorM = require('./visor')
 const bloqueosM = require('./bloqueos'), paramsM = require('./params')
 const { NETS, SIZES, CPUS, REGIONS, active, emulate: cdp, fullShot, responsive } = require('./emulacion')
 const { contextMenu, reloadMenu, chatMenu } = require('./menu')
 const sesionesM = require('./sesiones'), ventanas = require('./ventanas'), marcadoresM = require('./marcadores'), iconosM = require('./iconos')
 const red = require('./red'), qr = require('./qr')
 const chatIA = require('./ia'), descargas = require('./descargas'), salirDe = require('./salir')
-const pestanas = require('./pestanas')
+const pestanas = require('./pestanas'), ordenes = require('./ordenes'), rellenar = require('./rellenar')
 const paletaDe = require('./paleta'), listasDe = require('./listas'), bienvenida = require('./bienvenida'), login = require('./login')
 const dialogo = require('./dialogo'), permisos = require('./permisos'), colgada = require('./colgada'), compartir = require('./compartir')
 const problemas = require('./problemas'), devtools = require('./devtools'), ajustesPanel = require('./panel'), almacen = require('./almacen'), cambiar = require('./cambiar'), inspector = require('./inspector'), probarApi = require('./api'), marcar = require('./marcar'), herramientas = require('./herramientas'), utilidades = require('./utilidades'), imprimir = require('./imprimir')
@@ -55,7 +55,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   // De qué perfil son sus datos (marcadores, mocks, credenciales, sesiones, nombres de puertos…): '' el principal
   const P = own ? perfil : ''
   const PG = iso ? gestorDe : P // el del gestor de contraseñas: una aislada, el del perfil desde el que se abrió
-  const { mocksFor } = mocksM.de(P), { usersFor, loose } = usuariosM.de(P), { blocksFor } = bloqueosM.de(P), gestoresM = gestoresTodos.de(PG)
+  const { mocksFor } = mocksM.de(P), { blocksFor } = bloqueosM.de(P)
   const sesiones = sesionesM.de(P), marcadores = marcadoresM.de(P), iconos = iconosM.de(P), prefsP = ajustes.perfil(P), params = paramsM.de(P), { visits, vistas, remember, olvidar } = historialM.de(P)
   // Tamaño (y posición, en la primera ventana) de la última que se cerró
   const v = ajustes.prefs.ventana, ok = n => Number.isFinite(n) && n >= 200
@@ -132,7 +132,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     get mocks() { return mocks }, get mockN() { return mockN }, get noCors() { return noCors }, get dt() { return dt },
     isLocal: () => isLocalSes(ses), blank: () => blank(), chips: () => chips(), note: (s, o) => note(s, o), paintSoon: () => paintSoon(),
     paintTitle: () => paintTitle(), paintAll: () => paintAll(), layout: () => layout(), rest: () => rest(), onEsc: (v, f) => onEsc(v, f),
-    msg: (v, f) => msg(v, f), wipe: () => wipe(), cors: () => cors(), users: show => users(show), usadoGestor: () => usadoGestor, rules: u => rules(u), twin: u => twin(u), nombrar: () => paleta.nombre(), nombreDe: u => portName(u),
+    msg: (v, f) => msg(v, f), wipe: () => wipe(), cors: () => cors(), users: show => users(show), usadoGestor: () => rel.usado(), rules: u => rules(u), twin: u => twin(u), nombrar: () => paleta.nombre(), nombreDe: u => portName(u),
     get pagina() { return pag }, origen: () => origen(), aPagina: (n, q) => aPagina(n, q),
     nav: u => nav(u), docs: () => verDocs(), bienvenida: () => bien.show(), useSession: n => paleta.usarSesion(n), reload: () => reload(), storage: () => alm.toggle(), inspector: () => ins.toggle(), get api() { return api }, sesionDe: u => iso || own || sessionFor(u), otro: () => paleta.otro(), params: () => params, marcadores: () => marcadores, marksChanged: () => listas.marksChanged(), iconos, favicon: () => fav.tomar(), tools: () => TOOLS,
     get htmlFull() { return htmlFull }, keys: (e, i) => keys(e, i), contexto: () => dv.contexto(), verChat: () => ia.ver('agente'),
@@ -141,6 +141,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const dv = problemas(ctx), dt = devtools(ctx), panel = ajustesPanel(ctx), alm = almacen(ctx), sw = cambiar(ctx), ins = inspector(ctx), api = probarApi(ctx), mk = marcar(ctx), her = herramientas(ctx), uti = utilidades(ctx), ia = chatIA(ctx), des = descargas({ win, mem, P, bar, pal, mkv, front: ctx.front, over: ctx.over, note: ctx.note, layout: ctx.layout, rest: ctx.rest, onEsc: ctx.onEsc, msg: ctx.msg, ajustes: () => panel.open('descargas'), get ses() { return ses }, get me() { return me } }), imp = imprimir(Object.assign(Object.create(ctx), { des })), com = compartir(ctx), bov = boveda(Object.assign(Object.create(ctx), { url: () => wc.getURL(), ajustes: () => panel.open('contrasenas') })), col = colgada(Object.assign(Object.create(ctx), { ours: () => dv.ours(), quitar: id => quitarToast(id) }))
   const fav = iconosM.deVentana({ iconos, privada: () => !!iso || process.argv.includes('--temp'), get ses() { return wc.session }, ...(tab && { pestana: png => win.ponerIcono(png) }), reducir: c => title.webContents.executeJavaScript(c) })
   const paleta = paletaDe(ctx), listas = listasDe(ctx), bien = bienvenida(ctx), log = login(ctx), per = permisos.deVentana(ctx), dlg = dialogo({ win, mem, per, log, get wc() { return wc }, over: () => over(null), encima: () => over(OVER.at(-1)), layout: () => layout(), rest: () => rest(), onEsc: (v, f) => onEsc(v, f), msg: (v, f) => msg(v, f), pausa: () => col.imprimiendo() })
+  const rel = rellenar(Object.assign(Object.create(ctx), { dlg, bov })), { users } = rel
   const layout = () => {
     if (tab && wc && !wc.isDestroyed()) aLaTira()
     if (win.isDestroyed()) return // p. ej. la imagen de un toast que termina de cargar con la ventana ya cerrada
@@ -534,66 +535,6 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     }
     e.preventDefault()
   }
-  // El desplegable de los login (selector.js): los usuarios de prueba de este host y, con un gestor de contraseñas activo (gestores.js),
-  // los suyos, que se piden al enfocar un login (gestor: true) o con Ctrl+U. ofrecidos: lo que ve la página, con las claves (solo aquí)
-  let ofrecidos = [], ofrecidosEn = '', usadoGestor = null // usadoGestor: lo que se rellenó desde un gestor (login.js no ofrece guardarlo)
-  const deOrigen = u => { try { return new URL(u).origin } catch { return '' } }
-  const users = async (show, gestor) => {
-    const u = wc.getURL(), G = /^https?:/.test(u) && gestoresM.activos().length > 0
-    const prueba = usersFor(u).map(x => ({ n: String(x.nombre ?? x.usuario ?? ''), u: String(x.usuario ?? ''), p: String(x.clave ?? ''), g: '' }))
-    const pinta = (l, s) => { ofrecidos = l; ofrecidosEn = deOrigen(u)
-      return world(`(${picker})(${JSON.stringify(l.map(({ n, u, g, a, m }) => ({ n, u, g, a: !!a, m })))}, ${JSON.stringify(s)}, ${loose()}, ${JSON.stringify(pickerT())}, ${G})`) }
-    if (!G || !(show || gestor)) return (prueba.length || show || G) && pinta(prueba, !!show)
-    const esp = gestoresM.activos().map(g => ({ g: g.nombre, m: t('Buscando…') })) // mientras responde el gestor
-    pinta([...prueba, ...esp], show ? true : 'foco')
-    const r = await gestoresM.buscar(u); if (wc.isDestroyed() || deOrigen(wc.getURL()) !== deOrigen(u)) return
-    pinta([...prueba, ...r.flatMap(x => [...x.items.map(i => ({ ...i, g: x.g, id: x.id })),
-      ...(x.aviso ? [x.aviso.accion ? { n: x.aviso.texto, g: x.g, id: x.id, a: x.aviso.accion } : { g: x.g, m: x.aviso.texto }] : !x.items.length ? [{ g: x.g, m: t('Nada guardado para este sitio') }] : [])])], 'foco')
-  }
-  // Los códigos de verificación de las cuentas del sitio (totp.js), al enfocar un campo de código: los del gestor, ya calculados
-  let otpOfrecidos = [], otpEn = ''
-  const otps = async () => {
-    const u = wc.getURL(); if (!/^https?:/.test(u) || !gestoresM.activos().length) return
-    const r = await gestoresM.buscar(u); if (wc.isDestroyed() || deOrigen(wc.getURL()) !== deOrigen(u)) return
-    const l = r.flatMap(x => {
-      const c = x.items.map(i => ({ i, c: i.totp && totpM.codigo(i.totp) })).filter(y => y.c)
-      return [...c.map(({ i, c }) => ({ u: c.codigo.length === 6 ? c.codigo.slice(0, 3) + ' ' + c.codigo.slice(3) : c.codigo, n: `${i.u || i.n} · ${c.resta} s`, g: x.g, id: x.id, otp: i.totp })),
-        ...(x.aviso ? [x.aviso.accion ? { n: x.aviso.texto, g: x.g, id: x.id, a: x.aviso.accion } : { g: x.g, m: x.aviso.texto }] : !c.length ? [{ g: x.g, m: t('Ninguna cuenta de este sitio tiene código de verificación') }] : [])]
-    })
-    otpOfrecidos = l; otpEn = deOrigen(u)
-    world(`window.__arg?.ponerOtps(${JSON.stringify(l.map(({ n, u, g, a, m }) => ({ n, u, g, a: !!a, m })))})`)
-  }
-  // El submenú de Bitwarden del clic derecho (menu.js), como el de la extensión: rellenar, copiar, el código, generar y la bóveda
-  const bwMenu = async p => {
-    const u = wc.getURL(), g = gestoresM.gestor('bitwarden'); if (!/^https?:/.test(u) || !g.on()) return null
-    const boveda_ = { label: t('Abrir la bóveda'), click: () => bov.show() }
-    const r = await g.buscar(u)
-    if (r.aviso) return [r.aviso.accion ? { label: t('Desbloquear…'), click: () => desbloquear('bitwarden') } : { label: r.aviso.texto, enabled: false }, { type: 'separator' }, boveda_]
-    const esc = s => s.replace(/&/g, '&&'), nombre = i => esc(i.u && i.n && i.u !== i.n ? `${i.u} · ${i.n}` : i.u || i.n)
-    const copia = (s, secreto) => boveda.copiar(s, secreto).then(() => note(secreto ? t('Copiado: se borra del portapapeles en 60 s') : t('Copiado'), { tono: 'ok', id: 'bov' }))
-    const sub = (filtro, fn) => { const l = r.items.filter(filtro); return l.length ? l.map(i => ({ label: nombre(i), click: () => fn(i) })) : [{ label: t('Nada guardado para este sitio'), enabled: false }] }
-    const generar = async () => { const s = await g.generar(); await copia(s, true); if (p.isEditable) wc.insertText(s) }
-    return [
-      { label: t('Rellenar el login'), submenu: sub(i => i.u || i.p, i => { usadoGestor = { host: new URL(wc.getURL()).host, u: i.u, p: i.p }; world(`window.__arg?.rellenarAqui(${JSON.stringify(i.u)}, ${JSON.stringify(i.p)})`) }) },
-      { label: t('Copiar usuario'), submenu: sub(i => i.u, i => copia(i.u)) },
-      { label: t('Copiar contraseña'), submenu: sub(i => i.p, i => copia(i.p, true)) },
-      { label: t('Copiar código de verificación'), submenu: sub(i => i.totp && totpM.leer(i.totp), i => { const c = totpM.codigo(i.totp); if (c) copia(c.codigo, true) }) },
-      { type: 'separator' },
-      { label: p.isEditable ? t('Generar una contraseña y escribirla') : t('Generar una contraseña (se copia)'), click: () => generar().catch(e => note(`Bitwarden: ${e.message}`, 'err')) },
-      boveda_,
-    ]
-  }
-  const desbloquear = async id => { // la contraseña maestra, en la tarjeta de argonauta; va solo al gestor
-    const g = gestoresM.gestor(id); if (!g) return
-    for (;;) {
-      const c = await dlg.clave({ titulo: t('Desbloquear {g}', { g: g.nombre }), texto: t('Tu contraseña maestra va solo a {g}, en este equipo; argonauta no la guarda.', { g: g.nombre }), boton: t('Desbloquear') })
-      if (!c) return
-      let r; try { r = await g.desbloquear(c) } catch (e) { r = { error: e.message } }
-      if (r.ok) { note(t('{g}: desbloqueado', { g: g.nombre }), 'ok'); return world('window.__arg?.modo?.()').then(m => m === 'otp' ? otps() : users('foco', true)) }
-      note(`${g.nombre}: ${r.error}`, 'err')
-    }
-  }
-
   // Guardar el inicio de sesión (guardar.js): solo en localhost y en los perfiles con nombre
   // Autocompletado de los campos (campos.js): en localhost con su perfil persistente y en los perfiles con nombre
   const recuerda = u => /^https?:/.test(u) && (!!own && ses === own || (isLocalSes(ses) && local(u)))
@@ -689,18 +630,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       if (text === 'arg:visor:copiar') return world('window.__visor?.copia').then(s => s && copiarVisor(s))
       if (text.startsWith('arg:vacia:')) return VACIA[text.slice(10)]?.()
       if (text === 'arg:campos') return camposCola() // campos.js
-      // Solo si lo pidió el desplegable (mundo aislado: la página no llega a __arg); si no, una página podría hacerse rellenar las credenciales y leerlas
-      if (text === 'arg:login:buscar') return world(`window.__arg?.buscado === true && !!(window.__arg.buscado = 'hecho')`).then(ok => ok && users(false, true)) // una vez: la página también escribe en la consola // enfocó un login: lo del gestor
-      if (text === 'arg:otp:buscar') return world(`window.__arg?.otpPide === true && !(window.__arg.otpPide = false)`).then(ok => ok && otps())
-      const m = /^arg:(login|otp):(\d+)(:s)?$/.exec(text), lista = m?.[1] === 'otp' ? otpOfrecidos : ofrecidos
-      const x = m && (m[1] === 'otp' ? otpEn : ofrecidosEn) === deOrigen(wc.getURL()) && lista[parseInt(m[2])]
-      if (x && !x.m) world(`window.__arg?.pedido === ${JSON.stringify(text.slice(4))} && !(window.__arg.pedido = '')`).then(ok => {
-        if (!ok) return
-        if (x.a === 'desbloquear') return desbloquear(x.id)
-        if (m[1] === 'otp') { const c = totpM.codigo(x.otp); return c && world(`__arg.fillOtp(${JSON.stringify(c.codigo)})`) } // recalculado: pudo cambiar mientras elegía
-        usadoGestor = x.id ? { host: new URL(wc.getURL()).host, u: x.u, p: x.p } : null
-        world(`__arg.fill(${JSON.stringify(x.u)}, ${JSON.stringify(x.p)}, ${!!m[3]})`)
-      })
+      if (rel.aviso(text)) return
     })
     // window.open con tamaño (OAuth, pagos…): un popup de verdad, que se cierra con esta ventana. Lo demás (window.open sin
     // tamaño, target=_blank también en formularios POST, rueda, Ctrl/Shift+clic): otra ventana de argonauta que adopta la
@@ -730,7 +660,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       } }
     })
     wc.on('did-create-window', p => win.once('closed', () => p.isDestroyed() || p.close()))
-    wc.on('context-menu', (e, p) => contextMenu(win, wc, p, { hist, reload, pestana: tab, twin: u => twin(u, { fondo: true }), devtools: () => dt.open(), guardar: u => des.guardar(wc, u), bitwarden: () => bwMenu(p) }))
+    wc.on('context-menu', (e, p) => contextMenu(win, wc, p, { hist, reload, pestana: tab, twin: u => twin(u, { fondo: true }), devtools: () => dt.open(), guardar: u => des.guardar(wc, u), bitwarden: () => rel.menu(p) }))
     wc.on('did-finish-load', () => setTimeout(snap, 800)) // la miniatura del visor de ventanas, ya pintada
     wc.on('page-title-updated', (e, ti, explicit) => { pageTitle = explicit ? ti : ''; keep(wc.getURL()); paintTitle() }) // sin <title>, Chromium da la URL
     layout(); if (had) dt.open(had)
@@ -783,147 +713,12 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     }).catch(() => {})
   })
 
-  // Paleta de comandos (Ctrl+Shift+P): [nombre, clave del atajo, acción, otras palabras para encontrarla]. Lo último usado, primero
   // Otras ventanas de argonauta (de este proceso): Ctrl+Tab / Ctrl+Shift+Tab, o «Ir a» en la paleta
   const jump = n => { const w = [...wins].find(x => x.nDe(me) === n); if (!w) return note(tab ? t('No hay pestaña {n}', { n }) : t('No hay ventana {n}', { n })); if (w !== me) w.focus() }
   const isoWin = () => blank() && !failed ? open('about:blank', true, { iso: true, gestorDe: PG, de: me }) : open(failed || wc.getURL(), false, { iso: true, gestorDe: PG, de: me })
-  // Paleta de comandos: [nombre, su clave en atajos.js, acción, otras palabras, categoría]. Sin buscar se ven por categoría, en este orden
-  const CMDS = Object.entries({
-    [t('Navegar')]: [
-      [t('Abrir una URL'), 'url', showBar, 'barra direccion ir navegar'],
-      [t('Ir al inicio en esta ventana'), 'inicio', () => inicio(), 'casa home pagina principal volver regresar'],
-      [t('Atrás'), 'atras', () => hist(-1), 'volver'],
-      [t('Adelante'), 'adelante', () => hist(1), ''],
-      [t('Recargar'), 'recargar', reload, 'refrescar'],
-      [t('Recargar sin caché'), 'recargar-forzado', hard, 'refrescar forzar'],
-      [t('Buscar en la página'), 'buscar', showFind, 'texto encontrar'],
-      [t('Abrir esta ruta en otro host o puerto'), 'otro-host', () => paleta.otro(), 'ruta path host puerto port staging produccion entorno cambiar'],
-      [t('Parámetros guardados de este host: prenderlos o apagarlos en la URL'), 'params', () => paleta.params(), 'params query debug lang parametros guardados interruptor'],
-      [t('Descargas: abrir, mostrar en la carpeta o volver a descargar'), 'descargas', () => des.toggle(), 'bajar archivos reportes download pdf excel'],
-      [t('Imprimir o guardar como PDF'), 'imprimir', () => imp.show(), 'impresora print exportar reporte papel'],
-      [t('Historial: buscar y abrir'), 'historial', () => listas.historial(), 'visitas historial'],
-      [t('Buscar en marcadores'), 'marcadores', () => listas.marcadores(), 'favoritos bookmarks abrir'],
-      [t('Guardar en marcadores o editarlo: nombre, URL y carpeta'), 'marcar', () => listas.marcar(), 'marcador favorito bookmark carpeta estrella editar renombrar'],
-    ],
-    [t('Ventanas')]: [
-      [t('Ventana nueva en blanco (en este perfil)'), 'nueva', () => fresh(), ''],
-      [t('Pestaña nueva'), 'pestana', () => pestana(), 'tab pestañas abrir blanco'],
-      [t('Pestaña siguiente'), 'pest-siguiente', () => tab ? win.marco.ir(1) : pestana(), 'tab derecha cambiar'],
-      [t('Pestaña anterior'), 'pest-anterior', () => tab ? win.marco.ir(-1) : pestana(), 'tab izquierda cambiar'],
-      [t('Pasar esta pestaña a una ventana nueva'), 'pest-aparte', () => tab ? win.marco.aparte(win) : pestana(), 'tab separar sacar'],
-      [t('Pestañas: encenderlas, su estilo'), 'pestanas', () => panel.open('apariencia', t('Pestañas')), 'tabs ventanas modo configuracion'],
-      [t('Ventana aislada con esta página'), 'aislada', isoWin, 'incognito privada sesion'],
-      [tab ? t('Otra pestaña con esta página') : t('Otra ventana con esta página'), 'duplicar', dup, 'duplicar copia'],
-      [t('Siguiente ventana'), 'siguiente', () => sw.direct(1), 'cambiar alternar visor'],
-      [t('Ventana anterior'), 'anterior', () => sw.direct(-1), 'cambiar alternar visor'],
-      [tab ? t('Cerrar la pestaña') : t('Cerrar la ventana'), 'cerrar', () => win.close(), 'salir'],
-      [t('Reabrir la última ventana cerrada'), 'reabrir', () => reopen(), 'deshacer recuperar restaurar'],
-      [t('Restaurar las ventanas de la última vez'), 'restaurar', () => { restored = false; restoreLast() }, 'sesion anterior recuperar abrir'],
-      [t('Siempre encima'), 'encima', top, 'fijar'],
-    ],
-    [t('Perfiles y sesiones')]: [
-      [t('Ventana nueva en otro perfil (o crear uno)'), 'perfil', () => paleta.perfiles(), 'perfil profile trabajo cliente proyecto cuenta'],
-      [t('Sesiones guardadas de este sitio: cambiar de usuario o guardar la actual'), 'sesiones', () => paleta.sesiones(), 'usuario login cuenta cookies rol perfil'],
-      [t('Usuarios de prueba del login'), 'usuarios', () => users(true), 'credenciales rellenar entrar'],
-      [t('Borrar los datos de este sitio'), 'borrar-datos', wipe, 'cookies storage cache limpiar'],
-    ],
-    [t('Desarrollo')]: [
-      [t('DevTools'), 'devtools', () => dt.toggle(), 'inspeccionar consola herramientas'],
-      [t('DevTools: a la derecha, abajo, a la izquierda o en otra ventana'), 'devtools-lado', () => dt.nextSide(), 'acoplar lado dock'],
-      [t('Información de la página: carga, Web Vitals, servidor, framework, almacenamiento'), 'info', () => dv.toggleInfo(), 'permisos cookies rendimiento tiempo lcp cls cookies storage react vue'],
-      [t('Herramientas de desarrollo: el menú de la llave, con sus atajos'), 'herramientas', () => her.toggle(), 'llave herramientas tools menu atajos'],
-      [t('Utilidades: JSON, Base64, JWT, hash, UUID, fechas, colores, regex, comparar textos…'), 'utilidades', () => uti.toggle(), 'it-tools extras convertir generar encode decode codificar decodificar url html timestamp unix epoch color hex rgb contraseña password token qr lorem diff camelcase snake md5 sha256 hmac binario typescript interface csv excel cron crontab scrypt firmar datos falsos fake'],
-      [t('Chat con IA al lado de la página: abrir o cerrar'), 'ia', () => ia.toggle(), 'ai asistente inteligencia artificial preguntar'],
-      [t('Agente: Claude Code programa en la carpeta de tu proyecto'), 'agente', () => ia.ver('agente'), 'ai ia claude code programar agente'],
-      [t('Chat web: Claude, ChatGPT, Copilot o Gemini al lado de la página'), 'chat-web', () => ia.ver('web'), 'ai ia chatgpt gpt copilot gemini claude preguntar'],
-      [t('Peticiones: las últimas fetch y XHR, para copiarlas como curl o fetch o repetirlas'), 'peticiones', () => dv.showRequests(), 'red api fetch xhr curl repetir network peticiones recientes'],
-      [t('Probar una API: peticiones, colecciones y entornos, al estilo de Bruno'), 'api', () => api.toggle(), 'cliente http rest bruno bru coleccion entorno variables graphql postman insomnia post put delete curl peticion endpoint soap'],
-      [t('Problemas: peticiones que fallaron (respuesta y curl) y errores de la consola (con su stack)'), 'problemas', () => dv.showDetails(), 'errores red api fetch xhr 500 respuesta excepciones consola stack'],
-      [t('Inspector de la URL: partes, parámetros, JWT y copiar como curl o fetch'), 'inspector', () => ins.toggle(), 'url params query parametros curl fetch jwt token decodificar copiar'],
-      [t('Almacenamiento: ver y editar localStorage, sessionStorage y cookies'), 'almacen', () => alm.toggle(), 'storage cookies localstorage sessionstorage editar valores token'],
-      [t('Reporte de error: captura, información, errores y peticiones en Markdown'), 'reporte', () => dv.report(), 'bug ticket issue copiar compartir'],
-      [t('Copiar la URL de red'), 'url-red', lan, 'ip celular otro dispositivo'],
-      [t('Nombre de este puerto de localhost (se ve antes de la URL)'), 'nombre-puerto', () => paleta.nombre(), 'alias proyecto etiqueta renombrar'],
-    ],
-    [t('Simular')]: [
-      [t('Tamaño: móvil, tablet o escritorio'), 'tamano', nextSize, 'movil celular responsive dispositivo'],
-      [t('Esquema de color: sistema, oscuro o claro'), 'esquema', () => theme(), 'dark light modo prefers-color-scheme'],
-      [t('Red: normal, 3G lento o sin conexión'), 'red', () => network(), 'offline lenta conexion'],
-      [t('CPU lenta: normal, 4× o 6×'), 'cpu', () => cpu(), 'procesador rendimiento'],
-      [t('Región: idioma y zona horaria'), 'region', () => region(), 'locale hora pais'],
-      [t('Activar o desactivar CORS'), 'cors', cors, 'seguridad'],
-    ],
-    [t('Capturas')]: [
-      [t('Captura de lo visible'), 'captura', () => shot(false), 'screenshot pantallazo imagen'],
-      [t('Captura de la página entera'), 'captura-entera', () => shot(true), 'screenshot pantallazo imagen completa'],
-      [t('Capturas en móvil, tablet y escritorio'), 'capturas', () => shots(), 'responsive screenshot pantallazo tamaños diseño'],
-    ],
-    [t('Vista')]: [
-      [t('Acercar'), 'acercar', () => zoom(1), 'zoom'],
-      [t('Alejar'), 'alejar', () => zoom(-1), 'zoom'],
-      [t('Zoom al 100 %'), 'zoom-100', () => zoom(0), 'restablecer'],
-      [t('Pantalla completa'), 'pantalla', () => { f11 = !f11; fullscreen() }, ''],
-      [t('Borde fino'), 'borde', () => { border = !border; layout() }, 'marco'],
-      [t('URL junto al título: siempre, al cambiar o nunca'), 'url-modo', () => ajustes.setUrlMode(MODES[(MODES.indexOf(ajustes.urlMode) + 1) % 3]), 'barra titulo'],
-    ],
-    [t('Ajustes')]: [
-      [t('Ajustes'), 'ajustes', () => panel.open(panel.last), 'configuracion preferencias'],
-      [t('Ajustes › General'), 'aj-general', () => panel.open('general'), 'configuracion escritorio carpeta idioma'],
-      [t('Ajustes › Apariencia'), 'aj-apariencia', () => panel.open('apariencia'), 'barra botones pestañas tabs url inicio json'],
-      [t('Ajustes › Avisos y preguntas'), 'aj-avisos', () => panel.open('avisos'), 'notificaciones toasts preguntar cerrar'],
-      [t('Ajustes › Perfiles: crear, renombrar, borrar y sincronizar con git'), 'aj-perfiles', () => panel.open('perfiles'), 'perfil profile sync git repo maquinas sincronizar'],
-      [t('Ajustes › Atajos: cambiarlos o quitarlos'), 'aj-atajos', () => panel.open('atajos'), 'teclas teclado keymap shortcuts combinaciones reasignar'],
-      [t('Personalizar la barra: ordenar, mostrar u ocultar botones'), 'aj-barra', () => panel.open('apariencia', t('Barra de título')), 'barra titulo botones iconos ocultar'],
-      [t('Ajustes › Búsqueda: elegir el buscador o agregar otro'), 'aj-busqueda', () => panel.open('busqueda'), 'duckduckgo google bing brave ecosia motor buscar'],
-      [t('Ajustes › Historial: borrar visitas o todo'), 'aj-historial', () => panel.open('historial'), 'visitas limpiar'],
-      [t('Ajustes › Marcadores: organizar en carpetas'), 'aj-marcadores', () => panel.open('marcadores'), 'favoritos bookmarks carpetas renombrar'],
-      [t('Ajustes › Usuarios de prueba'), 'credenciales', () => panel.open('credenciales'), 'credenciales claves login'],
-      [t('Bóveda de Bitwarden: ver, copiar, crear y editar cuentas'), 'boveda', () => bov.toggle(), 'bitwarden contraseñas claves passwords vault 2fa totp otp passkeys generar'],
-      [t('Ajustes › Contraseñas: Bitwarden en el desplegable de los login'), 'aj-contrasenas', () => panel.open('contrasenas'), 'bitwarden keepassxc gestor de contraseñas claves passwords vault'],
-      [t('Ajustes › Autocompletado: ver y borrar lo guardado en los campos'), 'aj-campos', () => panel.open('campos'), 'formularios sugerencias olvidar valores autocompletar'],
-      [t('Ajustes › Sesiones guardadas: renombrar o borrar'), 'aj-sesiones', () => panel.open('sesiones'), 'usuarios cookies login administrar'],
-      [t('Ajustes › Extensiones'), 'extensiones', () => panel.open('extensiones'), 'react vue redux devtools'],
-      [t('Ajustes › Mocks de API'), 'aj-mocks', () => panel.open('mocks'), 'respuestas falsas fetch lenta retraso'],
-      [t('Ajustes › URLs bloqueadas'), 'aj-bloqueos', () => panel.open('bloqueos'), 'bloquear peticiones'],
-      [t('Ajustes › Descargas: preguntar o guardar directo, carpeta por sitio y PDF'), 'aj-descargas', () => panel.open('descargas'), 'download carpeta guardar bajar reportes'],
-      [t('Ajustes › IA: agente, chat web y su botón'), 'aj-ia', () => panel.open('chatia'), 'ai ia inteligencia artificial claude code chatgpt copilot gemini apagar ocultar boton'],
-      [t('Ajustes › Encabezados extra por host'), 'aj-encabezados', () => panel.open('encabezados'), 'headers authorization token tenant cabeceras'],
-      [t('Ajustes › Acerca de: versión y repositorio'), 'aj-acerca', () => panel.open('acerca'), 'informacion version autor github licencia'],
-    ],
-    [t('Ayuda')]: [
-      [t('Ayuda: los atajos'), 'ayuda', toggleHelp, 'teclas'],
-      [t('Documentación: cómo se usa todo, en la web'), 'docs', () => verDocs(), 'docs manual guia ayuda tutorial instrucciones'],
-      [t('Bienvenida: el recorrido inicial y la configuración'), 'bienvenida', () => bien.show(), 'tour inicio primeros pasos ayuda'],
-      [t('Novedades de esta versión'), 'novedades', () => bien.show(true), 'nuevo cambios version perfiles sync'],
-    ],
-  }).flatMap(([c, l]) => l.map(x => [...x, c]))
-
-  // Herramientas de desarrollo (la llave de la barra de título, herramientas.js): [título, [[id, nombre, ayuda, su clave en atajos.js, acción,
-  // pestañas]]]. Una entrada por ventana: si tiene pestañas, [[nombre, acción]], van debajo de ella como botones
-  const TOOLS = [
-    [t('Inspeccionar'), [
-      ['dt', t('DevTools'), t('Consola, elementos, red; dentro de la ventana'), 'devtools', () => dt.toggle()],
-      ['peticiones', t('Peticiones y errores'), t('Las últimas fetch y XHR (copiar como curl o fetch, repetir), las que fallaron y los errores de la consola, con su stack'), 'peticiones', () => dv.showRequests(), [
-        [t('Peticiones'), () => dv.showRequests()], [t('Fallidas'), () => dv.showDetails()], [t('Errores de la consola'), () => dv.showErrors()]]],
-      ['api', t('Probar una API'), t('Enviar peticiones y guardarlas en colecciones de Bruno, con entornos y variables'), 'api', () => api.toggle()],
-      ['almacen', t('Almacenamiento'), t('Ver y editar localStorage, sessionStorage y cookies'), 'almacen', () => alm.toggle(), [
-        ['localStorage', () => alm.show('local')], ['sessionStorage', () => alm.show('session')], [t('Cookies'), () => alm.show('cookie')]]],
-    ]],
-    [t('URL'), [
-      ['url', t('Inspector de la URL'), t('Partes, parámetros, JWT; copiar como curl o fetch'), 'inspector', () => ins.toggle()],
-      ['params', t('Parámetros guardados'), t('Prender o apagar ?debug=true y otros de este host'), 'params', () => paleta.params()],
-      ['otro', t('Abrir en otro host o puerto'), t('La misma ruta en staging, otro puerto…'), 'otro-host', () => paleta.otro()],
-      ['red', t('Copiar la URL de red'), t('Para abrirla desde el celular u otro equipo'), 'url-red', lan],
-    ]],
-    [t('Sitio'), [
-      ['sesiones', t('Sesiones guardadas'), t('Cambiar de usuario o guardar la sesión actual'), 'sesiones', () => paleta.sesiones()],
-      ['borrar', t('Borrar los datos de este sitio'), t('Cookies, storage y caché; recarga'), 'borrar-datos', wipe],
-    ]],
-    [t('Compartir'), [
-      ['reporte', t('Reporte de error'), t('Captura, información, errores y peticiones en Markdown'), 'reporte', () => dv.report()],
-      ['capturas', t('Capturas en móvil, tablet y escritorio'), t('Una por tamaño, sin barras'), 'capturas', () => shots()],
-    ]],
-  ]
+  // La paleta de comandos y las herramientas de la llave (ordenes.js)
+  const { CMDS, TOOLS } = ordenes({ showBar, inicio, hist, reload, hard, showFind, paleta, des, imp, listas, fresh, pestana, tab, win, panel, isoWin, dup, sw, top, users, wipe, dt, dv, her, uti, ia, api, ins, alm, lan, nextSize, theme, network, cpu, region, cors, shot, shots, zoom, toggleHelp, verDocs, bien, bov, reopen: (...a) => reopen(...a),
+    restaurar: () => { restored = false; restoreLast() }, pantalla: () => { f11 = !f11; fullscreen() }, borde: () => { border = !border; layout() } })
 
   // Una ventana guardada vuelve a su perfil: si lo tiene otro argonauta, la abre él (sin su historial de atrás y adelante);
   // si ya no existe, se dice. Nunca en otro perfil

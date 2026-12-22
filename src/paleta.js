@@ -1,5 +1,5 @@
 // La paleta de comandos (Ctrl+Shift+P) y lo que se elige en ella (paleta.html; ventana.js crea una por ventana con su
-// contexto x): las ventanas abiertas, los comandos (CMDS, de ventana.js) y sus otros modos: sesiones guardadas, perfiles,
+// contexto x): las ventanas abiertas, los comandos (CMDS, de ordenes.js) y sus otros modos: sesiones guardadas, perfiles,
 // «Abrir esta ruta en…», parámetros guardados y el nombre del puerto. palMode dice cuál se ve.
 // x: win, bar, pal, mkv, wc, ses, failed, me, P, setups, sesiones, prefsP, params y marcadores (funciones), visits, CMDS, panel, dv,
 // note, rest, nav, blank, msg, keys, portName, paintAll
