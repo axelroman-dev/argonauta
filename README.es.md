@@ -244,7 +244,7 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
   sale solo si no hay URL a la vista; aquí se enciende. Además, la URL junto al título, JSON y XML, y las pestañas (encenderlas, estilo y opciones).
 - **Botón de inicio** (en Apariencia, o con clic derecho en la casa): qué hace: ir al inicio en esa ventana (por defecto), abrir una página tuya o una
   ventana nueva. También se puede ocultar; `Alt+Inicio` va siempre al inicio.
-- **Historial**: el del perfil de la ventana, lo último primero (para buscar y abrir rápido, `Ctrl+H` lo muestra en su propia
+- **Historial**: el del perfil de la ventana, por día, con la hora y el ícono de cada sitio (para buscar y abrir rápido, `Ctrl+H` lo muestra en su propia
   vista, como el buscador de marcadores). Se busca por URL o título, un clic abre la página en
   la ventana y se puede borrar cada entrada o todo.
 - **Perfiles:** una tarjeta por perfil con su color e ícono (se arrastran para ordenarlas, y `Ctrl+Alt+P` sigue ese orden): abrir una ventana en él, editarlo, elegir con qué repo se
@@ -255,7 +255,6 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
   usarla en esta ventana o borrarla. Sin los valores de las cookies.
 - **Avisos y preguntas:** los avisos que llegan solos, por tipo, y las preguntas antes de cerrar.
 - **Acerca de** (la última): la versión, el autor, el repositorio y las versiones de Electron y Chromium.
-- **Historial:** por día, con la hora y el ícono de cada sitio; buscar, abrir, borrar una o todo.
 - **Usuarios de prueba** (`Ctrl+Shift+U`): todos, en una tarjeta por sitio, el de la página primero; se buscan por usuario o sitio.
 - **Extensiones** (`Ctrl+Shift+K`), **Mocks de API** y **URLs bloqueadas**: editores
   por host (viene puesto el de la página; «También en» lleva a los otros que tienen datos).

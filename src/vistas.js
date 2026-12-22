@@ -14,7 +14,7 @@ const data = (html, name) => { const u = BASE + encodeURIComponent(VARS + html) 
 // La vista con los atajos actuales en sus textos (atajos.js): se pide al cargarla
 const viva = u => { const i = u.lastIndexOf('#'), h = decodeURIComponent(u.slice(BASE.length, i)), n = en(h); return n === h ? u : BASE + encodeURIComponent(n) + u.slice(i) }
 
-const FAVICON = read('favicon'), conFavicon = html => html.replace('<!--favicon-->', () => FAVICON) // el ícono de un marcador
+const FAVICON = read('favicon'), DIAS = read('dias'), conFavicon = html => html.replace('<!--favicon-->', () => FAVICON).replace('<!--dias-->', () => DIAS) // el ícono de un sitio, y el día y la hora de una visita
 const TITLE = data(read('titulo'), 'titulo'), BAR = data(conFavicon(read('barra')), 'barra'), FIND = data(read('buscar'), 'buscar')
 const DECODIFICAR = read('decodificar') // JWT, JSON y base64: la pieza que comparten el inspector, Almacenamiento y Problemas
 const conDecodificar = html => html.replace('<!--decodificar-->', () => DECODIFICAR)

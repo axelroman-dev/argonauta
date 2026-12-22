@@ -99,3 +99,4 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
   entradas anteriores no la tienen y van al final, «Antes (sin fecha)») y el favicon. Por eso `iconos.json` guarda también los de los sitios del historial, tomados al
   visitarlos (una vez por host y proceso), ahora con permisos 600, y borrar del historial quita los que sobran (`iconos.limpiar()`). Autocompletado (no le gustaban las
   pastillas) y Usuarios de prueba (quería verlos todos, no uno por host) usan la misma tarjeta por sitio, `sitios.html`; el de la ventana, primero.
+  `Ctrl+H`, igual: por día, con hora e ícono (`dias.html`, la pieza que comparte con Ajustes).

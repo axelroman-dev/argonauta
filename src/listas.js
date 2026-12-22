@@ -13,14 +13,14 @@ module.exports = x => {
   const showList = (modo, list) => {
     mkMode = modo; bar.setVisible(false); pal.setVisible(false); x.panel.hide()
     mkv.setVisible(true); mkv.webContents.focus()
-    mkv.webContents.executeJavaScript(`open(${JSON.stringify(list)}, ${JSON.stringify(x.failed || (blank() ? '' : x.wc.getURL()))}, ${JSON.stringify(modo)}, ${JSON.stringify(modo === 'marcadores' ? x.iconos.mapa() : {})})`).catch(() => {})
+    mkv.webContents.executeJavaScript(`open(${JSON.stringify(list)}, ${JSON.stringify(x.failed || (blank() ? '' : x.wc.getURL()))}, ${JSON.stringify(modo)}, ${JSON.stringify(x.iconos.mapa())})`).catch(() => {})
   }
   const showMarks = () => {
     const { err } = x.marcadores().read(); if (err) return x.panel.open('marcadores') // ahí se ve el error
     showList('marcadores', x.marcadores().flat())
   }
   // Historial (Ctrl+H): buscar y abrir; administrarlo (borrar todo) sigue en Ajustes › Historial
-  const showHist = () => showList('historial', x.vistas().map(x => ({ n: x.q || x.t, u: x.u, f: '', m: x.m })))
+  const showHist = () => showList('historial', x.vistas().map(x => ({ n: x.q || x.t, u: x.u, f: '', m: x.m, v: x.f })))
   const toggleList = modo => mkv.getVisible() && mkMode === modo ? hideMarks() : modo === 'historial' ? showHist() : showMarks()
   const hideMarks = () => { mkv.setVisible(false); rest() }
   setups.set(MARKS, v => { onEsc(v, hideMarks); msg(v, m => {

@@ -4,6 +4,7 @@
   Avisa arg:historial:{"op":"go"|"del","u":…} o {"op":"clear"}. Clic en una entrada: la abre en esta ventana.
 -->
 <!--favicon-->
+<!--dias-->
 <style>
   #rows { padding-top: 0 }
   .dia { position: sticky; top: 0; z-index: 1; margin: 0 -4px; padding: 14px 14px 6px; background: #1c1c1f; color: #999; font-size: 12px; font-weight: 600 } .dia::first-letter { text-transform: uppercase }
@@ -43,18 +44,12 @@
       textContent: s ? '{{Nada coincide}}' : '{{Vacío. Se guardan las páginas que abres en este perfil, menos las de ventanas aisladas}}' })]))
   }
 
-  const dia = f => { // el título del grupo: hoy, ayer o la fecha (con el año, si es otro)
-    if (!f) return '{{Antes (sin fecha)}}'
-    const d = new Date(f), n = new Date(), ayer = new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1)
-    const larga = d.toLocaleDateString($lang, { weekday: 'long', day: 'numeric', month: 'long', ...(d.getFullYear() !== n.getFullYear() && { year: 'numeric' }) })
-    return d.toDateString() === n.toDateString() ? '{{Hoy}} · ' + larga : d.toDateString() === ayer.toDateString() ? '{{Ayer}} · ' + larga : larga
-  }
   const porDia = l => { let antes = null; return l.flatMap(x => { const d = dia(x.f), r = row(x); return d === antes ? [r] : (antes = d, [el('div', { className: 'dia', textContent: d }), r]) }) }
 
   function row(x) {
     const r = el('div', { className: 'r' }), v = el('div', { className: 'v', title: x.u, onclick: () => send({ op: 'go', u: x.u }) })
-    const url = x.u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''), d = x.f && new Date(x.f)
-    v.append(el('time', { textContent: d ? d.toLocaleTimeString($lang, { hour: '2-digit', minute: '2-digit' }) : '', title: d ? d.toLocaleString($lang) : '' }),
+    const url = x.u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')
+    v.append(el('time', { textContent: hora(x.f), title: cuando(x.f) }),
       favicon(x.u), el('b', { textContent: x.q || x.t || url }), el('small', { textContent: x.m || (x.t ? url : '') }))
     r.append(v, el('button', { title: '{{Borrar del historial}}', innerHTML: svg(ICON.del), onclick: () => send({ op: 'del', u: x.u }) }))
     return r

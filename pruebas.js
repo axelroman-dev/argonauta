@@ -925,7 +925,8 @@ web.on('listening', () => tls.on('listening', () => {
       key(wc(), 'H', ['control']); const hv = await until(() => view('marcadores-buscar')?.getVisible() && view('marcadores-buscar'), 'vista del historial')
       const hj = c => js(hv.webContents, c), hu = () => hj('shown.map(x => x.u).join()')
       await until(async () => (await hu()).startsWith([`${L}/dos`, `${L}/editor`, `${L}/larga`].join()) && await hj('i.placeholder') === 'Buscar en el historial: título o URL', 'historial, lo último primero')
-      if (await hj('document.querySelectorAll(".g").length')) throw new Error('el historial no va por carpetas')
+      if (!/^Hoy · /.test(await hj('l.firstChild.textContent')) || !/^\d\d:\d\d/.test(await hj('l.querySelector(".m time").textContent')) || !await hj('l.querySelectorAll(".m").length === l.querySelectorAll(".m .fv").length && !!l.querySelector(".fv").style.backgroundImage')) throw new Error('por día, con hora e ícono: ' + await hj('l.innerText.slice(0, 200)'))
+      if (process.env.FOTOS) { await wait(500); fs.writeFileSync(path.join(process.env.FOTOS, 'ctrl-h.png'), (await hv.webContents.capturePage()).toPNG()) }
       await hj('i.value = "larga"; i.oninput(), 1'); if (await hu() !== `${L}/larga`) throw new Error(`no filtra: ${await hu()}`)
       key(hv.webContents, 'Delete', ['shift']); await until(async () => !await hu(), 'Shift+Supr la quita de la lista') // el archivo no alcanza: se escribe 1 s después y quizá nunca la tuvo
       await until(() => !file().includes(`${L}/larga`), 'Shift+Supr la borra de historial.json')

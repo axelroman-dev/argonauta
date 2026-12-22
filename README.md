@@ -241,7 +241,7 @@ Development, More). The search box above them looks inside every section: pickin
   when no URL is visible; turn it on here. Also the URL next to the title, JSON and XML, and the tabs (on or off, style and options).
 - **Home button** (in Appearance, or by right-clicking the house): what it does: go to the start page in that window (the default), open a page of
   yours or a new window. It can also be hidden; `Alt+Home` always goes to the start page.
-- **History**: the window's profile's, newest first (to search and open quickly, `Ctrl+H` shows it in its own view, like the
+- **History**: the window's profile's, by day, with the time and each site's icon (to search and open quickly, `Ctrl+H` shows it in its own view, like the
   bookmark search). Search by URL or title, a click opens the page in the window, and each entry or everything can be
   deleted.
 - **Profiles:** a card per profile with its color and icon: open a window in it, edit it, choose which repo it syncs
@@ -252,7 +252,6 @@ Development, More). The search box above them looks inside every section: pickin
   window or delete it. Without the cookie values.
 - **Notifications and prompts:** the notifications that arrive by themselves, by type, and the questions before closing.
 - **About** (the last one): the version, the author, the repository and the Electron and Chromium versions.
-- **History:** by day, with the time and each site's icon; search, open, delete one or everything.
 - **Test users** (`Ctrl+Shift+U`): all of them, in one card per site, the page's first; search by user or site.
 - **Extensions** (`Ctrl+Shift+K`), **API mocks**, **Blocked URLs** and **Headers**:
   editors per host (the page's comes preselected; "Also in" leads to the others that have data).

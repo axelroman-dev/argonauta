@@ -1,8 +1,8 @@
 <!--
   Buscador de marcadores (Ctrl+Shift+B): solo marcadores, agrupados por carpeta, con el nombre y la URL debajo.
   También el del historial (Ctrl+H, modo 'historial'; diciembre de 2026, el usuario lo quería aparte de
-  Ajustes › Historial, que queda para administrarlo): lo último primero, sin carpetas, y Shift+Supr borra una.
-  main lo abre con open([{ n, u, f: carpeta, m: el buscador, si es una búsqueda (n, lo buscado) }], urlDeEstaVentana, modo) y lo cierra con Esc.
+  Ajustes › Historial, que queda para administrarlo): lo último primero, por día y con la hora, y Shift+Supr borra una.
+  main lo abre con open([{ n, u, f: carpeta, m: el buscador, si es una búsqueda (n, lo buscado), v: la visita (ms), en el historial }], urlDeEstaVentana, modo, íconos) y lo cierra con Esc.
   Avisa arg:mk:{"op":"go","u","nueva"} (Enter o clic; nueva: Ctrl/Shift+Enter, Ctrl+clic o la rueda: en otra ventana),
   arg:mk:{"op":"editar","u"} (marcadores: ✎ o F2, el formulario de Ctrl+D), arg:mk:{"op":"org"} (organizarlos: Ajustes › Marcadores o › Historial), arg:mk:{"op":"forget","u"} (historial:
   Shift+Supr) y arg:mk-close (clic fuera).
@@ -20,13 +20,15 @@
   .g:first-child { margin-top: 4px }
   .m { position: relative } .ed { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: none; padding: 3px 7px; border-radius: 6px; color: #aaa; font-size: 13px }
   .m.s .ed, .m:hover .ed { display: block } .ed:hover { background: #ffffff22; color: #fff }
+  body.h .g { color: #8b8b92 } .g::first-letter { text-transform: uppercase }
   .g::after { content: ""; flex: 1; height: 1px; background: #2a2a2e }
   .m { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; padding: 6px 10px; border-radius: 8px; cursor: pointer }
+  body.h .m { grid-template-columns: 18px minmax(0, 1fr) auto auto } .m time { grid-row: 1 / 3; grid-column: 4; align-self: center; color: #6b6b75; font-size: 11.5px; font-variant-numeric: tabular-nums } .m.s time { color: #b8c9e0 }
   body:not(.h) .m { padding-right: 36px; grid-template-columns: 18px minmax(0, 1fr) auto } /* lugar para el ✎ */
-  .m .fv { grid-row: 1 / 3; align-self: center } body:not(.h) .m small { grid-column: 2 } body:not(.h) .m em { grid-column: 3 }
+  .m .fv { grid-row: 1 / 3; align-self: center } 
   .m b { font-weight: 500; color: #eee; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-  .m small { grid-column: 1; color: #6b6b75; font: 11.5px ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-  .m em { grid-row: 1 / 3; grid-column: 2; align-self: center; font: normal 11px system-ui; color: #81c995 }
+  .m small { grid-column: 2; color: #6b6b75; font: 11.5px ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .m em { grid-row: 1 / 3; grid-column: 3; align-self: center; font: normal 11px system-ui; color: #81c995 }
   .m mark { background: none; color: #e3c47d }
   .m.s { background: #2b4f80 } .m.s b { color: #fff } .m.s small { color: #b8c9e0 } .m.s mark { color: #ffe08a }
   .e { padding: 14px 10px; color: #777 }
@@ -35,6 +37,7 @@
   kbd { font: 10.5px ui-monospace, monospace; color: #888; background: #26262a; border: 1px solid #333; border-radius: 4px; padding: 0 4px }
 </style>
 <!--favicon-->
+<!--dias-->
 <div id=c>
   <div id=top>
     <span id=ic></span>
@@ -78,13 +81,13 @@
     sel = Math.min(sel, Math.max(0, shown.length - 1))
     const out = []; let f = null
     shown.forEach((x, j) => {
-      if (!hist && x.f !== f) { f = x.f; out.push(el('div', 'g', f || '{{Sin carpeta}}')) }
+      const g = hist ? dia(x.v) : x.f || '{{Sin carpeta}}'; if (g !== f) out.push(el('div', 'g', f = g)) // por día o por carpeta
       const d = el('div', 'm' + (j === sel ? ' s' : '')); d.dataset.j = j; d.title = x.u
       const b = el('b', ''), u = el('small', '')
       b.append(lit(x.n || x.u.replace(/^https?:\/\//, ''), q)); u.append(lit(x.m || x.u.replace(/^https?:\/\//, ''), q))
-      if (!hist) d.append(favicon(x.u))
-      d.append(b); if (x.u === here) d.append(el('em', '', '{{esta página}}')); d.append(u)
+      d.append(favicon(x.u), b); if (x.u === here) d.append(el('em', '', '{{esta página}}')); d.append(u)
       if (!hist) { const ed = el('span', 'ed', '✎'); ed.title = '{{Editar nombre, URL y carpeta (F2)}}'; d.append(ed) }
+      else if (x.v) { const h = el('time', '', hora(x.v)); h.title = cuando(x.v); d.append(h) }
       out.push(d)
     })
     l.replaceChildren(...(out.length ? out : [el('div', 'e', all.length ? M.nada : M.vacio)]))

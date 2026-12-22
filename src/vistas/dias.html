@@ -1,0 +1,14 @@
+<!--
+  El día y la hora de una visita (f: en ms, o nada si es de antes de que se guardara): la pieza que comparten el buscador del historial
+  (Ctrl+H) y Ajustes › Historial. vistas.js la pone donde dice dias.
+-->
+<script>
+  const dia = f => { // el título del grupo: hoy, ayer o la fecha (con el año, si es otro)
+    if (!f) return '{{Antes (sin fecha)}}'
+    const d = new Date(f), n = new Date(), ayer = new Date(n.getFullYear(), n.getMonth(), n.getDate() - 1)
+    const larga = d.toLocaleDateString($lang, { weekday: 'long', day: 'numeric', month: 'long', ...(d.getFullYear() !== n.getFullYear() && { year: 'numeric' }) })
+    return d.toDateString() === n.toDateString() ? '{{Hoy}} · ' + larga : d.toDateString() === ayer.toDateString() ? '{{Ayer}} · ' + larga : larga
+  }
+  const hora = f => f ? new Date(f).toLocaleTimeString($lang, { hour: '2-digit', minute: '2-digit' }) : ''
+  const cuando = f => f ? new Date(f).toLocaleString($lang) : ''
+</script>
