@@ -632,8 +632,9 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       if (text === 'arg:visor:copiar') return world('window.__visor?.copia').then(s => s && copiarVisor(s))
       if (text.startsWith('arg:vacia:')) return VACIA[text.slice(10)]?.()
       if (text === 'arg:campos') return camposCola() // campos.js
-      const m = /^arg:login:(\d+)(:s)?$/.exec(text), x = m && usersFor(wc.getURL())[m[1]]
-      if (x) world(`__arg.fill(${JSON.stringify(String(x.usuario ?? ''))}, ${JSON.stringify(String(x.clave ?? ''))}, ${!!m[2]})`)
+      // Solo si lo pidió el desplegable (mundo aislado: la página no llega a __arg); si no, una página podría hacerse rellenar las credenciales y leerlas
+      const m = /^arg:login:(\d+(?::s)?)$/.exec(text), x = m && usersFor(wc.getURL())[parseInt(m[1])]
+      if (x) world(`window.__arg?.pedido === ${JSON.stringify(m[1])} && !(window.__arg.pedido = '')`).then(ok => ok && world(`__arg.fill(${JSON.stringify(String(x.usuario ?? ''))}, ${JSON.stringify(String(x.clave ?? ''))}, ${m[1].endsWith(':s')})`))
     })
     // window.open con tamaño (OAuth, pagos…): un popup de verdad, que se cierra con esta ventana. Lo demás (window.open sin
     // tamaño, target=_blank también en formularios POST, rueda, Ctrl/Shift+clic): otra ventana de argonauta que adopta la

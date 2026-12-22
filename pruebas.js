@@ -2075,6 +2075,9 @@ web.on('listening', () => tls.on('listening', () => {
         for (let d = -8; d <= 0; d += 2) { wc().sendInputEvent({ type: 'mouseMove', x: it.x, y: it.y + d, modifiers }); await wait(30) }
         for (const type of ['mouseDown', 'mouseUp']) wc().sendInputEvent({ type, x: it.x, y: it.y, button: 'left', clickCount: 1, modifiers })
       }
+      // la página también escribe en la consola: arg:login suelto no rellena nada (si no, leería las credenciales del formulario)
+      await go(`${L}/login`, 'Login'); await until(() => wc().executeJavaScriptInIsolatedWorld(1001, [{ code: '!!window.__arg?.box' }]), 'el desplegable listo')
+      await js(wc(), 'u.focus(), u.click(), u.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })), console.log("arg:login:0"), 1'); await wait(500); if (await js(wc(), 'u.value + p.value') || wc().getTitle() !== 'Login') throw new Error('la página se hizo rellenar las credenciales'); await js(wc(), 'u.blur(), 1')
       await go(`${L}/login`, 'Login'); await pick(1)
       await until(async () => await js(wc(), 'u.value + ":" + p.value') === 'beto:b2', 'campos rellenados con Beto')
       if (wc().getTitle() !== 'Login') throw new Error('se envió sin Shift')

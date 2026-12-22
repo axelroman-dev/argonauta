@@ -50,7 +50,7 @@ function picker(list, show, warn, T) {
       render(msg); host.style.display = 'block'; place()
       if (msg) timer = setTimeout(close, 2500)
     }
-    const choose = (i, submit) => { close(); console.log(`arg:login:${i}${submit ? ':s' : ''}`) }
+    const choose = (i, submit) => { close(); A.pedido = `${i}${submit ? ':s' : ''}`; console.log(`arg:login:${A.pedido}`) } // A.pedido: main lo confirma (la página también escribe en la consola)
     A.fill = (u, p, submit) => { // lo llama main con la clave, después de elegir
       const t = A.target; if (!t?.isConnected) return
       const pw = t.type === 'password' ? t : pwOf(t), scope = (pw || t).form || document
@@ -76,7 +76,7 @@ function picker(list, show, warn, T) {
     addEventListener('focusout', () => setTimeout(() => { if (field && document.activeElement !== field) close() }), true)
     addEventListener('scroll', place, true); addEventListener('resize', place)
     addEventListener('keydown', e => {
-      if (host.style.display === 'none' || !field) return
+      if (host.style.display === 'none' || !field || !e.isTrusted) return // solo teclas de verdad: un Enter de la página no elige
       const n = A.list.length
       if (n && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { sel = (sel + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; render() }
       else if (n && e.key === 'Enter') choose(sel, e.shiftKey)

@@ -13,7 +13,7 @@ const { LOCAL, isLocalSes, ownsLocal, sessionFor } = require('./perfiles'), { DE
 
 const MAX = 200, VIVA = new Set(['baja', 'pausa', 'corte'])
 // Lo que se ejecuta al abrirlo: no se ofrece «Abrir», solo mostrarlo en su carpeta
-const EJEC = /\.(exe|msi|msix|bat|cmd|com|scr|pif|ps1|vbs|vbe|js|jse|wsf|wsh|hta|lnk|reg|jar|sh|run|appimage|desktop|deb|rpm|dmg|pkg|app|command)$/i
+const EJEC = /\.(exe|msi|msix|msixbundle|appx|appxbundle|appref-ms|bat|cmd|com|scr|pif|cpl|msc|inf|chm|url|scf|settingcontent-ms|library-ms|ps1|psm1|vbs|vbe|js|jse|mjs|wsf|wsh|hta|lnk|reg|jar|jnlp|xll|iso|img|vhd|vhdx|sh|bash|zsh|run|py|pyw|pl|rb|appimage|desktop|deb|rpm|flatpakref|snap|dmg|pkg|app|command|tool)$/i // «Abrir» no los ejecuta: solo «Mostrar en la carpeta»
 
 // ---- Preferencias
 const cfg = () => ajustes.prefs.descargas || {}

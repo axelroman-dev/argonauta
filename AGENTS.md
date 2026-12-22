@@ -161,7 +161,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   con otro clic pasa a este (pedido del usuario: entrar con otro usuario que ya escribió). Dentro de un `<dialog>` se
   agrega ahí (lo de afuera no recibe clics). Encendido por defecto; `ajustes.json` → `campos: false`, de la máquina.
   **Ajustes › Autocompletado** (sección `campos`, pedido del usuario: ver qué hay guardado): por sitio y campo, con buscador; borrar un valor, campo, sitio o todo.
-- **Credenciales de prueba:** `usuarios.json` por host; desplegable en los login (mundo aislado 1001) y editor en
+- **Credenciales de prueba:** `usuarios.json` por host; desplegable en los login (mundo aislado 1001) (**la página también escribe en la consola**: `arg:login` solo rellena si el desplegable lo pidió, `__arg.pedido` en el mundo aislado, y su teclado exige `isTrusted`; revisión de seguridad del 21 de diciembre de 2026: una página podía hacerse rellenar las credenciales y leerlas) y editor en
   Ajustes › Credenciales (`Ctrl+Shift+U`).
 - **Ajustes:** al principio, sin interfaz (se probó un botón y se quitó). En diciembre de 2026 el usuario cambió de
   idea: con credenciales, extensiones, mocks y bloqueos, hacía falta un lugar. Panel con `Ctrl+,` o el botón de la
@@ -380,7 +380,7 @@ Navegador minimalista para Linux con Electron 45, inspirado en tinyweb.so. `main
   (elección suya; se había propuesto guardar directo), y el botón va a la derecha, antes de los ajustes.
   El diálogo es de argonauta (`showSaveDialog`, de a uno), no el que abre Electron solo: así el archivo baja a un parcial oculto mientras
   se elige, y la ventana que se abrió para descargar (`me.descargo()`: ninguna página cargó, `cargo`) se puede cerrar; la descarga no
-  depende de ella. La carpeta de un sitio se usa **sin preguntar**. «Volver a descargar» no sale en lo que vino de un POST (`posts`, por
+  depende de ella. La carpeta de un sitio se usa **sin preguntar**. «Abrir» no ejecuta lo de `EJEC` (ejecutables, scripts, accesos directos e imágenes de disco): solo «Mostrar en la carpeta». «Volver a descargar» no sale en lo que vino de un POST (`posts`, por
   `onHeadersReceived`, que también convierte los PDF en adjuntos si se pidió). `ajustes.json` → `descargas`, de la máquina. Los toasts
   admiten un segundo botón (`boton2`, `accion2`).
 - **Imprimir y PDF** (18 de diciembre de 2026, `Ctrl+P`, `imprimir.js` + `imprimir.html`): una tarjeta, no el diálogo directo: sin
