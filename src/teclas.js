@@ -76,7 +76,7 @@ const USO = t("uso: argo [--temp] [--fg] [--url=modo] [--cdp[=puerto]] ['url' | 
   O('--instalar …', t('instalar o actualizar extensiones de la Chrome Web Store; sin nombres, lista las instaladas')),
   O('--quitar …', t('quitar extensiones instaladas')),
   O('--sync <remoto>', t('sincronizar la configuración con un repo git (vacío o de argonauta) entre máquinas: marcadores,'),
-    t('mocks, bloqueos y ajustes de cada perfil; --repo=nombre para tener más de uno (por defecto,'),
+    t('mocks, bloqueos y ajustes de cada perfil; --repo=nombre le pone otro nombre (por defecto,'),
     t('personal); --perfiles=a,b elige cuáles (si no, los que ya tiene el repo, o el principal)')),
   O('--sync <url> --cuenta=correo', t('lo mismo con un argonauta-server en lugar de un repo; --invitacion=código crea la cuenta,'),
     t('--recuperar pone otra contraseña con el código de recuperación')),

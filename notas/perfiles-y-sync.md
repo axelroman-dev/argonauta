@@ -73,8 +73,11 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
 - **Sync con argonauta-server** (21 de diciembre de 2026, pedido del usuario: un sync sin repo, self-hosted): `server/` en este repo y no en uno aparte (comparten el
   protocolo y se prueban juntos), con Hono, Bun y SQLite, su propio `package.json` y etiquetas `server-v*` (`servidor.yml`: imagen en GHCR; **sin versión de GitHub**, que
   `version.js` tomaría como la última del navegador). `sync.js` fusiona igual y solo cambia el **transporte** (`porGit`, `porServidor`); `servidor.js` es el cliente.
-  **Ajustes › Sincronización sin ruido** (mismo día, pedido del usuario): con algo conectado, solo su tarjeta; el formulario sale con «Conectar otro…» o con
+  **Ajustes › Sincronización sin ruido** (mismo día, pedido del usuario): con algo conectado, solo su tarjeta; el formulario sale con
   «Cambiar a un servidor…»/«…repo de git…», que se lleva los perfiles con sus carpetas (`desde`, `mudanza`) y desconecta el anterior solo si todo salió bien.
+  **Una conexión a la vez** (22 de diciembre de 2026, pedido del usuario): con algo conectado no se puede agregar otro repo ni servidor; se quitó «Conectar otro…».
+  Lo exige `revisar()` en `sync.js` (vale para Ajustes, la bienvenida y la terminal); con `desde` sí, porque reemplaza. Quien ya tenía varias las conserva y siguen
+  sincronizando: por eso lo de varios repos (`repoDe`, `--repo=`) sigue en el código.
   **Panel de administración** (mismo día, pedido del usuario, con **Svelte** porque le gusta): `server/panel/` (Svelte 5 + Vite, sin SvelteKit), compilado en el Dockerfile y servido por
   Hono en `/admin` (`panel.js`), solo con `ADMIN_PASSWORD`. Lo mismo que `argonauta-admin`; sesión en memoria con cookie `__Host-`, encabezado propio contra CSRF y CSP sin nada
   en línea (sin transiciones de Svelte: inyectan estilos). Base del panel del modo empresa.

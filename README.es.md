@@ -249,7 +249,7 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
   la ventana y se puede borrar cada entrada o todo.
 - **Perfiles:** una tarjeta por perfil con su color e ícono (se arrastran para ordenarlas, y `Ctrl+Alt+P` sigue ese orden): abrir una ventana en él, editarlo, elegir con qué repo se
   sincroniza y borrarlo; «+ Nuevo perfil» (ver [Perfiles con nombre](#perfiles-con-nombre)).
-- **Sincronización:** los repos git y los servidores conectados, con sus perfiles y su estado; conectar uno, sincronizar ahora o
+- **Sincronización:** el repo git o el servidor conectado (uno a la vez), con sus perfiles y su estado; conectarlo, sincronizar ahora o
   desconectarlo (ver [Sync](#sync-entre-máquinas-git)).
 - **Sesiones:** las guardadas con `Ctrl+Alt+U`, por sitio (el de la ventana, primero): renombrar (se edita el nombre),
   usarla en esta ventana o borrarla. Sin los valores de las cookies.
@@ -582,17 +582,17 @@ ventana. «principal» es el nombre del perfil de siempre (localhost y los demá
 argo --sync git@github.com:yo/argonauta-config.git   # conecta un repo vacío (o uno creado por argonauta)
 argo --sync --frase                                   # cifra credenciales y encabezados con una frase (en otra máquina: la pide para traerlos)
 argo --sync --agregar=trabajo                         # sincroniza también ese perfil (--sacar=trabajo deja de hacerlo)
-argo --sync git@gitlab.empresa.com:qa/argo.git --repo=equipo --perfiles=cliente-a   # otro repo, compartido con el equipo
+argo --sync https://sync.example.com --cuenta=yo@example.com --desde=personal   # cambia a un argonauta-server: se lleva los perfiles y desconecta el repo
 argo --sync                                           # sincroniza ahora (también lo hace solo: al abrir, al cerrar y tras cada cambio)
-argo --sync-estado                                    # repos conectados, última vez y conflictos sin resolver
+argo --sync-estado                                    # lo conectado, última vez y conflictos sin resolver
 argo --sync --mia                                     # en los conflictos, quedan los de esta máquina (--remota: los otros)
 argo --sync-desconectar                               # deja de sincronizar; los datos de aquí siguen igual
 ```
 
 Marcadores, mocks, URLs bloqueadas y los ajustes que son tuyos (nombres de los puertos, modo de la URL, avisos
 apagados, extensiones desactivadas) van a un repo git tuyo, una carpeta por perfil (`principal/`, `trabajo/`). Un repo
-puede guardar varios perfiles, y cada perfil va a un solo repo: el personal a uno tuyo y el de un cliente a uno del
-equipo, por ejemplo. Al conectar un repo que ya tiene perfiles (en otra máquina), los trae y crea los que falten. Todo
+puede guardar varios perfiles; tú eliges cuáles viajan. Solo hay **una conexión a la vez**, un repo o un servidor: para
+usar otra, «Cambiar a…» en Ajustes › Sincronización, o desconecta la que hay. Al conectar un repo que ya tiene perfiles (en otra máquina), los trae y crea los que falten. Todo
 esto también se hace desde Ajustes › Sincronización y el menú `⋯` de cada perfil. Viajan también el color y el
 ícono de cada perfil. No van el
 historial, las ventanas, las sesiones guardadas ni lo que depende de la máquina (tamaño de la ventana, lado de las

@@ -137,7 +137,7 @@
     m.append(el('div', { className: 't', textContent: '{{Sincronizar con}}' }),
       item('{{Solo en esta máquina}}', () => send({ op: 'repo', n: p.n || 'principal', repo: '' }), { cls: p.repo ? '' : 'sel' }),
       ...data.repos.map(r => item(r.n, () => send({ op: 'repo', n: p.n || 'principal', repo: r.n }), { cls: p.repo === r.n ? 'sel' : '', extra: host(r.remoto), tip: r.remoto })),
-      item('{{Conectar un repo o un servidor…}}', () => console.log('arg:ajustes:sync')))
+      ...(data.repos.length ? [] : [item('{{Conectar un repo o un servidor…}}', () => console.log('arg:ajustes:sync'))])) // una conexión a la vez
     if (p.n) m.append(el('hr'), item('{{Borrar…}}', () => {
       confirmDel(k, $t('{{¿Borrar «{n}» con sus cookies y datos de esta máquina?}}', { n: p.n }) + (p.repo ? ' {{En el repo se queda.}}' : ''), () => send({ op: 'borrar', n: p.n }), render)
     }, { dis: !!abierto, cls: 'rojo', tip: abierto ? '{{Está abierto: ciérralo (o reinicia argonauta) para borrarlo}}' : '' }))

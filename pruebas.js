@@ -3207,7 +3207,12 @@ web.on('listening', () => tls.on('listening', () => {
       if (ls(personal).join() !== 'principal/marcadores.json') throw new Error(ls(personal).join())
       await a.agregar('personal', 'trabajo')
       if (ls(personal).join() !== 'principal/marcadores.json,trabajo/ajustes.json,trabajo/marcadores.json') throw new Error(ls(personal).join())
-      await a.conectar(equipo, 'equipo', ['cliente'])
+      // Una conexión a la vez: otra no se agrega. Quien ya tenía dos (de antes: se copia la de otra máquina) las conserva
+      const C = path.join(t, 'C'), c = S(C), no = p => p.then(() => 'la agregó', e => e.message)
+      const m1 = await no(a.conectar(equipo, 'equipo', ['cliente'])); if (!/una conexión a la vez/.test(m1) || a.repos().join() !== 'personal') throw new Error(m1)
+      w(path.join(cfgP(C, 'cliente'), 'mocks.json'), { 'localhost:3000': [{ ruta: '/api/x', json: 1 }] }); await c.conectar(equipo, 'equipo', ['cliente'])
+      fs.cpSync(path.join(C, 'repos'), path.join(A, 'repos'), { recursive: true })
+      const dos = await a.todos(); if (Object.keys(dos).sort().join() !== 'equipo,personal' || Object.values(dos).some(x => x.error)) throw new Error(JSON.stringify(dos))
       if (a.repoDe('cliente') !== 'equipo' || a.repoDe('trabajo') !== 'personal') throw new Error('repoDe')
       if (!await a.agregar('equipo', 'trabajo').then(() => false, e => /ya se sincroniza/.test(e.message))) throw new Error('un perfil en dos repos')
       // Otra máquina: trae los perfiles del repo (y crea los que no tiene)
@@ -3306,9 +3311,10 @@ web.on('listening', () => tls.on('listening', () => {
         const sec = await until(() => view('sync')?.getVisible() && view('sync'), 'Ajustes › Sincronización'), ev = c => js(sec.webContents, c)
         // Con un repo conectado, solo su tarjeta; «Cambiar a un servidor» se lleva sus perfiles y lo desconecta
         const bare = path.join(t, 'r.git'); cp.execFileSync('git', ['init', '-q', '--bare', bare]); cp.execFileSync('git', ['-C', bare, 'symbolic-ref', 'HEAD', 'refs/heads/main'])
-        if (await ev('cx.hidden || !otra.hidden || !no.hidden')) throw new Error('sin nada conectado, el formulario a la vista')
-        await ev(`remoto.value = ${JSON.stringify(bare)}, conectar.click(), 1`); await until(() => ev('cx.hidden && !otra.hidden && /personal/.test(lista.textContent)'), 'solo la tarjeta del repo', 15000)
-        await ev('otra.click(), 1'); if (await ev('cx.hidden || modo.hidden || !muda.hidden')) throw new Error('Conectar otro'); await ev('no.click(), 1'); if (!await ev('cx.hidden')) throw new Error('Cancelar')
+        if (await ev('cx.hidden || !no.hidden')) throw new Error('sin nada conectado, el formulario a la vista')
+        await ev(`remoto.value = ${JSON.stringify(bare)}, conectar.click(), 1`); await until(() => ev('cx.hidden && /personal/.test(lista.textContent)'), 'solo la tarjeta del repo', 15000)
+        await falla(sx.S.conectar(bare, 'dos'), /una conexión a la vez/); await falla(sx.S.conectarServidor({ url, correo: 'yo@test.dev', contrasena: 'x' }), /una conexión a la vez/) // otra, no: solo cambiar
+        await ev('document.querySelector(".cam").click(), 1'); await ev('no.click(), 1'); if (!await ev('cx.hidden')) throw new Error('Cancelar')
         await ev('document.querySelector(".cam").click(), 1'); if (await ev('cx.hidden || !modo.hidden || porservidor.hidden || !/«personal»/.test(muda.textContent)')) throw new Error('Cambiar a un servidor')
         await ev(`surl.value = ${JSON.stringify(url)}, scorreo.value = 'yo@test.dev', scon.value = 'no existe', sir.click(), 1`); await until(async () => /no son correctos/.test(await ev('st.textContent')), 'el error', 15000)
         if (sx.S.repos().join() !== 'personal' || await ev('cx.hidden')) throw new Error('un error lo cambió igual')
@@ -3371,8 +3377,8 @@ web.on('listening', () => tls.on('listening', () => {
         await falla(c.conectarServidor({ ...d, contrasena: 'x'.repeat(12), recuperacion: codigo.replace(/.$/, x => x === '0' ? '1' : '0') }), /correo o el código/)
         const rc = await c.conectarServidor({ ...d, contrasena: 'nueva clave larga', recuperacion: codigo.toLowerCase().replace(/-/g, ' ') }); if (rc.error || !rc.codigo || rc.codigo === codigo) throw new Error(JSON.stringify(rc))
         if (!/B2/.test(fs.readFileSync(path.join(t, 'C', 'usuarios.json'), 'utf8'))) throw new Error('tras recuperar no llegaron los datos')
-        await falla(b.sincronizar('servidor'), /cerró la sesión/); for (const u of ['http://sync.example.com', 'http://192.168.1.5:8787']) await falla(c.conectarServidor({ ...d, url: u, contrasena: 'x' }, 'otro'), /tiene que ser https/); await falla(c.conectarServidor({ ...d, url: L, contrasena: 'x' }, 'otro'), /no es un servidor/)
-        await c.desconectar('servidor'); if (fs.readdirSync(path.join(t, 'C', 'repos')).length) throw new Error('quedaron restos: ' + fs.readdirSync(path.join(t, 'C', 'repos')))
+        await falla(b.sincronizar('servidor'), /cerró la sesión/); await c.desconectar('servidor'); for (const u of ['http://sync.example.com', 'http://192.168.1.5:8787']) await falla(c.conectarServidor({ ...d, url: u, contrasena: 'x' }, 'otro'), /tiene que ser https/); await falla(c.conectarServidor({ ...d, url: L, contrasena: 'x' }, 'otro'), /no es un servidor/)
+        if (fs.readdirSync(path.join(t, 'C', 'repos')).length) throw new Error('quedaron restos: ' + fs.readdirSync(path.join(t, 'C', 'repos')))
         key(sec.webContents, 'Escape'); await until(() => !sec.getVisible(), 'ajustes cerrados')
       } finally {
         for (const n of ['servidor', 'personal']) try { await sx.S.desconectar(n) } catch {}

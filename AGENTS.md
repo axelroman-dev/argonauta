@@ -38,7 +38,7 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
 - Perfiles con nombre como los de Firefox: datos propios, sin herencia; `.argonauta-perfil` lo elige por carpeta. Globales: la interfaz, los avisos y las extensiones.
 - El principal recuerda las sesiones de los sitios externos (se puede apagar); las cookies de sesión de localhost se guardan 30 días al salir, solo en el principal.
 - Sesiones guardadas (`Ctrl+Alt+U`): cookies, storages e IndexedDB por `host:puerto`.
-- Sync: git solo guarda; `sync.js` fusiona a tres vías y los conflictos los decide el usuario. Secretos cifrados con una frase por repo. argonauta-server (`server/`) es otro transporte, solo https,
+- Sync: una conexión a la vez (repo o servidor); «Cambiar a…» la reemplaza. git solo guarda; `sync.js` fusiona a tres vías y los conflictos los decide el usuario. Secretos cifrados con una frase por repo. argonauta-server (`server/`) es otro transporte, solo https,
   con correo y contraseña; sus etiquetas `server-v*` no llevan versión de GitHub.
 
 ### Contraseñas y formularios → `notas/contrasenas.md`

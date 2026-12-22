@@ -246,7 +246,7 @@ Development, More). The search box above them looks inside every section: pickin
   deleted.
 - **Profiles:** a card per profile with its color and icon: open a window in it, edit it, choose which repo it syncs
   with and delete it; "+ New profile" (see [Named profiles](#named-profiles)).
-- **Sync:** the connected git repos, with their profiles and status; connect one, sync now or disconnect it (see
+- **Sync:** the connected git repo or server (one at a time), with its profiles and status; connect it, sync now or disconnect it (see
   [Sync](#sync-between-machines-git)).
 - **Sessions:** the ones saved with `Ctrl+Alt+U`, per site (the window's first): rename (edit the name), use it in this
   window or delete it. Without the cookie values.
@@ -576,17 +576,17 @@ of the usual profile (localhost and every other site), with its data in `~/.conf
 argo --sync git@github.com:me/argonauta-config.git   # connect an empty repo (or one created by argonauta)
 argo --sync --frase                                   # encrypt credentials and headers with a passphrase (on another machine: asks for it to bring them)
 argo --sync --agregar=work                            # sync that profile too (--sacar=work stops doing it)
-argo --sync git@gitlab.company.com:qa/argo.git --repo=team --perfiles=client-a   # another repo, shared with the team
+argo --sync https://sync.example.com --cuenta=me@example.com --desde=personal   # switch to an argonauta-server: takes the profiles and disconnects the repo
 argo --sync                                           # sync now (it also does it by itself: on open, on close and after each change)
-argo --sync-estado                                    # connected repos, last time and unresolved conflicts
+argo --sync-estado                                    # what is connected, last time and unresolved conflicts
 argo --sync --mia                                     # in conflicts, this machine's win (--remota: the others')
 argo --sync-desconectar                               # stop syncing; the data here stays as it is
 ```
 
 Bookmarks, mocks, blocked URLs and the settings that are yours (port names, URL mode, notifications turned off,
 disabled extensions) go to a git repo of yours, one folder per profile (`principal/`, `work/`). A repo can hold several
-profiles, and each profile goes to a single repo: your personal one to a repo of yours and a client's to a team repo,
-for example. When you connect a repo that already has profiles (from another machine), it brings them and creates the
+profiles; you choose which ones travel. There is only **one connection at a time**, a repo or a server: to use another,
+"Switch to…" in Settings › Sync, or disconnect the current one. When you connect a repo that already has profiles (from another machine), it brings them and creates the
 missing ones. All this can also be done from Settings › Sync and each profile's `⋯` menu. Each profile's color and
 icon travel too. History, windows, saved sessions and what depends on the machine (window size, DevTools side, the
 language) don't.

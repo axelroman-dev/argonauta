@@ -5,8 +5,8 @@
   versiones lado a lado, con las líneas distintas marcadas y los secretos tapados).
   main llama a load({ repos: [{ n, remoto, ultimo, error, cifrado ('si' | 'falta' | 'no'), perfiles: [{ n, color, svg }],
   servidor (true si es un argonauta-server), correo, fuera (cerró la sesión), conflictos: [{ id, perfil: { n, color, svg }, archivo, que, mia, remota, secreto }] }], msg, bad, busy }).
-  Tras conectar, conectado(codigo): el de recuperación, si es nuevo. Con algo conectado, el formulario se abre con «Conectar otro» o
-  «Cambiar a…» (desde: la conexión que reemplaza).
+  Tras conectar, conectado(codigo): el de recuperación, si es nuevo. Solo hay una conexión a la vez: con algo conectado, el formulario
+  se abre solo con «Cambiar a…» (desde: la conexión que reemplaza).
   Avisa arg:sync:{"op":"conectar","remoto","nombre","frase","desde"?} | {"op":"servidor","url","correo","contrasena","invitacion"?,"recuperacion"?,"desde"?} | {"op":"guia"} | {"op":"cuenta","repo"} (main responde con cuenta(n, equipos)) |
   {"op":"cerrar","repo","id"} | {"op":"contrasena","repo","actual","nueva"} | {"op":"reentrar","repo","contrasena"} | {"op":"sync","repo"} | {"op":"desconectar","repo"} |
   {"op":"frase","repo","frase"} | {"op":"resolver","repo","id" ('' todos),"eleccion":"mia"|"remota"}, y arg:ajustes:perfiles.
@@ -67,7 +67,6 @@
 </header>
 <div id=rows>
   <div id=lista></div>
-  <a id=otra hidden>{{+ Conectar otro…}}</a>
   <div class=cx id=cx>
     <div class=ct><h3 id=tit>{{Conectar}}</h3><button id=no hidden>{{Cancelar}}</button></div>
     <p id=muda hidden></p>
@@ -75,10 +74,10 @@
     <div id=porrepo>
     <p>{{Un repo git <b>privado</b>, vacío o creado por argonauta: el tuyo para tus máquinas, o uno del equipo para compartir mocks y usuarios de prueba. Si está vacío se sube el perfil <b>principal</b>; si ya tiene perfiles (de otra máquina), se traen. Usa tu git (llaves SSH o el <i>credential helper</i>). Con una <b>frase</b> viajan también las credenciales y los encabezados, cifrados: el repo nunca los ve en texto plano.}}</p>
     <div class=f>
-      <label for=remoto>{{URL del repo}}</label><label for=nombre title="{{Solo para reconocerlo aquí, si conectas más de uno}}">{{Nombre aquí}}</label>
+      <label for=remoto>{{URL del repo}}</label><label for=nombre title="{{Solo para reconocerlo aquí}}">{{Nombre aquí}}</label>
       <label for=frase>{{Frase (opcional)}}</label><span></span>
       <input id=remoto placeholder="{{git@github.com:yo/argonauta-config.git}}" spellcheck=false>
-      <input id=nombre placeholder="personal" spellcheck=false title="{{Solo para reconocerlo aquí, si conectas más de uno}}">
+      <input id=nombre placeholder="personal" spellcheck=false title="{{Solo para reconocerlo aquí}}">
       <input id=frase type=password placeholder="{{8 o más caracteres}}" title="{{Cifra las credenciales y los encabezados: la misma en todas tus máquinas. Sin frase, esos dos no viajan}}">
       <button class=pri id=conectar>{{Conectar}}</button>
     </div>
@@ -101,7 +100,7 @@
       <input id=codigo readonly spellcheck=false><button class=pri id=listo>{{Ya lo guardé}}</button>
     </div>
   </div>
-  <p class=otros>{{Se sincroniza al abrir y al cerrar argonauta. Qué perfil va en cada uno se elige en <a id=irpf>Perfiles</a> (menú ⋯ de cada uno), y se sincroniza también al rato de cada cambio.}}</p>
+  <p class=otros>{{Se sincroniza al abrir y al cerrar argonauta. Qué perfiles viajan se elige en <a id=irpf>Perfiles</a> (menú ⋯ de cada uno), y se sincroniza también al rato de cada cambio.}}</p>
 </div>
 <footer><span id=st></span></footer>
 <script>
@@ -122,10 +121,10 @@
       : [el('div', { className: 'e2', textContent: '{{Nada conectado. Conecta un repo o un servidor para tener tus perfiles en otras máquinas o compartirlos con tu equipo.}}' })]))
   }
 
-  // El formulario: a la vista si no hay nada conectado. Si no, solo con «Conectar otro» ({}) o «Cambiar a…» ({ desde, a })
+  // El formulario: a la vista si no hay nada conectado. Si no, solo con «Cambiar a…» ({ desde, a }): una conexión a la vez
   let hay = [], forma = null
   function ver() {
-    const c = forma?.desde; cx.hidden = !!hay.length && !forma && recu.hidden; otra.hidden = !hay.length || !cx.hidden
+    const c = forma?.desde; cx.hidden = !!hay.length && !forma && recu.hidden
     no.hidden = !hay.length || !recu.hidden; modo.hidden = !!c || !recu.hidden; tit.hidden = !recu.hidden
     tit.textContent = c ? (forma.a === 'repo' ? '{{Cambiar a un repo de git}}' : '{{Cambiar a un servidor}}') : '{{Conectar}}'
     muda.hidden = !c || !recu.hidden; if (c) muda.textContent = $t('{{Los perfiles de «{n}» pasan aquí y «{n}» se desconecta. Lo que ya tiene guardado no se borra.}}', { n: c })
@@ -267,7 +266,7 @@
     codigo.value = c; recu.hidden = !c; porservidor.hidden = c || !modo.children[1].classList.contains('on'); ver(); if (c) { codigo.focus(); codigo.select() }
   }
   listo.onclick = () => { codigo.value = ''; recu.hidden = true; modo.children[0].click(); ver() }
-  otra.onclick = () => abre({}); no.onclick = () => abre(null)
+  no.onclick = () => abre(null)
   guia.onclick = () => send({ op: 'guia' })
   irpf.onclick = () => console.log('arg:ajustes:perfiles')
 </script>

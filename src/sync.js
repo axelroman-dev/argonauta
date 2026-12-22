@@ -355,7 +355,9 @@ module.exports = (cfg = CFG()) => {
   // trae, y crea los que falten), o el principal si está vacío. Los que ya se sincronizan con otro repo no se repiten.
   // desde: el nombre de otra conexión (repo o servidor) que esta reemplaza: se lleva sus perfiles, con sus carpetas, y la otra se
   // desconecta solo si todo salió bien (lo que ya tenía guardado allá sigue igual)
+  // Una conexión a la vez: otra, solo en lugar de la que hay (desde). Quien ya tenía varias las conserva
   const revisar = (n, perfiles, desde) => {
+    if (!desde && repos().length) throw new Error(t('ya se sincroniza con «{n}», y solo puede haber una conexión a la vez: desconéctala primero', { n: repos()[0] }))
     if (!/^[\w-][\w.-]*$/.test(n)) throw new Error(t('el nombre del repo solo puede tener letras, números, ., _ y -'))
     if (leer(n)) throw new Error(t('ya hay un repo «{n}» conectado ({r})', { n, r: leer(n).remoto }))
     for (const p of perfiles || []) { if (!PERFIL.test(p)) throw new Error(t('«{p}» no es un nombre de perfil válido', { p })); const r = repoDe(p); if (r && r !== desde) throw new Error(t('el perfil {p} ya se sincroniza con «{r}»', { p, r })) }
