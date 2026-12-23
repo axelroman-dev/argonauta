@@ -2349,6 +2349,10 @@ web.on('listening', () => tls.on('listening', () => {
         if (g.protegida()) throw new Error('la puso sin coincidir')
         if (process.env.FOTOS) { await wait(400); fs.writeFileSync(path.join(process.env.FOTOS, 'contrasenas-maestra.png'), (await vc().capturePage()).toPNG()) }
         await eligeGestor(vc(), 1); await until(() => G.principal()?.id === 'bitwarden', 'Bitwarden elegido')
+        // la respuesta llega tarde (en CI, después de abrir la confirmación siguiente): no se la lleva
+        await js(vc(), 'document.querySelectorAll("input[name=usar]")[2].click(), 1'); await until(() => js(vc(), '!!document.querySelector(".conf")'), 'la siguiente confirmación')
+        await js(vc(), 'load({ ...O, usar: "bitwarden", msg: "tarde" }), 1'); if (!await js(vc(), '!!document.querySelector(".conf") && st.textContent === "tarde"')) throw new Error('una respuesta tardía borró la confirmación')
+        await js(vc(), 'document.querySelector(".conf .sec, .conf button:not(.pri)").click(), 1')
         await eligeGestor(vc(), 2); await until(() => G.usar() === 'ninguno' && !G.principal(), 'ninguno')
         await until(() => js(title.webContents, 'bov.hidden'), 'sin escudo con ninguno')
         await carga(); await wait(500); if (/propia/.test(await lista())) throw new Error('con ninguno sigue en el desplegable')

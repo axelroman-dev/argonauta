@@ -70,7 +70,8 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
     Mostrar u Ocultar, aviso de Bloq Mayús, «corta» o «no coinciden» mientras se escribe (el botón, desactivado), el foco no se pierde al
     volver a pintar, y un enlace a Usuarios de prueba. Un repintado que no es respuesta de algo de la sección (sin `msg`: el panel al
     abrirse, otra ventana, el sync) espera mientras hay una confirmación, un formulario abierto o algo escrito (`diferido`, `alDia`): en CI
-    llegaba tarde y se llevaba la confirmación (en una máquina rápida no se veía). En todos los ajustes: foco visible en botones y enlaces, y el pie con `role=status`.
+    llegaba tarde y se llevaba la confirmación (en una máquina rápida no se veía). Lo mismo con la respuesta tardía de algo anterior
+    (`esperando`: solo pinta la respuesta de lo último que se mandó, si no empezaste otra cosa; si no, pone el mensaje y espera). En todos los ajustes: foco visible en botones y enlaces, y el pie con `role=status`.
   - **El desplegable y la bóveda, para el teclado y el lector de pantalla** (mismo día, pedido del usuario). Desplegable (`selector.js`):
     `listbox`/`option` con `aria-selected` y una región `status` que dice la elegida («u0, Rol 0, 1 / 30»): el foco sigue en el campo de la
     página y `aria-activedescendant` no cruza el shadow DOM cerrado, y no se tocan los atributos de la página. Alto máximo con scroll a la
