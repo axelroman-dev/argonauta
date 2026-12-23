@@ -72,7 +72,7 @@
   const pide = id => {
     for (const r of lista.querySelectorAll('input[name=usar]')) r.checked = r.value === O.usar // hasta confirmar, sigue el de antes
     document.querySelector('.conf')?.remove()
-    if (id === O.usar) return
+    if (id === O.usar) return alDia()
     const P = O.l.find(g => g.id === 'argonauta'), B = O.l.find(g => g.id === 'bitwarden'), nombre = { argonauta: 'argonauta', bitwarden: 'Bitwarden' }
     const l = []
     if (O.usar === 'argonauta' && P?.cuantas) l.push($t('{{Tus {n} contraseñas de argonauta no se borran: se quedan en este equipo, pero no se ofrecen ni se sincronizan hasta que vuelvas a elegirlo.}}', { n: P.cuantas }))
@@ -83,15 +83,21 @@
     if (id === 'ninguno') l.push('{{No se ofrecerán contraseñas en los login ni se preguntará si guardarlas fuera de localhost. Los usuarios de prueba siguen igual.}}')
     const c = el('div', { className: 'conf', role: 'alertdialog', ariaLabel: '{{Cambiar de gestor de contraseñas}}' }), ul = el('ul'), acc = el('div', { className: 'acc' })
     ul.append(...l.map(x => el('li', { textContent: x })))
-    const no = el('button', { textContent: '{{Cancelar}}', onclick: () => { c.remove(); lista.querySelector('input[name=usar]:checked')?.focus() } })
+    const no = el('button', { textContent: '{{Cancelar}}', onclick: () => { c.remove(); lista.querySelector('input[name=usar]:checked')?.focus(); alDia() } })
     acc.append(el('button', { className: 'pri', textContent: id === 'ninguno' ? '{{No usar ninguno}}' : $t('{{Usar {g}}}', { g: nombre[id] }), onclick: () => send({ op: 'usar', id }) }), no)
     c.append(el('b', { textContent: id === 'ninguno' ? '{{¿Dejar este perfil sin gestor de contraseñas?}}' : $t('{{¿Guardar las contraseñas de este perfil en {g}?}}', { g: nombre[id] }) }), ...(l.length ? [ul] : []), acc)
     lista.querySelector(`.op[data-id=${id}]`).after(c); no.focus() // el foco, en Cancelar: un Enter por reflejo no cambia nada
   }
   const punto = (c, txt) => { const e = el('div', { className: 'est' }); e.append(el('span', { className: 'pt ' + c }), el('span', { textContent: txt })); return e }
 
+  // Un repintado que no es respuesta de algo de aquí (sin msg: el panel al abrirse, otra ventana, el sync) no borra lo que estás haciendo:
+  // con una confirmación abierta, un formulario abierto o algo escrito, espera (diferido) y se aplica al terminar (alDia)
+  let diferido = null
+  const ocupado = () => !!document.querySelector('.conf, [data-de]') || [...document.querySelectorAll('.sub input')].some(i => i.value)
+  const alDia = () => { if (diferido && !ocupado()) { const d = diferido; diferido = null; load(d) } }
   function load(o) {
-    O = o
+    if (!o.msg && O && ocupado()) { diferido = o; return }
+    diferido = null; O = o
     // Volver a pintar no saca el foco de donde estaba (con el teclado se perdía en cada cambio)
     const f = document.activeElement, clave_ = e => [e.tagName, e.textContent, e.placeholder || '', e.type || ''].join('\n'), fk = f && f !== document.body ? clave_(f) : null
     status(o.msg || '{{Se guarda solo, en este perfil y en esta máquina}}', o.bad)
@@ -133,7 +139,7 @@
     // La contraseña maestra
     const hueco = el('div'), acc = el('div', { className: 'acc' })
     const abre = (texto, fn) => el('button', { textContent: texto, onclick: e => {
-      if (hueco.firstChild?.dataset.de === texto) return hueco.replaceChildren()
+      if (hueco.firstChild?.dataset.de === texto) { hueco.replaceChildren(); return alDia() }
       const x = fn(); x.dataset.de = texto; hueco.replaceChildren(x); x.querySelector('input, .pri')?.focus()
     } })
     const nuevas = () => [clave($t('{{La nueva ({n} caracteres o más)}}', { n: g.minimo }), 'new-password'), clave('{{La nueva, otra vez}}', 'new-password')]

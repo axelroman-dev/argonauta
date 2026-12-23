@@ -175,7 +175,7 @@ web.on('listening', () => tls.on('listening', () => {
     const tarjeta = async (w = win) => { const d = view('dialogo', w); return d?.getVisible() ? js(d.webContents, 'c.innerText') : '' }
     const pregunta = (t, w) => until(async () => (await tarjeta(w)).includes(t), `tarjeta «${t}»`), sinTarjeta = w => until(async () => !await tarjeta(w), 'sin la tarjeta')
     // Ajustes › Contraseñas: elegir otro gestor pide confirmación (el foco, en Cancelar); confirmarla
-    const eligeGestor = async (w, i) => { await js(w, `document.querySelectorAll("input[name=usar]")[${i}].click(), 1`); await until(() => js(w, '!!document.querySelector(".conf") && document.activeElement.textContent === "Cancelar"'), 'pide confirmación'); await js(w, 'document.querySelector(".conf .pri").click(), 1') }
+    const eligeGestor = async (w, i) => { await js(w, `document.querySelectorAll("input[name=usar]")[${i}].click(), 1`); await until(() => js(w, '!!document.querySelector(".conf") && document.activeElement.textContent === "Cancelar"'), 'pide confirmación').catch(async e => { throw new Error(e.message + ': ' + await js(w, 'JSON.stringify({ conf: !!document.querySelector(".conf"), act: document.activeElement?.tagName + ":" + document.activeElement?.textContent, usar: O?.usar, radios: [...document.querySelectorAll("input[name=usar]")].map(r => r.checked), st: st.textContent, url: location.hash })')) }); await js(w, 'document.querySelector(".conf .pri").click(), 1') }
     const toca = async (n, w = win) => { const d = view('dialogo', w).webContents; await until(() => js(d, 'lista()'), 'tarjeta lista'); await js(d, `[...b.children].find(e => e.textContent === ${JSON.stringify(n)}).click(), 1`) }
     // Los toasts que se ven (abajo a la derecha), uno por línea
     const avisos = async (w = win) => { const t = view('toast', w); return t?.getVisible() ? js(t.webContents, '[...w.querySelectorAll(".c.on")].map(c => c.textContent).join("\\n")') : '' }
@@ -2335,6 +2335,9 @@ web.on('listening', () => tls.on('listening', () => {
         await js(vc(), 'document.querySelectorAll("input[name=usar]")[1].click(), 1')
         await until(() => js(vc(), '/Tus 2 contraseñas de argonauta no se borran/.test(document.querySelector(".conf")?.innerText) && document.querySelectorAll("input[name=usar]")[0].checked'), 'la confirmación, con lo que pasa')
         if (G.usar() !== 'argonauta') throw new Error('cambió sin confirmar')
+        // un repintado de afuera (el panel, otra ventana, el sync) no la borra: espera a que termine (en CI llegaba tarde y se la llevaba)
+        ;[...require('./src/comun').wins].find(w => w.win === win).ajustes('contrasenas'); await wait(600)
+        if (!await js(vc(), '!!document.querySelector(".conf") && document.activeElement.textContent === "Cancelar"')) throw new Error('un repintado borró la confirmación')
         if (process.env.FOTOS) { await wait(400); fs.writeFileSync(path.join(process.env.FOTOS, 'contrasenas-confirmar.png'), (await vc().capturePage()).toPNG()) }
         await js(vc(), 'document.activeElement.click(), 1'); await until(() => js(vc(), '!document.querySelector(".conf") && document.activeElement.value === "argonauta"'), 'cancelado, el foco de vuelta')
         if (G.usar() !== 'argonauta') throw new Error('cambió al cancelar')

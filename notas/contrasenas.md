@@ -68,7 +68,9 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
     Bitwarden sin instalar) y el foco empieza en Cancelar (las flechas mueven un grupo de opciones, y un Enter por reflejo no cambia nada).
     Al dejar argonauta con contraseña maestra, se bloquea. Accesibilidad de la sección: etiquetas en los campos (el placeholder no lo es),
     Mostrar u Ocultar, aviso de Bloq Mayús, «corta» o «no coinciden» mientras se escribe (el botón, desactivado), el foco no se pierde al
-    volver a pintar, y un enlace a Usuarios de prueba. En todos los ajustes: foco visible en botones y enlaces, y el pie con `role=status`.
+    volver a pintar, y un enlace a Usuarios de prueba. Un repintado que no es respuesta de algo de la sección (sin `msg`: el panel al
+    abrirse, otra ventana, el sync) espera mientras hay una confirmación, un formulario abierto o algo escrito (`diferido`, `alDia`): en CI
+    llegaba tarde y se llevaba la confirmación (en una máquina rápida no se veía). En todos los ajustes: foco visible en botones y enlaces, y el pie con `role=status`.
   - **El desplegable y la bóveda, para el teclado y el lector de pantalla** (mismo día, pedido del usuario). Desplegable (`selector.js`):
     `listbox`/`option` con `aria-selected` y una región `status` que dice la elegida («u0, Rol 0, 1 / 30»): el foco sigue en el campo de la
     página y `aria-activedescendant` no cruza el shadow DOM cerrado, y no se tocan los atributos de la página. Alto máximo con scroll a la
