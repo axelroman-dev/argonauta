@@ -9,7 +9,7 @@ const { BOVEDA } = require('./vistas'), tarjeta = require('./tarjeta')
 
 // Lo que se muestra en la lista (sin la clave ni el secreto del código)
 const resumen = i => ({ id: i.id, n: String(i.name || ''), u: String(i.login?.username || ''), uri: String(i.login?.uris?.[0]?.uri || ''), tipo: i.type,
-  fav: !!i.favorite, totp: !!i.login?.totp, pk: !!i.login?.fido2Credentials?.length, carpeta: i.folderId || '' })
+  fav: !!i.favorite, totp: !!i.login?.totp || !!i.otp, pk: !!i.login?.fido2Credentials?.length, carpeta: i.folderId || '' })
 // Un ítem completo para el detalle y el editor; el código, ya calculado
 const detalle = i => ({ ...resumen(i), p: String(i.login?.password || ''), secreto: String(i.login?.totp || ''), codigo: i.login?.totp ? totp.codigo(i.login.totp) : null,
   uris: (i.login?.uris || []).map(x => String(x.uri || '')).filter(Boolean), notas: String(i.notes || ''),
@@ -35,14 +35,14 @@ module.exports = Object.assign(x => {
       let e = await g.estado(); if (e === 'nueva' && g.llavero()) { await g.crearBoveda(); e = await g.estado() } // con el llavero, se crea sola
       const u = x.url(), o = { estado: e, host: host(u), local: require('./comun').local(u), nombre: g.nombre, propio: !!g.propio, sincroniza: !!g.sincroniza, bloquea: !g.propio || g.protegida(), minimo: g.minimo, externo: !!g.externo, limites: g.limites || null } // KeePassXC: lo que su protocolo no tiene, no se muestra
       if (e === 'unlocked') {
-        if (/^https?:/.test(u)) o.sitio = ((await g.buscar(u)).items || []).map(i => ({ id: i.id, n: i.n, u: i.u, totp: !!i.totp, pk: !!i.pk.length }))
+        if (/^https?:/.test(u)) o.sitio = ((await g.buscar(u)).items || []).map(i => ({ id: i.id, n: i.n, u: i.u, totp: !!i.totp || !!i.otp, pk: !!i.pk.length }))
         o.carpetas = (await g.carpetas()).filter(c => c.id).map(c => ({ id: c.id, n: c.name }))
       }
       return o
     },
     async lista(o) { return (await bw().lista(String(o.q || ''))).filter(i => i.type === 1 || i.type === 2).map(resumen).slice(0, 300) },
-    async item(o) { return detalle(await bw().item(String(o.id))) },
-    async codigo(o) { const i = await bw().item(String(o.id)); return i.login?.totp ? totp.codigo(i.login.totp) : null },
+    async item(o) { const g = bw(), i = await g.item(String(o.id)), d = detalle(i); if (!d.codigo && i.otp && g.codigo) d.codigo = await g.codigo(i.id).catch(() => null); return d }, // KeePassXC: el código lo calcula él
+    async codigo(o) { const g = bw(), i = await g.item(String(o.id)); return i.login?.totp ? totp.codigo(i.login.totp) : i.otp && g.codigo ? g.codigo(i.id) : null },
     async guardar(o) { // nuevo (sin id) o editado: se parte del ítem que hay, para no perder lo que el editor no muestra (passkeys, campos)
       const d = o.d || {}, g = bw()
       const base = d.id ? await g.item(String(d.id)) : { type: 1, name: '', notes: null, favorite: false, folderId: null, login: { username: '', password: '', totp: null, uris: [] } }

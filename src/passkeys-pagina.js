@@ -1,4 +1,4 @@
-// Corre en cada página (preload de las sesiones, perfiles.js): navigator.credentials.get y create con las passkeys del gestor de contraseñas (el propio o Bitwarden)
+// Corre en cada página (preload de las sesiones, perfiles.js): navigator.credentials.get y create con las passkeys del gestor de contraseñas (el propio, Bitwarden o KeePassXC)
 // (passkeys.js hace lo del autenticador en main). Sin gestor encendido, o si main contesta null (sin passkeys para el sitio, un
 // iframe), sigue lo de Electron. Lo que cruza a main va en base64url; aquí se arman los PublicKeyCredential que esperan las páginas.
 const { contextBridge, ipcRenderer } = require('electron')
@@ -30,7 +30,7 @@ contextBridge.executeInMainWorld({
       const k = o?.publicKey; if (!k || !await hay()) return get.call(this, o)
       // el autocompletado de passkeys (mediation: conditional) no existe aquí: queda esperando hasta que la página lo cancele
       if (o.mediation === 'conditional') return esperar(new Promise(() => {}), o.signal)
-      const r = await esperar(pedir('get', { challenge: b64u(k.challenge), rpId: k.rpId, allow: (k.allowCredentials || []).map(c => b64u(c.id)) }), o.signal)
+      const r = await esperar(pedir('get', { challenge: b64u(k.challenge), rpId: k.rpId, allow: (k.allowCredentials || []).map(c => b64u(c.id)), uv: k.userVerification, timeout: k.timeout }), o.signal)
       if (r === null) return get.call(this, o)
       if (r.error) throw error(r.error)
       const resp = Object.create(window.AuthenticatorAssertionResponse?.prototype || Object.prototype, { clientDataJSON: val(0, ab(r.clientDataJSON)), authenticatorData: val(0, ab(r.authenticatorData)), signature: val(0, ab(r.signature)), userHandle: val(0, r.userHandle ? ab(r.userHandle) : null) })
@@ -40,13 +40,13 @@ contextBridge.executeInMainWorld({
       const k = o?.publicKey; if (!k || !await hay()) return create.call(this, o)
       const a = k.authenticatorSelection || {}
       const r = await esperar(pedir('create', { challenge: b64u(k.challenge), rp: { id: k.rp?.id, name: k.rp?.name }, user: { id: k.user?.id && b64u(k.user.id), name: k.user?.name, displayName: k.user?.displayName },
-        algs: (k.pubKeyCredParams || []).map(p => p.alg), exclude: (k.excludeCredentials || []).map(c => b64u(c.id)), residentKey: a.residentKey, requireResidentKey: a.requireResidentKey }), o.signal)
+        algs: (k.pubKeyCredParams || []).map(p => p.alg), exclude: (k.excludeCredentials || []).map(c => b64u(c.id)), residentKey: a.residentKey, requireResidentKey: a.requireResidentKey, uv: a.userVerification, timeout: k.timeout }), o.signal)
       if (r === null) return create.call(this, o)
       if (r.error) throw error(r.error)
       const resp = Object.create(window.AuthenticatorAttestationResponse?.prototype || Object.prototype, { clientDataJSON: val(0, ab(r.clientDataJSON)), attestationObject: val(0, ab(r.attestationObject)) })
       Object.defineProperties(resp, { getTransports: met(() => ['internal', 'hybrid']), getAuthenticatorData: met(() => ab(r.authenticatorData)),
-        getPublicKey: met(() => ab(r.publicKey)), getPublicKeyAlgorithm: met(() => -7) })
-      return credencial(r, resp, { clientDataJSON: r.clientDataJSON, attestationObject: r.attestationObject, authenticatorData: r.authenticatorData, publicKey: r.publicKey, publicKeyAlgorithm: -7, transports: ['internal', 'hybrid'] })
+        getPublicKey: met(() => ab(r.publicKey)), getPublicKeyAlgorithm: met(() => r.alg ?? -7) })
+      return credencial(r, resp, { clientDataJSON: r.clientDataJSON, attestationObject: r.attestationObject, authenticatorData: r.authenticatorData, publicKey: r.publicKey, publicKeyAlgorithm: r.alg ?? -7, transports: ['internal', 'hybrid'] })
     }
     if (PKC) { // con Bitwarden, hay un autenticador «de la plataforma»; el autocompletado, no
       const uv = PKC.isUserVerifyingPlatformAuthenticatorAvailable, cm = PKC.isConditionalMediationAvailable

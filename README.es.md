@@ -703,8 +703,10 @@ con navegadores (no hace falta marcar ningún navegador) y deja KeePassXC abiert
 la conexión y ponerle un nombre (una vez por base de datos); bloqueado, «Bloqueado: desbloquear…» abre su propia ventana para
 desbloquear. Los mensajes van cifrados como los de la extensión (NaCl box), y la conexión queda en el perfil (`keepassxc.json`,
 600, envuelto por el llavero del sistema). KeePassXC solo le da a un navegador las cuentas del sitio abierto, así que la
-bóveda muestra esas; guardar y actualizar una clave funcionan, y borrar, carpetas, notas y códigos de verificación quedan en
-KeePassXC. Las passkeys siguen con lo de Electron.
+bóveda muestra esas; guardar y actualizar una clave funcionan, y borrar, carpetas y notas quedan en KeePassXC. El código de
+verificación lo calcula KeePassXC (sale en el desplegable, el clic derecho y la bóveda, pero su secreto no sale de él), y las
+passkeys también son suyas: su ventana pregunta con cuál entrar o dónde guardar una nueva (KeePassXC 2.7.7 o más, solo con https;
+en `http://localhost`, las de Electron).
 
 - **Códigos de verificación (TOTP):** al enfocar un campo de código (`one-time-code`, o con nombre `otp`, `2fa`, `code`…), el
   desplegable ofrece el código actual de las cuentas del sitio, con los segundos que le quedan; también rellena los de seis

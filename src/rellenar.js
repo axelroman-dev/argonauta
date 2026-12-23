@@ -23,16 +23,19 @@ module.exports = ctx => {
       ...(x.aviso ? [x.aviso.accion ? { n: x.aviso.texto, g: x.g, id: x.id, a: x.aviso.accion } : { g: x.g, m: x.aviso.texto }] : !x.items.length && !x.propio ? [{ g: x.g, m: t('Nada guardado para este sitio') }] : [])])]
     pinta(l, l.length ? show ? true : 'foco' : !!show)
   }
-  // Los códigos de verificación de las cuentas del sitio (totp.js), al enfocar un campo de código: los del gestor, ya calculados
+  // Los códigos de verificación de las cuentas del sitio (totp.js), al enfocar un campo de código: los del gestor, ya calculados.
+  // KeePassXC no da el secreto: el código se lo pide a él (codigo(id))
+  const codigoDe = async (g, i) => i.totp ? totpM.codigo(i.totp) : i.otp && g?.codigo ? g.codigo(i.id).catch(() => null) : null
   let otpOfrecidos = [], otpEn = ''
   const otps = async () => {
     const u = ctx.wc.getURL(); if (!/^https?:/.test(u) || !gestoresM.activos().length) return
     const r = await gestoresM.buscar(u); if (ctx.wc.isDestroyed() || deOrigen(ctx.wc.getURL()) !== deOrigen(u)) return
-    const l = r.flatMap(x => {
-      const c = x.items.map(i => ({ i, c: i.totp && totpM.codigo(i.totp) })).filter(y => y.c)
-      return [...c.map(({ i, c }) => ({ u: c.codigo.length === 6 ? c.codigo.slice(0, 3) + ' ' + c.codigo.slice(3) : c.codigo, n: `${i.u || i.n} · ${c.resta} s`, g: x.g, id: x.id, otp: i.totp })),
+    const l = (await Promise.all(r.map(async x => {
+      const g = gestoresM.gestor(x.id), c = (await Promise.all(x.items.map(async i => ({ i, c: await codigoDe(g, i) })))).filter(y => y.c)
+      return [...c.map(({ i, c }) => ({ u: c.codigo.length === 6 ? c.codigo.slice(0, 3) + ' ' + c.codigo.slice(3) : c.codigo, n: `${i.u || i.n} · ${c.resta} s`, g: x.g, id: x.id, otp: i })),
         ...(x.aviso ? [x.aviso.accion ? { n: x.aviso.texto, g: x.g, id: x.id, a: x.aviso.accion } : { g: x.g, m: x.aviso.texto }] : !c.length && !x.propio ? [{ g: x.g, m: t('Ninguna cuenta de este sitio tiene código de verificación') }] : [])]
-    })
+    }))).flat()
+    if (ctx.wc.isDestroyed() || deOrigen(ctx.wc.getURL()) !== deOrigen(u)) return
     if (!l.length) return // nada que ofrecer (el de argonauta sin códigos para el sitio)
     otpOfrecidos = l; otpEn = deOrigen(u)
     world(`window.__arg?.ponerOtps(${JSON.stringify(l.map(({ n, u, g, a, m }) => ({ n, u, g, a: !!a, m })))})`)
@@ -54,7 +57,7 @@ module.exports = ctx => {
       { label: t('Rellenar el login'), submenu: sub(i => i.u || i.p, i => { usadoGestor = { host: new URL(ctx.wc.getURL()).host, u: i.u, p: i.p }; world(`window.__arg?.rellenarAqui(${JSON.stringify(i.u)}, ${JSON.stringify(i.p)})`) }) },
       { label: t('Copiar usuario'), submenu: sub(i => i.u, i => copia(i.u)) },
       { label: t('Copiar contraseña'), submenu: sub(i => i.p, i => copia(i.p, true)) },
-      { label: t('Copiar código de verificación'), submenu: sub(i => i.totp && totpM.leer(i.totp), i => { const c = totpM.codigo(i.totp); if (c) copia(c.codigo, true) }) },
+      { label: t('Copiar código de verificación'), submenu: sub(i => (i.totp && totpM.leer(i.totp)) || i.otp, async i => { const c = await codigoDe(g, i); if (c) copia(c.codigo, true) }) },
       { type: 'separator' },
       { label: p.isEditable ? t('Generar una contraseña y escribirla') : t('Generar una contraseña (se copia)'), click: () => generar().catch(e => note(`${g.nombre}: ${e.message}`, 'err')) },
       boveda_,
@@ -76,7 +79,7 @@ module.exports = ctx => {
     if (x && !x.m) world(`window.__arg?.pedido === ${JSON.stringify(text.slice(4))} && !(window.__arg.pedido = '')`).then(ok => {
       if (!ok) return
       if (x.a === 'desbloquear' || x.a === 'crear' || x.a === 'asociar') return desbloquear(x.id)
-      if (m[1] === 'otp') { const c = totpM.codigo(x.otp); return c && world(`__arg.fillOtp(${JSON.stringify(c.codigo)})`) } // recalculado: pudo cambiar mientras elegía
+      if (m[1] === 'otp') return codigoDe(gestoresM.gestor(x.id), x.otp).then(c => c && world(`__arg.fillOtp(${JSON.stringify(c.codigo)})`)) // recalculado: pudo cambiar mientras elegía
       usadoGestor = x.id ? { host: new URL(ctx.wc.getURL()).host, u: x.u, p: x.p } : null
       world(`__arg.fill(${JSON.stringify(x.u)}, ${JSON.stringify(x.p)}, ${!!m[3]})`)
     })

@@ -1,9 +1,10 @@
-// Passkeys del gestor de contraseñas (gestores.js: el propio de argonauta o Bitwarden) en las páginas: passkeys-pagina.js reemplaza navigator.credentials.get y create, y aquí se
+// Passkeys del gestor de contraseñas (gestores.js: el propio de argonauta, Bitwarden o KeePassXC) en las páginas: passkeys-pagina.js reemplaza navigator.credentials.get y create, y aquí se
 // hace lo del autenticador. Entrar: la tarjeta (dialogo.js) pregunta con cuál, y se firma con su clave privada, que el gestor da con la
 // bóveda desbloqueada. Crear: se genera el par de claves (P-256), se guarda en la cuenta del sitio (o en una nueva), en el formato de
 // Bitwarden, y la página recibe la atestación «none». Sin gestor encendido, o sin passkeys para el sitio, la página sigue con lo de Electron.
 // El origen sale del marco que pide (solo el principal), no de la página; el rpId tiene que ser su dominio o uno de sus padres.
 // El contador queda en 0, como en las passkeys sincronizadas (Bitwarden, Apple, Google): no se escribe en la bóveda en cada uso.
+// KeePassXC hace él lo del autenticador (g.passkey: su ventana pregunta y firma); aquí solo se le pasan las opciones y se traduce lo que da.
 const { ipcMain } = require('electron'), crypto = require('crypto')
 const { t } = require('./idioma'), { wins } = require('./comun'), gestores = require('./gestores')
 
@@ -14,6 +15,16 @@ const sha256 = b => crypto.createHash('sha256').update(b).digest()
 const idBytes = s => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s) ? Buffer.from(s.replace(/-/g, ''), 'hex') : deB64u(s)
 
 // CBOR mínimo para la atestación: enteros, bytes, texto y mapas
+// y para leer lo que arma KeePassXC (la atestación y la clave COSE): [valor, dónde sigue]
+const leer = (b, i = 0) => {
+  const m = b[i] >> 5, a = b[i] & 31; let n = a; i++
+  if (a === 24) n = b[i++]; else if (a === 25) { n = b.readUInt16BE(i); i += 2 } else if (a === 26) { n = b.readUInt32BE(i); i += 4 } else if (a > 26) throw new Error('CBOR')
+  if (m === 0) return [n, i]; if (m === 1) return [-1 - n, i]
+  if (m === 2) return [b.subarray(i, i + n), i + n]; if (m === 3) return [b.subarray(i, i + n).toString('utf8'), i + n]
+  if (m === 4 || m === 5) { const o = m === 4 ? [] : new Map(); for (let k = 0; k < n; k++) { const [x, j] = leer(b, i); if (m === 4) { o.push(x); i = j } else { const [v, j2] = leer(b, j); o.set(x, v); i = j2 } } return [o, i] }
+  if (m === 7 && a >= 20 && a <= 22) return [a === 21 ? true : a === 20 ? false : null, i]
+  throw new Error('CBOR')
+}
 const cabeza = (mayor, n) => n < 24 ? Buffer.from([mayor << 5 | n]) : n < 256 ? Buffer.from([mayor << 5 | 24, n]) : n < 65536 ? Buffer.from([mayor << 5 | 25, n >> 8, n & 255]) : (() => { const b = Buffer.alloc(5); b[0] = mayor << 5 | 26; b.writeUInt32BE(n, 1); return b })()
 const cbor = v => {
   if (typeof v === 'number') return v >= 0 ? cabeza(0, v) : cabeza(1, -1 - v)
@@ -35,7 +46,7 @@ const rpValido = (rp, host) => !!rp && (rp === host || (host.endsWith('.' + rp) 
 const flags = (at = false) => 0x01 | 0x04 | 0x08 | 0x10 | (at ? 0x40 : 0) // presente, verificado, con respaldo (sincronizada); AT: trae la clave
 const datosAut = (rp, at) => { const c = Buffer.alloc(4); return Buffer.concat([sha256(Buffer.from(rp)), Buffer.from([flags(!!at)]), c, ...(at ? [at] : [])]) }
 
-const bwDe = w => { const g = gestores.de(w.PG).principal(); return g && !g.sinPasskeys ? g : null } // el del perfil de la ventana, o null (KeePassXC no da sus passkeys: lo de Electron)
+const bwDe = w => gestores.de(w.PG).principal() // el del perfil de la ventana, o null
 let cache = null // { t, l, bw }: las cuentas con passkeys, unos segundos (un get y su reintento no piden dos veces)
 const conPasskeys = async bw => {
   if (cache && cache.bw === bw && Date.now() - cache.t < 5000) return cache.l
@@ -100,6 +111,34 @@ const crear = async (w, o, { origen, host }) => {
     authenticatorData: b64u(ad), publicKey: b64u(publicKey.export({ format: 'der', type: 'spki' })) }
 }
 
+// KeePassXC: solo con https (en localhost con http, lo de Electron). Sus errores: sin passkey para el sitio o sin un algoritmo que admita,
+// lo de Electron; ya registrada, InvalidStateError; el dominio, SecurityError; lo demás, NotAllowedError
+const NINGUNA = [15, 20, 29], YA = 21, DOMINIO = [25, 26, 27, 28], CANCELA = [6, 22]
+const externa = async (w, op, o, { origen, host }) => {
+  const g = bwDe(w); if (!origen.startsWith('https:')) return null
+  const rp = String((op === 'get' ? o.rpId : o.rp?.id) || host); if (!rpValido(rp, host)) return { error: 'SecurityError' }
+  if (!await lista(w)) return { error: 'NotAllowedError' }
+  let r; try { r = await g.passkey(op, { ...o, rp, rpName: o.rp?.name }, origen) } catch (x) { if (!x.codigo) throw x; r = { errorCode: x.codigo, error: x.message } }
+  const c = Number(r.errorCode) || 0
+  if (c) {
+    if (NINGUNA.includes(c)) return null
+    if (c === YA) return { error: 'InvalidStateError' }
+    if (DOMINIO.includes(c)) return { error: 'SecurityError' }
+    if (!CANCELA.includes(c)) w.note(`${g.nombre}: ${t('no pudo con la passkey (error {n})', { n: c })}`, 'err')
+    return { error: 'NotAllowedError' }
+  }
+  const x = r.response || {}, s = v => v ? b64u(Buffer.from(String(v), 'base64')) : null, id = s(r.id || r.rawId) // base64 o base64url: Buffer lee los dos
+  if (!id) throw new Error(t('KeePassXC no respondió'))
+  if (op === 'get') return { id, clientDataJSON: s(x.clientDataJSON), authenticatorData: s(x.authenticatorData), signature: s(x.signature), userHandle: s(x.userHandle) }
+  const ao = deB64u(s(x.attestationObject)), ad = x.authenticatorData ? deB64u(s(x.authenticatorData)) : leer(ao)[0].get('authData')
+  if (!Buffer.isBuffer(ad) || ad.length < 55) throw new Error(t('KeePassXC no respondió'))
+  const cose = leer(ad, 55 + ad.readUInt16BE(53))[0], kty = cose.get(1) // la clave, tras el aaguid y el id de la credencial
+  const jwk = kty === 2 ? { kty: 'EC', crv: 'P-256', x: b64u(cose.get(-2)), y: b64u(cose.get(-3)) } : kty === 1 ? { kty: 'OKP', crv: 'Ed25519', x: b64u(cose.get(-2)) } : { kty: 'RSA', n: b64u(cose.get(-1)), e: b64u(cose.get(-2)) }
+  const pub = x.publicKey ? s(x.publicKey) : b64u(crypto.createPublicKey({ key: jwk, format: 'jwk' }).export({ format: 'der', type: 'spki' }))
+  w.note(t('Passkey guardada en {g}', { g: g.nombre }), 'ok')
+  return { id, clientDataJSON: s(x.clientDataJSON), attestationObject: b64u(ao), authenticatorData: b64u(ad), publicKey: pub, alg: Number(x.publicKeyAlgorithm) || cose.get(3) }
+}
+
 // op: 'activo' (hay un gestor: la página ofrece passkeys), 'get' o 'create'. null: que siga lo de Electron
 ipcMain.handle('arg:passkey', async (e, op, o) => {
   const w = [...wins].find(w => w.tiene(e.sender)), on = !!w && !!bwDe(w)
@@ -107,6 +146,6 @@ ipcMain.handle('arg:passkey', async (e, op, o) => {
   if (!on) return null // apagado en este perfil, o un popup sin ventana: lo de Electron
   const d = e.senderFrame && e.senderFrame === e.sender.mainFrame && origenDe(e.senderFrame)
   if (!d) return null // un iframe: lo de Electron
-  try { return op === 'get' ? await entrar(w, o || {}, d) : op === 'create' ? await crear(w, o || {}, d) : null }
+  try { return op !== 'get' && op !== 'create' ? null : bwDe(w).passkey ? await externa(w, op, o || {}, d) : op === 'get' ? await entrar(w, o || {}, d) : await crear(w, o || {}, d) }
   catch (x) { w.note(`${bwDe(w)?.nombre || t('Contraseñas')}: ${x.message}`, 'err'); return { error: 'NotAllowedError' } }
 })

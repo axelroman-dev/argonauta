@@ -2527,7 +2527,7 @@ web.on('listening', () => tls.on('listening', () => {
         await until(() => menu, 'el menú'); if (menu.some(i => i.label === 'Bitwarden')) throw new Error('Bitwarden con Bitwarden apagado')
       } finally { Menu.buildFromTemplate = real; aj.save({ gestores: undefined }); bw.close(); await go(`${L}/`, 'Inicio') }
     })
-    await check('KeePassXC: por su protocolo (cifrado como libsodium); desbloquear y conectar en su ventana, el desplegable, guardar y actualizar, la bóveda del sitio, desconectar', async () => {
+    await check('KeePassXC: por su protocolo (cifrado como libsodium); desbloquear y conectar en su ventana, el desplegable, guardar y actualizar, la bóveda del sitio, códigos, passkeys, desconectar', async () => {
       // NaCl box igual que libsodium (crypto_box_easy, vectores sacados de libsodium)
       const N = require('./src/nacl'), H = s => Buffer.from(s, 'hex')
       for (const v of [
@@ -2542,11 +2542,14 @@ web.on('listening', () => tls.on('listening', () => {
         const mal = H(v.c); mal[0] ^= 1; if (N.boxAbrir(mal, H(v.n), H(v.apk), H(v.bsk))) throw new Error('abre un mensaje alterado')
       }
       // Un KeePassXC falso con el protocolo de verdad: cifra con un par suyo por conexión, desbloquea al pedirlo (como si el usuario lo hiciera)
-      // y acepta la asociación
-      const net = require('net'), aj = require('./src/ajustes'), kxm = require('./src/keepassxc')
-      const kx = { cerrada: true, hash: 'h-prueba', asoc: {}, cuentas: [{ uuid: 'k1', name: 'Cuenta KP', login: 'kpuser', password: 'kp-secreto' }], pedidas: [] }
+      // y acepta la asociación. Como el de verdad, recuerda por conexión que se probó la asociación (sin eso, nada más responde); calcula los
+      // códigos (get-totp) y hace las passkeys con un par suyo (solo https)
+      const net = require('net'), crypto = require('crypto'), aj = require('./src/ajustes'), kxm = require('./src/keepassxc')
+      const kx = { cerrada: true, hash: 'h-prueba', asoc: {}, cuentas: [{ uuid: 'k1', name: 'Cuenta KP', login: 'kpuser', password: 'kp-secreto', totp: '111111' }], pedidas: [], conexiones: 0 }
+      const kpk = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }), kid = Buffer.from('kp-cred-1').toString('base64url'), sha = b => crypto.createHash('sha256').update(b).digest()
+      const SO = `https://localhost:${S}`, tx = t => Buffer.concat([Buffer.from([0x60 + t.length]), Buffer.from(t)])
       const srv = net.createServer(s => {
-        const par = N.pares(); let cpk = null, buf = ''; s.setEncoding('utf8')
+        const par = N.pares(); let cpk = null, buf = '', asociada = false; s.setEncoding('utf8'); kx.conexiones++
         const manda = o => s.write(JSON.stringify(o))
         s.on('data', d => { buf += d; let m; try { m = JSON.parse(buf) } catch { return } buf = ''
           if (m.action === 'change-public-keys') { cpk = Buffer.from(m.publicKey, 'base64'); return manda({ action: m.action, version: '2.8.0', publicKey: par.publica.toString('base64'), nonce: N.incrementar(Buffer.from(m.nonce, 'base64')).toString('base64'), success: 'true' }) }
@@ -2557,8 +2560,24 @@ web.on('listening', () => tls.on('listening', () => {
           const ok = o => { const n2 = N.incrementar(n); manda({ action: m.action, nonce: n2.toString('base64'), message: N.box(Buffer.from(JSON.stringify({ ...o, version: '2.8.0', success: 'true', nonce: n2.toString('base64') })), n2, cpk, par.privada).toString('base64') }) }
           if (q.action === 'get-databasehash') { if (!kx.cerrada) return ok({ hash: kx.hash }); if (m.triggerUnlock === 'true') setTimeout(() => { kx.cerrada = false }, 300); return err(1, 'Database not opened') }
           if (kx.cerrada) return err(1, 'Database not opened')
-          if (q.action === 'associate') { kx.asoc['argonauta-prueba'] = q.idKey; return ok({ hash: kx.hash, id: 'argonauta-prueba' }) }
-          if (q.action === 'test-associate') return kx.asoc[q.id] && kx.asoc[q.id] === q.key ? ok({ hash: kx.hash, id: q.id }) : err(8, 'Association failed')
+          if (q.action === 'associate') { kx.asoc['argonauta-prueba'] = q.idKey; asociada = true; return ok({ hash: kx.hash, id: 'argonauta-prueba' }) }
+          if (q.action === 'test-associate') { asociada = !!kx.asoc[q.id] && kx.asoc[q.id] === q.key; return asociada ? ok({ hash: kx.hash, id: q.id }) : err(8, 'Association failed') }
+          if (!asociada && q.action !== 'lock-database') return err(8, 'Association failed')
+          if (q.action === 'get-totp') { const c = kx.cuentas.find(c => c.uuid === q.uuid); return ok({ totp: c?.totp ? '654321' : '' }) }
+          if (q.action === 'passkeys-get' || q.action === 'passkeys-register') {
+            const pk = q.publicKey, ya = q.action === 'passkeys-register' && (pk.excludeCredentials || []).some(c => c.id === kid)
+            if (q.origin !== SO) return ok({ response: { errorCode: 25 } }); if (ya) return ok({ response: { errorCode: 21 } })
+            const reg = q.action === 'passkeys-register', rp = reg ? pk.rp.id : pk.rpId
+            const cd = Buffer.from(JSON.stringify({ type: reg ? 'webauthn.create' : 'webauthn.get', challenge: pk.challenge, origin: q.origin, crossOrigin: false }))
+            if (!reg) { const ad = Buffer.concat([sha(rp), Buffer.from([0x05]), Buffer.alloc(4)]), sig = crypto.sign('sha256', Buffer.concat([ad, sha(cd)]), { key: kpk.privateKey, dsaEncoding: 'der' })
+              return ok({ response: { authenticatorAttachment: 'platform', id: kid, type: 'public-key', response: { authenticatorData: ad.toString('base64url'), clientDataJSON: cd.toString('base64url'), signature: sig.toString('base64url'), userHandle: Buffer.from('kpu').toString('base64url') } } }) }
+            // la atestación sola (sin authenticatorData ni publicKey aparte, como las versiones de antes): argonauta los saca de ahí
+            const j = kpk.publicKey.export({ format: 'jwk' }), id = Buffer.from(kid, 'base64url'), largo = Buffer.alloc(2); largo.writeUInt16BE(id.length)
+            const cose = Buffer.concat([Buffer.from([0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21, 0x58, 0x20]), Buffer.from(j.x, 'base64url'), Buffer.from([0x22, 0x58, 0x20]), Buffer.from(j.y, 'base64url')])
+            const ad = Buffer.concat([sha(rp), Buffer.from([0x45]), Buffer.alloc(4), Buffer.alloc(16), largo, id, cose])
+            const ao = Buffer.concat([Buffer.from([0xa3]), tx('fmt'), tx('none'), tx('attStmt'), Buffer.from([0xa0]), tx('authData'), Buffer.from([0x58, ad.length]), ad])
+            return ok({ response: { authenticatorAttachment: 'platform', id: kid, type: 'public-key', response: { attestationObject: ao.toString('base64'), clientDataJSON: cd.toString('base64url') } } })
+          }
           if (!(q.keys || [{ id: q.id, key: kx.asoc[q.id] }]).some(k => k.key && kx.asoc[k.id] === k.key)) return err(8, 'Association failed')
           if (q.action === 'get-logins') { const l = new URL(q.url).hostname === 'localhost' ? kx.cuentas : []; return l.length ? ok({ count: l.length, entries: l, hash: kx.hash, id: '' }) : err(15, 'No logins found') }
           if (q.action === 'set-login') {
@@ -2604,6 +2623,29 @@ web.on('listening', () => tls.on('listening', () => {
         await ev('filas.querySelector(".r").click(), 1'); await until(() => ev('!det.hidden && borrar.hidden'), 'una cuenta, sin borrar')
         await ev('editar.click(), 1'); await until(() => ev('!ed.hidden && eN.closest("label").hidden && eT.closest("label").hidden && eC.closest("label").hidden && !eU.closest("label").hidden && !eP.closest("label").hidden'), 'el editor de KeePassXC')
         key(V().webContents, 'Escape'); await until(() => !V().getVisible(), 'cerrada')
+        // el código de verificación lo calcula KeePassXC (get-totp): en el desplegable de un campo de código y en la bóveda. Antes, una
+        // conexión nueva (KeePassXC reiniciado): vuelve a probar la asociación
+        const antes = kx.conexiones; kxm.cerrar()
+        await go(`${L}/codigo`, 'Código'); await until(() => iso('!!window.__arg?.box'), 'el desplegable listo'); await js(wc(), 'c.focus(), 1')
+        await until(async () => /654 321/.test(await iso('JSON.stringify(window.__arg?.otps || [])')), 'el código de KeePassXC').catch(async e => { throw new Error(e.message + ': ' + JSON.stringify(kx.pedidas.slice(-4).map(q => q.action))) })
+        if (kx.conexiones !== antes + 1 || kx.pedidas.filter(q => q.action === 'test-associate').length < 2) throw new Error('no volvió a probar la asociación al reconectar')
+        await until(() => iso('__arg.visible() && __arg.modo() === "otp"'), 'abierto con los códigos'); key(wc(), 'Enter')
+        await until(async () => await js(wc(), 'c.value') === '654321', 'el código en el campo')
+        key(wc(), 'Y', ['control', 'shift']); await until(() => V()?.getVisible(), 'la tarjeta'); await until(() => ev('!pru.hidden || !lst.hidden'), 'abierta'); await ev('!pru.hidden && pBov.click(), 1')
+        await until(() => ev('!lst.hidden && /2FA/.test(filas.innerText)'), 'con código en la lista'); await ev('[...filas.querySelectorAll(".r")].find(r => /kpuser/.test(r.innerText)).click(), 1')
+        await until(() => ev('!det.hidden && /654 321/.test(campos.innerText)'), 'el código en la cuenta')
+        key(V().webContents, 'Escape'); await until(() => !V().getVisible(), 'cerrada')
+        // passkeys: las hace KeePassXC (con https); argonauta le pasa las opciones y arma la credencial con lo que da
+        await go(`${SO}/passkey`, 'Passkey')
+        const pg = JSON.parse(await js(wc(), 'entrar()')), q1 = kx.pedidas.filter(q => q.action === 'passkeys-get').at(-1), cdg = Buffer.from(pg.json.response.clientDataJSON, 'base64url'), adg = Buffer.from(pg.json.response.authenticatorData, 'base64url')
+        if (!pg.es || pg.json.id !== kid || Buffer.from(pg.json.response.userHandle, 'base64url').toString() !== 'kpu' || JSON.parse(cdg).origin !== SO) throw new Error(JSON.stringify(pg))
+        if (q1.publicKey.rpId !== 'localhost' || q1.publicKey.challenge !== 'AQIDBA' || q1.origin !== SO || q1.keys?.[0]?.id !== 'argonauta-prueba') throw new Error(JSON.stringify(q1))
+        if (!crypto.verify('sha256', Buffer.concat([adg, sha(cdg)]), { key: kpk.publicKey, dsaEncoding: 'der' }, Buffer.from(pg.json.response.signature, 'base64url'))) throw new Error('firma inválida')
+        const pc = JSON.parse(await js(wc(), 'crear()')), q2 = kx.pedidas.filter(q => q.action === 'passkeys-register').at(-1)
+        if (q2.publicKey.rp.id !== 'localhost' || q2.publicKey.user.id !== 'BwcH' || q2.publicKey.pubKeyCredParams[0].alg !== -7 || q2.publicKey.authenticatorSelection.residentKey !== 'required') throw new Error(JSON.stringify(q2))
+        if (!pc.es || pc.json.id !== kid || pc.json.response.publicKeyAlgorithm !== -7 || !Buffer.from(pc.json.response.publicKey, 'base64url').equals(kpk.publicKey.export({ format: 'der', type: 'spki' }))) throw new Error(JSON.stringify(pc))
+        if (Buffer.from(pc.json.response.authenticatorData, 'base64url')[32] !== 0x45) throw new Error('authenticatorData de la atestación')
+        if (await js(wc(), `navigator.credentials.create({ publicKey: { challenge: new Uint8Array([1]), rp: { name: "P" }, user: { id: new Uint8Array([1]), name: "a", displayName: "a" }, pubKeyCredParams: [{ type: "public-key", alg: -7 }], excludeCredentials: [{ type: "public-key", id: Uint8Array.from(atob("${Buffer.from(kid, 'base64url').toString('base64')}"), c => c.charCodeAt(0)) }] } }).then(() => "ok", e => e.name)`) !== 'InvalidStateError') throw new Error('ya registrada')
         // Ajustes › Contraseñas: KeePassXC elegido y desbloqueado
         ;[...require('./src/comun').wins].find(w => w.win === win).ajustes('contrasenas'); await until(() => view('contrasenas')?.getVisible(), 'Ajustes › Contraseñas')
         await until(() => js(view('contrasenas').webContents, 'document.querySelector("input[value=keepassxc]").checked && /Desbloqueado/.test(lista.innerText) && /Desconectar/.test(lista.innerText)'), 'su estado')

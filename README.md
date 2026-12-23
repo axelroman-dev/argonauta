@@ -695,8 +695,10 @@ Integration (no browser needs to be ticked) and keep KeePassXC open. The first t
 connection and name it (once per database); when it's locked, "Locked: unlock…" opens its own unlock window. Messages are
 encrypted like the extension's (NaCl box), and the connection is kept in the profile (`keepassxc.json`, 600, wrapped by
 the system keyring). KeePassXC only gives a browser the logins of the open site, so the vault shows those; saving and
-updating a password work, while deleting, folders, notes and verification codes stay in KeePassXC. Passkeys keep
-Electron's behavior.
+updating a password work, while deleting, folders and notes stay in KeePassXC. KeePassXC computes the verification code
+(it shows in the dropdown, the right-click menu and the vault, but its secret never leaves KeePassXC), and passkeys are its
+own too: its window asks which one to sign in with or where to save a new one (KeePassXC 2.7.7 or later, https only; on
+`http://localhost`, Electron's).
 
 - **Verification codes (TOTP):** when you focus a code field (`one-time-code`, or named `otp`, `2fa`, `code`…), the dropdown
   offers the current code of the site's logins, with the seconds left; it also fills the six-box ones. argonauta computes

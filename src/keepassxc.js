@@ -4,8 +4,10 @@
 // box (nacl.js) con un par de claves nuevo por conexión. Asociarse lo confirma el usuario en una ventana de KeePassXC, que le pone un
 // nombre; la asociación (id y la clave pública de identidad) queda por base de datos en keepassxc.json del perfil (600, envuelta por el
 // llavero del sistema si hay uno). Lo que el protocolo no tiene, no se ofrece: listar todas las cuentas (solo las de una dirección),
-// borrar, carpetas, notas y el secreto del código de verificación; desbloquear es en la ventana de KeePassXC (triggerUnlock), y las passkeys
-// siguen con lo de Electron. ARGONAUTA_KEEPASSXC: la ruta del socket (en las pruebas, un KeePassXC falso).
+// borrar, carpetas, notas y el secreto del código de verificación (el código sí: lo calcula KeePassXC, get-totp); desbloquear es en la
+// ventana de KeePassXC (triggerUnlock), y las passkeys las hace KeePassXC (passkeys-get y passkeys-register, desde 2.7.7, solo https): su
+// ventana pregunta con cuál entrar o dónde guardarla. KeePassXC recuerda la asociación probada por conexión (clientID): al reconectar se
+// vuelve a probar. ARGONAUTA_KEEPASSXC: la ruta del socket (en las pruebas, un KeePassXC falso).
 const net = require('net'), os = require('os'), fs = require('fs'), path = require('path'), crypto = require('crypto')
 const nacl = require('./nacl'), llavero = require('./llavero'), { t } = require('./idioma'), { ejecutable } = require('./ejecutables')
 
@@ -24,7 +26,7 @@ const error = (codigo, texto) => Object.assign(new Error(texto), { codigo })
 const b64 = b => Buffer.from(b).toString('base64'), deB64 = s => Buffer.from(String(s || ''), 'base64')
 
 // Una conexión por proceso (la comparten los perfiles; cada uno con su asociación). Un pedido a la vez: KeePassXC lee lo que llega junto
-let con = null, cola = Promise.resolve()
+let con = null, cola = Promise.resolve(), conexiones = 0
 const cerrar = () => { if (!con) return; const c = con; con = null; c.s.destroy(); c.espera?.no(error(0, t('KeePassXC cerró la conexión'))) }
 // Los JSON que llegaron completos (pueden venir juntos o partidos)
 const sacar = c => {
@@ -50,7 +52,7 @@ const conectar = () => con ? Promise.resolve(con) : new Promise((ok, no) => {
     s.once('error', () => { s.destroy(); prueba(k + 1) })
     s.once('connect', async () => {
       s.removeAllListeners('error')
-      const c = { s, buf: '', espera: null, par: nacl.pares(), id: b64(crypto.randomBytes(24)), pk: null }
+      const c = { s, buf: '', espera: null, par: nacl.pares(), id: b64(crypto.randomBytes(24)), pk: null, n: ++conexiones }
       s.on('data', d => {
         c.buf += d; if (c.buf.length > 20e6) return cerrar()
         for (const m of sacar(c)) if (c.espera && m.action === c.espera.accion) { const e = c.espera; c.espera = null; e.ok(m) } // lo demás (database-locked…) se ignora
@@ -91,7 +93,8 @@ const pedir = (interno, extra = {}, ms = 15000) => {
 
 // Una cuenta de KeePassXC con la forma de las de Bitwarden (como todos los gestores)
 const item = (e, url) => ({ id: String(e.uuid), type: 1, name: String(e.name || e.login || ''), notes: null, favorite: false, folderId: null,
-  login: { username: String(e.login || '') || null, password: String(e.password || '') || null, totp: null, uris: url ? [{ match: null, uri: url }] : [], fido2Credentials: [] } })
+  login: { username: String(e.login || '') || null, password: String(e.password || '') || null, totp: null, uris: url ? [{ match: null, uri: url }] : [], fido2Credentials: [] },
+  otp: !!e.totp }) // tiene código de verificación (el secreto no se da: codigo() se lo pide a KeePassXC)
 const origen = u => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.origin : '' } catch { return '' } }
 
 module.exports = (dir, cfg, generar) => {
@@ -106,14 +109,15 @@ module.exports = (dir, cfg, generar) => {
     const l = llavero(), txt = JSON.stringify(l ? { llavero: l.cifrar(Buffer.from(JSON.stringify(a))) } : { asoc: a })
     fs.mkdirSync(dir, { recursive: true }); const tmp = F + '.' + process.pid; fs.writeFileSync(tmp, txt, { mode: 0o600 }); fs.renameSync(tmp, F)
   }
-  let cache = new Map(), probada = '' // las cuentas vistas (item y editar las buscan aquí: el protocolo no da una por su id); la asociación ya probada
+  let cache = new Map(), probada = '' // las cuentas vistas (item y editar las buscan aquí: el protocolo no da una por su id); la asociación ya probada, en qué conexión
   const hash = async () => (await pedir({ action: 'get-databasehash' })).hash
   const asociacion = async () => { // { hash, a } de la base abierta, o un error con el estado
     let h; try { h = await hash() } catch (e) { throw Object.assign(e, { estado: e.codigo === E.CERRADA ? 'locked' : e.codigo === -1 ? 'falta' : 'error' }) }
     const a = leer()[h]; if (!a) throw Object.assign(error(0, t('Sin conectar con KeePassXC')), { estado: 'sinAsociar' })
-    if (probada !== h + a.id) {
+    const k = `${con?.n}:${h}:${a.id}`
+    if (probada !== k) {
       try { await pedir({ action: 'test-associate', id: a.id, key: a.key }) } catch (e) { throw Object.assign(e, { estado: e.codigo === E.CERRADA ? 'locked' : 'sinAsociar' }) }
-      probada = h + a.id
+      probada = k
     }
     return { h, a }
   }
@@ -133,7 +137,7 @@ module.exports = (dir, cfg, generar) => {
   const no = async () => { throw new Error(t('KeePassXC no lo permite desde un navegador: hazlo en KeePassXC')) }
 
   return {
-    id: 'keepassxc', nombre: 'KeePassXC', externo: true, sinPasskeys: true,
+    id: 'keepassxc', nombre: 'KeePassXC', externo: true,
     limites: { soloSitio: true, sinBorrar: true, campos: ['eU', 'eP', 'eW'] }, // lo que la bóveda muestra (boveda.html)
     on: () => cfg().on === true,
     puerto: () => null,
@@ -162,11 +166,31 @@ module.exports = (dir, cfg, generar) => {
       if (e === 'sinAsociar') return { aviso: { texto: t('Conectar con KeePassXC…'), accion: 'asociar' } }
       if (e === 'falta') return { aviso: { texto: t('Abre KeePassXC con la integración con navegadores encendida') } }
       if (e instanceof Error) throw e
-      return { items: require('./gestor-propio').resumir(await logins(u)) }
+      return { items: require('./gestor-propio').resumir(await logins(u)).map(i => ({ ...i, otp: !!cache.get(i.id)?.otp })) }
     },
     async lista(q) { // solo las vistas (el protocolo no lista todas)
       const s = String(q || '').toLowerCase()
       return [...cache.values()].filter(i => !s || [i.name, i.login.username, i.login.uris[0]?.uri].some(x => String(x || '').toLowerCase().includes(s)))
+    },
+    // El código de verificación de una cuenta, calculado por KeePassXC; lo que le queda se cuenta en tramos de 30 s, como casi todos (con otro
+    // período, al vencer se vuelve a pedir y sigue siendo el de ahora)
+    async codigo(id) {
+      await asociacion()
+      const r = await pedir({ action: 'get-totp', uuid: String(id) }); if (!r.totp) return null
+      return { codigo: String(r.totp), resta: 30 - Math.floor(Date.now() / 1000) % 30 }
+    },
+    // Una passkey (passkeys.js): op 'get' o 'create', con las opciones de la página (en base64url, como las manda la extensión de KeePassXC)
+    // y el origen (https). Da la credencial que arma KeePassXC, o { errorCode }
+    async passkey(op, o, origen) {
+      const { a } = await asociacion(), uv = ['required', 'preferred', 'discouraged'].includes(o.uv) ? o.uv : 'preferred'
+      const ms = Math.min(Math.max(Number(o.timeout) || 0, 60000), 600000) + 5000, cred = l => (l || []).map(id => ({ id: String(id), type: 'public-key' }))
+      const publicKey = op === 'get'
+        ? { challenge: o.challenge, rpId: o.rp, allowCredentials: cred(o.allow), userVerification: uv, timeout: ms - 5000, extensions: {} }
+        : { challenge: o.challenge, rp: { id: o.rp, name: String(o.rpName || o.rp) }, user: { id: o.user?.id, name: String(o.user?.name || ''), displayName: String(o.user?.displayName || o.user?.name || '') },
+            pubKeyCredParams: (o.algs || []).map(alg => ({ type: 'public-key', alg })), excludeCredentials: cred(o.exclude), attestation: 'none', timeout: ms - 5000, extensions: {},
+            authenticatorSelection: { residentKey: o.residentKey, requireResidentKey: !!o.requireResidentKey, userVerification: uv } }
+      const r = await pedir({ action: op === 'get' ? 'passkeys-get' : 'passkeys-register', publicKey, origin: origen, keys: [{ id: a.id, key: a.key }] }, {}, ms)
+      return r.response && typeof r.response === 'object' ? r.response : { errorCode: Number(r.errorCode) || 31 }
     },
     async item(id) { const i = cache.get(String(id)); if (!i) throw new Error(t('Esa cuenta ya no está: vuelve a abrir la bóveda')); return JSON.parse(JSON.stringify(i)) },
     async crear(o) { return setLogin(o.login?.uris?.[0]?.uri, o.login?.username, o.login?.password) },

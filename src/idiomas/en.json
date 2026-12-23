@@ -2081,6 +2081,7 @@
   "De tu bóveda de {g}": "From your {g} vault",
   "Está en tu bóveda de {g}": "It’s in your {g} vault",
   "¿Guardar una passkey para {s} en {g}?": "Save a passkey for {s} in {g}?",
+  "no pudo con la passkey (error {n})": "could not complete the passkey (error {n})",
   "Passkey guardada en {g}": "Passkey saved in {g}",
   "La bóveda de contraseñas: ver, copiar, crear y editar cuentas (con un gestor encendido)": "The password vault: view, copy, create and edit logins (with a manager on)",
   "Bóveda de contraseñas: ver, copiar, crear y editar cuentas": "Password vault: view, copy, create and edit logins",

@@ -125,14 +125,27 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
     prueba. Un par de claves nuevo por conexión; KeePassXC contesta con el nonce de la pregunta incrementado (se comprueba).
   - **Asociarse:** KeePassXC muestra su ventana, el usuario acepta y le pone un nombre; se guarda por hash de la base `{ id, key }` (la
     clave pública de identidad) en `keepassxc.json` del perfil, 600, envuelto por el llavero si hay uno. «Desconectar» lo borra (en
-    KeePassXC queda hasta quitarlo ahí). `test-associate` una vez por base y conexión.
+    KeePassXC queda hasta quitarlo ahí). `test-associate` una vez por base y conexión: KeePassXC recuerda la asociación por `clientID`
+    (uno por conexión), y sin ella `get-logins`, `get-totp` y las passkeys dan el error 8. Por eso `probada` lleva el número de conexión:
+    antes, si KeePassXC se reiniciaba, argonauta no volvía a probarla y todo fallaba hasta reiniciar argonauta (arreglado el 23 de diciembre de 2026).
   - **Estados:** `unlocked`, `locked` (código 1), `sinAsociar`, `falta` (sin socket). Desbloquear no es con contraseña: `get-databasehash`
     con `triggerUnlock` hace que KeePassXC muestre su ventana, y se espera hasta 2 min (`gestores.abrir`, rama `externo`).
   - **Lo que el protocolo no tiene:** listar todas (`get-logins` es por URL: la bóveda muestra las del sitio, `limites.soloSitio`, y busca
-    entre las ya vistas), borrar, carpetas, notas, el secreto TOTP (da el código, no el secreto) y el nombre al guardar (`set-login` lo
-    pone por la URL). Guardar y actualizar, por `set-login` (actualizar puede preguntar en KeePassXC). El generador es el de argonauta (el
-    de KeePassXC abre una ventana suya). Las passkeys siguen con lo de Electron (`sinPasskeys`): passkeys.js firma con claves que
-    entrega el gestor, y KeePassXC no las entrega.
+    entre las ya vistas), borrar, carpetas, notas, el secreto TOTP y el nombre al guardar (`set-login` lo pone por la URL). Guardar y
+    actualizar, por `set-login` (actualizar puede preguntar en KeePassXC). El generador es el de argonauta (el de KeePassXC abre una
+    ventana suya).
+  - **Códigos de verificación** (23 de diciembre de 2026, pedido del usuario): KeePassXC no da el secreto, solo el código. `get-logins`
+    trae `totp` (el código de ese momento) en las cuentas que lo tienen: eso marca `otp: true` en el ítem, y el código se pide al usarlo con
+    `get-totp` (`g.codigo(id)`; `rellenar.js` y `boveda.js` usan `codigoDe`: el secreto con `totp.js`, o el gestor). El período no se
+    sabe: lo que queda se cuenta en tramos de 30 s; con otro múltiplo de 30, al vencer se pide otra vez y sigue saliendo el bueno.
+  - **Passkeys** (23 de diciembre de 2026, pedido del usuario; antes, las de Electron con `sinPasskeys`): KeePassXC 2.7.7+ hace el
+    autenticador entero (`passkeys-get`, `passkeys-register`): su ventana pregunta y firma, y las claves no salen de él. `g.passkey(op, o,
+    origen)` le arma las opciones como la extensión (base64url, `keys` de la asociación) y `passkeys.js` (`externa`) traduce: la credencial
+    (base64 o base64url; si no trae `authenticatorData` ni `publicKey`, como las versiones de antes, salen de la atestación con un lector
+    CBOR mínimo y la clave COSE → JWK → SPKI) o `{ errorCode }`: 15, 20 y 29 (sin passkey para el sitio, sin atestación o algoritmo que
+    admita) siguen con lo de Electron; 21, `InvalidStateError`; 25–28, `SecurityError`; lo demás, `NotAllowedError` (con aviso, salvo
+    cancelar: 6 y 22). KeePassXC rechaza un origen que no sea https: en `http://localhost`, lo de Electron. Sin probar contra el
+    KeePassXC de verdad: los formatos salen del código de KeePassXC y de su extensión.
   - **Pruebas:** un KeePassXC falso con el protocolo (cifra con `nacl.js` del lado del servidor). `ARGONAUTA_KEEPASSXC` apunta a la ruta
     del socket; pruebas.js la pone siempre en una que no existe: al sumar KeePassXC, la prueba de Bitwarden elegía por posición y lo
     encendió, y argonauta se conectó al KeePassXC de verdad del usuario (le abrió la ventana de desbloquear).
