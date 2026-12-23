@@ -1305,8 +1305,9 @@ web.on('listening', () => tls.on('listening', () => {
     await check('Ctrl+Shift+E copia la URL de red', async () => {
       const ip = Object.values(os.networkInterfaces()).flat().find(a => a.family === 'IPv4' && !a.internal)
       if (!ip) return console.log('  (sin red local: se omite)')
+      await go(`${L}/dos`, 'Dos') // la suya: no la que dejó la prueba anterior (sola, o en otro orden, fallaba)
       const before = await clipboard.readText(); shift('E')
-      await until(async () => /Copiada: http:\/\/[\d.]+:\d+\/dos · escanéala con el celular$/m.test(await avisos()), 'aviso sin advertencia')
+      await until(async () => /Copiada: http:\/\/[\d.]+:\d+\/dos · escanéala con el celular$/m.test(await avisos()), 'aviso sin advertencia').catch(async e => { throw new Error(e.message + ': ' + (await avisos()).slice(-300)) })
       if (!await js(view('toast').webContents, '!!document.querySelector(".c.img .im img")?.src.startsWith("data:image/svg+xml")')) throw new Error('sin el QR')
       const got = await clipboard.readText(); clipboard.writeText(before)
       if (!new RegExp(`^http://[\\d.]+:${P}/dos$`).test(got)) throw new Error(`portapapeles: ${got}`)
