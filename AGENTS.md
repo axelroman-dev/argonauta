@@ -46,6 +46,7 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
 - Las contraseñas de argonauta (`gestor-propio.js`), por defecto; o Bitwarden por su CLI (`bw serve`, no por extensión), o ninguno: `gestores.usar`, de cada perfil (`PG`). Todos hablan como Bitwarden (`principal()`). La de argonauta: cada cuenta cifrada aparte con una clave que guarda el llavero del sistema (o una contraseña maestra opcional; no Argon2: Electron no lo trae) y que viaja con el sync. KeePassXC, pendiente.
 - Las claves del gestor y las de prueba (`usuarios.json`) van en el mismo desplegable, en grupos distintos; el de autocompletar es otro.
 - «¿Guardar el inicio de sesión?» ofrece un solo lugar: en localhost, Usuarios de prueba; afuera, el gestor (sin gestor, Usuarios de prueba en un perfil con nombre). Nunca en aisladas ni con `--temp`.
+- En localhost, la tarjeta de la bóveda (botón, `Ctrl+Shift+Y`, paleta) empieza por los usuarios de prueba del sitio, editables ahí; un botón pasa a la bóveda (pedido del usuario).
 
 ### Lo que pasa en una página → `notas/paginas.md`
 - localhost recibe todos los permisos; los demás preguntan (`permisos-pagina.js`, excepción a «sin preload»). Bloqueador de ventanas fuera de localhost.

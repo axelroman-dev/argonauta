@@ -696,6 +696,8 @@ the account and its unlocked state. Each profile chooses separately; an isolated
 - **The vault** (the shield button, which shows with a manager on, or `Ctrl+Shift+Y`, like Bitwarden's extension): this site's
   logins first, search, view (copy the username, the password or the live code; the clipboard clears in 60 s), create
   (with a generated password), edit, delete, folders and lock; with Bitwarden, also sync, and everything goes through `bw serve` to your server.
+  On a `localhost` page it starts with **this site's test users** instead, the ones you use there: copy, edit, add and delete them in the same card,
+  and its button goes to the vault.
 - **Right click:** the manager's submenu, like Bitwarden's extension: fill in the login, copy the username, password or code,
   generate a password (typed into the field you clicked, and copied) and open the vault.
 - **Saving:** "Save the login?" also offers to update the password if the manager already has that user.

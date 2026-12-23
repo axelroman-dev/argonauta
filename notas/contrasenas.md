@@ -82,6 +82,12 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
     en 3 s»** (un tiempo límite no sirve con lector de pantalla ni a quien va lento): pregunta en el pie, con el foco en Cancelar. Con
     cambios sin guardar en el editor, Volver, Cancelar, la ✕, Esc y el clic fuera preguntan (Esc lo decide la vista: `esc` de `tarjeta.js`).
     En localhost, una línea lleva a Usuarios de prueba.
+  - **En localhost, la tarjeta de la bóveda empieza por los usuarios de prueba del sitio** (pedido del usuario, 23 de diciembre de 2026): el
+    botón, `Ctrl+Shift+Y` y la paleta (`bovT` en `ventana.js`, `abrir('prueba')` en `boveda.html`). Primero se probó abrir Ajustes › Usuarios de
+    prueba, y el usuario pidió una ventana flotante como la de las contraseñas: la misma tarjeta, con la lista del host:puerto, copiar sin
+    abrir, editar, agregar y borrar (`pruebas`, `prueba`, `guardarPrueba`, `borrarPrueba` en `boveda.js`; se editan por posición y antes se
+    comprueba que ahí sigue el mismo usuario; con `usuarios.json` roto no se escribe). «Bóveda de contraseñas» pasa a la bóveda (una cuenta
+    de verdad en localhost: staging, un SSO), y su línea de localhost vuelve; «Todos los sitios», a los ajustes. Abierta, el atajo la cierra.
   - **Integrado:** con nada guardado para el sitio, su grupo no sale en el desplegable ni en los códigos (Bitwarden sí dice «Nada guardado»). Sin
     crear no se crea por mirar: se crea al guardar (con el llavero, sin preguntar). Una página que llama a `navigator.credentials.get` sin bóveda
     sigue con lo de Electron. El submenú del clic derecho, solo en campos editables (Bitwarden, siempre, como su extensión). El escudo, por defecto.

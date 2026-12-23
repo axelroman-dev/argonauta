@@ -2188,5 +2188,15 @@
   "<b>Con el sync</b>, tus contraseñas viajan cifradas a tus otros equipos, y las claves del sync quedan en el llavero del sistema.": "<b>With sync</b>, your passwords travel encrypted to your other computers, and the sync keys stay in the system keyring.",
   "<b>La bóveda</b> (Ctrl+Shift+Y): copia el usuario o la contraseña sin abrir la cuenta, y se usa entera con el teclado.": "<b>The vault</b> (Ctrl+Shift+Y): copy the username or the password without opening the login, and use all of it with the keyboard.",
   "<b>La barra de título</b>: la URL se edita ahí mismo, y una pestaña se saca a otra ventana arrastrándola.": "<b>The title bar</b>: the URL is edited right there, and a tab moves to another window by dragging it out.",
-  "Ver la apariencia": "See the appearance"
+  "Ver la apariencia": "See the appearance",
+  "Todos los sitios": "All sites",
+  "Nombre o rol": "Name or role",
+  "admin, cliente…": "admin, customer…",
+  "Texto plano en usuarios.json: solo para cuentas de prueba.": "Plain text in usuarios.json: only for test accounts.",
+  "Nuevo usuario de prueba": "New test user",
+  "Sin usuarios de prueba en este sitio. Agrega uno con +, o entra con uno y argonauta ofrece guardarlo.": "No test users on this site. Add one with +, or sign in with one and argonauta offers to save it.",
+  "Borrado": "Deleted",
+  "Falta el usuario o la contraseña": "The username or the password is missing",
+  "Abre un sitio para ver sus usuarios de prueba": "Open a site to see its test users",
+  "La lista cambió mientras tanto: vuelve a abrirla": "The list changed in the meantime: open it again"
 }

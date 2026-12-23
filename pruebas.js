@@ -2393,8 +2393,25 @@ web.on('listening', () => tls.on('listening', () => {
         await until(() => tb.executeJavaScript('bov.hidden'), 'sin escudo, sin gestor')
         aj.save({ gestores: { bitwarden: { on: true, puerto: bw.address().port } } }); for (const w of require('./src/comun').wins) w.paint()
         await until(() => tb.executeJavaScript('!bov.hidden'), 'el escudo en la barra')
+        // en localhost, la tarjeta empieza por los usuarios de prueba del sitio: copiar, editar, crear, borrar; su botón lleva a la bóveda
+        const UF = path.join(dir, 'argonauta', 'usuarios.json'), uj = () => JSON.parse(fs.readFileSync(UF, 'utf8'))[`localhost:${P}`]
+        fs.writeFileSync(UF, JSON.stringify({ [`localhost:${P}`]: [{ nombre: 'Ana', usuario: 'ana', clave: 'a1' }] }), { mode: 0o600 })
         await go(`${L}/login`, 'Login'); key(wc(), 'Y', ['control', 'shift'])
-        await until(() => V()?.getVisible(), 'la bóveda'); await until(() => ev('/Este sitio · localhost/i.test(filas.innerText) && /Mi cuenta/.test(filas.innerText)'), 'las de este sitio')
+        await until(() => V()?.getVisible(), 'la tarjeta'); await until(() => ev(`!pru.hidden && tit.textContent === "Usuarios de prueba" && /localhost:${P}/.test(pruF.textContent) && /Ana/.test(pruF.textContent)`), 'los de prueba de este sitio').catch(async e => { throw new Error(e.message + ': ' + await ev('JSON.stringify({ pru: pru.hidden, tit: tit.textContent, f: pruF.innerText, err: err.textContent, lst: lst.hidden, av: aviso.innerText })')) })
+        if (await ev('pruF.innerText.includes("a1")')) throw new Error('la clave a la vista')
+        await require('electron').clipboard.writeText(''); await ev('pruF.querySelector(".r button[title=\'Copiar la contraseña\']").click(), 1')
+        await until(async () => await require('electron').clipboard.readText() === 'a1', 'la de prueba copiada')
+        await ev('pruF.querySelector(".r").click(), 1'); await until(() => ev('!pe.hidden && pU.value === "ana" && pP.value === "a1" && pP.type === "password"'), 'el editor de prueba')
+        await ev('pU.value = "ana2"; pe.requestSubmit(), 1'); await until(() => uj()?.[0]?.usuario === 'ana2' && ev('!pru.hidden'), 'editada')
+        await ev('nuevo.click(), 1'); await until(() => ev('!pe.hidden && pBorrar.hidden'), 'uno nuevo')
+        await ev('pN.value = "Beto", 1'); key(V().webContents, 'Escape'); await until(() => ev('/Descartar/.test(pePie.innerText)'), 'pregunta antes de descartar'); await ev('document.activeElement.click(), 1')
+        await ev('pU.value = "beto"; pP.value = "b2"; pe.requestSubmit(), 1'); await until(() => uj()?.length === 2 && uj()[1].nombre === 'Beto' && ev('/Beto/.test(pruF.innerText)'), 'creado')
+        await ev('[...pruF.querySelectorAll(".r")].find(r => /Beto/.test(r.innerText)).click(), 1'); await until(() => ev('!pe.hidden && !pBorrar.hidden'), 'Beto')
+        await ev('pBorrar.click(), 1'); await until(() => ev('!!document.querySelector("#pePie .conf .peligro")'), 'pregunta si borrar'); await ev('document.querySelector("#pePie .conf .peligro").click(), 1')
+        await until(() => uj()?.length === 1 && ev('!pru.hidden && !/Beto/.test(pruF.innerText)'), 'borrado')
+        if ((fs.statSync(UF).mode & 0o777) !== 0o600 && process.platform !== 'win32') throw new Error('usuarios.json sin permisos 600')
+        await ev('pBov.click(), 1');
+        await until(() => ev('/Este sitio · localhost/i.test(filas.innerText) && /Mi cuenta/.test(filas.innerText)'), 'las de este sitio')
         if (process.env.FOTOS) fs.writeFileSync(path.join(process.env.FOTOS, 'boveda.png'), (await V().webContents.capturePage()).toPNG())
         await ev('filas.querySelector(".r").click(), 1'); await until(() => ev('!det.hidden && /bwuser/.test(campos.innerText) && /^\\d{3} \\d{3}$/.test(campos.querySelector(".cod")?.textContent || "")'), 'la cuenta, con su código')
         if (!await ev('/localhost · bwuser/.test(campos.innerText)')) throw new Error('sin la passkey')
@@ -2436,8 +2453,9 @@ web.on('listening', () => tls.on('listening', () => {
         await ev('bloq.click(), 1'); await until(() => ev('!desb.hidden'), 'bloqueada')
         await ev('clave.value = "mal"; desb.requestSubmit(), 1'); await until(() => ev('!err.hidden && /Invalid/.test(err.textContent)'), 'clave incorrecta')
         await ev('clave.value = "maestra"; desb.requestSubmit(), 1'); await until(() => ev('!lst.hidden'), 'desbloqueada')
-        key(V().webContents, 'Escape'); await until(() => !V().getVisible(), 'cerrada')
-      } finally { aj.save({ gestores: undefined }); for (const w of require('./src/comun').wins) w.paint(); bw.close(); await go(`${L}/`, 'Inicio') }
+        await ev('filas.querySelector(".dev button").click(), 1'); await until(() => ev('!pru.hidden'), 'desde la bóveda, vuelve a los de prueba')
+        key(V().webContents, 'Y', ['control', 'shift']); await until(() => !V().getVisible(), 'abierta, el atajo la cierra')
+      } finally { aj.save({ gestores: undefined }); fs.rmSync(path.join(dir, 'argonauta', 'usuarios.json'), { force: true }); for (const w of require('./src/comun').wins) w.paint(); bw.close(); await go(`${L}/`, 'Inicio') }
     })
     await check('passkeys de Bitwarden: entrar (la tarjeta pregunta con cuál; firma válida), cancelar, y crear una que se guarda en la bóveda', async () => {
       const aj = require('./src/ajustes'), http = require('http'), crypto = require('crypto'), pedidas = []

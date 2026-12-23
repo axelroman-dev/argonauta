@@ -68,8 +68,32 @@ module.exports = Object.assign(x => {
     async sincronizar() { await bw().sincronizar(); return true },
     async copiar(o) { await copiar(String(o.s ?? ''), !!o.secreto); x.note(o.secreto ? t('Copiado: se borra del portapapeles en 60 s') : t('Copiado'), { tono: 'ok', id: 'bov' }); return true },
     async abrir(o) { const u = String(o.u || ''); if (/^https?:\/\//i.test(u)) x.twin(u); return true },
-    async ajustes(o) { hide(); x.ajustes(o.s); return true }, // Contraseñas, o Usuarios de prueba (desde localhost)
+    async ajustes(o) { hide(); x.ajustes(o.s); return true }, // Contraseñas, o Usuarios de prueba (todos los sitios)
+    // Los usuarios de prueba de este sitio (usuarios.json del perfil): en localhost la tarjeta empieza por ellos. Se editan por posición, y
+    // antes se comprueba que ahí sigue el mismo usuario (otro proceso o los ajustes pudieron cambiar la lista)
+    async pruebas() { const { all, err } = usu().readUsers(), h = sitio(all); return { host: h, err: err || '', lista: de(all, h).map((u, i) => ({ i, n: String(u.nombre || ''), u: String(u.usuario || '') })) } },
+    async prueba(o) { const { all } = usu().readUsers(), u = cual(de(all, sitio(all)), o); return { i: o.i | 0, n: String(u.nombre || ''), u: String(u.usuario || ''), p: String(u.clave || '') } },
+    async guardarPrueba(o) {
+      const m = usu(), { all, err } = m.readUsers(); if (err) throw new Error(err) // usuarios.json roto: no se sobrescribe
+      const h = sitio(all), d = o.d || {}, nu = { nombre: String(d.n || '').trim(), usuario: String(d.u || ''), clave: String(d.p || '') }
+      if (!nu.usuario && !nu.clave) throw new Error(t('Falta el usuario o la contraseña'))
+      const l = Array.isArray(all[h]) ? all[h] : (all[h] = [])
+      if (d.i == null) l.push(nu); else { const k = d.i | 0; cual(l, { i: k, u: d.antes }); l[k] = { ...l[k], ...nu } }
+      m.saveUsers(all); x.users(false); return true
+    },
+    async borrarPrueba(o) {
+      const m = usu(), { all, err } = m.readUsers(); if (err) throw new Error(err)
+      const h = sitio(all), l = de(all, h); cual(l, o); l.splice(o.i | 0, 1); if (!l.length) delete all[h]
+      m.saveUsers(all); x.users(false); return true
+    },
   }
-  const show = () => c.mostrar(() => c.run('abrir'))
-  return { toggle: () => c.visible() ? hide() : show(), show, hide, views: c.views }
+  const usu = () => require('./usuarios').de(x.P)
+  const sitio = all => { // host:puerto de la página (o el host, si la lista está guardada así)
+    let l; try { l = new URL(x.url()) } catch {} if (!l || !/^https?:$/.test(l.protocol)) throw new Error(t('Abre un sitio para ver sus usuarios de prueba'))
+    return Array.isArray(all[l.host]) || !Array.isArray(all[l.hostname]) ? l.host : l.hostname
+  }
+  const de = (all, h) => Array.isArray(all[h]) ? all[h] : []
+  const cual = (l, o) => { const u = l[o.i | 0]; if (!u || (o.u != null && String(u.usuario || '') !== String(o.u))) throw new Error(t('La lista cambió mientras tanto: vuelve a abrirla')); return u }
+  const show = m => c.mostrar(() => c.run('abrir', m === 'prueba' ? 'prueba' : '')) // m: 'prueba', los usuarios de prueba del sitio
+  return { toggle: m => c.visible() ? hide() : show(m), show, hide, visible: c.visible, views: c.views }
 }, { copiar })

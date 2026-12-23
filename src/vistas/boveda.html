@@ -8,6 +8,8 @@
   Accesibilidad: cada fila es un botón con nombre (y sus botones de copiar, que aparecen con el ratón o el foco); flechas, Inicio y Fin en la
   lista; Enter en el buscador abre la primera; lo copiado y los errores se anuncian (#voz, #err); borrar y descartar cambios se confirman
   en la tarjeta, sin tiempo límite, con el foco en Cancelar.
+  En localhost main llama a abrir('prueba'): los usuarios de prueba del sitio (pruebas, prueba, guardarPrueba, borrarPrueba), con un botón
+  a la bóveda; desde la bóveda, la línea de localhost vuelve a ellos.
 -->
 <style>
   :root { color-scheme: dark }
@@ -98,6 +100,15 @@
     <label class=chk><input type=checkbox id=eF>{{Favorito}}</label>
     <label>{{Notas}}<textarea id=eO></textarea></label>
   </div><div class=pie id=edPie><span class=es id=edE role=status></span><button type=button class=sec id=cancelar>{{Cancelar}}</button><button class=pri id=guardar>{{Guardar}}</button></div></form>
+  <!-- los usuarios de prueba de este sitio (en localhost) -->
+  <div id=pru hidden style="display:flex;flex-direction:column;min-height:0;flex:1"><div class=sc id=pruF></div>
+    <div class=pie><button class=sec id=pTodos>{{Todos los sitios}}</button><span class=es></span><button class=sec id=pBov>{{Bóveda de contraseñas}}</button></div></div>
+  <form id=pe hidden style="display:flex;flex-direction:column;min-height:0;flex:1"><div class="sc ed">
+    <label>{{Nombre o rol}}<input id=pN placeholder="{{admin, cliente…}}" spellcheck=false></label>
+    <label>{{Usuario}}<input id=pU autocomplete=off spellcheck=false></label>
+    <label>{{Contraseña}}<span class=con><input id=pP type=password autocomplete=off spellcheck=false><button type=button class=ic id=pV title="{{Mostrar}}" aria-label="{{Mostrar}}" aria-pressed=false><svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx=8 cy=8 r=2 /></svg></button></span></label>
+    <div class=dev>{{Texto plano en usuarios.json: solo para cuentas de prueba.}}</div>
+  </div><div class=pie id=pePie><button type=button class=peligro id=pBorrar>{{Borrar}}</button><span class=es id=peE role=status></span><button type=button class=sec id=pCancelar>{{Cancelar}}</button><button class=pri id=pGuardar>{{Guardar}}</button></div></form>
 </div>
 <script>
   const $ = id => document.getElementById(id)
@@ -123,14 +134,17 @@
     return pinta
   }
   const pintaDesb = vigila([clave], desbA), pintaNueva = vigila([nc1, nc2], nuevaA, () => nc1.value.length < (E.minimo || 8) ? $t('{{Al menos {n} caracteres}}', { n: E.minimo || 8 }) : !nc2.value ? '' : nc1.value !== nc2.value ? '{{Las dos no coinciden}}' : '')
-  let E = {}, actual = null, tic = null, buscarT = null
+  let E = {}, actual = null, tic = null, buscarT = null, M = '' // M: 'prueba' con los usuarios de prueba a la vista
   const ver = (id, tit) => { // una pantalla a la vez
-    for (const p of ['aviso', 'desb', 'nueva', 'lst', 'det', 'ed']) $(p).hidden = p !== id
-    atras.hidden = !['det', 'ed'].includes(id); $('tit').textContent = tit || E.nombre || '{{Contraseñas}}'
-    const ok = E.estado === 'unlocked'; nuevo.hidden = !ok || id === 'ed'; sinc.hidden = nuevo.hidden || !E.sincroniza; bloq.hidden = nuevo.hidden || !E.bloquea
+    for (const p of ['aviso', 'desb', 'nueva', 'lst', 'det', 'ed', 'pru', 'pe']) $(p).hidden = p !== id
+    M = ['pru', 'pe'].includes(id) ? 'prueba' : ''
+    atras.hidden = !['det', 'ed', 'pe'].includes(id); $('tit').textContent = tit || E.nombre || '{{Contraseñas}}'
+    const ok = E.estado === 'unlocked'; nuevo.hidden = M ? id !== 'pru' : !ok || id === 'ed'; sinc.hidden = M || nuevo.hidden || !E.sincroniza; bloq.hidden = M || nuevo.hidden || !E.bloquea
+    nuevo.title = M ? '{{Nuevo usuario de prueba}}' : '{{Nueva cuenta}}'; nuevo.setAttribute('aria-label', nuevo.title)
     clearInterval(tic); error('')
   }
-  async function abrir() {
+  async function abrir(m) {
+    if (m === 'prueba') return pruebas()
     try { E = await pide('estado') } catch (e) { E = { estado: 'error', error: e.message } }
     if (E.estado === 'unlocked') return lista()
     if (E.estado === 'locked') {
@@ -174,7 +188,7 @@
     if (!s && E.sitio?.length) out.push(el('h2', '', $t('{{Este sitio · {h}}}', { h: E.host })), ...E.sitio.map(fila))
     if (!s && E.local) { // en desarrollo: los login de localhost van a Usuarios de prueba, no aquí
       const d = el('div', 'dev', '{{En localhost, los login se guardan en Usuarios de prueba (Ctrl+U los ofrece).}} '), b = el('button', '', '{{Verlos}}')
-      b.onclick = () => pide('ajustes', { s: 'credenciales' }); d.append(b); out.push(d)
+      b.onclick = () => pruebas(); d.append(b); out.push(d)
     }
     let l = []; try { l = await pide('lista', { q: s }) } catch (e) { error(e.message) }
     out.push(el('h2', '', (s ? '{{Resultados}}' : '{{Todas}}') + ` (${l.length})`), ...(l.length ? l.map(fila) : [el('div', 'vac', s ? '{{Nada coincide}}' : '{{La bóveda está vacía}}')]))
@@ -187,11 +201,13 @@
     if (e.key === 'ArrowDown') { e.preventDefault(); filas.querySelector('.r')?.focus() }
     else if (e.key === 'Enter') { e.preventDefault(); clearTimeout(buscarT); await pintar(); filas.querySelector('.r')?.click() } // Enter abre la primera
   }
-  filas.onkeydown = e => { const l = [...filas.querySelectorAll('.r')], i = l.indexOf(document.activeElement?.closest('.r'))
-    if (e.key === 'ArrowDown') { e.preventDefault(); l[i + 1]?.focus() } else if (e.key === 'ArrowUp') { e.preventDefault(); (l[i - 1] || q).focus() }
+  const navega = (e, cont, arriba) => { const l = [...cont.querySelectorAll('.r')], i = l.indexOf(document.activeElement?.closest('.r'))
+    if (e.key === 'ArrowDown') { e.preventDefault(); l[i + 1]?.focus() } else if (e.key === 'ArrowUp') { e.preventDefault(); (l[i - 1] || arriba)?.focus() }
     else if (e.key === 'Home') { e.preventDefault(); l[0]?.focus() } else if (e.key === 'End') { e.preventDefault(); l.at(-1)?.focus() }
-    else if (/^[a-zñ0-9]$/i.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) { q.focus() } // escribir en la lista sigue buscando
+    else return false
   }
+  filas.onkeydown = e => { if (navega(e, filas, q) === false && /^[a-zñ0-9]$/i.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) q.focus() } // escribir en la lista sigue buscando
+  pruF.onkeydown = e => navega(e, pruF, null)
   // Una cuenta
   const copia = (s, secreto) => pide('copiar', { s, secreto }).catch(e => error(e.message))
   const BOT = { cop: '<svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4><rect x=5 y=5 width=8.5 height=9 rx=1.3 /><path d="M3 11V3a1.3 1.3 0 0 1 1.3-1.3H10"/></svg>',
@@ -240,7 +256,8 @@
   // Lo escrito en el editor, para no perderlo sin querer (Volver o Cancelar con cambios preguntan)
   let original = ''
   const foto = () => JSON.stringify([eN.value, eU.value, eP.value, eT.value, eW.value, eC.value, eF.checked, eO.value])
-  const salirDelEditor = f => ed.hidden || foto() === original ? f() : pregunta(edPie, '{{¿Descartar los cambios?}}', f, '{{Descartar}}')
+  const salirDelEditor = f => !pe.hidden ? (fotoP() === originalP ? f() : pregunta(pePie, '{{¿Descartar los cambios?}}', f, '{{Descartar}}'))
+    : ed.hidden || foto() === original ? f() : pregunta(edPie, '{{¿Descartar los cambios?}}', f, '{{Descartar}}')
   eC.onchange = () => { eCN.hidden = eC.value !== '+'; if (!eCN.hidden) { eCN.value = ''; eCN.focus() } }
   eCN.onkeydown = async e => {
     if (e.key !== 'Enter') return
@@ -262,8 +279,8 @@
   borrar.onclick = () => pregunta(detPie, $t('{{¿Borrar «{n}»?}}', { n: actual?.n || '' }) + (E.propio ? '' : ' ' + '{{Va a la papelera de Bitwarden.}}'), async () => {
     try { await pide('borrar', { id: actual.id }); E = await pide('estado').catch(() => E); await lista(); di('{{Borrada}}') } catch (e) { error(e.message) }
   }, '{{Borrar}}')
-  nuevo.onclick = () => edicion(null)
-  atras.onclick = () => salirDelEditor(() => !ed.hidden && actual?.id ? cuenta(actual.id) : lista())
+  nuevo.onclick = () => M ? editaPrueba(null) : edicion(null)
+  atras.onclick = () => salirDelEditor(() => !pe.hidden ? pruebas() : !ed.hidden && actual?.id ? cuenta(actual.id) : lista())
   sinc.onclick = async () => { sinc.disabled = true; try { await pide('sincronizar'); E = await pide('estado'); if (!lst.hidden) pintar() } catch (e) { error(e.message) } finally { sinc.disabled = false } }
   bloq.onclick = async () => { try { await pide('bloquear') } catch (e) { return error(e.message) } abrir() }
   desb.onsubmit = async e => {
@@ -275,6 +292,49 @@
     pintaNueva(); if (a.length < (E.minimo || 8) || a !== b) return (a.length < (E.minimo || 8) ? nc1 : nc2).focus() // el aviso ya dice qué falta
     nuevaOk.disabled = true; try { await pide('crear', { clave: a, clave2: b }); nc1.value = nc2.value = ''; await abrir() } catch (x) { error(x.message); nc1.focus() } finally { nuevaOk.disabled = false }
   }
+  // Los usuarios de prueba de este sitio: copiar sin abrirlos, y un clic los edita. La clave se pide a main solo al copiar o editar
+  let P = { host: '', lista: [] }, PA = null, originalP = ''
+  async function pruebas() {
+    ver('pru', '{{Usuarios de prueba}}')
+    try { P = await pide('pruebas') } catch (e) { P = { host: '', lista: [] }; error(e.message) }
+    if (P.err) error(P.err); nuevo.hidden = !P.host || !!P.err
+    const out = [el('h2', '', $t('{{Este sitio · {h}}}', { h: P.host }) + ` (${P.lista.length})`)]
+    out.push(...(P.lista.length ? P.lista.map(filaP) : [el('div', 'vac', P.host ? '{{Sin usuarios de prueba en este sitio. Agrega uno con +, o entra con uno y argonauta ofrece guardarlo.}}' : '')]))
+    pruF.replaceChildren(...out); (pruF.querySelector('.r') || (nuevo.hidden ? pBov : nuevo)).focus()
+  }
+  const copiaP = async (u, k, b) => {
+    try { const d = await pide('prueba', { i: u.i, u: u.u }), v = k === 'u' ? d.u : d.p; if (!v) return di('{{No tiene}}'); await copia(v, k !== 'u'); listo(b, k === 'u' ? '{{Usuario copiado}}' : '{{Contraseña copiada: se borra del portapapeles en 60 s}}') }
+    catch (e) { error(e.message) }
+  }
+  const filaP = u => {
+    const r = el('div', 'r'), n = u.n || u.u || '?'; r.tabIndex = 0; r.setAttribute('role', 'button'); r.dataset.i = u.i
+    r.setAttribute('aria-label', [n, u.n && u.u].filter(Boolean).join(', ')); r.title = [u.n, u.u].filter(Boolean).join(' · ')
+    const t = el('div', 'tx'); t.append(el('b', '', n), el('small', '', u.n ? u.u : ''))
+    r.append(el('div', 'av', n.trim()[0] || '?'), t)
+    if (u.u) r.append(boton('usr', '{{Copiar el usuario}}', e => { e.stopPropagation(); copiaP(u, 'u', e.currentTarget) }, 'cp'))
+    r.append(boton('cop', '{{Copiar la contraseña}}', e => { e.stopPropagation(); copiaP(u, 'p', e.currentTarget) }, 'cp'))
+    r.onclick = () => editaPrueba(u); r.onkeydown = e => { if (e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); editaPrueba(u) } }
+    return r
+  }
+  const fotoP = () => JSON.stringify([pN.value, pU.value, pP.value])
+  const verP = si => { pP.type = si ? 'text' : 'password'; pV.setAttribute('aria-pressed', si); pV.title = si ? '{{Ocultar}}' : '{{Mostrar}}'; pV.setAttribute('aria-label', pV.title) }
+  async function editaPrueba(u) {
+    let d = { n: '', u: '', p: '' }; if (u) try { d = await pide('prueba', { i: u.i, u: u.u }) } catch (e) { return error(e.message) }
+    PA = u ? { i: u.i, u: d.u } : null; ver('pe', u ? '{{Editar}}' : '{{Nuevo usuario de prueba}}')
+    pN.value = d.n; pU.value = d.u; pP.value = d.p; verP(false); pBorrar.hidden = !u; peE.textContent = ''; originalP = fotoP(); (u ? pU : pN).focus()
+  }
+  pV.onclick = () => verP(pP.type === 'password')
+  pe.onsubmit = async e => {
+    e.preventDefault(); pGuardar.disabled = true
+    try { await pide('guardarPrueba', { d: { i: PA?.i, antes: PA?.u, n: pN.value, u: pU.value, p: pP.value } }); await pruebas(); di('{{Guardado}}') }
+    catch (x) { error(x.message) } finally { pGuardar.disabled = false }
+  }
+  pCancelar.onclick = () => salirDelEditor(() => pruebas())
+  pBorrar.onclick = () => pregunta(pePie, $t('{{¿Borrar «{n}»?}}', { n: pN.value || pU.value }), async () => {
+    try { await pide('borrarPrueba', PA); await pruebas(); di('{{Borrado}}') } catch (e) { error(e.message) }
+  }, '{{Borrar}}')
+  pTodos.onclick = () => pide('ajustes', { s: 'credenciales' })
+  pBov.onclick = () => abrir('')
   // Esc (main la llama: la tecla no llega aquí) y un clic fuera: primero cierran la pregunta abierta o la carpeta nueva; con cambios sin
   // guardar en el editor, preguntan antes de perderlos
   function esc() {

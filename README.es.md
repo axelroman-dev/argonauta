@@ -704,6 +704,8 @@ cuenta y si está desbloqueado. Cada perfil elige por separado; una ventana aisl
 - **La bóveda** (el botón del escudo, que sale con un gestor encendido, o `Ctrl+Shift+Y`, como la extensión de Bitwarden): las cuentas
   de este sitio primero, buscar, ver (copiar el usuario, la clave o el código en vivo; el portapapeles se vacía a los 60 s), crear
   (con una contraseña generada), editar, borrar, carpetas y bloquear; con Bitwarden, también sincronizar, y todo va por `bw serve` a tu servidor.
+  En una página de `localhost` empieza en cambio por **los usuarios de prueba del sitio**, que son los que se usan ahí: copiarlos, editarlos, agregarlos y
+  borrarlos en la misma tarjeta, y su botón lleva a la bóveda.
 - **Clic derecho:** el submenú del gestor, como el de la extensión de Bitwarden: rellenar el login, copiar el usuario, la clave o el código,
   generar una contraseña (se escribe en el campo del clic y se copia) y abrir la bóveda.
 - **Guardar:** «¿Guardar el inicio de sesión?» también ofrece actualizar la clave si el gestor ya tiene ese usuario.
