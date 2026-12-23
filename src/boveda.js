@@ -27,13 +27,13 @@ module.exports = Object.assign(x => {
   const c = tarjeta(x, BOVEDA, 'bov', async o => {
     const f = Object.hasOwn(ops, o.op) && ops[o.op]; if (!f) return
     try { reply(o.n, { ok: await f(o) }) } catch (e) { reply(o.n, { error: e.message }) }
-  }), hide = c.ocultar
+  }, { esc: () => c.run('esc') }), hide = c.ocultar // Esc lo decide la vista: con cambios sin guardar, pregunta
   const reply = (n, r) => c.run('respuesta', n | 0, r)
   const ops = {
     async estado() {
       const g = gestores.de(x.PG).principal(); if (!g) return { estado: 'apagado' }
       let e = await g.estado(); if (e === 'nueva' && g.llavero()) { await g.crearBoveda(); e = await g.estado() } // con el llavero, se crea sola
-      const u = x.url(), o = { estado: e, host: host(u), nombre: g.nombre, propio: !!g.propio, sincroniza: !!g.sincroniza, bloquea: !g.propio || g.protegida(), minimo: g.minimo }
+      const u = x.url(), o = { estado: e, host: host(u), local: require('./comun').local(u), nombre: g.nombre, propio: !!g.propio, sincroniza: !!g.sincroniza, bloquea: !g.propio || g.protegida(), minimo: g.minimo }
       if (e === 'unlocked') {
         if (/^https?:/.test(u)) o.sitio = ((await g.buscar(u)).items || []).map(i => ({ id: i.id, n: i.n, u: i.u, totp: !!i.totp, pk: !!i.pk.length }))
         o.carpetas = (await g.carpetas()).filter(c => c.id).map(c => ({ id: c.id, n: c.name }))
@@ -68,7 +68,7 @@ module.exports = Object.assign(x => {
     async sincronizar() { await bw().sincronizar(); return true },
     async copiar(o) { await copiar(String(o.s ?? ''), !!o.secreto); x.note(o.secreto ? t('Copiado: se borra del portapapeles en 60 s') : t('Copiado'), { tono: 'ok', id: 'bov' }); return true },
     async abrir(o) { const u = String(o.u || ''); if (/^https?:\/\//i.test(u)) x.twin(u); return true },
-    async ajustes() { hide(); x.ajustes(); return true },
+    async ajustes(o) { hide(); x.ajustes(o.s); return true }, // Contraseñas, o Usuarios de prueba (desde localhost)
   }
   const show = () => c.mostrar(() => c.run('abrir'))
   return { toggle: () => c.visible() ? hide() : show(), show, hide, views: c.views }

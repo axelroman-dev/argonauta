@@ -3,7 +3,11 @@
   ventanita de la extensión de Bitwarden. La vista
   ocupa el área de la página; un clic fuera la cierra. Pide con arg:bov:{ n, op, … } (estado, lista, item, codigo, guardar, borrar,
   generar, carpeta, desbloquear, crear, bloquear, sincronizar, copiar, abrir, ajustes) y main contesta respuesta(n, { ok } o { error }).
-  main llama a abrir() al mostrarla. Las claves solo llegan al abrir una cuenta, y se copian por main (el portapapeles se vacía a los 60 s).
+  main llama a abrir() al mostrarla. Las claves solo llegan al abrir una cuenta (o al copiarla desde la lista), y se copian por main (el
+  portapapeles se vacía a los 60 s).
+  Accesibilidad: cada fila es un botón con nombre (y sus botones de copiar, que aparecen con el ratón o el foco); flechas, Inicio y Fin en la
+  lista; Enter en el buscador abre la primera; lo copiado y los errores se anuncian (#voz, #err); borrar y descartar cambios se confirman
+  en la tarjeta, sin tiempo límite, con el foco en Cancelar.
 -->
 <style>
   :root { color-scheme: dark }
@@ -28,7 +32,13 @@
   .sc { flex: 1; overflow: auto; padding: 4px 6px 10px }
   h2 { margin: 12px 8px 4px; font-size: 11px; font-weight: 600; color: #888; text-transform: uppercase; letter-spacing: .04em }
   .r { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; cursor: pointer }
-  .r:hover, .r:focus-visible { background: #26262a; outline: none }
+  .r:hover, .r:focus-within { background: #26262a; outline: none } .r:focus-visible { box-shadow: inset 0 0 0 2px #8ab4f8 }
+  .r .cp { display: none } .r:hover .cp, .r:focus-within .cp { display: grid } /* copiar sin abrirla, como la extensión de Bitwarden */
+  .ic.listo { color: #81c995 }
+  .vis { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) } /* solo para lectores de pantalla */
+  .conf { display: flex; align-items: center; gap: 8px; flex: 1; color: #eee } .conf span { flex: 1 }
+  .aviso { color: #e3c47d; font-size: 12px } .aviso:empty { display: none }
+  .dev { margin: 6px 8px 0; color: #777; font-size: 12px; line-height: 1.5 } .dev button { color: #8ab4f8 } .dev button:hover { text-decoration: underline }
   .av { flex: none; width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; background: #2a2d33; color: #9fb6d6; font: 600 12px system-ui; text-transform: uppercase }
   .tx { flex: 1; min-width: 0 } .tx b { display: block; color: #eee; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   .tx small { display: block; color: #7a7a82; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
@@ -61,33 +71,33 @@
     <button class=ic id=bloq title="{{Bloquear}}"><svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4 stroke-linejoin=round><rect x=3 y=7 width=10 height=7 rx=1.5 /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg></button>
     <button class=ic id=cerrar title="{{Cerrar (Esc)}}"><svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.6 stroke-linecap=round><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
   </header>
-  <div id=err hidden></div>
+  <div id=err role=alert hidden></div><div id=voz class=vis role=status></div>
   <!-- sin configurar, bloqueado -->
   <div id=aviso class=msg hidden></div>
   <form id=desb class=msg hidden><b>{{La bóveda está bloqueada}}</b><span id=desbT></span>
-    <input id=clave type=password placeholder="{{Contraseña maestra}}" autocomplete=off><button class=pri id=desbOk>{{Desbloquear}}</button></form>
+    <input id=clave type=password placeholder="{{Contraseña maestra}}" aria-label="{{Contraseña maestra}}" autocomplete=off><div class=aviso id=desbA></div><button class=pri id=desbOk>{{Desbloquear}}</button></form>
   <form id=nueva class=msg hidden><b>{{Tus contraseñas en argonauta}}</b><span id=nuevaT></span>
-    <input id=nc1 type=password placeholder="{{Contraseña maestra}}" autocomplete=new-password><input id=nc2 type=password placeholder="{{Otra vez}}" autocomplete=new-password>
+    <input id=nc1 type=password placeholder="{{Contraseña maestra}}" aria-label="{{Contraseña maestra}}" autocomplete=new-password><input id=nc2 type=password placeholder="{{Otra vez}}" aria-label="{{Otra vez}}" autocomplete=new-password><div class=aviso id=nuevaA></div>
     <button class=pri id=nuevaOk>{{Crear la bóveda}}</button></form>
   <!-- la lista -->
   <div id=lst hidden style="display:flex;flex-direction:column;min-height:0;flex:1">
-    <input id=q placeholder="{{Buscar en la bóveda}}" spellcheck=false>
+    <input id=q type=search placeholder="{{Buscar en la bóveda}}" aria-label="{{Buscar en la bóveda}}" aria-controls=filas spellcheck=false>
     <div class=sc id=filas></div>
   </div>
   <!-- una cuenta -->
   <div id=det hidden style="display:flex;flex-direction:column;min-height:0;flex:1"><div class=sc id=campos></div>
-    <div class=pie><button class=peligro id=borrar>{{Borrar}}</button><span class=es></span><button class=pri id=editar>{{Editar}}</button></div></div>
+    <div class=pie id=detPie><button class=peligro id=borrar>{{Borrar}}</button><span class=es></span><button class=pri id=editar>{{Editar}}</button></div></div>
   <!-- crear o editar -->
   <form id=ed hidden style="display:flex;flex-direction:column;min-height:0;flex:1"><div class="sc ed">
     <label>{{Nombre}}<input id=eN></label>
     <label>{{Usuario}}<input id=eU autocomplete=off spellcheck=false></label>
-    <label>{{Contraseña}}<span class=con><input id=eP type=password autocomplete=off spellcheck=false><button type=button class=ic id=ver title="{{Mostrar}}"><svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx=8 cy=8 r=2 /></svg></button><button type=button class=ic id=gen title="{{Generar una contraseña}}"><svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round stroke-linejoin=round><path d="M13.5 8a5.5 5.5 0 0 1-9.6 3.7M2.5 8a5.5 5.5 0 0 1 9.6-3.7M12.5 1.8v2.8H9.7M3.5 14.2v-2.8h2.8"/></svg></button></span></label>
+    <label>{{Contraseña}}<span class=con><input id=eP type=password autocomplete=off spellcheck=false><button type=button class=ic id=ver title="{{Mostrar}}" aria-label="{{Mostrar}}" aria-pressed=false><svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx=8 cy=8 r=2 /></svg></button><button type=button class=ic id=gen title="{{Generar una contraseña}}"><svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round stroke-linejoin=round><path d="M13.5 8a5.5 5.5 0 0 1-9.6 3.7M2.5 8a5.5 5.5 0 0 1 9.6-3.7M12.5 1.8v2.8H9.7M3.5 14.2v-2.8h2.8"/></svg></button></span></label>
     <label>{{Clave del código de verificación (TOTP)}}<input id=eT class=mono placeholder="{{base32 u otpauth://…}}" autocomplete=off spellcheck=false></label>
     <label>{{Direcciones (una por línea)}}<textarea id=eW spellcheck=false></textarea></label>
     <label>{{Carpeta}}<select id=eC></select><input id=eCN placeholder="{{Nombre de la carpeta nueva · Enter la crea}}" hidden></label>
     <label class=chk><input type=checkbox id=eF>{{Favorito}}</label>
     <label>{{Notas}}<textarea id=eO></textarea></label>
-  </div><div class=pie><span class=es id=edE></span><button type=button class=sec id=cancelar>{{Cancelar}}</button><button class=pri id=guardar>{{Guardar}}</button></div></form>
+  </div><div class=pie id=edPie><span class=es id=edE role=status></span><button type=button class=sec id=cancelar>{{Cancelar}}</button><button class=pri id=guardar>{{Guardar}}</button></div></form>
 </div>
 <script>
   const $ = id => document.getElementById(id)
@@ -96,6 +106,23 @@
   const pide = (op, o = {}) => new Promise((ok, no) => { const n = ++N; pend.set(n, { ok, no }); console.log('arg:bov:' + JSON.stringify({ n, op, ...o })) })
   function respuesta(n, r) { const p = pend.get(n); if (!p) return; pend.delete(n); r.error != null ? p.no(new Error(r.error)) : p.ok(r.ok) }
   const error = m => { err.textContent = m || ''; err.hidden = !m }
+  const di = m => { voz.textContent = ''; setTimeout(() => { voz.textContent = m }, 30) } // para el lector de pantalla (otra vez el mismo texto también se lee)
+  // Una pregunta en el pie (borrar, descartar cambios), sin tiempo límite: el foco empieza en Cancelar, Esc o Cancelar la cierran
+  const pregunta = (pie, texto, si, siT, peligro = true) => {
+    const antes = [...pie.childNodes], c = el('div', 'conf'), no = el('button', 'sec', '{{Cancelar}}'), ok = el('button', peligro ? 'peligro' : 'pri', siT)
+    const vuelve = () => { pie.replaceChildren(...antes); antes.find(e => e.tagName === 'BUTTON')?.focus() }
+    c.append(el('span', '', texto), ok, no); c.setAttribute('role', 'alertdialog'); c.setAttribute('aria-label', texto); pie.replaceChildren(c)
+    no.onclick = vuelve; ok.onclick = () => { pie.replaceChildren(...antes); si() }
+    no.focus()
+  }
+  // Mientras se escribe una contraseña: Bloq Mayús, y para una nueva, corta o distinta
+  const vigila = (campos, av, revisa) => {
+    let mayus = false
+    const pinta = () => { av.textContent = [revisa && campos.some(c => c.value) ? revisa() : '', mayus ? '{{Bloq Mayús está activado}}' : ''].filter(Boolean).join(' · ') }
+    for (const c of campos) { c.addEventListener('input', pinta); c.addEventListener('keyup', e => { mayus = !!e.getModifierState?.('CapsLock'); pinta() }) }
+    return pinta
+  }
+  const pintaDesb = vigila([clave], desbA), pintaNueva = vigila([nc1, nc2], nuevaA, () => nc1.value.length < (E.minimo || 8) ? $t('{{Al menos {n} caracteres}}', { n: E.minimo || 8 }) : !nc2.value ? '' : nc1.value !== nc2.value ? '{{Las dos no coinciden}}' : '')
   let E = {}, actual = null, tic = null, buscarT = null
   const ver = (id, tit) => { // una pantalla a la vez
     for (const p of ['aviso', 'desb', 'nueva', 'lst', 'det', 'ed']) $(p).hidden = p !== id
@@ -108,23 +135,35 @@
     if (E.estado === 'unlocked') return lista()
     if (E.estado === 'locked') {
       desbT.textContent = E.propio ? '{{Tu contraseña maestra descifra la bóveda en este equipo; argonauta no la guarda.}}' : '{{Tu contraseña maestra va solo a Bitwarden (bw), en este equipo.}}'
-      ver('desb'); clave.value = ''; return clave.focus()
+      ver('desb'); clave.value = ''; pintaDesb(); return clave.focus()
     }
     if (E.estado === 'nueva') { // sin llavero del sistema: con contraseña maestra
       nuevaT.textContent = $t('{{Este equipo no tiene un llavero del sistema que las proteja: elige una contraseña maestra ({n} caracteres o más). Si la olvidas, no hay forma de recuperarlas.}}', { n: E.minimo })
-      ver('nueva'); nc1.value = nc2.value = ''; return nc1.focus()
+      ver('nueva'); nc1.value = nc2.value = ''; pintaNueva(); return nc1.focus()
     }
     aviso.replaceChildren(el('b', '', E.estado === 'apagado' ? '{{No hay un gestor de contraseñas en este perfil}}' : E.estado === 'llavero' ? '{{El llavero del sistema no abre la bóveda}}' : E.estado === 'unauthenticated' ? '{{Sin sesión en Bitwarden}}' : '{{No encuentro Bitwarden}}'),
       el('span', '', E.estado === 'apagado' ? '{{Elige argonauta o Bitwarden en Ajustes › Contraseñas para ver tu bóveda aquí.}}' : E.estado === 'llavero' ? '{{Cambió el llavero del sistema (o se borró). Si sincronizas, al quitar boveda.json vuelve desde otro equipo.}}' : E.estado === 'unauthenticated' ? '{{Inicia sesión una vez en la terminal: bw login}}' : E.error || '{{Instala la CLI de Bitwarden (npm install -g @bitwarden/cli) e inicia sesión una vez en la terminal con bw login. Si ya corres bw serve, pon su puerto abajo.}}'))
-    const b = el('button', 'pri', '{{Abrir Ajustes › Contraseñas}}'); b.onclick = () => pide('ajustes'); aviso.append(b); ver('aviso')
+    const b = el('button', 'pri', '{{Abrir Ajustes › Contraseñas}}'); b.onclick = () => pide('ajustes'); aviso.append(b); ver('aviso'); b.focus()
   }
   // La lista: las de este sitio, y todas (o lo buscado)
+  // Copiar desde la lista, sin abrirla: la clave se pide a main solo entonces
+  const copiaDe = async (id, k, b) => {
+    try { const i = await pide('item', { id }), v = k === 'u' ? i.u : k === 'c' ? i.codigo?.codigo : i.p; if (!v) return di('{{No tiene}}'); await copia(v, k !== 'u'); listo(b, k === 'u' ? '{{Usuario copiado}}' : k === 'c' ? '{{Código copiado}}' : '{{Contraseña copiada: se borra del portapapeles en 60 s}}') }
+    catch (e) { error(e.message) }
+  }
+  const listo = (b, m) => { di(m); if (!b) return; b.classList.add('listo'); setTimeout(() => b.classList.remove('listo'), 1200) } // lo copiado, a la vista y al lector
   const fila = i => {
-    const r = el('div', 'r'); r.tabIndex = 0
-    const t = el('div', 'tx'); t.append(el('b', '', i.n), el('small', '', i.u || i.uri || (i.tipo === 2 ? '{{Nota segura}}' : '')))
+    const r = el('div', 'r'); r.tabIndex = 0; r.setAttribute('role', 'button'); r.dataset.id = i.id
+    const sub = i.u || i.uri || (i.tipo === 2 ? '{{Nota segura}}' : '')
+    r.setAttribute('aria-label', [i.n, sub, i.totp ? '{{con código de verificación}}' : '', i.pk ? 'passkey' : ''].filter(Boolean).join(', '))
+    const t = el('div', 'tx'); t.append(el('b', '', i.n), el('small', '', sub)); r.title = [i.n, sub].filter(Boolean).join(' · ')
     r.append(el('div', 'av', (i.n || '?').trim()[0] || '?'), t)
     if (i.totp) r.append(el('span', 'tag', '2FA')); if (i.pk) r.append(el('span', 'tag', 'passkey'))
-    r.onclick = () => cuenta(i.id); r.onkeydown = e => { if (e.key === 'Enter') cuenta(i.id) }
+    if (i.tipo !== 2) {
+      if (i.u) r.append(boton('usr', '{{Copiar el usuario}}', e => { e.stopPropagation(); copiaDe(i.id, 'u', e.currentTarget) }, 'cp'))
+      r.append(boton('cop', '{{Copiar la contraseña}}', e => { e.stopPropagation(); copiaDe(i.id, 'p', e.currentTarget) }, 'cp'))
+    }
+    r.onclick = () => cuenta(i.id); r.onkeydown = e => { if (e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); cuenta(i.id) } }
     return r
   }
   async function lista() {
@@ -133,27 +172,42 @@
   async function pintar() {
     const s = q.value.trim(), out = []
     if (!s && E.sitio?.length) out.push(el('h2', '', $t('{{Este sitio · {h}}}', { h: E.host })), ...E.sitio.map(fila))
+    if (!s && E.local) { // en desarrollo: los login de localhost van a Usuarios de prueba, no aquí
+      const d = el('div', 'dev', '{{En localhost, los login se guardan en Usuarios de prueba (Ctrl+U los ofrece).}} '), b = el('button', '', '{{Verlos}}')
+      b.onclick = () => pide('ajustes', { s: 'credenciales' }); d.append(b); out.push(d)
+    }
     let l = []; try { l = await pide('lista', { q: s }) } catch (e) { error(e.message) }
-    out.push(el('h2', '', s ? '{{Resultados}}' : '{{Todas}}'), ...(l.length ? l.map(fila) : [el('div', 'vac', s ? '{{Nada coincide}}' : '{{La bóveda está vacía}}')]))
-    filas.replaceChildren(...out)
+    out.push(el('h2', '', (s ? '{{Resultados}}' : '{{Todas}}') + ` (${l.length})`), ...(l.length ? l.map(fila) : [el('div', 'vac', s ? '{{Nada coincide}}' : '{{La bóveda está vacía}}')]))
+    const f = document.activeElement?.closest?.('.r')?.dataset.id // volver a pintar no saca el foco de la fila
+    filas.replaceChildren(...out); if (f) filas.querySelector(`.r[data-id="${CSS.escape(f)}"]`)?.focus()
+    if (s) di(l.length ? $t('{{{n} resultados}}', { n: l.length }) : '{{Nada coincide}}')
   }
   q.oninput = () => { clearTimeout(buscarT); buscarT = setTimeout(pintar, 200) }
-  q.onkeydown = e => { if (e.key === 'ArrowDown') { e.preventDefault(); filas.querySelector('.r')?.focus() } }
-  filas.onkeydown = e => { const l = [...filas.querySelectorAll('.r')], i = l.indexOf(document.activeElement)
-    if (e.key === 'ArrowDown') { e.preventDefault(); l[i + 1]?.focus() } else if (e.key === 'ArrowUp') { e.preventDefault(); (l[i - 1] || q).focus() } }
+  q.onkeydown = async e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); filas.querySelector('.r')?.focus() }
+    else if (e.key === 'Enter') { e.preventDefault(); clearTimeout(buscarT); await pintar(); filas.querySelector('.r')?.click() } // Enter abre la primera
+  }
+  filas.onkeydown = e => { const l = [...filas.querySelectorAll('.r')], i = l.indexOf(document.activeElement?.closest('.r'))
+    if (e.key === 'ArrowDown') { e.preventDefault(); l[i + 1]?.focus() } else if (e.key === 'ArrowUp') { e.preventDefault(); (l[i - 1] || q).focus() }
+    else if (e.key === 'Home') { e.preventDefault(); l[0]?.focus() } else if (e.key === 'End') { e.preventDefault(); l.at(-1)?.focus() }
+    else if (/^[a-zñ0-9]$/i.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) { q.focus() } // escribir en la lista sigue buscando
+  }
   // Una cuenta
-  const copia = (s, secreto) => pide('copiar', { s, secreto }).catch(() => {})
+  const copia = (s, secreto) => pide('copiar', { s, secreto }).catch(e => error(e.message))
   const BOT = { cop: '<svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4><rect x=5 y=5 width=8.5 height=9 rx=1.3 /><path d="M3 11V3a1.3 1.3 0 0 1 1.3-1.3H10"/></svg>',
     ver: '<svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx=8 cy=8 r=2 /></svg>',
+    usr: '<svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round><circle cx=8 cy=5.5 r=2.8 /><path d="M2.8 14c.6-2.8 2.7-4.3 5.2-4.3s4.6 1.5 5.2 4.3"/></svg>',
     ir: '<svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round stroke-linejoin=round><path d="M9 2.5h4.5V7M13.5 2.5L7 9M11 9.5V13a.8.8 0 0 1-.8.8H3a.8.8 0 0 1-.8-.8V5.8A.8.8 0 0 1 3 5h3.5"/></svg>' }
-  const boton = (k, title, f) => { const b = el('button', 'ic'); b.innerHTML = BOT[k]; b.title = title; b.onclick = f; return b }
+  const boton = (k, title, f, cls = '') => { const b = el('button', 'ic ' + cls); b.innerHTML = BOT[k]; b.title = title; b.setAttribute('aria-label', title); b.onclick = f; return b }
   const campo = (lab, ...hijos) => { const f = el('div', 'f'), v = el('div', 'fv'); f.append(el('label', '', lab)); v.append(...hijos); f.append(v); return f }
   async function cuenta(id) {
     let i; try { i = await pide('item', { id }) } catch (e) { return error(e.message) }
     actual = i; ver('det', i.n); const out = []
-    if (i.u) out.push(campo('{{Usuario}}', el('span', '', i.u), boton('cop', '{{Copiar}}', () => copia(i.u))))
-    if (i.p) { const s = el('span', 'mono', '••••••••••'); let vis = false
-      out.push(campo('{{Contraseña}}', s, boton('ver', '{{Mostrar}}', () => { vis = !vis; s.textContent = vis ? i.p : '••••••••••' }), boton('cop', '{{Copiar}}', () => copia(i.p, true)))) }
+    if (i.u) out.push(campo('{{Usuario}}', el('span', '', i.u), boton('cop', '{{Copiar el usuario}}', e => { copia(i.u); listo(e.currentTarget, '{{Usuario copiado}}') })))
+    if (i.p) { const s = el('span', 'mono', '••••••••••'); let vis = false; s.setAttribute('aria-label', '{{Oculta}}')
+      const v = boton('ver', '{{Mostrar}}', () => { vis = !vis; s.textContent = vis ? i.p : '••••••••••'; vis ? s.removeAttribute('aria-label') : s.setAttribute('aria-label', '{{Oculta}}'); v.title = vis ? '{{Ocultar}}' : '{{Mostrar}}'; v.setAttribute('aria-label', v.title); v.setAttribute('aria-pressed', vis) })
+      v.setAttribute('aria-pressed', false)
+      out.push(campo('{{Contraseña}}', s, v, boton('cop', '{{Copiar la contraseña}}', e => { copia(i.p, true); listo(e.currentTarget, '{{Contraseña copiada: se borra del portapapeles en 60 s}}') }))) }
     if (i.codigo) { // el código, con lo que le queda: al vencer se pide el siguiente
       const s = el('span', 'cod'), rel = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), C = 2 * Math.PI * 9
       rel.setAttribute('viewBox', '0 0 22 22'); rel.classList.add('rel'); rel.innerHTML = `<circle class=bg cx=11 cy=11 r=9 /><circle class=fg cx=11 cy=11 r=9 stroke-dasharray=${C} transform="rotate(-90 11 11)"/>`
@@ -164,9 +218,10 @@
         s.textContent = c.codigo.length === 6 ? c.codigo.slice(0, 3) + ' ' + c.codigo.slice(3) : c.codigo; rel.lastChild.style.strokeDashoffset = C * (1 - r / 30)
       }
       pinta(); tic = setInterval(pinta, 1000)
-      out.push(campo('{{Código de verificación}}', s, rel, boton('cop', '{{Copiar}}', () => copia(c.codigo, true))))
+      rel.setAttribute('aria-hidden', 'true')
+      out.push(campo('{{Código de verificación}}', s, rel, boton('cop', '{{Copiar el código}}', e => { copia(c.codigo, true); listo(e.currentTarget, '{{Código copiado}}') })))
     }
-    for (const u of i.uris) out.push(campo('{{Dirección}}', el('span', '', u), ...(/^https?:\/\//i.test(u) ? [boton('ir', '{{Abrir en otra ventana}}', () => pide('abrir', { u }))] : []), boton('cop', '{{Copiar}}', () => copia(u))))
+    for (const u of i.uris) out.push(campo('{{Dirección}}', el('span', '', u), ...(/^https?:\/\//i.test(u) ? [boton('ir', '{{Abrir en otra ventana}}', () => pide('abrir', { u }))] : []), boton('cop', '{{Copiar la dirección}}', e => { copia(u); listo(e.currentTarget, '{{Dirección copiada}}') })))
     for (const p of i.pks) out.push(campo('{{Passkey}}', el('span', '', p.rp + (p.u ? ' · ' + p.u : ''))))
     if (i.notas) out.push(campo('{{Notas}}', el('span', '', i.notas)))
     if (!out.length) out.push(el('div', 'vac', '{{Sin datos para mostrar}}'))
@@ -179,17 +234,22 @@
     eW.value = (i?.uris || (i?.id ? [] : E.host ? ['https://' + E.host] : [])).join('\n')
     eC.replaceChildren(el('option', '', '{{Sin carpeta}}'), ...(E.carpetas || []).map(c => Object.assign(el('option', '', c.n), { value: c.id })), Object.assign(el('option', '', '{{+ Carpeta nueva…}}'), { value: '+' }))
     eC.firstChild.value = ''; eC.value = i?.carpeta || ''; eCN.hidden = true; edE.textContent = ''
-    eN.focus()
+    $('ver').setAttribute('aria-pressed', false); $('ver').title = '{{Mostrar}}'
+    original = foto(); eN.focus()
   }
+  // Lo escrito en el editor, para no perderlo sin querer (Volver o Cancelar con cambios preguntan)
+  let original = ''
+  const foto = () => JSON.stringify([eN.value, eU.value, eP.value, eT.value, eW.value, eC.value, eF.checked, eO.value])
+  const salirDelEditor = f => ed.hidden || foto() === original ? f() : pregunta(edPie, '{{¿Descartar los cambios?}}', f, '{{Descartar}}')
   eC.onchange = () => { eCN.hidden = eC.value !== '+'; if (!eCN.hidden) { eCN.value = ''; eCN.focus() } }
   eCN.onkeydown = async e => {
-    if (e.key === 'Escape') { e.stopPropagation(); eCN.hidden = true; eC.value = ''; return }
     if (e.key !== 'Enter') return
     e.preventDefault(); const n = eCN.value.trim(); if (!n) return
     try { const c = await pide('carpeta', { n }); E.carpetas = [...(E.carpetas || []), c]; eC.insertBefore(Object.assign(el('option', '', c.n), { value: c.id }), eC.lastChild); eC.value = c.id; eCN.hidden = true } catch (x) { error(x.message) }
   }
-  $('ver').onclick = () => { eP.type = eP.type === 'password' ? 'text' : 'password' }
-  gen.onclick = async () => { try { eP.value = await pide('generar', {}); eP.type = 'text' } catch (e) { error(e.message) } }
+  const verClave = si => { eP.type = si ? 'text' : 'password'; $('ver').setAttribute('aria-pressed', si); $('ver').title = si ? '{{Ocultar}}' : '{{Mostrar}}'; $('ver').setAttribute('aria-label', $('ver').title) }
+  $('ver').onclick = () => verClave(eP.type === 'password')
+  gen.onclick = async () => { try { eP.value = await pide('generar', {}); verClave(true); di('{{Contraseña generada}}') } catch (e) { error(e.message) } }
   ed.onsubmit = async e => {
     e.preventDefault(); guardar.disabled = true; edE.textContent = '{{Guardando…}}'
     try {
@@ -197,15 +257,13 @@
       E = await pide('estado').catch(() => E); cuenta(r.id)
     } catch (x) { edE.textContent = ''; error(x.message) } finally { guardar.disabled = false }
   }
-  cancelar.onclick = () => actual?.id ? cuenta(actual.id) : lista()
+  cancelar.onclick = () => salirDelEditor(() => actual?.id ? cuenta(actual.id) : lista())
   editar.onclick = () => actual && edicion(actual)
-  borrar.onclick = async () => {
-    if (borrar.dataset.seguro !== '1') { borrar.dataset.seguro = '1'; borrar.textContent = '{{¿Borrar? Clic otra vez}}'; setTimeout(() => { borrar.dataset.seguro = ''; borrar.textContent = '{{Borrar}}' }, 3000); return }
-    borrar.dataset.seguro = ''; borrar.textContent = '{{Borrar}}'
-    try { await pide('borrar', { id: actual.id }); E = await pide('estado').catch(() => E); lista() } catch (e) { error(e.message) }
-  }
+  borrar.onclick = () => pregunta(detPie, $t('{{¿Borrar «{n}»?}}', { n: actual?.n || '' }) + (E.propio ? '' : ' ' + '{{Va a la papelera de Bitwarden.}}'), async () => {
+    try { await pide('borrar', { id: actual.id }); E = await pide('estado').catch(() => E); await lista(); di('{{Borrada}}') } catch (e) { error(e.message) }
+  }, '{{Borrar}}')
   nuevo.onclick = () => edicion(null)
-  atras.onclick = () => !ed.hidden && actual?.id ? cuenta(actual.id) : lista()
+  atras.onclick = () => salirDelEditor(() => !ed.hidden && actual?.id ? cuenta(actual.id) : lista())
   sinc.onclick = async () => { sinc.disabled = true; try { await pide('sincronizar'); E = await pide('estado'); if (!lst.hidden) pintar() } catch (e) { error(e.message) } finally { sinc.disabled = false } }
   bloq.onclick = async () => { try { await pide('bloquear') } catch (e) { return error(e.message) } abrir() }
   desb.onsubmit = async e => {
@@ -214,8 +272,16 @@
   }
   nueva.onsubmit = async e => {
     e.preventDefault(); const a = nc1.value, b = nc2.value; if (!a) return nc1.focus()
+    pintaNueva(); if (a.length < (E.minimo || 8) || a !== b) return (a.length < (E.minimo || 8) ? nc1 : nc2).focus() // el aviso ya dice qué falta
     nuevaOk.disabled = true; try { await pide('crear', { clave: a, clave2: b }); nc1.value = nc2.value = ''; await abrir() } catch (x) { error(x.message); nc1.focus() } finally { nuevaOk.disabled = false }
   }
-  cerrar.onclick = () => console.log('arg:bov-close')
-  document.body.onmousedown = e => { if (e.target === document.body) console.log('arg:bov-close') } // un clic fuera de la tarjeta
+  // Esc (main la llama: la tecla no llega aquí) y un clic fuera: primero cierran la pregunta abierta o la carpeta nueva; con cambios sin
+  // guardar en el editor, preguntan antes de perderlos
+  function esc() {
+    const c = document.querySelector('.conf'); if (c) return c.querySelector('.sec')?.click()
+    if (!eCN.hidden) { eCN.hidden = true; eC.value = ''; return eC.focus() }
+    salirDelEditor(() => console.log('arg:bov-close'))
+  }
+  cerrar.onclick = () => salirDelEditor(() => console.log('arg:bov-close'))
+  document.body.onmousedown = e => { if (e.target === document.body) esc() } // un clic fuera de la tarjeta
 </script>

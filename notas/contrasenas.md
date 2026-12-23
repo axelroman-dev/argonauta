@@ -69,6 +69,16 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
     Al dejar argonauta con contraseña maestra, se bloquea. Accesibilidad de la sección: etiquetas en los campos (el placeholder no lo es),
     Mostrar u Ocultar, aviso de Bloq Mayús, «corta» o «no coinciden» mientras se escribe (el botón, desactivado), el foco no se pierde al
     volver a pintar, y un enlace a Usuarios de prueba. En todos los ajustes: foco visible en botones y enlaces, y el pie con `role=status`.
+  - **El desplegable y la bóveda, para el teclado y el lector de pantalla** (mismo día, pedido del usuario). Desplegable (`selector.js`):
+    `listbox`/`option` con `aria-selected` y una región `status` que dice la elegida («u0, Rol 0, 1 / 30»): el foco sigue en el campo de la
+    página y `aria-activedescendant` no cruza el shadow DOM cerrado, y no se tocan los atributos de la página. Alto máximo con scroll a la
+    elegida, RePág/AvPág de a cinco, arriba del campo si no cabe abajo, sin salirse por la derecha, el texto entero en `title`. `A.raiz`
+    (el shadow root) es para las pruebas: lo ve el mundo aislado, no la página. Bóveda (`boveda.html`): cada fila es un botón con nombre
+    y trae copiar usuario y contraseña sin abrirla (como la extensión de Bitwarden; la clave se pide a main solo al copiar); lo copiado se
+    anuncia; Enter en el buscador abre la primera, Inicio y Fin en la lista, escribir vuelve al buscador. **Borrar ya no es «clic otra vez
+    en 3 s»** (un tiempo límite no sirve con lector de pantalla ni a quien va lento): pregunta en el pie, con el foco en Cancelar. Con
+    cambios sin guardar en el editor, Volver, Cancelar, la ✕, Esc y el clic fuera preguntan (Esc lo decide la vista: `esc` de `tarjeta.js`).
+    En localhost, una línea lleva a Usuarios de prueba.
   - **Integrado:** con nada guardado para el sitio, su grupo no sale en el desplegable ni en los códigos (Bitwarden sí dice «Nada guardado»). Sin
     crear no se crea por mirar: se crea al guardar (con el llavero, sin preguntar). Una página que llama a `navigator.credentials.get` sin bóveda
     sigue con lo de Electron. El submenú del clic derecho, solo en campos editables (Bitwarden, siempre, como su extensión). El escudo, por defecto.
