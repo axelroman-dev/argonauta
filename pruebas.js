@@ -3015,7 +3015,7 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('bienvenida: seis pasos (zen o clásico; Tus máquinas conecta un repo), desde la paleta; Esc la cierra y queda anotada; las novedades', async () => {
       const ajustes = require('./src/ajustes')
-      if (!ajustes.novedades('0.7.2') || !ajustes.novedades('0.11.2') || !ajustes.novedades('0.25.0') || !ajustes.novedades('0.27.1') || ajustes.novedades('0.28.0') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.28.0' || ajustes.vista('0.28.1') !== '0.28.1') throw new Error('novedades()')
+      if (!ajustes.novedades('0.7.2') || !ajustes.novedades('0.11.2') || !ajustes.novedades('0.25.0') || !ajustes.novedades('0.28.0') || ajustes.novedades('0.29.0') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.29.0' || ajustes.vista('0.29.1') !== '0.29.1') throw new Error('novedades()')
       if (require('./src/ajustes').firstRun) throw new Error('con ajustes.json no es la primera vez')
       shift('P'); const pal = await until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta')
       await js(pal.webContents, 'i.value = "bienvenida"; i.oninput(), 1'); key(pal.webContents, 'Return')

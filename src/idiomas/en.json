@@ -2233,7 +2233,8 @@
   "No se conectó: KeePassXC no lo aceptó": "Not connected: KeePassXC did not accept it",
   "Conectar con KeePassXC…": "Connect to KeePassXC…",
   "Esa cuenta ya no está: vuelve a abrir la bóveda": "That login is gone: open the vault again",
-  "<b>KeePassXC</b> como gestor de contraseñas: sus cuentas salen en el login y lo que guardas va a tu base.": "<b>KeePassXC</b> as the password manager: its logins show in the login form and what you save goes to your database.",
+  "<b>KeePassXC</b> como gestor de contraseñas: sus cuentas, sus códigos de verificación y sus passkeys, y lo que guardas va a tu base.": "<b>KeePassXC</b> as the password manager: its logins, its verification codes and its passkeys, and what you save goes to your database.",
+  "<b>Pestañas</b>: suelta una en la barra de otra ventana y pasa a esa, también la única de su ventana.": "<b>Tabs</b>: drop one on the bar of another window and it moves there, even the only one of its window.",
   "Elegir el gestor": "Choose the manager",
   "<b>La bóveda</b> (Ctrl+Shift+Y): copia sin abrir la cuenta; en localhost, empieza por los usuarios de prueba del sitio.": "<b>The vault</b> (Ctrl+Shift+Y): copy without opening the login; on localhost, it starts with the site test users.",
   "<b>Entrar con Google</b> (y otros popups de login) ya ofrece tus contraseñas y passkeys.": "<b>Sign in with Google</b> (and other login popups) now offers your passwords and passkeys."
