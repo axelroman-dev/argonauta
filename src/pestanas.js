@@ -58,7 +58,7 @@ class Marco {
     this.clave = clave; this.o = o; this.l = []; this.act = null; this.cierre = null // cierre: se está cerrando entera ({ estados, si })
     const w = this.win = new BaseWindow(o); marcos.unshift(this)
     const v = this.tira = new WebContentsView({ webPreferences: { session: session.fromPartition('vistas') } }); w.contentView.addChildView(v); v.webContents.loadURL(viva(PESTANAS))
-    v.webContents.on('did-finish-load', () => this.pintar()); v.webContents.on('console-message', (e, ...a) => { const s = String(e.message ?? a[1]); if (s.startsWith('arg:pest:')) try { this.op(JSON.parse(s.slice(9))) } catch (x) { console.error(`argonauta: ${x.message}`) } })
+    v.webContents.on('did-finish-load', () => { this.cargada = true; this.pintar() }); v.webContents.on('console-message', (e, ...a) => { const s = String(e.message ?? a[1]); if (s.startsWith('arg:pest:')) try { this.op(JSON.parse(s.slice(9))) } catch (x) { console.error(`argonauta: ${x.message}`) } })
     v.webContents.on('before-input-event', (e, i) => this.act?.me?.teclas(e, i))
     w.on('focus', () => { marcos.splice(marcos.indexOf(this), 1); marcos.unshift(this); this.act?.emit('focus') })
     w.on('blur', () => this.act?.emit('blur'))
@@ -191,7 +191,7 @@ class Marco {
       const l = this.l.filter(p => p.me).map((p, i) => ({ id: p.me.n, t: p.d.t || t('Pestaña nueva'), u: p.d.u || '', carga: !!p.d.carga, av: !!p.d.av && !p.visible, ic: p.icono, act: p.visible, n: i < 9 ? i + 1 : 0 }))
       const c = cfg(), s = { l, otras: this.otras().length > 0, pf: this.act?.d.pf || null, max: this.win.isMaximized(), mm: !barraM.ocultos().includes('mm'), nueva: atajosM.texto('pestana'), cerrar: atajosM.texto('cerrar'), x: c.x, ancho: c.ancho }
       if (c.estilo === 'una') return this.act?.me?.tira(s) // en la barra de título de la que está a la vista
-      const w = this.tira.webContents; if (w.isDestroyed() || w.isLoading()) return
+      const w = this.tira.webContents; if (w.isDestroyed() || !this.cargada) return // cargada: en did-finish-load isLoading() todavía puede decir que sí
       w.executeJavaScript(`state(${JSON.stringify(s)})`).catch(() => {})
     })
   }
