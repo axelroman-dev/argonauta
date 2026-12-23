@@ -151,7 +151,7 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
 
 ## Sacar una versión
 Subir `version` en `package.json` (y la tarjeta de novedades, si cambió), commit, push, **esperar que pase `pruebas`** y después la etiqueta `vX.Y.Z`: el workflow
-`version` publica el instalador y el AppImage. Varias el mismo día está bien. La última, 0.27.0 (23 de diciembre de 2026); lo que trajo cada una, en `notas/proyecto.md`.
+`version` publica el instalador y el AppImage. Varias el mismo día está bien. La última, 0.27.1 (23 de diciembre de 2026); lo que trajo cada una, en `notas/proyecto.md`.
 
 ## Pendiente
 - **KeePassXC** en el gestor de contraseñas: el usuario ya dijo que sí (cómo, en `notas/contrasenas.md`).
