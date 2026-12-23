@@ -100,8 +100,8 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
     bloqueada parecía borrado la vez siguiente (y se borraba en todos). Conflictos: en Ajustes › Sincronización, nombre, usuario y fecha
     (`describir`), nunca la clave. El servidor no cambia: guarda un bloque cifrado sin mirar qué archivos lleva.
   - **Lo que se cede** (dicho al usuario): sin contraseña maestra, quien use la sesión abierta o un programa del usuario puede leerlas (como
-    Chrome); con sync, la copia en `repos/` se abre con la clave del sync, que está en el disco (como `usuarios.json` hoy), así que ahí la
-    maestra no protege. Pendiente posible: guardar `repos/*.clave` y la clave de `.cuenta` con `safeStorage`.
+    Chrome). Con sync, la copia en `repos/` se abre con la clave del sync: desde la 0.27.0 esa clave va envuelta por el llavero (ver
+    `perfiles-y-sync.md`), así que ya no basta con leer el disco; sin llavero (Linux sin uno de verdad) sigue en base64, 600.
   - **Coincidencia de URLs** como Bitwarden: dominio base (`a.co.uk`, con tres partes) y `match` (1 host, 2 empieza por, 3 exacta, 5 nunca; 4,
     regex, nunca: no se ejecuta lo que viene en los datos). `localhost` y las IP, por host **y puerto**: cada app en desarrollo, la suya.
   - **Importar** (CSV de Chrome, Edge, Firefox, Safari o Bitwarden por el nombre de las columnas, o JSON de Bitwarden sin cifrar) y **exportar**

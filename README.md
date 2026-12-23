@@ -595,7 +595,10 @@ language) don't.
 Test users and extra headers travel only if the repo has a **passphrase** (when connecting, or later with
 `argo --sync --frase`): they go encrypted (AES-256-GCM, with a key derived from the passphrase with scrypt), so the
 repo never sees them in plain text. It's the same on all your machines; each one keeps the key (not the passphrase) in
-`repos/<repo>.clave`, with permissions 600. A machine that hasn't set it yet syncs everything else and says so.
+`repos/<repo>.clave`, with permissions 600 and wrapped by the **system keyring** when there is one (so is the
+argonauta-server account). A machine that hasn't set it yet syncs everything else and says so. From the terminal,
+`argo --sync` opens the keyring when there's a desktop; over SSH, without it, the secrets count as missing until
+`argo --sync --frase`.
 
 It syncs on open, on close, about 30 s after each change (so several go in a single commit) and every 10 min, to
 bring what the other machines did. argonauta merges item by item (a mock, a bookmark, a port name, a user), so what

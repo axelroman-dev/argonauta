@@ -602,7 +602,10 @@ DevTools).
 Las credenciales y los encabezados extra viajan solo si el repo tiene una **frase** (al conectar, o después con
 `argo --sync --frase`): van cifrados (AES-256-GCM, con una clave sacada de la frase con scrypt), así que el repo nunca
 los ve en texto plano. Es la misma en todas tus máquinas; cada una guarda la clave (no la frase) en
-`repos/<repo>.clave`, con permisos 600. Una máquina que todavía no la puso sincroniza todo lo demás y avisa.
+`repos/<repo>.clave`, con permisos 600 y envuelta por el **llavero del sistema** si lo hay (también la cuenta de
+argonauta-server). Una máquina que todavía no la puso sincroniza todo lo demás y avisa. Desde la terminal,
+`argo --sync` abre el llavero si hay escritorio; por SSH, sin él, los secretos cuentan como que faltan hasta
+`argo --sync --frase`.
 
 Se sincroniza al abrir, al cerrar, unos 30 s después de cada cambio (así varios van en un solo commit) y cada 10 min,
 para traer lo de las otras máquinas. argonauta fusiona elemento por elemento (un mock, un marcador, el nombre de un

@@ -2851,7 +2851,7 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('bienvenida: seis pasos (zen o clásico; Tus máquinas conecta un repo), desde la paleta; Esc la cierra y queda anotada; las novedades', async () => {
       const ajustes = require('./src/ajustes')
-      if (!ajustes.novedades('0.7.2') || !ajustes.novedades('0.11.2') || !ajustes.novedades('0.25.0') || ajustes.novedades('0.26.0') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.26.0' || ajustes.vista('0.26.1') !== '0.26.1') throw new Error('novedades()')
+      if (!ajustes.novedades('0.7.2') || !ajustes.novedades('0.11.2') || !ajustes.novedades('0.25.0') || !ajustes.novedades('0.26.1') || ajustes.novedades('0.27.0') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.27.0' || ajustes.vista('0.27.1') !== '0.27.1') throw new Error('novedades()')
       if (require('./src/ajustes').firstRun) throw new Error('con ajustes.json no es la primera vez')
       shift('P'); const pal = await until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta')
       await js(pal.webContents, 'i.value = "bienvenida"; i.oninput(), 1'); key(pal.webContents, 'Return')
@@ -3487,6 +3487,15 @@ web.on('listening', () => tls.on('listening', () => {
       if (r(B, 'usuarios.json')['localhost:5173'][0].clave !== 'secreta123' || r(B, 'encabezados.json')['localhost:8080'].Authorization !== 'Bearer abc') throw new Error('no llegaron los secretos')
       if (process.platform !== 'win32' && (fs.statSync(path.join(B, 'usuarios.json')).mode & 0o777) !== 0o600) throw new Error('usuarios.json sin permisos 600')
       if (!/cifrados en el repo/.test(execFileSync(process.execPath, [path.join(__dirname, 'main.js'), '--sync-estado'], { env }).toString())) throw new Error('el estado no dice cifrados')
+      // la clave del repo, envuelta por el llavero (también la que puso la terminal); una de antes, en base64, se envuelve sola
+      const CL = d => fs.readFileSync(path.join(d, 'argonauta', 'repos', 'personal.clave'), 'utf8')
+      if (!JSON.parse(CL(t)).llavero) throw new Error('la de la terminal, sin el llavero: ' + CL(t).slice(0, 40))
+      // una terminal sin llavero: los secretos cuentan como que falta la frase, y no se borra nada (ni la clave ni las credenciales)
+      const sin = execFileSync(process.execPath, [path.join(__dirname, 'main.js'), '--sync'], { env: { ...env, ARGONAUTA_FRASE: '', ARGONAUTA_LLAVERO: 'no' } }).toString()
+      if (!/argo --sync --frase/.test(sin) || !JSON.parse(CL(t)).llavero || r(B, 'usuarios.json')['localhost:5173'][0].clave !== 'secreta123') throw new Error('sin llavero: ' + sin)
+      const CA = path.join(A, 'repos', 'personal.clave'), k = require('./src/llavero')().descifrar(JSON.parse(fs.readFileSync(CA, 'utf8')).llavero)
+      fs.writeFileSync(CA, k.toString('base64')); await a.sincronizar('personal')
+      if (!JSON.parse(fs.readFileSync(CA, 'utf8')).llavero || r(A, 'usuarios.json')['localhost:5173'][0].clave !== 'secreta123') throw new Error('la de antes no se envolvió')
       await a.sincronizar('personal'); if (r(A, 'usuarios.json')['localhost:5173'].length !== 1) throw new Error('A perdió sus credenciales')
     })
     await check('sync: las contraseñas de argonauta viajan cifradas con la frase; un equipo nuevo las recibe, dos bóvedas se juntan; bloqueada, espera', async () => {
@@ -3586,11 +3595,17 @@ web.on('listening', () => tls.on('listening', () => {
         await ev('listo.click(), 1'); if (await ev('codigo.value || !recu.hidden || !cx.hidden')) throw new Error('el código sigue a la vista')
         const REP = path.join(dir, 'argonauta', 'repos'); if (process.platform !== 'win32') for (const f of ['servidor.json', 'servidor.cuenta', 'servidor.base']) if (fs.statSync(path.join(REP, f)).mode & 0o077) throw new Error(`${f} legible por otros`)
         if (/una clave/.test(fs.readFileSync(path.join(REP, 'servidor.cuenta'), 'utf8'))) throw new Error('guardó la contraseña')
+        // la cuenta (token y clave), envuelta por el llavero; la base, cifrada con la clave de la cuenta: nada en claro en el disco
+        const cta0 = JSON.parse(fs.readFileSync(path.join(REP, 'servidor.cuenta'), 'utf8')); if (!cta0.llavero || cta0.token || cta0.clave) throw new Error('la cuenta sin el llavero: ' + Object.keys(cta0))
+        const bs = fs.readFileSync(path.join(REP, 'servidor.base'), 'utf8'); if (!/"cifrado"/.test(bs) || /usuarios|marcadores|Panel/.test(bs)) throw new Error('la base en claro')
         // Otra máquina, por la terminal: llega todo, también las credenciales
         const cli = (...a) => new Promise(ok => cp.execFile(process.execPath, [path.join(__dirname, 'main.js'), ...a], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', ARGONAUTA_APPDATA: t, ARGONAUTA_CONTRASENA: 'una clave larga' } }, (e, o, x) => ok(o + x)))
         const o1 = await cli('--sync', url, '--cuenta=yo@test.dev'); if (!/↓ principal\/usuarios\.json/.test(o1)) throw new Error(o1)
         if (r('usuarios.json')['localhost:5173'][0].clave !== 'secreta123' || r('marcadores.json')[0].nombre !== 'Panel') throw new Error('no llegó todo')
         const o2 = await cli('--sync-estado'); if (!/servidor: yo@test\.dev · http[\s\S]*todo va cifrado/.test(o2)) throw new Error(o2)
+        // una terminal sin el llavero: lo dice, y no toca nada
+        const o3 = await new Promise(ok => cp.execFile(process.execPath, [path.join(__dirname, 'main.js'), '--sync'], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', ARGONAUTA_APPDATA: t, ARGONAUTA_LLAVERO: 'no' } }, (e, o, x) => ok(o + x)))
+        if (!/llavero del sistema[\s\S]*abre argonauta en el escritorio/.test(o3) || r('usuarios.json')['localhost:5173'][0].clave !== 'secreta123') throw new Error(o3)
         // Cambios a la vez en las dos: se juntan; lo mismo distinto, conflicto
         const b = S(B), a = sx.S
         w('marcadores.json', [{ nombre: 'Panel', url: 'http://localhost:5173/' }, { nombre: 'B', url: 'http://b.test/' }]); w('mocks.json', { 'localhost:1': [{ ruta: '/x', json: 1 }] })

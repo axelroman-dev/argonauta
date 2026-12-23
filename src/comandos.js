@@ -174,6 +174,26 @@ async function sync(cli, has) {
   } catch (e) { console.error(`argo: ${e.message}`); process.exit(1) }
 }
 
+// ¿Hay un escritorio donde abrir Electron (y su llavero)? En Linux, con DISPLAY o WAYLAND_DISPLAY; por SSH, no
+const escritorioHay = () => process.platform !== 'linux' || !!(process.env.DISPLAY || process.env.WAYLAND_DISPLAY)
+// La sync desde bun/node, otra vez en Electron (para el llavero), en esta misma terminal. Si Electron no llega a arrancar (sin
+// escritorio de verdad, librerías que faltan), aquí mismo y sin llavero: Electron avisa que arrancó (listo()) en un archivo
+const sinElectron = () => sync(process.argv.slice(2).filter(a => !a.startsWith('-')), f => process.argv.includes(f))
+function enElectron() {
+  const marca = path.join(require('os').tmpdir(), `argonauta-sync-${process.pid}`); fs.rmSync(marca, { force: true })
+  let p; try { p = require('child_process').spawn(require('electron'), [RAIZ, ...process.argv.slice(2)], { stdio: ['inherit', 'inherit', 'pipe'], env: { ...process.env, ARGONAUTA_SYNC_LISTO: marca } }) } catch { return sinElectron() }
+  let err = '' // lo de Chromium al arrancar no se muestra; después de arrancar, los errores sí
+  p.stderr.on('data', d => { if (fs.existsSync(marca)) process.stderr.write(d); else err += d })
+  for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => p.kill(s))
+  p.on('error', () => {})
+  p.on('close', c => {
+    const arranco = fs.existsSync(marca); fs.rmSync(marca, { force: true })
+    if (!arranco) return sinElectron()
+    process.exit(c ?? 1)
+  })
+}
+const listo = () => { const m = process.env.ARGONAUTA_SYNC_LISTO; if (m) try { fs.writeFileSync(m, '1') } catch {} }
+
 // Lanzado como `argonauta`/`argo` desde bun/node: delega en electron
 function lanzar() {
   const fg = process.argv.includes('--fg'), args = [RAIZ, ...process.argv.slice(2)]
@@ -184,4 +204,4 @@ function lanzar() {
   } else p.unref() // separado de la terminal: el prompt vuelve al instante y cerrarla no cierra el navegador
 }
 
-module.exports = { extensiones, escritorio, recargar, sync, lanzar, desktopInstalled, installDesktop, removeDesktop }
+module.exports = { extensiones, escritorio, recargar, sync, lanzar, escritorioHay, enElectron, listo, desktopInstalled, installDesktop, removeDesktop }

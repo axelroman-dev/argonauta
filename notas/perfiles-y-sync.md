@@ -70,6 +70,15 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
   **Conflictos**: toast con «Resolver» → Ajustes › Sincronización, las dos versiones con las líneas distintas marcadas
   (comparadas con los valores reales: en credenciales y encabezados, tapados hasta «Ver»); lo que trae se avisa con el
   tipo `sync` (se puede apagar).
+- **Las claves del sync, en el llavero del sistema** (23 de diciembre de 2026, pedido del usuario). `repos/<n>.clave` es `{ llavero }` y
+  `repos/<n>.cuenta` es `{ url, llavero }` (token y clave envueltos con `llavero.js`, el mismo de la bóveda); sin llavero, como antes, y al
+  haberlo se envuelven solas al leerlas. `repos/<n>.base` del servidor (todos los archivos, también los secretos y la clave de la bóveda) va
+  cifrada con la clave de la cuenta; una de antes, en claro, se cifra al leerla. La CLI: `safeStorage` solo funciona en Electron ya listo, así
+  que `argo --sync…` desde bun (bun link) se vuelve a lanzar en Electron, sin ventanas (`app.whenReady`, `disableHardwareAcceleration`), si
+  hay escritorio (`DISPLAY` o `WAYLAND_DISPLAY`); Electron avisa que arrancó con un archivo (`ARGONAUTA_SYNC_LISTO`) y, si no llega a
+  arrancar, la sync corre en bun sin llavero (lo de Chromium al arrancar no se muestra). Sin llavero: la clave del repo envuelta cuenta como
+  que falta (los secretos no viajan ni se borran; `argo --sync --frase` la vuelve a poner, en base64); la cuenta del servidor da un error
+  que dice qué hacer. Desconectar funciona igual. `ELECTRON_RUN_AS_NODE` (las pruebas) no pasa por Electron: `ARGONAUTA_LLAVERO=prueba` vale ahí.
 - **Las contraseñas de argonauta en el sync** (23 de diciembre de 2026): `boveda.json` es un archivo `externo` (lo leen y escriben los ganchos del
   gestor, solo con la bóveda abierta) con su propia base en el estado (`bovedas`). El detalle, en `contrasenas.md`.
 - **Sync con argonauta-server** (21 de diciembre de 2026, pedido del usuario: un sync sin repo, self-hosted): `server/` en este repo y no en uno aparte (comparten el

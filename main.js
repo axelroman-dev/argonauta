@@ -15,6 +15,13 @@ const cmd = require('./src/comandos')
 if (has('--instalar') || has('--quitar')) cmd.extensiones(has('--instalar') ? 'instalar' : 'quitar', cli)
 else if (has('--escritorio')) cmd.escritorio(cli[0] === 'quitar', packaged)
 else if (has('--reload')) cmd.recargar(cli[0])
-else if (argv.some(a => /^--sync(-estado|-desconectar)?$/.test(a))) cmd.sync(cli, has)
+else if (argv.some(a => /^--sync(-estado|-desconectar)?$/.test(a))) {
+  // El llavero del sistema (las claves del sync, llavero.js) solo se abre en Electron ya listo: sin ventanas, y sin escritorio (SSH), sin él
+  if (process.versions.electron && !process.env.ELECTRON_RUN_AS_NODE && cmd.escritorioHay()) {
+    const { app } = require('electron'); app.disableHardwareAcceleration(); app.dock?.hide(); app.on('window-all-closed', () => {})
+    app.whenReady().then(() => { cmd.listo(); cmd.sync(cli, has) })
+  } else if (!process.versions.electron && cmd.escritorioHay() && !process.env.ARGONAUTA_SYNC_SIN_LLAVERO) cmd.enElectron() // argo de bun link: en Electron
+  else cmd.sync(cli, has)
+}
 else if (!process.versions.electron) cmd.lanzar()
 else require('./src/navegador')

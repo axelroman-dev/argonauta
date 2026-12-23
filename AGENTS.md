@@ -39,7 +39,7 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
 - Perfiles con nombre como los de Firefox: datos propios, sin herencia; `.argonauta-perfil` lo elige por carpeta. Globales: la interfaz, los avisos y las extensiones.
 - El principal recuerda las sesiones de los sitios externos (se puede apagar); las cookies de sesión de localhost se guardan 30 días al salir, solo en el principal.
 - Sesiones guardadas (`Ctrl+Alt+U`): cookies, storages e IndexedDB por `host:puerto`.
-- Sync: una conexión a la vez (repo o servidor); «Cambiar a…» la reemplaza. git solo guarda; `sync.js` fusiona a tres vías y los conflictos los decide el usuario. Secretos cifrados con una frase por repo. argonauta-server (`server/`) es otro transporte, solo https,
+- Sync: una conexión a la vez (repo o servidor); «Cambiar a…» la reemplaza. Sus claves (`.clave`, `.cuenta`), envueltas por el llavero (`llavero.js`); `argo --sync` desde bun se relanza en Electron para abrirlo. git solo guarda; `sync.js` fusiona a tres vías y los conflictos los decide el usuario. Secretos cifrados con una frase por repo. argonauta-server (`server/`) es otro transporte, solo https,
   con correo y contraseña; sus etiquetas `server-v*` no llevan versión de GitHub.
 
 ### Contraseñas y formularios → `notas/contrasenas.md`
@@ -104,7 +104,7 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
     **Una tarjeta nueva sobre la página** se hace con `tarjeta.js` (`tarjeta(x, VISTA, 'pre', op)`: crearla, mostrarla, cerrarla, sus
     avisos `arg:pre:` y `run('función', datos)`), y los programas del usuario (`bw`, `claude`) se buscan con `ejecutables.js`.
   - Datos: `perfiles.js` (dueño único, socket, sesiones, permisos), `extensiones.js`, `mocks.js`, `usuarios.js`,
-    `historial.js`, `gestores.js` y `gestor-propio.js` (contraseñas), `ajustes.js` (se lee `ajustes.prefs`: `save()` lo reemplaza), `sync.js` (sin Electron, también la CLI) y `sincronizar.js` (el sync en el navegador), `red.js` (`webRequest` por sesión,
+    `historial.js`, `gestores.js` y `gestor-propio.js` (contraseñas), `llavero.js` (el del sistema: la bóveda y las claves del sync), `ajustes.js` (se lee `ajustes.prefs`: `save()` lo reemplaza), `sync.js` (sin Electron, también la CLI) y `sincronizar.js` (el sync en el navegador), `red.js` (`webRequest` por sesión,
     encabezados extra), `version.js`, `qr.js`. `emulacion.js` (CDP), `menu.js`,
     `selector.js` (el desplegable de usuarios: corre en la página, serializado), `teclas.js` (atajos y `--help`).
   - `src/vistas/*.html`: las vistas internas. `vistas.js` las lee y las convierte en `data:` URLs (con `charset=utf-8`
@@ -150,7 +150,7 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
 
 ## Sacar una versión
 Subir `version` en `package.json` (y la tarjeta de novedades, si cambió), commit, push, **esperar que pase `pruebas`** y después la etiqueta `vX.Y.Z`: el workflow
-`version` publica el instalador y el AppImage. Varias el mismo día está bien. La última, 0.26.1 (22 de diciembre de 2026); lo que trajo cada una, en `notas/proyecto.md`.
+`version` publica el instalador y el AppImage. Varias el mismo día está bien. La última, 0.27.0 (23 de diciembre de 2026); lo que trajo cada una, en `notas/proyecto.md`.
 
 ## Pendiente
 - **KeePassXC** en el gestor de contraseñas: el usuario ya dijo que sí (cómo, en `notas/contrasenas.md`).

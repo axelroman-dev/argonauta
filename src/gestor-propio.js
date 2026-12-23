@@ -33,19 +33,7 @@ const abrirSello = (k, s, aad) => { // con otra clave o otro id, GCM falla
 const AAD = { clave: 'argonauta-boveda-2', cuenta: id => 'argonauta-cuenta:' + id, carpeta: id => 'argonauta-carpeta:' + id }
 const sello = s => !!s && typeof s.iv === 'string' && typeof s.tag === 'string' && typeof s.ct === 'string'
 
-// El llavero del sistema, si es de verdad: en Linux, basic_text es una clave fija (no protege nada). Fuera de Electron (la CLI), ninguno.
-// ARGONAUTA_LLAVERO, solo para las pruebas: 'prueba' (uno falso que funciona) o 'no' (sin llavero), igual en Linux, Windows y macOS
-const PRUEBA = crypto.createHash('sha256').update('argonauta-llavero-de-prueba').digest()
-const llavero = () => {
-  if (process.env.ARGONAUTA_LLAVERO === 'no') return null
-  if (process.env.ARGONAUTA_LLAVERO === 'prueba') return { cifrar: b => JSON.stringify(sellar(PRUEBA, b.toString('base64'), 'llavero')), descifrar: x => Buffer.from(abrirSello(PRUEBA, JSON.parse(x), 'llavero'), 'base64') }
-  let s; try { s = require('electron').safeStorage } catch { return null }
-  try {
-    if (!s?.isEncryptionAvailable()) return null
-    if (process.platform === 'linux' && ['basic_text', 'unknown'].includes(s.getSelectedStorageBackend())) return null
-  } catch { return null }
-  return { cifrar: b => s.encryptString(b.toString('base64')).toString('base64'), descifrar: x => Buffer.from(s.decryptString(Buffer.from(x, 'base64')), 'base64') }
-}
+const llavero = require('./llavero') // el del sistema, o null
 
 // ¿La cuenta es de esta URL? Como Bitwarden: por el dominio base (mail.google.com y accounts.google.com, el mismo), salvo que la
 // dirección diga otra cosa (match: 1 el host, 2 empieza por, 3 exacta, 5 nunca; 4, una regex, no se ejecuta: viene de los datos).
