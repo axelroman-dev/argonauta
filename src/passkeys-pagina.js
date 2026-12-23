@@ -12,10 +12,13 @@ contextBridge.executeInMainWorld({
     const b64u = v => { const u = v instanceof ArrayBuffer ? new Uint8Array(v) : new Uint8Array(v.buffer, v.byteOffset, v.byteLength); let s = ''; for (const c of u) s += String.fromCharCode(c); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') }
     const ab = s => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/')), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer }
     const val = (o, v) => ({ value: v, enumerable: true })
+    // los métodos, como en Chrome: la página puede reemplazarlos (en Chrome viven en el prototipo). GitHub (webauthn-json) hace
+    // credencial.toJSON = …, y con una propiedad de solo lectura eso fallaba en modo estricto
+    const met = f => ({ value: f, writable: true, configurable: true })
     const credencial = (r, resp, extra) => {
       const c = Object.create(PKC?.prototype || Object.prototype, { id: val(0, r.id), rawId: val(0, ab(r.id)), type: val(0, 'public-key'), response: val(0, resp), authenticatorAttachment: val(0, 'platform') })
-      Object.defineProperties(c, { getClientExtensionResults: { value: () => ({}) },
-        toJSON: { value: () => ({ id: r.id, rawId: r.id, type: 'public-key', authenticatorAttachment: 'platform', clientExtensionResults: {}, response: extra }) } })
+      Object.defineProperties(c, { getClientExtensionResults: met(() => ({})),
+        toJSON: met(() => ({ id: r.id, rawId: r.id, type: 'public-key', authenticatorAttachment: 'platform', clientExtensionResults: {}, response: extra })) })
       return c
     }
     const error = n => new DOMException(n === 'NotAllowedError' ? 'The operation either timed out or was not allowed.' : n === 'InvalidStateError' ? 'The authenticator was previously registered.' : 'The relying party ID is not a registrable domain suffix of the current domain.', n)
@@ -41,8 +44,8 @@ contextBridge.executeInMainWorld({
       if (r === null) return create.call(this, o)
       if (r.error) throw error(r.error)
       const resp = Object.create(window.AuthenticatorAttestationResponse?.prototype || Object.prototype, { clientDataJSON: val(0, ab(r.clientDataJSON)), attestationObject: val(0, ab(r.attestationObject)) })
-      Object.defineProperties(resp, { getTransports: { value: () => ['internal', 'hybrid'] }, getAuthenticatorData: { value: () => ab(r.authenticatorData) },
-        getPublicKey: { value: () => ab(r.publicKey) }, getPublicKeyAlgorithm: { value: () => -7 } })
+      Object.defineProperties(resp, { getTransports: met(() => ['internal', 'hybrid']), getAuthenticatorData: met(() => ab(r.authenticatorData)),
+        getPublicKey: met(() => ab(r.publicKey)), getPublicKeyAlgorithm: met(() => -7) })
       return credencial(r, resp, { clientDataJSON: r.clientDataJSON, attestationObject: r.attestationObject, authenticatorData: r.authenticatorData, publicKey: r.publicKey, publicKeyAlgorithm: -7, transports: ['internal', 'hybrid'] })
     }
     if (PKC) { // con Bitwarden, hay un autenticador «de la plataforma»; el autocompletado, no

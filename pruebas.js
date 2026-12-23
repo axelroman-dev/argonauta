@@ -46,7 +46,7 @@ const routes = {
   // el código de verificación (OTP) de un gestor: un campo, y seis cajitas de a un dígito
   '/codigo': html('Código', '<input id=c name=otp style="margin:40px"><div id=cj style="margin:40px">' + '<input maxlength=1 inputmode=numeric size=1>'.repeat(6) + '</div>'),
   // passkeys (WebAuthn): entrar y crear, con el resultado como JSON (o el nombre del error)
-  '/passkey': html('Passkey', '<script>const fin = p => p.then(c => JSON.stringify({ json: c.toJSON(), es: c instanceof PublicKeyCredential }), e => "ERR " + e.name);' +
+  '/passkey': html('Passkey', '<script>"use strict"; const fin = p => p.then(c => { const j = c.toJSON(); c.toJSON = () => j; return JSON.stringify({ json: c.toJSON(), es: c instanceof PublicKeyCredential }) }, e => "ERR " + e.name);' + // como webauthn-json (GitHub): reemplaza toJSON
     'window.entrar = () => fin(navigator.credentials.get({ publicKey: { challenge: new Uint8Array([1, 2, 3, 4]), rpId: "localhost" } }));' +
     'window.crear = () => fin(navigator.credentials.create({ publicKey: { challenge: new Uint8Array([9, 9]), rp: { name: "Prueba" }, user: { id: new Uint8Array([7, 7, 7]), name: "pk@x", displayName: "PK" }, pubKeyCredParams: [{ type: "public-key", alg: -7 }], authenticatorSelection: { residentKey: "required" } } }))</script>'),
   // logins para «¿guardar el inicio de sesión?»: uno que funciona (el formulario se va, como en una SPA) y uno que falla
