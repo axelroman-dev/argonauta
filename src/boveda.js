@@ -1,7 +1,7 @@
-// La bóveda de Bitwarden (el botón del escudo, Ctrl+Shift+Y o la paleta; ventana.js crea una por ventana con su contexto x): como
-// la ventanita de la extensión oficial, una tarjeta sobre la página: las cuentas de este sitio primero, buscar, ver (copiar el usuario,
-// la clave y el código), crear, editar y borrar, y generar contraseñas. Todo va por bw serve (gestores.js), que guarda en el servidor
-// de Bitwarden: argonauta no guarda nada. La vista (boveda.html) pide con arg:bov:{ n, op, … } y main contesta respuesta(n, datos).
+// La bóveda del gestor de contraseñas (el botón del escudo, Ctrl+Shift+Y o la paleta; ventana.js crea una por ventana con su contexto x):
+// como la ventanita de la extensión de Bitwarden, una tarjeta sobre la página: las cuentas de este sitio primero, buscar, ver (copiar el
+// usuario, la clave y el código), crear, editar y borrar, y generar contraseñas. Es la del gestor encendido (gestores.js): la propia de
+// argonauta (gestor-propio.js, cifrada en este equipo) o la de Bitwarden, por bw serve, que guarda en su servidor. La vista (boveda.html) pide con arg:bov:{ n, op, … } y main contesta respuesta(n, datos).
 // x: win, PG, front, mem, bar, pal, mkv, note, layout, rest, onEsc, msg, over, url (la de la página), twin (abrir en otra ventana)
 const { clipboard } = require('electron')
 const { t } = require('./idioma'), gestores = require('./gestores'), totp = require('./totp')
@@ -23,7 +23,7 @@ const copiar = async (s, secreto) => { // en Electron 45 el portapapeles es así
 }
 
 module.exports = Object.assign(x => {
-  const bw = () => gestores.de(x.PG).gestor('bitwarden') // el del perfil de la ventana
+  const bw = () => { const g = gestores.de(x.PG).principal(); if (!g) throw new Error(t('No hay un gestor de contraseñas encendido')); return g } // el del perfil de la ventana
   const c = tarjeta(x, BOVEDA, 'bov', async o => {
     const f = Object.hasOwn(ops, o.op) && ops[o.op]; if (!f) return
     try { reply(o.n, { ok: await f(o) }) } catch (e) { reply(o.n, { error: e.message }) }
@@ -31,8 +31,9 @@ module.exports = Object.assign(x => {
   const reply = (n, r) => c.run('respuesta', n | 0, r)
   const ops = {
     async estado() {
-      const g = bw(); if (!g.on()) return { estado: 'apagado' }
-      const e = await g.estado(), u = x.url(), o = { estado: e, host: host(u) }
+      const g = gestores.de(x.PG).principal(); if (!g) return { estado: 'apagado' }
+      let e = await g.estado(); if (e === 'nueva' && g.llavero()) { await g.crearBoveda(); e = await g.estado() } // con el llavero, se crea sola
+      const u = x.url(), o = { estado: e, host: host(u), nombre: g.nombre, propio: !!g.propio, sincroniza: !!g.sincroniza, bloquea: !g.propio || g.protegida(), minimo: g.minimo }
       if (e === 'unlocked') {
         if (/^https?:/.test(u)) o.sitio = ((await g.buscar(u)).items || []).map(i => ({ id: i.id, n: i.n, u: i.u, totp: !!i.totp, pk: !!i.pk.length }))
         o.carpetas = (await g.carpetas()).filter(c => c.id).map(c => ({ id: c.id, n: c.name }))
@@ -54,10 +55,15 @@ module.exports = Object.assign(x => {
       const r = d.id ? await g.editar(String(d.id), it) : await g.crear(it)
       return detalle(r)
     },
-    async borrar(o) { await bw().borrar(String(o.id)); return true }, // a la papelera de Bitwarden
+    async borrar(o) { await bw().borrar(String(o.id)); return true }, // en Bitwarden, a su papelera
     async generar(o) { return bw().generar(o) },
-    async carpeta(o) { const r = await bw().api('POST', '/object/folder', { name: String(o.n || '').trim() }); return { id: r.id, n: r.name } },
+    async carpeta(o) { const r = await bw().crearCarpeta(String(o.n || '')); return { id: r.id, n: r.name } },
     async desbloquear(o) { const r = await bw().desbloquear(String(o.clave || '')); if (r.error) throw new Error(r.error); return true },
+    async crear(o) { // la bóveda propia, la primera vez, en un equipo sin llavero del sistema: con contraseña maestra
+      const g = bw(); if (!g.propio) return false
+      if (String(o.clave || '') !== String(o.clave2 || '')) throw new Error(t('Las dos contraseñas no coinciden'))
+      await g.crearBoveda(String(o.clave || '')); return true
+    },
     async bloquear() { await bw().bloquear(); return true },
     async sincronizar() { await bw().sincronizar(); return true },
     async copiar(o) { await copiar(String(o.s ?? ''), !!o.secreto); x.note(o.secreto ? t('Copiado: se borra del portapapeles en 60 s') : t('Copiado'), { tono: 'ok', id: 'bov' }); return true },

@@ -1,27 +1,34 @@
 <!--
-  Ajustes › Contraseñas: los gestores de contraseñas (gestores.js), cuyas claves salen en el desplegable de los login junto a las
-  de prueba (Usuarios de prueba). main llama a load({ l: [{ id, nombre, on, puerto, instalado, estado, error }], msg, bad }).
-  Avisa arg:gestores:{ op: on | puerto | desbloquear | bloquear | estado, id, on, puerto, clave }.
+  Ajustes › Contraseñas: dónde se guardan las contraseñas de este perfil (gestores.js; una opción, como el navegador predeterminado):
+  argonauta (gestor-propio.js, la de siempre), Bitwarden o ninguno. Sus claves salen en el desplegable de los login junto a las de prueba
+  (Usuarios de prueba, que siguen aparte). main llama a load({ usar, l: [{ id, nombre, on, puerto, instalado, propio, estado, error,
+  bloqueo, llavero, minimo, cuantas, protegida }], msg, bad }). Avisa arg:gestores:{ op: usar | puerto | desbloquear | bloquear | estado |
+  crear | maestra | sinMaestra | bloqueo | importar | exportar | traer | llevar, id, puerto, clave, nueva, nueva2, minutos }.
 -->
 <style>
-  .g { padding: 14px 0; border-bottom: 1px solid #242428 }
-  .top { display: flex; align-items: center; gap: 12px; cursor: pointer }
-  .top b { color: #eee; font-weight: 500 } .top p { margin: 2px 0 0; color: #777; font-size: 12px; line-height: 1.45 }
-  .det { margin: 12px 0 0 46px; display: grid; gap: 10px }
+  .op { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid #2a2a2e; border-radius: 10px; cursor: pointer; margin-bottom: 8px }
+  .op:hover { border-color: #3a3a40 } .op.on { border-color: #34465f; background: #1c2230 }
+  .op input[type=radio] { all: revert; margin: 3px 0 0; accent-color: #8ab4f8; cursor: pointer } /* marco.html les quita todo a los input */
+  .op b { color: #eee; font-weight: 500 } .op p { margin: 2px 0 0; color: #777; font-size: 12px; line-height: 1.45 }
+  .rec { margin-left: 6px; font-size: 10.5px; color: #8ab4f8; border: 1px solid #34465f; border-radius: 4px; padding: 0 4px; vertical-align: 1px }
+  .det { margin: 6px 0 18px 28px; display: grid; gap: 12px }
   .est { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: #aaa }
   .pt { width: 7px; height: 7px; border-radius: 50%; background: #77777d; flex: none }
   .pt.ok { background: #81c995 } .pt.warn { background: #e3c47d } .pt.err { background: #f28b82 }
-  .fila { display: flex; align-items: center; gap: 8px }
+  .fila { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
   .fila input { width: 90px } .fila input[type=password] { width: 220px }
   .ayuda { color: #777; font-size: 12px; line-height: 1.5 }
   .nota { color: #777; font-size: 12px; line-height: 1.5; padding: 14px 0 }
+  .acc { display: flex; gap: 8px; flex-wrap: wrap }
+  .sub { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid #2a2a2e; border-radius: 8px; max-width: 420px }
+  .sub input { width: 100% !important; box-sizing: border-box }
+  h3 { margin: 4px 0 0; font-size: 12px; font-weight: 600; color: #999 }
 </style>
 <header>
   <h1>{{Contraseñas}}</h1>
 </header>
 <div id=rows>
-  <div class=nota>{{Las claves de tu gestor de contraseñas salen en el desplegable de los login, en su propio grupo, debajo de las de prueba (Usuarios de prueba). argonauta no las guarda ni las sincroniza: se las pide al gestor al enfocar un login, y la página recibe la clave solo al elegir.}}</div>
-  <div class=nota>{{Se enciende en cada perfil por separado: aquí, solo en el de esta ventana.}}</div>
+  <div class=nota>{{Dónde se guardan las contraseñas de este perfil. Salen en el desplegable de los login, debajo de los usuarios de prueba, y la página recibe la clave solo al elegir; después de entrar en un sitio, argonauta ofrece guardarla.}}</div>
   <div id=lista></div>
   <div class=nota>{{KeePassXC, más adelante. Las extensiones de los gestores no funcionan en argonauta: Electron no tiene las funciones de Chrome que usan.}}</div>
 </div>
@@ -29,37 +36,107 @@
 <script>
   const send = o => console.log('arg:gestores:' + JSON.stringify(o))
   const ESTADO = { unlocked: ['ok', '{{Desbloqueado}}'], locked: ['warn', '{{Bloqueado}}'], unauthenticated: ['warn', '{{Sin sesión: bw login en la terminal}}'],
-    falta: ['err', '{{No encuentro bw serve}}'], error: ['err', '{{Error}}'] }
+    falta: ['err', '{{No encuentro bw serve}}'], error: ['err', '{{Error}}'], llavero: ['err', '{{El llavero del sistema no abre la bóveda}}'] }
+  const clave = (ph, ac = 'off') => el('input', { type: 'password', placeholder: ph, autocomplete: ac })
+  // Un formulario de contraseñas: los campos, el botón y lo que manda (Enter en el último también lo manda)
+  const formu = (campos, boton, f) => {
+    const d = el('div', { className: 'sub' }), b = el('button', { className: 'pri', textContent: boton, onclick: () => f(...campos.map(c => c.value)) })
+    if (campos.length) campos.at(-1).onkeydown = e => { if (e.key === 'Enter') b.click() }
+    d.append(...campos, el('div', { className: 'acc' })); d.lastChild.append(b); return d
+  }
+  const punto = (c, txt) => { const e = el('div', { className: 'est' }); e.append(el('span', { className: 'pt ' + c }), el('span', { textContent: txt })); return e }
 
   function load(o) {
     status(o.msg || '{{Se guarda solo, en este perfil y en esta máquina}}', o.bad)
-    lista.replaceChildren(...o.l.map(gestor))
+    const P = o.l.find(g => g.id === 'argonauta'), B = o.l.find(g => g.id === 'bitwarden')
+    const OPS = [
+      ['argonauta', 'argonauta', '{{Cifradas en este equipo, sin nada más que instalar ni recordar; con el sync, viajan cifradas a tus otros equipos.}}', () => propio(P, B)],
+      ['bitwarden', 'Bitwarden', '{{Con su CLI (bw): argonauta arranca bw serve si hace falta y lo cierra al salir.}}', () => bitwarden(B, P)],
+      ['ninguno', '{{Ninguno}}', '{{Sin claves en el desplegable ni «¿Guardar el inicio de sesión?». Los usuarios de prueba siguen igual.}}', null],
+    ]
+    lista.replaceChildren(...OPS.flatMap(([id, n, d, det]) => {
+      const on = o.usar === id, x = el('label', { className: 'op' + (on ? ' on' : '') }), tx = el('div')
+      x.append(el('input', { type: 'radio', name: 'usar', checked: on, onchange: () => send({ op: 'usar', id }) }), tx)
+      tx.append(el('b', { textContent: n }), el('p', { textContent: d })); if (id === 'argonauta') tx.firstChild.append(el('span', { className: 'rec', textContent: '{{Recomendado}}' }))
+      if (!on || !det) return [x]
+      const dd = el('div', { className: 'det' }); det().forEach(e => e && dd.append(e)); return [x, dd]
+    }))
   }
 
-  function gestor(g) {
-    const d = el('div', { className: 'g' }), top = el('label', { className: 'top' }), tx = el('div')
-    const sw = el('button', { className: 'sw' + (g.on ? ' on' : ''), title: g.on ? '{{Apagar}}' : '{{Encender}}', onclick: () => send({ op: 'on', id: g.id, on: !g.on }) })
-    tx.append(el('b', { textContent: g.nombre }), el('p', { textContent: '{{Con su CLI (bw): argonauta arranca bw serve si hace falta y lo cierra al salir.}}' }))
-    top.append(sw, tx); d.append(top)
-    if (!g.on) return d
-    const det = el('div', { className: 'det' }), [c, txt] = ESTADO[g.estado] || ESTADO.error
-    const est = el('div', { className: 'est' }); est.append(el('span', { className: 'pt ' + c }), el('span', { textContent: g.error ? txt + ': ' + g.error : txt }))
+  // Las de argonauta: el estado, la contraseña maestra (opcional; obligatoria sin llavero), importar, exportar y traer las de Bitwarden
+  function propio(g, B) {
+    const out = [], id = g.id
+    if (g.estado === 'nueva' && g.llavero) out.push(punto('ok', '{{Todavía no guardaste ninguna. Las protege el llavero del sistema.}}'))
+    else if (g.estado === 'nueva') {
+      out.push(punto('warn', '{{Este equipo no tiene un llavero del sistema: hace falta una contraseña maestra.}}'))
+      out.push(formu([clave($t('{{Contraseña maestra ({n} caracteres o más)}}', { n: g.minimo }), 'new-password'), clave('{{Otra vez}}', 'new-password')], '{{Crear}}',
+        (nueva, nueva2) => nueva && send({ op: 'crear', id, nueva, nueva2 })))
+      return out
+    } else if (g.estado === 'locked') {
+      out.push(punto('warn', '{{Bloqueado}}'))
+      out.push(formu([clave('{{Contraseña maestra}}')], '{{Desbloquear}}', c => c && send({ op: 'desbloquear', id, clave: c })))
+      return out
+    } else if (g.estado !== 'unlocked') { out.push(punto('err', ESTADO[g.estado]?.[1] || g.error || '{{Error}}')); return out }
+    else {
+      const e = punto('ok', $t('{{{n} cuentas}}', { n: g.cuantas || 0 }) + ' · ' + (g.protegida ? '{{con contraseña maestra}}' : '{{protegidas por el llavero del sistema}}'))
+      if (g.protegida) e.append(el('button', { textContent: '{{Bloquear}}', onclick: () => send({ op: 'bloquear', id }) }))
+      out.push(e)
+    }
+    // La contraseña maestra
+    const hueco = el('div'), acc = el('div', { className: 'acc' })
+    const abre = (texto, fn) => el('button', { textContent: texto, onclick: e => {
+      if (hueco.firstChild?.dataset.de === texto) return hueco.replaceChildren()
+      const x = fn(); x.dataset.de = texto; hueco.replaceChildren(x); x.querySelector('input, .pri')?.focus()
+    } })
+    const nuevas = () => [clave($t('{{La nueva ({n} caracteres o más)}}', { n: g.minimo }), 'new-password'), clave('{{La nueva, otra vez}}', 'new-password')]
+    if (g.protegida) {
+      acc.append(abre('{{Cambiar la contraseña maestra…}}', () => formu([clave('{{La actual}}'), ...nuevas()], '{{Cambiarla}}', (c, nueva, nueva2) => c && nueva && send({ op: 'maestra', id, clave: c, nueva, nueva2 }))))
+      if (g.llavero) acc.append(abre('{{Quitar la contraseña maestra…}}', () => {
+        const x = formu([clave('{{La actual}}')], '{{Quitarla}}', c => c && send({ op: 'sinMaestra', id, clave: c }))
+        x.prepend(el('div', { className: 'ayuda', textContent: '{{Las protegerá el llavero del sistema: se abren solas al iniciar sesión en el equipo.}}' })); return x
+      }))
+    } else acc.append(abre('{{Pedir una contraseña maestra…}}', () => {
+      const x = formu(nuevas(), '{{Ponerla}}', (nueva, nueva2) => nueva && send({ op: 'maestra', id, nueva, nueva2 }))
+      x.prepend(el('div', { className: 'ayuda', textContent: '{{Se pedirá al abrir argonauta y tras un rato sin usarlas. Es solo de este equipo: no viaja con el sync. Si la olvidas, no hay forma de recuperarlas (salvo desde otro equipo con el sync).}}' })); return x
+    }))
+    // Importar, exportar y traer las de Bitwarden
+    acc.append(
+      el('button', { textContent: '{{Importar…}}', title: '{{Un CSV de Chrome, Edge, Firefox o Safari, o un JSON de Bitwarden sin cifrar}}', onclick: () => send({ op: 'importar', id }) }),
+      abre('{{Exportar…}}', () => {
+        const x = formu(g.protegida ? [clave('{{Contraseña maestra}}')] : [], '{{Exportar sin cifrar…}}', c => (c || !g.protegida) && send({ op: 'exportar', id, clave: c || '' }))
+        x.prepend(el('div', { className: 'ayuda', textContent: '{{Un JSON de Bitwarden, sin cifrar: cualquiera que lo abra ve tus claves.}}' })); return x
+      }))
+    if (B?.instalado) acc.append(el('button', { textContent: '{{Traer las de Bitwarden}}', title: '{{Copia aquí las cuentas de tu bóveda de Bitwarden (desbloqueada); las que ya están no se repiten}}', onclick: () => send({ op: 'traer', id }) }))
+    out.push(acc, hueco)
+    if (g.protegida) {
+      const bl = el('select'); for (const [v, n] of [[5, '{{5 minutos}}'], [15, '{{15 minutos}}'], [30, '{{30 minutos}}'], [60, '{{1 hora}}'], [0, '{{Al cerrar argonauta}}']]) bl.append(el('option', { value: v, textContent: n }))
+      bl.value = g.bloqueo; bl.onchange = () => send({ op: 'bloqueo', id, minutos: +bl.value })
+      const f = el('div', { className: 'fila' }); f.append(el('span', { className: 'ayuda', textContent: '{{Se bloquea sola sin usarla durante}}' }), bl); out.push(f)
+    }
+    return out
+  }
+
+  // Bitwarden: el estado, desbloquear, el puerto de bw serve y llevar allá las de argonauta
+  function bitwarden(g, P) {
+    const out = [], [c, txt] = ESTADO[g.estado] || ESTADO.error
+    const est = punto(c, g.error ? txt + ': ' + g.error : txt)
     est.append(el('button', { textContent: '{{Comprobar}}', onclick: () => send({ op: 'estado', id: g.id }) }))
     if (g.estado === 'unlocked') est.append(el('button', { textContent: '{{Bloquear}}', onclick: () => send({ op: 'bloquear', id: g.id }) }))
-    det.append(est)
-    if (g.estado === 'locked') { // desbloquear aquí mismo (también desde el desplegable del login)
-      const f = el('div', { className: 'fila' }), cl = el('input', { type: 'password', placeholder: '{{Contraseña maestra}}', autocomplete: 'off' })
-      const ir = () => { if (cl.value) send({ op: 'desbloquear', id: g.id, clave: cl.value }), cl.value = '' }
-      cl.onkeydown = e => { if (e.key === 'Enter') ir() }
-      f.append(cl, el('button', { className: 'pri', textContent: '{{Desbloquear}}', onclick: ir })); det.append(f)
-    }
+    out.push(est)
+    if (g.estado === 'locked') out.push(formu([clave('{{Contraseña maestra}}')], '{{Desbloquear}}', cl => cl && send({ op: 'desbloquear', id: g.id, clave: cl })))
     if (g.estado === 'falta' || g.estado === 'unauthenticated') {
-      det.append(el('div', { className: 'ayuda', textContent: g.instalado ? '{{Inicia sesión una vez en la terminal: bw login}}'
+      out.push(el('div', { className: 'ayuda', textContent: g.instalado ? '{{Inicia sesión una vez en la terminal: bw login}}'
         : '{{Instala la CLI de Bitwarden (npm install -g @bitwarden/cli) e inicia sesión una vez en la terminal con bw login. Si ya corres bw serve, pon su puerto abajo.}}' }))
+    }
+    if (P?.cuantas) {
+      const f = el('div', { className: 'fila' })
+      f.append(el('span', { className: 'ayuda', textContent: $t('{{Tienes {n} cuentas en argonauta.}}', { n: P.cuantas }) }),
+        el('button', { textContent: '{{Llevarlas a Bitwarden}}', onclick: () => send({ op: 'llevar', id: g.id }) }))
+      out.push(f)
     }
     const p = el('div', { className: 'fila' }), pi = el('input', { type: 'number', min: 1, max: 65535, value: g.puerto })
     pi.onchange = () => send({ op: 'puerto', id: g.id, puerto: +pi.value })
-    p.append(el('span', { className: 'ayuda', textContent: '{{Puerto de bw serve}}' }), pi); det.append(p)
-    d.append(det); return d
+    p.append(el('span', { className: 'ayuda', textContent: '{{Puerto de bw serve}}' }), pi); out.push(p)
+    return out
   }
 </script>

@@ -114,7 +114,7 @@ In the URL bar, what isn't an address is searched: `weather tomorrow`, `node.js`
 | `Ctrl+Shift+G`   | Region (language and time zone): system → New York → Madrid → UTC → Tokyo → Kolkata → Cairo |
 | `Ctrl+Shift+X`   | Disable or enable CORS in this window (localhost only) |
 | `Ctrl+Shift+K`   | Settings › extensions |
-| `Ctrl+Shift+Y`   | The Bitwarden vault (with Bitwarden on) |
+| `Ctrl+Shift+Y`   | The password vault (with a manager on) |
 | `Ctrl+Shift+A`   | Always on top (X11 only; see below) |
 | `Ctrl+Shift+E`   | Copy the network URL (the local IP instead of localhost) |
 | `F12` or `Ctrl+Shift+I` | DevTools inside the window, docked as in Chrome: its ⋮ menu › "Dock side", `Ctrl+Shift+D` and its divider work, and the side is remembered |
@@ -661,32 +661,44 @@ can also be just `"localhost"` for any port. The file is reread on every page, s
 - The page only receives the name and username; the password is typed into the field when you pick one. The
   dropdown runs in an isolated world: the page's JavaScript doesn't see its code.
 
-### Password manager (Bitwarden)
+### Passwords (argonauta's own or Bitwarden)
 
-Settings › Passwords: turn on Bitwarden and its logins for the site show in the same dropdown, in their own group,
-below the test users. It uses the Bitwarden CLI (`bw`, installed with `npm install -g @bitwarden/cli`, `bun add -g @bitwarden/cli`
+Settings › Passwords chooses where each profile keeps its passwords, like picking a default browser: **argonauta**
+(the default), **Bitwarden** or **none**. Their logins for the site show in the login dropdown, in their own group, below
+the test users (those stay apart: plain text, per host, for development); the page gets only the name and username until
+you pick one. After a login that works, "Save the login?" offers a single place: on `localhost`, the test users (an app in
+development has test accounts); on any other site, the password manager (never in isolated windows or with `--temp`). Switching doesn't delete anything, and you can bring the logins from Bitwarden or move them there.
+
+**argonauta's** need nothing else: a vault in each profile's data (`boveda.json`, permissions 600). A random vault key
+encrypts each login separately (AES-256-GCM), and that key is kept by the **system keyring** (GNOME Keyring, KWallet,
+Windows, macOS Keychain), so it opens by itself, like in Chrome. Optionally, a **master password** (scrypt) asks for it when
+argonauta opens and after a while unused, like Firefox's primary password; on Linux without a real keyring (`basic_text`)
+it's required. **With sync**, the vault travels to your other computers inside what sync already encrypts (the repo's
+passphrase or the server account): a new computer that connects gets your passwords; two vaults are joined. The master
+password belongs to each computer and doesn't travel. In the settings you can also **import** a CSV from Chrome, Edge,
+Firefox or Safari, or an unencrypted Bitwarden JSON, and **export** to an unencrypted Bitwarden JSON. Logins match like
+Bitwarden's, by base domain (`localhost` and IPs, by host and port).
+
+**Bitwarden** uses its CLI (`bw`, installed with `npm install -g @bitwarden/cli`, `bun add -g @bitwarden/cli`
 or its standalone binary; argonauta also finds it in `~/.bun/bin` and runs it with its own Node, without a `node` in the PATH): log in once in a terminal with `bw login`; argonauta starts `bw serve` on `127.0.0.1:8087` when needed (or uses
 the one you already run, on the port you set) and stops it on quit. When the vault is locked, the dropdown offers
-"Locked: unlock…", which asks for the master password in a card; it goes only to `bw`. The logins are asked for when you
-focus a login field: they are never stored in argonauta or synced, the page gets only the name and username until you
-pick one, and "Save the login?" doesn't offer to save what came from the manager. The extensions of Bitwarden or
-KeePassXC don't work in Electron (it lacks `webNavigation` and native messaging); KeePassXC will come later, the same way.
-Each profile turns it on separately: having it on in the main one doesn't turn it on in the others. An isolated window follows the profile it was opened from. `bw` itself is a
-single one, so the profiles that have it on (on the same port) share the account and its unlocked state.
+"Locked: unlock…", which asks for the master password in a card; it goes only to `bw`. Its logins are never stored in
+argonauta. The extensions of Bitwarden or KeePassXC don't work in Electron (it lacks `webNavigation` and native messaging);
+KeePassXC will come later, the same way. `bw` itself is a single one, so the profiles that use it (on the same port) share
+the account and its unlocked state. Each profile chooses separately; an isolated window follows the profile it was opened from.
 
 - **Verification codes (TOTP):** when you focus a code field (`one-time-code`, or named `otp`, `2fa`, `code`…), the dropdown
   offers the current code of the site's logins, with the seconds left; it also fills the six-box ones. argonauta computes
   it (RFC 6238, also `otpauth://` and Steam): the secret never reaches the page.
-- **The vault** (the shield button, which shows with Bitwarden on, or `Ctrl+Shift+Y`, like the official extension): this site's
+- **The vault** (the shield button, which shows with a manager on, or `Ctrl+Shift+Y`, like Bitwarden's extension): this site's
   logins first, search, view (copy the username, the password or the live code; the clipboard clears in 60 s), create
-  (with a generated password), edit, delete, folders, sync and lock. Everything goes through `bw serve` to your server.
-- **Right click:** a Bitwarden submenu, like the extension's: fill in the login, copy the username, password or code,
+  (with a generated password), edit, delete, folders and lock; with Bitwarden, also sync, and everything goes through `bw serve` to your server.
+- **Right click:** the manager's submenu, like Bitwarden's extension: fill in the login, copy the username, password or code,
   generate a password (typed into the field you clicked, and copied) and open the vault.
-- **Saving:** after a login that works, "Save the login?" offers "Save in Bitwarden", on any site (not in isolated
-  windows), or to update the password if Bitwarden already has that user.
-- **Passkeys:** `navigator.credentials` uses the passkeys stored in Bitwarden: signing in asks in a card which one to use,
+- **Saving:** "Save the login?" also offers to update the password if the manager already has that user.
+- **Passkeys:** `navigator.credentials` uses the passkeys stored in the manager: signing in asks in a card which one to use,
   and creating one saves it in the site's login (or a new one). Only the main frame, and the site's own domain; the
-  counter stays at 0, like synced passkeys. Without a Bitwarden passkey for the site, Electron's own behavior continues.
+  counter stays at 0, like synced passkeys. Without a passkey in the manager for the site, Electron's own behavior continues.
 
 ### Saved sessions
 

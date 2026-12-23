@@ -35,9 +35,9 @@ module.exports = x => {
     }
     if (f === x.per.pregunta) return { icono: f.que[0], titulo: f.texto, texto: f.queda ? t('Se recuerda en este perfil; lo cambias en ⓘ') : t('Vale hasta cerrar argonauta; lo cambias en ⓘ'),
       botones: [{ k: 'no', n: t('Bloquear') }, { k: 'si', n: t('Permitir'), pri: true }] }
-    if (f.bw) return { icono: 'clave', titulo: f.act ? t('¿Actualizar la clave de «{u}» en Bitwarden?', { u: f.u }) : f.u ? t('¿Guardar el usuario y la clave de «{u}»?', { u: f.u }) : t('¿Guardar la clave?'),
-      texto: f.act ? t('Bitwarden tiene otra clave para este usuario en {h}', { h: f.host }) : t('En tu bóveda de Bitwarden, para {h}', { h: f.host }),
-      botones: [{ k: 'gnunca', n: t('Nunca en este sitio') }, { k: 'gno', n: t('No') }, ...(f.cred ? [{ k: 'gcred', n: t('En Usuarios de prueba') }] : []), { k: 'gbw', n: f.act ? t('Actualizar') : t('Guardar en Bitwarden'), pri: true }] }
+    if (f.bw) return { icono: 'clave', titulo: f.act ? t('¿Actualizar la clave de «{u}» en {g}?', { u: f.u, g: f.g }) : f.u ? t('¿Guardar el usuario y la clave de «{u}»?', { u: f.u }) : t('¿Guardar la clave?'),
+      texto: f.act ? t('{g} tiene otra clave para este usuario en {h}', { g: f.g, h: f.host }) : t('En tu bóveda de {g}, para {h}', { g: f.g, h: f.host }),
+      botones: [{ k: 'gnunca', n: t('Nunca en este sitio') }, { k: 'gno', n: t('No') }, ...(f.cred ? [{ k: 'gcred', n: t('En Usuarios de prueba') }] : []), { k: 'gbw', n: f.act ? t('Actualizar') : t('Guardar en {g}', { g: f.g }), pri: true }] }
     return { icono: 'clave', titulo: f.u ? t('¿Guardar el usuario y la clave de «{u}»?', { u: f.u }) : t('¿Guardar la clave?'), texto: atajosM.en(t('En Usuarios de prueba: el login de {h} los ofrecerá (Ctrl+U)', { h: f.host })),
       botones: [{ k: 'gnunca', n: t('Nunca en este sitio') }, { k: 'gno', n: t('No') }, { k: 'gcred', n: t('Guardar'), pri: true }] }
   }

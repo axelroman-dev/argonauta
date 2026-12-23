@@ -70,6 +70,8 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
   **Conflictos**: toast con «Resolver» → Ajustes › Sincronización, las dos versiones con las líneas distintas marcadas
   (comparadas con los valores reales: en credenciales y encabezados, tapados hasta «Ver»); lo que trae se avisa con el
   tipo `sync` (se puede apagar).
+- **Las contraseñas de argonauta en el sync** (23 de diciembre de 2026): `boveda.json` es un archivo `externo` (lo leen y escriben los ganchos del
+  gestor, solo con la bóveda abierta) con su propia base en el estado (`bovedas`). El detalle, en `contrasenas.md`.
 - **Sync con argonauta-server** (21 de diciembre de 2026, pedido del usuario: un sync sin repo, self-hosted): `server/` en este repo y no en uno aparte (comparten el
   protocolo y se prueban juntos), con Hono, Bun y SQLite, su propio `package.json` y etiquetas `server-v*` (`servidor.yml`: imagen en GHCR; **sin versión de GitHub**, que
   `version.js` tomaría como la última del navegador). `sync.js` fusiona igual y solo cambia el **transporte** (`porGit`, `porServidor`); `servidor.js` es el cliente.

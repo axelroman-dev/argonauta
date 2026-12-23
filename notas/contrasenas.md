@@ -14,7 +14,7 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
   `~/.bun/bin`, `~/.local/bin`, npm y volta (desde el menú de aplicaciones el PATH no las trae), y si es un script de Node (bun, npm) lo corre con
   `process.execPath` y `ELECTRON_RUN_AS_NODE` (el `node` de fnm o nvm solo existe en la terminal; probado con el `bw` del usuario). `bw login`, una vez en la
   terminal; desbloquear, con la contraseña maestra en la tarjeta de `dialogo.js` (modo `clave`, `dlg.clave()`), desde el desplegable o los ajustes.
-  `ajustes.json` → `gestores: { bitwarden: { on, puerto } }`, de la máquina y **de cada perfil** (22 de diciembre de 2026, pedido del usuario: encendido en el principal no lo enciende en los demás; `gestores.de(P).gestor('bitwarden')`; las aisladas, el del perfil desde el que se abren: `PG` en `ventana.js`). `bw` es uno: en el mismo puerto comparten cuenta y desbloqueo. **KeePassXC, pendiente** (ver Pendiente).
+  `ajustes.json` → `gestores: { argonauta: { on, bloqueo }, bitwarden: { on, puerto } }`, de la máquina y **de cada perfil** (22 de diciembre de 2026, pedido del usuario: encendido en el principal no lo enciende en los demás; `gestores.de(P).gestor('bitwarden')`; las aisladas, el del perfil desde el que se abren: `PG` en `ventana.js`). `bw` es uno: en el mismo puerto comparten cuenta y desbloqueo. **KeePassXC, pendiente** (ver Pendiente).
   **Bitwarden al 100 %** (mismo día, pedido del usuario: el OTP, las passkeys y «una ventana como la extensión oficial»):
   - **OTP** (`totp.js`, RFC 6238, otpauth:// y Steam, probado con los vectores del RFC): el desplegable reconoce los campos de código (`codigo()` en
     `selector.js`) y pide `arg:otp:buscar` en cada foco (los códigos cambian; main lo confirma con `__arg.otpPide`); main calcula y manda solo los códigos
@@ -49,6 +49,47 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
   **Ajustes › Autocompletado** (sección `campos`, pedido del usuario: ver qué hay guardado): por sitio y campo, con buscador; borrar un valor, campo, sitio o todo.
 - **Credenciales de prueba:** `usuarios.json` por host; desplegable en los login (mundo aislado 1001) (**la página también escribe en la consola**: `arg:login` solo rellena si el desplegable lo pidió, `__arg.pedido` en el mundo aislado, y su teclado exige `isTrusted`; revisión de seguridad del 21 de diciembre de 2026: una página podía hacerse rellenar las credenciales y leerlas) y editor en
   Ajustes › Credenciales (`Ctrl+Shift+U`).
+- **Las contraseñas de argonauta** (23 de diciembre de 2026, pedido del usuario: «un sistema de passwords seguro, como un navegador, y eliges
+  si usar el del navegador o Bitwarden», que «se sienta integrado», que use lo del sync «para que no haya tantas cosas» y que esté **activado por
+  defecto si no hay otro gestor, como elegir el predeterminado**). Cambia «nada se guarda en argonauta» y «¿Guardar?» solo en localhost: ese
+  motivo era el texto plano de `usuarios.json`. `gestor-propio.js`, id `argonauta`, primero en `GESTORES`.
+  - **Uno por perfil:** `gestores.usar` = `argonauta` (por defecto) | `bitwarden` | `ninguno`; sin `usar`, Bitwarden si tenía `bitwarden.on` de
+    antes. `principal()` es el de la bóveda, las passkeys, «¿Guardar?» y el clic derecho. Ajustes › Contraseñas: tres opciones (radio). Cambiar no
+    borra nada; «Traer las de Bitwarden» y «Llevarlas a Bitwarden» (`traspasar`, sin repetir misma dirección, usuario y clave). Si Bitwarden falla
+    no se vuelve solo a argonauta (las claves quedarían en dos lados).
+  - **Habla como Bitwarden:** mismos métodos y formato de cuentas (type 1, `login.uris`, `fido2Credentials`): `boveda.js`, `passkeys.js`,
+    `rellenar.js` y `login.js` no saben cuál es; exportar da un JSON que Bitwarden importa.
+  - **«¿Guardar?» con una sola opción** (mismo día, pedido del usuario: ofrecía «Guardar en argonauta» y «En Usuarios de prueba» a la vez):
+    en localhost, Usuarios de prueba (las cuentas de una app en desarrollo son de prueba, y ahí tienen nombre o rol y `Ctrl+U`); afuera, el
+    gestor. Sin gestor, un perfil con nombre sigue guardando los de afuera en Usuarios de prueba. El usuario también propuso «siempre el gestor
+    y los de prueba a mano»: es cambiar `ge` en `login.js` si lo prefiere.
+  - **Integrado:** con nada guardado para el sitio, su grupo no sale en el desplegable ni en los códigos (Bitwarden sí dice «Nada guardado»). Sin
+    crear no se crea por mirar: se crea al guardar (con el llavero, sin preguntar). Una página que llama a `navigator.credentials.get` sin bóveda
+    sigue con lo de Electron. El submenú del clic derecho, solo en campos editables (Bitwarden, siempre, como su extensión). El escudo, por defecto.
+  - **Formato** (`boveda.json` v2, 600, escrito a un temporal y renombrado): `{ clave: { sistema } | { maestra: { kdf, iv, tag, ct } }, cuentas: { id:
+    sello }, carpetas: { id: sello } }`. Una clave de la bóveda al azar cifra **cada cuenta por separado** (AES-256-GCM, el id en el AAD); solo se
+    vuelve a cifrar lo que cambió (`planos`), para que el sync compare cifrados. La clave se guarda envuelta por el **llavero del sistema**
+    (`safeStorage`: se abre sola, como Chrome) o por la **contraseña maestra** opcional (scrypt N = 2^17, r = 8, como la principal de Firefox;
+    mínimo 8). Cambiarla o quitarla solo vuelve a envolver la clave. Bloqueo por inactividad (`gestores.argonauta.bloqueo`, 15 min; 0, al
+    cerrar), solo con contraseña maestra. En Linux, `basic_text` y `unknown` no cuentan como llavero (clave fija): la maestra es obligatoria.
+    `ARGONAUTA_LLAVERO=prueba|no` en las pruebas (Xvfb no tiene llavero y Windows sí: así es igual en todos). Estado extra: `nueva` y `llavero`
+    (el llavero ya no la abre). `cerrar()` olvida lo de memoria (en las pruebas: `bloquear()` con el llavero no hace nada).
+  - **No Argon2id** (el usuario lo quiso «como KeePass»): `crypto.argon2` existe en el Node de Electron 45 (24.24) pero lanza
+    `ERR_CRYPTO_ARGON2_NOT_SUPPORTED` (Electron usa BoringSSL; Node lo saca de OpenSSL 3.2). Mirar `typeof` no alcanza: probarlo de verdad.
+  - **Sync** (`boveda` en `sync.js`, `externo`): un secreto más (en un repo, `.enc`, solo con frase; en el servidor, como todo). Viajan la clave
+    de la bóveda y los cifrados de cada cuenta, protegidos por el transporte; **la contraseña maestra es de cada equipo y no viaja**. No se lee
+    del archivo: `ganchos.boveda(perfil)` (lo pone `sincronizar.js`) da `paraSync()` (null si está bloqueada, o sin llavero y sin crear: esa vez
+    se salta), `deSync()` y `unir()` (dos bóvedas con distinta clave: la de aquí se vuelve a cifrar con la otra, antes de fusionar). La CLI no
+    la toca. **Base propia** (`st.bovedas`, sin la clave): solo avanza cuando se sincronizó; con la del repo, lo que llegaba mientras estaba
+    bloqueada parecía borrado la vez siguiente (y se borraba en todos). Conflictos: en Ajustes › Sincronización, nombre, usuario y fecha
+    (`describir`), nunca la clave. El servidor no cambia: guarda un bloque cifrado sin mirar qué archivos lleva.
+  - **Lo que se cede** (dicho al usuario): sin contraseña maestra, quien use la sesión abierta o un programa del usuario puede leerlas (como
+    Chrome); con sync, la copia en `repos/` se abre con la clave del sync, que está en el disco (como `usuarios.json` hoy), así que ahí la
+    maestra no protege. Pendiente posible: guardar `repos/*.clave` y la clave de `.cuenta` con `safeStorage`.
+  - **Coincidencia de URLs** como Bitwarden: dominio base (`a.co.uk`, con tres partes) y `match` (1 host, 2 empieza por, 3 exacta, 5 nunca; 4,
+    regex, nunca: no se ejecuta lo que viene en los datos). `localhost` y las IP, por host **y puerto**: cada app en desarrollo, la suya.
+  - **Importar** (CSV de Chrome, Edge, Firefox, Safari o Bitwarden por el nombre de las columnas, o JSON de Bitwarden sin cifrar) y **exportar**
+    (JSON de Bitwarden sin cifrar, archivo 600; con contraseña maestra, la pide). Passkeys propias con AAGUID en ceros.
 - **KeePassXC en el gestor de contraseñas** (el usuario dijo que sí el 21 de diciembre de 2026, después de Bitwarden): un segundo gestor en
   `GESTORES` (`gestores.js`) que habla el protocolo de KeePassXC-Browser con `keepassxc-proxy` (stdin/stdout, JSON con largo delante): asociarse
   (`associate`, la clave guardada en la máquina, 600), `get-logins` por URL. Va cifrado con NaCl box (X25519 + XSalsa20-Poly1305): Node trae X25519

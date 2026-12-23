@@ -1,13 +1,12 @@
-// Passkeys de Bitwarden (gestores.js) en las páginas: passkeys-pagina.js reemplaza navigator.credentials.get y create, y aquí se
-// hace lo del autenticador. Entrar: la tarjeta (dialogo.js) pregunta con cuál, y se firma con su clave privada, que bw da con la
-// bóveda desbloqueada. Crear: se genera el par de claves (P-256), se guarda en la cuenta del sitio (o en una nueva) por bw serve y
-// la página recibe la atestación «none». Sin Bitwarden encendido, o sin passkeys para el sitio, la página sigue con lo de Electron.
+// Passkeys del gestor de contraseñas (gestores.js: el propio de argonauta o Bitwarden) en las páginas: passkeys-pagina.js reemplaza navigator.credentials.get y create, y aquí se
+// hace lo del autenticador. Entrar: la tarjeta (dialogo.js) pregunta con cuál, y se firma con su clave privada, que el gestor da con la
+// bóveda desbloqueada. Crear: se genera el par de claves (P-256), se guarda en la cuenta del sitio (o en una nueva), en el formato de
+// Bitwarden, y la página recibe la atestación «none». Sin gestor encendido, o sin passkeys para el sitio, la página sigue con lo de Electron.
 // El origen sale del marco que pide (solo el principal), no de la página; el rpId tiene que ser su dominio o uno de sus padres.
 // El contador queda en 0, como en las passkeys sincronizadas (Bitwarden, Apple, Google): no se escribe en la bóveda en cada uso.
 const { ipcMain } = require('electron'), crypto = require('crypto')
 const { t } = require('./idioma'), { wins } = require('./comun'), gestores = require('./gestores')
 
-const AAGUID = Buffer.from('d548826e79b4db40a3d811116f7e8349', 'hex') // el de Bitwarden
 const b64u = b => Buffer.from(b).toString('base64url')
 const deB64u = s => Buffer.from(String(s || ''), 'base64url')
 const sha256 = b => crypto.createHash('sha256').update(b).digest()
@@ -36,7 +35,7 @@ const rpValido = (rp, host) => !!rp && (rp === host || (host.endsWith('.' + rp) 
 const flags = (at = false) => 0x01 | 0x04 | 0x08 | 0x10 | (at ? 0x40 : 0) // presente, verificado, con respaldo (sincronizada); AT: trae la clave
 const datosAut = (rp, at) => { const c = Buffer.alloc(4); return Buffer.concat([sha256(Buffer.from(rp)), Buffer.from([flags(!!at)]), c, ...(at ? [at] : [])]) }
 
-const bwDe = w => gestores.de(w.PG).gestor('bitwarden') // el del perfil de la ventana
+const bwDe = w => gestores.de(w.PG).principal() // el del perfil de la ventana, o null
 let cache = null // { t, l, bw }: las cuentas con passkeys, unos segundos (un get y su reintento no piden dos veces)
 const conPasskeys = async bw => {
   if (cache && cache.bw === bw && Date.now() - cache.t < 5000) return cache.l
@@ -46,24 +45,19 @@ const conPasskeys = async bw => {
 // Desbloqueada, o null si el usuario no quiso (la tarjeta pide la contraseña maestra)
 const lista = async w => {
   const bw = bwDe(w)
-  let e = await bw.estado()
-  while (e === 'locked') {
-    const c = await w.dialogo.clave({ titulo: t('Desbloquear {g}', { g: 'Bitwarden' }), texto: t('Para usar tu passkey. Tu contraseña maestra va solo a {g}, en este equipo; argonauta no la guarda.', { g: 'Bitwarden' }), boton: t('Desbloquear') })
-    if (!c) return null
-    const r = await bw.desbloquear(c); if (r.error) w.note(`Bitwarden: ${r.error}`, 'err'); e = await bw.estado()
-  }
-  return e === 'unlocked'
+  return gestores.abrir(bw, w.dialogo, w.note, bw.propio ? t('Para usar tu passkey. Tu contraseña maestra descifra la bóveda en este equipo; argonauta no la guarda.') : t('Para usar tu passkey. Tu contraseña maestra va solo a {g}, en este equipo; argonauta no la guarda.', { g: bw.nombre }))
 }
 
 const entrar = async (w, o, { origen, host }) => {
   const bw = bwDe(w)
   const rp = String(o.rpId || host); if (!rpValido(rp, host)) return { error: 'SecurityError' }
+  if (bw.propio && await bw.estado() === 'nueva') return null // sin bóveda no hay passkeys: lo de Electron, sin crearla por una página
   if (!await lista(w)) return { error: 'NotAllowedError' }
   const permitidas = (o.allow || []).map(s => deB64u(s))
   const pks = (await conPasskeys(bw)).flatMap(i => i.login.fido2Credentials.filter(f => f.rpId === rp && f.keyValue).map(f => ({ i, f })))
     .filter(({ f }) => !permitidas.length || permitidas.some(b => b.equals(idBytes(f.credentialId))))
-  if (!pks.length) return null // sin passkeys de Bitwarden para el sitio: lo de Electron (una llave USB, por ejemplo)
-  const k = await w.dialogo.elegir({ titulo: t('¿Entrar en {s} con tu passkey?', { s: rp }), texto: t('De tu bóveda de Bitwarden'),
+  if (!pks.length) return null // sin passkeys del gestor para el sitio: lo de Electron (una llave USB, por ejemplo)
+  const k = await w.dialogo.elegir({ titulo: t('¿Entrar en {s} con tu passkey?', { s: rp }), texto: t('De tu bóveda de {g}', { g: bw.nombre }),
     opciones: pks.map(({ i, f }) => f.userName || f.userDisplayName || i.login.username || i.name) })
   if (typeof k !== 'number') return { error: 'NotAllowedError' }
   const { f } = pks[k], cd = Buffer.from(JSON.stringify({ type: 'webauthn.get', challenge: o.challenge, origin: origen, crossOrigin: false }))
@@ -80,12 +74,12 @@ const crear = async (w, o, { origen, host }) => {
   if (!await lista(w)) return { error: 'NotAllowedError' }
   const todas = await conPasskeys(bw), excluir = (o.exclude || []).map(s => deB64u(s))
   if (todas.some(i => i.login.fido2Credentials.some(f => f.rpId === rp && excluir.some(b => b.equals(idBytes(f.credentialId)))))) {
-    await w.dialogo.elegir({ titulo: t('Ya tienes una passkey para {s}', { s: rp }), texto: t('Está en tu bóveda de Bitwarden'), opciones: [t('Entendido')] })
+    await w.dialogo.elegir({ titulo: t('Ya tienes una passkey para {s}', { s: rp }), texto: t('Está en tu bóveda de {g}', { g: bw.nombre }), opciones: [t('Entendido')] })
     return { error: 'InvalidStateError' }
   }
   const usuario = String(o.user?.name || ''), delSitio = ((await bw.buscar(origen)).items || [])
   const destino = delSitio.find(i => i.u === usuario) || (delSitio.length === 1 && !delSitio[0].pk.length ? delSitio[0] : null)
-  const k = await w.dialogo.elegir({ titulo: t('¿Guardar una passkey para {s} en Bitwarden?', { s: rp }),
+  const k = await w.dialogo.elegir({ titulo: t('¿Guardar una passkey para {s} en {g}?', { s: rp, g: bw.nombre }),
     texto: destino ? t('Usuario: {u} · en tu cuenta «{c}»', { u: usuario, c: destino.n }) : t('Usuario: {u} · en una cuenta nueva', { u: usuario }), opciones: [t('Guardar')] })
   if (k !== 0) return { error: 'NotAllowedError' }
   // el par de claves y lo que se guarda en la bóveda, en el formato de Bitwarden
@@ -100,19 +94,19 @@ const crear = async (w, o, { origen, host }) => {
   cache = null
   const cose = cbor(new Map([[1, 2], [3, -7], [-1, 1], [-2, deB64u(jwk.x)], [-3, deB64u(jwk.y)]]))
   const largo = Buffer.alloc(2); largo.writeUInt16BE(id.length)
-  const ad = datosAut(rp, Buffer.concat([AAGUID, largo, id, cose])), cd = Buffer.from(JSON.stringify({ type: 'webauthn.create', challenge: o.challenge, origin: origen, crossOrigin: false }))
-  w.note(t('Passkey guardada en Bitwarden'), 'ok')
+  const ad = datosAut(rp, Buffer.concat([bw.aaguid || Buffer.alloc(16), largo, id, cose])), cd = Buffer.from(JSON.stringify({ type: 'webauthn.create', challenge: o.challenge, origin: origen, crossOrigin: false }))
+  w.note(t('Passkey guardada en {g}', { g: bw.nombre }), 'ok')
   return { id: b64u(id), clientDataJSON: b64u(cd), attestationObject: b64u(cbor(new Map([['fmt', 'none'], ['attStmt', {}], ['authData', ad]]))),
     authenticatorData: b64u(ad), publicKey: b64u(publicKey.export({ format: 'der', type: 'spki' })) }
 }
 
 // op: 'activo' (hay un gestor: la página ofrece passkeys), 'get' o 'create'. null: que siga lo de Electron
 ipcMain.handle('arg:passkey', async (e, op, o) => {
-  const w = [...wins].find(w => w.tiene(e.sender)), on = !!w && bwDe(w).on()
+  const w = [...wins].find(w => w.tiene(e.sender)), on = !!w && !!bwDe(w)
   if (op === 'activo') return on
   if (!on) return null // apagado en este perfil, o un popup sin ventana: lo de Electron
   const d = e.senderFrame && e.senderFrame === e.sender.mainFrame && origenDe(e.senderFrame)
   if (!d) return null // un iframe: lo de Electron
   try { return op === 'get' ? await entrar(w, o || {}, d) : op === 'create' ? await crear(w, o || {}, d) : null }
-  catch (x) { w.note(`Bitwarden: ${x.message}`, 'err'); return { error: 'NotAllowedError' } }
+  catch (x) { w.note(`${bwDe(w)?.nombre || t('Contraseñas')}: ${x.message}`, 'err'); return { error: 'NotAllowedError' } }
 })

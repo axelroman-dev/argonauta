@@ -43,9 +43,9 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
   con correo y contraseña; sus etiquetas `server-v*` no llevan versión de GitHub.
 
 ### Contraseñas y formularios → `notas/contrasenas.md`
-- Bitwarden por su CLI (`bw serve`), no por extensión; de cada perfil (`PG`). Nada se guarda en argonauta. KeePassXC, pendiente.
+- Las contraseñas de argonauta (`gestor-propio.js`), por defecto; o Bitwarden por su CLI (`bw serve`, no por extensión), o ninguno: `gestores.usar`, de cada perfil (`PG`). Todos hablan como Bitwarden (`principal()`). La de argonauta: cada cuenta cifrada aparte con una clave que guarda el llavero del sistema (o una contraseña maestra opcional; no Argon2: Electron no lo trae) y que viaja con el sync. KeePassXC, pendiente.
 - Las claves del gestor y las de prueba (`usuarios.json`) van en el mismo desplegable, en grupos distintos; el de autocompletar es otro.
-- «¿Guardar el inicio de sesión?» solo en localhost y perfiles con nombre (con Bitwarden, en todos); nunca en aisladas.
+- «¿Guardar el inicio de sesión?» ofrece un solo lugar: en localhost, Usuarios de prueba; afuera, el gestor (sin gestor, Usuarios de prueba en un perfil con nombre). Nunca en aisladas ni con `--temp`.
 
 ### Lo que pasa en una página → `notas/paginas.md`
 - localhost recibe todos los permisos; los demás preguntan (`permisos-pagina.js`, excepción a «sin preload»). Bloqueador de ventanas fuera de localhost.
@@ -104,7 +104,7 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
     **Una tarjeta nueva sobre la página** se hace con `tarjeta.js` (`tarjeta(x, VISTA, 'pre', op)`: crearla, mostrarla, cerrarla, sus
     avisos `arg:pre:` y `run('función', datos)`), y los programas del usuario (`bw`, `claude`) se buscan con `ejecutables.js`.
   - Datos: `perfiles.js` (dueño único, socket, sesiones, permisos), `extensiones.js`, `mocks.js`, `usuarios.js`,
-    `historial.js`, `ajustes.js` (se lee `ajustes.prefs`: `save()` lo reemplaza), `sync.js` (sin Electron, también la CLI) y `sincronizar.js` (el sync en el navegador), `red.js` (`webRequest` por sesión,
+    `historial.js`, `gestores.js` y `gestor-propio.js` (contraseñas), `ajustes.js` (se lee `ajustes.prefs`: `save()` lo reemplaza), `sync.js` (sin Electron, también la CLI) y `sincronizar.js` (el sync en el navegador), `red.js` (`webRequest` por sesión,
     encabezados extra), `version.js`, `qr.js`. `emulacion.js` (CDP), `menu.js`,
     `selector.js` (el desplegable de usuarios: corre en la página, serializado), `teclas.js` (atajos y `--help`).
   - `src/vistas/*.html`: las vistas internas. `vistas.js` las lee y las convierte en `data:` URLs (con `charset=utf-8`

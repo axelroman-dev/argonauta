@@ -17,13 +17,13 @@ const BOTONES = [ // [clave, nombre, atajo]
   ['uti', t('Utilidades'), 'Ctrl+Alt+J'],
   ['ia', t('Chat con IA'), 'Ctrl+Alt+A'],
   ['mk', t('Marcador (la estrella)'), 'Ctrl+D'],
-  ['bov', t('Bóveda de Bitwarden'), 'Ctrl+Shift+Y'], // solo con Bitwarden encendido (Ajustes › Contraseñas)
+  ['bov', t('Bóveda de contraseñas'), 'Ctrl+Shift+Y'], // solo con un gestor encendido (Ajustes › Contraseñas)
   ['ext', t('Extensiones'), 'Ctrl+Shift+K'],
   ['des', t('Descargas'), 'Ctrl+J'],
   ['ajus', t('Ajustes'), 'Ctrl+,'],
   ['mm', t('Minimizar y maximizar'), t('Desde el escritorio')],
 ]
-const conBw = p => require('./gestores').de(p).gestor('bitwarden').on() // p: el perfil de la ventana (PG)
+const conBw = p => !!require('./gestores').de(p).principal() // p: el perfil de la ventana (PG)
 const ve = (k, p) => k === 'bov' ? conBw(p) && ajustes.prefs.barra?.bov !== false : k === 'ia' ? ia.boton() : k === 'tit' ? ajustes.prefs.barra?.tit === true : ajustes.prefs.barra?.[k] !== false
 const poner = (k, on) => {
   if (!BOTONES.some(b => b[0] === k)) return
@@ -73,7 +73,7 @@ const restablecer = () => { // la de siempre: el orden, los botones (también el
   ajustes.save({ barra: undefined, barraOrden: undefined, barraEstilo: undefined }); if (!ia.boton()) ia.ponerBoton(true); repintar()
 }
 // El nombre corto de cada uno, para mostrarlo junto al ícono
-const ETIQUETAS = () => ({ rec: t('Recargar'), ini: t('Inicio'), inf: t('Información'), her: t('Herramientas'), uti: t('Utilidades'), ia: t('IA'), mk: t('Marcador'), bov: 'Bitwarden', ext: t('Extensiones'), des: t('Descargas'), ajus: t('Ajustes') })
+const ETIQUETAS = () => ({ rec: t('Recargar'), ini: t('Inicio'), inf: t('Información'), her: t('Herramientas'), uti: t('Utilidades'), ia: t('IA'), mk: t('Marcador'), bov: t('Contraseñas'), ext: t('Extensiones'), des: t('Descargas'), ajus: t('Ajustes') })
 // Íconos de los comandos más a mano (16×16, trazo); los demás llevan su inicial
 const P = d => `<svg width=14 height=14 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.3 stroke-linecap=round stroke-linejoin=round>${d}</svg>`
 const ICONOS = {
@@ -130,7 +130,7 @@ const pintura = CMDS => {
   const nom = e.nombres === 'todos' ? Object.keys(et) : e.nombres === 'algunos' ? e.con : []
   return { tam: e.tam, alto: ALTOS[e.tam], vent: e.ventana, url: e.url, ancho: e.ancho, nom, et, ex }
 }
-const lista = p => BOTONES.filter(([k]) => k !== 'bov' || conBw(p)).map(([k, n, d]) => ({ k, n, d: atajosM.en(d), on: ve(k, p) })) // sin Bitwarden, el de la bóveda no se ofrece
+const lista = p => BOTONES.filter(([k]) => k !== 'bov' || conBw(p)).map(([k, n, d]) => ({ k, n, d: atajosM.en(d), on: ve(k, p) })) // sin gestor, el de la bóveda no se ofrece
 const ocultos = p => BOTONES.map(b => b[0]).filter(k => !ve(k, p))
 const menu = (win, p, abrirAjustes) => Menu.buildFromTemplate([
   ...lista(p).map(b => ({ label: b.n, type: 'checkbox', checked: b.on, click: () => poner(b.k, !ve(b.k, p)) })),

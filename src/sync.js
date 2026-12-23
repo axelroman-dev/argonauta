@@ -123,7 +123,27 @@ const encabezados = {
   join: items => { const out = {}; for (const [id, v] of Object.entries(items)) { const i = id.indexOf(T); (out[id.slice(0, i)] ||= {})[id.slice(i + 1)] = v } return out },
 }
 
-const ARCHIVOS = [marcadores, mocks, bloqueos, params, ajustes, usuarios, encabezados]
+// Las contraseñas de argonauta (gestor-propio.js): la clave de la bóveda y el cifrado de cada cuenta y carpeta, como un secreto más (en un
+// repo, solo con frase). No se leen del archivo: las da el gestor (ganchos.boveda, que pone el navegador), y solo con la bóveda abierta;
+// si no (bloqueada, o la CLI, sin llavero del sistema), esta vez no se sincronizan y quedan para la próxima. Se fusionan los cifrados,
+// sin descifrarlos. Si los dos lados tienen bóvedas con distinta clave, la de aquí se vuelve a cifrar con la otra (unir) y se juntan.
+const boveda = {
+  f: 'boveda.json', vacio: {}, cifrado: true, modo: 0o600, externo: true,
+  split: all => {
+    const o = obj(all), out = {}; if (typeof o.clave === 'string') out.clave = o.clave
+    for (const [g, m] of [['c', 'cuentas'], ['f', 'carpetas']]) for (const [id, v] of Object.entries(obj(o[m]))) out[g + T + id] = v
+    return out
+  },
+  join: items => {
+    const out = { cuentas: {}, carpetas: {} }
+    for (const [k, v] of Object.entries(items)) { if (k === 'clave') { out.clave = v; continue } const [g, id] = k.split(T); (g === 'c' ? out.cuentas : out.carpetas)[id] = v }
+    return out
+  },
+}
+// Lo que pone el navegador: boveda(perfil) → { paraSync, deSync, unir } del gestor de ese perfil
+const ganchos = { boveda: null }
+
+const ARCHIVOS = [marcadores, mocks, bloqueos, params, ajustes, usuarios, encabezados, boveda]
 
 // Cifrado: AES-256-GCM con una clave sacada de la frase del repo (scrypt, con el salt de argonauta-sync.json). check: un
 // texto conocido cifrado con esa clave, para saber si una frase es la correcta.
@@ -132,11 +152,12 @@ const CHECK = 'argonauta'
 const valida = (key, marca) => { try { return descifrar(key, marca.check) === CHECK } catch { return false } }
 
 // Un elemento, para mostrarlo: «Mocks · localhost:5173 · GET /api/u», «Marcadores · https://…»
-const QUE = { 'marcadores.json': t('Marcadores'), 'mocks.json': 'Mocks', 'bloqueos.json': t('Bloqueos'), 'params.json': t('Parámetros'), 'ajustes.json': t('Ajustes'), 'usuarios.json': t('Usuarios de prueba'), 'encabezados.json': t('Encabezados') }
+const QUE = { 'marcadores.json': t('Marcadores'), 'mocks.json': 'Mocks', 'bloqueos.json': t('Bloqueos'), 'params.json': t('Parámetros'), 'ajustes.json': t('Ajustes'), 'usuarios.json': t('Usuarios de prueba'), 'encabezados.json': t('Encabezados'), 'boveda.json': t('Contraseñas') }
 const AJ = { avisos: t('aviso'), nombres: t('nombre de'), noGuardar: t('no guardar en'), desactivada: t('extensión desactivada'), apariencia: t('apariencia:'), atajos: t('atajo de') }
 const describir = (archivo, clave) => {
   const [g, ...r] = clave.split(T)
-  const d = archivo === 'marcadores.json' ? (g === 'c' ? t('carpeta {c}', { c: JSON.parse(r[0]).join(' › ') }) : r[0])
+  const d = archivo === 'boveda.json' ? (g === 'c' ? t('una cuenta') : g === 'f' ? t('una carpeta') : t('la clave de la bóveda'))
+    : archivo === 'marcadores.json' ? (g === 'c' ? t('carpeta {c}', { c: JSON.parse(r[0]).join(' › ') }) : r[0])
     : archivo === 'ajustes.json' ? (clave === 'url' ? t('URL junto al título') : `${AJ[g] || g} ${r.join(' ')}`) : [g, ...r].join(' · ')
   return `${QUE[archivo] || archivo} · ${d}`
 }
@@ -296,6 +317,9 @@ module.exports = (cfg = CFG()) => {
       for (let intento = 1; ; intento++) {
         const tr = transporte(n), theirs = await tr.traer(), base = await tr.base(st)
         const res = { traidos: [], subidos: [], conflictos: [], sacados: [] }, sube = {}, escribe = [], pendientes = {}
+        // La base de la bóveda, aparte (sin la clave): solo avanza cuando se sincronizó. Si avanzara con el resto mientras está bloqueada,
+        // lo que llegó entretanto parecería borrado aquí la vez siguiente
+        const bovedas = { ...st.bovedas }
         // ¿Viajan los secretos? Si el repo tiene frase y esta máquina tiene su clave (o la acaba de poner: st.marca)
         const marca = (!tr.todo && await show(tr, theirs, MARCA)) || {}, nueva = !marca.salt && st.marca
         let key = clave(n)
@@ -320,18 +344,25 @@ module.exports = (cfg = CFG()) => {
           const cif = A.cifrado && !tr.todo // en un repo, los secretos van cifrados aparte, si hay frase
           if (cif && !key) continue
           const f = path.join(perfilDir(perfil), A.f), en = `${carpeta}/${A.f}${cif ? '.enc' : ''}`, id = `${perfil}${T}${A.f}`
-          const prev = local(A, f), rv = await show(tr, theirs, en, cif && (marca.salt ? key : null))
+          const gb = A.externo && ganchos.boveda?.(perfil); if (A.externo && !gb) continue // la CLI: sin el gestor, la bóveda no se toca
+          let prev = gb ? await gb.paraSync() : local(A, f); if (prev === null) continue // bloqueada: la próxima vez
+          const rv = await show(tr, theirs, en, cif && (marca.salt ? key : null))
           const pend = Object.fromEntries(Object.entries(st.pendientes || {}).filter(([k]) => k.startsWith(id + T)).map(([k, v]) => [k.slice(id.length + 1), v]))
-          const O = A.split(prev), R = A.split(rv ?? A.vacio), B = A.split((cif && !keyBase ? null : await show(tr, base, en, cif && keyBase)) ?? A.vacio)
+          let O = A.split(prev), R = A.split(rv ?? A.vacio), B = gb ? { ...bovedas[perfil] } : A.split((cif && !keyBase ? null : await show(tr, base, en, cif && keyBase)) ?? A.vacio)
+          if (gb && O.clave && R.clave && O.clave !== R.clave) { // dos bóvedas distintas: la de aquí pasa a la clave de la otra
+            prev = await gb.unir(R.clave); if (!prev) continue
+            O = A.split(prev); B = {}
+          }
           const m = merge3(B, O, R, pend)
-          if (!same(m.local, O, A.orden)) { escribe.push([f, A.join(m.local, prev), A.modo]); res.traidos.push(`${perfil}/${A.f}`) }
+          if (gb) { const { clave: _, ...b } = m.remote; bovedas[perfil] = b } // lo que queda en el repo: la base de la próxima
+          if (!same(m.local, O, A.orden)) { escribe.push([f, A.join(m.local, prev), A.modo, gb]); res.traidos.push(`${perfil}/${A.f}`) }
           if (!same(m.remote, R, A.orden)) { sube[en] = cif ? cifrar(key, A.join(m.remote, {})) : A.join(m.remote, {}); res.subidos.push(`${perfil}/${A.f}`) }
           for (const c of m.conflictos) {
             pendientes[id + T + c.clave] = { b: c.b, hayB: c.hayB, mia: c.mia, remota: c.remota }
             res.conflictos.push({ perfil, archivo: A.f, clave: c.clave, mia: c.mia, remota: c.remota })
           }
         }
-        for (const [f, data, modo] of escribe) write(f, data, modo) // lo que llegó de otra máquina (aunque falle la subida: ya es de las dos)
+        for (const [f, data, modo, gb] of escribe) gb ? await gb.deSync(data) : write(f, data, modo) // lo que llegó de otra máquina (aunque falle la subida: ya es de las dos)
         let head = theirs
         const borrar = (st.borrar || []).filter(c => !Object.values(st.perfiles || {}).includes(c)) // carpetas que se sacaron del repo
         if (Object.keys(sube).length || !theirs || borrar.length || nueva) {
@@ -342,7 +373,7 @@ module.exports = (cfg = CFG()) => {
             throw e
           }
         }
-        Object.assign(st, { base: head, ultimo: new Date().toISOString(), error: null, fuera: false, pendientes, cifrado: res.cifrado, conSecretos: !!key }); delete st.borrar
+        Object.assign(st, { base: head, ultimo: new Date().toISOString(), error: null, fuera: false, pendientes, cifrado: res.cifrado, conSecretos: !!key, bovedas }); delete st.borrar
         if (head !== theirs || marca.salt) delete st.marca // ya está en el repo
         guardar(n, st); tr.hecho(head) // en este orden: si se corta en medio, se vuelve a fusionar con la base de antes
         return res
@@ -495,4 +526,4 @@ module.exports = (cfg = CFG()) => {
 
   return { REPOS, repos, estado: leer, perfilDir, conectar, sincronizar, todos, resolver, desconectar, agregar, sacar, renombrar, repoDe, ponerFrase, conectarServidor, equipos, cerrarEquipo, cambiarContrasena, reentrar }
 }
-Object.assign(module.exports, { merge3, canon, describir, ARCHIVOS, RAMA })
+Object.assign(module.exports, { merge3, canon, describir, ARCHIVOS, RAMA, ganchos })

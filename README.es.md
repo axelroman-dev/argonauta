@@ -115,7 +115,7 @@ En la barra de URL, lo que no es una dirección se busca: `clima mañana`, `node
 | `Ctrl+Shift+G`   | Región (idioma y zona horaria): sistema → Nueva York → Madrid → UTC → Tokio → Calcuta → El Cairo |
 | `Ctrl+Shift+X`   | Desactivar o activar CORS en esta ventana (solo localhost) |
 | `Ctrl+Shift+K`   | Ajustes › extensiones |
-| `Ctrl+Shift+Y`   | La bóveda de Bitwarden (con Bitwarden encendido) |
+| `Ctrl+Shift+Y`   | La bóveda de contraseñas (con un gestor encendido) |
 | `Ctrl+Shift+A`   | Siempre encima (solo X11; ver abajo) |
 | `Ctrl+Shift+E`   | Copiar la URL de red (IP local en lugar de localhost) |
 | `F12` o `Ctrl+Shift+I` | DevTools dentro de la ventana, acopladas como en Chrome: su menú ⋮ › «Dock side», `Ctrl+Shift+D` y su divisor funcionan, y el lado se recuerda |
@@ -666,33 +666,47 @@ con `Shift` (`Shift+clic`, `Shift+Enter`) además se envía; `Esc` cierra. `Ctrl
 - La página solo recibe nombre y usuario; la clave se escribe en el campo al elegir. El desplegable corre en un
   mundo aislado: el JavaScript de la página no ve su código.
 
-### Gestor de contraseñas (Bitwarden)
+### Contraseñas (las de argonauta o Bitwarden)
 
-Ajustes › Contraseñas: enciende Bitwarden y sus claves del sitio salen en el mismo desplegable, en su propio grupo, debajo
-de los usuarios de prueba. Usa la CLI de Bitwarden (`bw`, con `npm install -g @bitwarden/cli`, `bun add -g @bitwarden/cli`
+Ajustes › Contraseñas elige dónde guarda cada perfil sus contraseñas, como elegir el navegador predeterminado: **argonauta**
+(el de siempre), **Bitwarden** o **ninguno**. Sus claves del sitio salen en el desplegable de los login, en su propio grupo,
+debajo de los usuarios de prueba (esos siguen aparte: texto plano, por host, para desarrollar); la página recibe solo el nombre
+y el usuario hasta que eliges uno. Tras un login que funciona, «¿Guardar el inicio de sesión?» ofrece un solo lugar: en `localhost`,
+los usuarios de prueba (una app en desarrollo tiene cuentas de prueba); en cualquier otro sitio, el gestor de contraseñas (nunca en
+las ventanas aisladas ni con `--temp`). Cambiar de gestor no borra nada, y puedes traer las claves de
+Bitwarden o llevarlas allá.
+
+**Las de argonauta** no necesitan nada más: una bóveda en los datos de cada perfil (`boveda.json`, permisos 600). Una clave de
+la bóveda al azar cifra cada cuenta por separado (AES-256-GCM), y esa clave la guarda el **llavero del sistema** (GNOME
+Keyring, KWallet, el de Windows, el Llavero de macOS): se abre sola, como en Chrome. Si quieres, una **contraseña maestra**
+(scrypt) la pide al abrir argonauta y tras un rato sin usarla, como la contraseña principal de Firefox; en Linux sin un llavero
+de verdad (`basic_text`) es obligatoria. **Con el sync**, la bóveda viaja a tus otros equipos dentro de lo que el sync ya cifra
+(la frase del repo o la cuenta del servidor): un equipo nuevo que se conecta recibe tus contraseñas, y dos bóvedas se juntan.
+La contraseña maestra es de cada equipo y no viaja. En los ajustes también puedes **importar** un CSV de Chrome, Edge, Firefox
+o Safari, o un JSON de Bitwarden sin cifrar, y **exportar** a un JSON de Bitwarden sin cifrar. Las cuentas coinciden como en
+Bitwarden, por el dominio base (`localhost` y las IP, por host y puerto).
+
+**Bitwarden** usa su CLI (`bw`, con `npm install -g @bitwarden/cli`, `bun add -g @bitwarden/cli`
 o su ejecutable; argonauta también lo encuentra en `~/.bun/bin` y lo corre con su propio Node, sin un `node` en el PATH):
 inicia sesión una vez en la terminal con `bw login`; argonauta arranca `bw serve` en `127.0.0.1:8087` cuando hace falta (o
 usa el que ya corres, en el puerto que pongas) y lo cierra al salir. Con la bóveda bloqueada, el desplegable ofrece
-«Bloqueado: desbloquear…», que pide la contraseña maestra en una tarjeta; va solo a `bw`. Las claves se piden al enfocar un
-login: nunca se guardan en argonauta ni se sincronizan, la página recibe solo el nombre y el usuario hasta que eliges uno, y
-«¿Guardar el inicio de sesión?» no ofrece guardar lo que vino del gestor. Las extensiones de Bitwarden o KeePassXC no
-funcionan en Electron (no tiene `webNavigation` ni native messaging); KeePassXC llegará después, de la misma forma.
-Se enciende en cada perfil por separado: tenerlo en el principal no lo enciende en los demás. Una ventana aislada sigue al perfil desde el que se abre. `bw` es uno solo: los perfiles
-que lo tengan encendido (en el mismo puerto) comparten la cuenta y si está desbloqueado.
+«Bloqueado: desbloquear…», que pide la contraseña maestra en una tarjeta; va solo a `bw`. Sus claves nunca se guardan en
+argonauta. Las extensiones de Bitwarden o KeePassXC no funcionan en Electron (no tiene `webNavigation` ni native messaging);
+KeePassXC llegará después, de la misma forma. `bw` es uno solo: los perfiles que lo usan (en el mismo puerto) comparten la
+cuenta y si está desbloqueado. Cada perfil elige por separado; una ventana aislada sigue al perfil desde el que se abre.
 
 - **Códigos de verificación (TOTP):** al enfocar un campo de código (`one-time-code`, o con nombre `otp`, `2fa`, `code`…), el
   desplegable ofrece el código actual de las cuentas del sitio, con los segundos que le quedan; también rellena los de seis
   cajitas. Lo calcula argonauta (RFC 6238, también `otpauth://` y Steam): el secreto no llega a la página.
-- **La bóveda** (el botón del escudo, que sale con Bitwarden encendido, o `Ctrl+Shift+Y`, como la extensión oficial): las cuentas
+- **La bóveda** (el botón del escudo, que sale con un gestor encendido, o `Ctrl+Shift+Y`, como la extensión de Bitwarden): las cuentas
   de este sitio primero, buscar, ver (copiar el usuario, la clave o el código en vivo; el portapapeles se vacía a los 60 s), crear
-  (con una contraseña generada), editar, borrar, carpetas, sincronizar y bloquear. Todo va por `bw serve` a tu servidor.
-- **Clic derecho:** un submenú de Bitwarden, como el de la extensión: rellenar el login, copiar el usuario, la clave o el código,
+  (con una contraseña generada), editar, borrar, carpetas y bloquear; con Bitwarden, también sincronizar, y todo va por `bw serve` a tu servidor.
+- **Clic derecho:** el submenú del gestor, como el de la extensión de Bitwarden: rellenar el login, copiar el usuario, la clave o el código,
   generar una contraseña (se escribe en el campo del clic y se copia) y abrir la bóveda.
-- **Guardar:** tras un login que funciona, «¿Guardar el inicio de sesión?» ofrece «Guardar en Bitwarden», en cualquier sitio
-  (no en las ventanas aisladas), o actualizar la clave si Bitwarden ya tiene ese usuario.
-- **Passkeys:** `navigator.credentials` usa las passkeys guardadas en Bitwarden: entrar pregunta en una tarjeta con cuál, y crear
+- **Guardar:** «¿Guardar el inicio de sesión?» también ofrece actualizar la clave si el gestor ya tiene ese usuario.
+- **Passkeys:** `navigator.credentials` usa las passkeys guardadas en el gestor: entrar pregunta en una tarjeta con cuál, y crear
   una la guarda en la cuenta del sitio (o en una nueva). Solo en el marco principal y en el dominio del sitio; el contador queda
-  en 0, como en las passkeys sincronizadas. Sin una passkey de Bitwarden para el sitio, sigue lo de Electron.
+  en 0, como en las passkeys sincronizadas. Sin una passkey del gestor para el sitio, sigue lo de Electron.
 
 ### Sesiones guardadas
 

@@ -1,5 +1,5 @@
-// Corre en cada página (preload de las sesiones, perfiles.js): navigator.credentials.get y create con las passkeys de Bitwarden
-// (passkeys.js hace lo del autenticador en main). Sin Bitwarden encendido, o si main contesta null (sin passkeys para el sitio, un
+// Corre en cada página (preload de las sesiones, perfiles.js): navigator.credentials.get y create con las passkeys del gestor de contraseñas (el propio o Bitwarden)
+// (passkeys.js hace lo del autenticador en main). Sin gestor encendido, o si main contesta null (sin passkeys para el sitio, un
 // iframe), sigue lo de Electron. Lo que cruza a main va en base64url; aquí se arman los PublicKeyCredential que esperan las páginas.
 const { contextBridge, ipcRenderer } = require('electron')
 

@@ -3,10 +3,10 @@
 // sus JSON (ajustes, usuarios, mocks, bloqueos, encabezados, sesiones, marcadores, historial).
 // x: win, front, mem, P (el perfil de sus datos), PG (el de su gestor de contraseñas), help, bar, pal, mkv, wc, failed, layout, rest, onEsc, msg, users, rules, paintTitle, paintAll, twin,
 // nav, useSession (usar una sesión guardada en esta ventana)
-const { app, WebContentsView, shell } = require('electron')
+const { app, WebContentsView, shell, dialog } = require('electron')
 const { t } = require('./idioma')
 const atajosM = require('./atajos')
-const fs = require('fs'), os = require('os')
+const fs = require('fs'), os = require('os'), path = require('path')
 const comun = require('./comun'), { DIR, home, fix, readJson } = comun, idioma = require('./idioma'), pkg = require('../package.json')
 const gestoresTodos = require('./gestores'), camposM = require('./campos'), ia = require('./ia'), descargas = require('./descargas'), buscador = require('./buscador')
 const ajustes = require('./ajustes'), { MODES } = ajustes, salir = require('./salir')
@@ -89,12 +89,17 @@ module.exports = x => {
     sync: () => { const S = sincro().S, { describir } = require('./sync'), ap = p => { const a = apariencia.de(p); return { n: p, color: a.color, svg: a.svg } }
       const repos = S.repos().map(n => { const st = S.estado(n) || {}
         const conflictos = Object.entries(st.pendientes || {}).map(([id, v]) => { const [perfil, archivo, ...k] = id.split('\t')
-          return { id, perfil: ap(perfil), archivo, que: describir(archivo, k.join('\t')), mia: v.mia, remota: v.remota, secreto: /^(usuarios|encabezados)\.json$/.test(archivo) } })
+          let { mia, remota } = v
+          if (archivo === 'boveda.json') { // los cifrados de una cuenta: su nombre, usuario y fecha (sin la clave), si la bóveda está abierta
+            const g = gestoresTodos.de(perfil === 'principal' ? '' : perfil).gestor('argonauta'), cid = k[1] || ''
+            const ver = s => s == null ? s : g.describir(s, cid) || t('(desbloquea la bóveda para verla)'); mia = ver(mia); remota = ver(remota)
+          }
+          return { id, perfil: ap(perfil), archivo, que: describir(archivo, k.join('\t')), mia, remota, secreto: /^(usuarios|encabezados|boveda)\.json$/.test(archivo) } })
         return { n, remoto: st.remoto, servidor: st.tipo === 'servidor', correo: st.correo, fuera: !!st.fuera, ultimo: st.ultimo, error: st.error, cifrado: st.cifrado || 'no', conflictos, perfiles: Object.keys(st.perfiles || {}).map(ap) } })
       return run(name, `load(${JSON.stringify({ repos, msg: text, bad, busy })})`) },
     campos: () => { const c = camposM.de(x.P), { all, err } = c.todo(), f = home(c.CAMPOS_F)
       return run(name, `load(${JSON.stringify({ all, host: hostOf(), on: camposM.activo(), iconos: iconosM.de(x.P).mapa(), file: f, err: notFixed(err, c.CAMPOS_F, f), msg: text, bad })})`) },
-    contrasenas: async () => run(name, `load(${JSON.stringify({ l: await gestoresM.lista(), msg: text, bad })})`),
+    contrasenas: async () => run(name, `load(${JSON.stringify({ ...await gestoresM.lista(), msg: text, bad })})`),
     sesiones: () => { const { all, err } = sesiones.summary(), f = home(sesiones.SESIONES)
       return run(name, `load(${JSON.stringify({ all, host: hostOf(), file: f, err: notFixed(err, sesiones.SESIONES, f), msg: text, bad })})`) },
   })[name]()
@@ -247,9 +252,25 @@ module.exports = x => {
     } catch (e) { text = e.message; bad = true }
     fill('atajos', text, bad)
   }
+  // Importar o exportar la bóveda propia (gestor-propio.js): el archivo lo elige el usuario. Exportar sale sin cifrar: pide la contraseña otra vez
+  const archivoBoveda = async o => {
+    const g = gestoresM.gestor('argonauta'), w = comun.real(x.win)
+    if (o.op === 'importar') {
+      const r = await dialog.showOpenDialog(w, { title: t('Importar contraseñas'), properties: ['openFile'], filters: [{ name: t('CSV de un navegador o JSON de Bitwarden'), extensions: ['csv', 'json'] }] })
+      if (r.canceled || !r.filePaths?.[0]) return ''
+      const f = r.filePaths[0]; if (fs.statSync(f).size > 50e6) throw new Error(t('El archivo es demasiado grande'))
+      const n = await g.importar(fs.readFileSync(f, 'utf8'))
+      return t('Importadas: {n} · ya estaban: {r}', { n: n.nuevas, r: n.repetidas })
+    }
+    if (!await g.comprobar(String(o.clave || ''))) throw new Error(t('Contraseña incorrecta'))
+    const r = await dialog.showSaveDialog(w, { title: t('Exportar contraseñas'), defaultPath: path.join(app.getPath('home'), 'argonauta-contrasenas.json'), filters: [{ name: 'JSON', extensions: ['json'] }] })
+    if (r.canceled || !r.filePath) return ''
+    fs.writeFileSync(r.filePath, await g.exportar(), { mode: 0o600 })
+    return t('Exportadas sin cifrar a {f}: bórralo cuando ya no lo necesites', { f: r.filePath })
+  }
   const gestoresOp = async o => { // Ajustes › Contraseñas
     let text = '', bad = false
-    if (o.op !== 'estado') try { text = await gestoresM.op(o) } catch (e) { text = e.message; bad = true }
+    if (o.op !== 'estado') try { text = o.op === 'importar' || o.op === 'exportar' ? await archivoBoveda(o) : await gestoresM.op(o) } catch (e) { text = e.message; bad = true }
     for (const w of comun.wins) { w.users?.(false); w.paint?.() } // las páginas abiertas: el desplegable sabe si hay un gestor; la barra, el botón de la bóveda
     fill('contrasenas', text, bad)
   }

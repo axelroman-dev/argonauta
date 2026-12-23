@@ -53,7 +53,7 @@ const KEYS = [
   ['Ctrl+Shift+G', t('Región: idioma y zona horaria (Nueva York, Madrid, UTC, Tokio, Calcuta, El Cairo)')],
   ['Ctrl+Shift+X', t('Desactivar/activar CORS en esta ventana (solo localhost)')],
   ['Ctrl+Shift+K', t('Ajustes › extensiones')],
-  ['Ctrl+Shift+Y', t('La bóveda de Bitwarden: ver, copiar, crear y editar cuentas (con Bitwarden encendido)')],
+  ['Ctrl+Shift+Y', t('La bóveda de contraseñas: ver, copiar, crear y editar cuentas (con un gestor encendido)')],
   ['Ctrl+Shift+A', t('Siempre encima (en X11; en Wayland, desde el escritorio)')],
   ['Ctrl+Shift+E', t('Copiar la URL de red (la IP local en lugar de localhost)')],
   ['F12 / Ctrl+Shift+I', t('DevTools dentro de la ventana (su menú ⋮ cambia el lado; se recuerda)')],

@@ -1,14 +1,16 @@
-// Gestores de contraseñas: sus claves en el desplegable de los login (selector.js), en su propio grupo, debajo de las de prueba
-// (usuarios.json). No se guardan en argonauta ni viajan con el sync: se le piden al gestor al enfocar un login, y la página solo
+// Gestores de contraseñas: el de argonauta (gestor-propio.js, el de siempre), Bitwarden o ninguno; uno a la vez en cada perfil, como
+// elegir el navegador predeterminado. Todos hablan como Bitwarden (sus métodos y el formato de sus cuentas). Sus claves en el desplegable
+// de los login (selector.js), en su propio grupo, debajo de las de prueba (usuarios.json, que siguen aparte). Las de Bitwarden no se
+// guardan en argonauta; las de argonauta viajan con el sync (cifradas). Se le piden al gestor al enfocar un login, y la página solo
 // recibe el nombre y el usuario (la clave se escribe al elegir, como las de prueba). Una extensión no sirve: Electron no tiene
-// webNavigation ni native messaging (probado con la de Bitwarden). ajustes.json → gestores: { bitwarden: { on, puerto } }, de la máquina
-// y de cada perfil (porPerfil): encenderlo en uno no lo enciende en los demás. bw es uno solo: los perfiles que lo tengan encendido en el
+// webNavigation ni native messaging (probado con la de Bitwarden). Cuál se usa (abajo, usar) es de la máquina y de cada perfil
+// (porPerfil): elegirlo en uno no lo cambia en los demás. bw es uno solo: los perfiles que lo tengan encendido en el
 // mismo puerto comparten la cuenta y si está desbloqueado.
 // Bitwarden: su CLI (bw) con `bw serve`, una API en 127.0.0.1 que rechaza las peticiones con Origin (una página no llega). Si no está
 // corriendo y bw está instalado, argonauta lo arranca y lo cierra al salir. Iniciar sesión es una vez, en la terminal (bw login);
 // desbloquear, con la contraseña maestra en la tarjeta de argonauta (dialogo.js), que va solo a bw.
 const http = require('http'), { spawn } = require('child_process'), fs = require('fs')
-const { t } = require('./idioma'), ajustes = require('./ajustes'), { wait, porPerfil } = require('./comun'), { ejecutable, entorno } = require('./ejecutables')
+const { t } = require('./idioma'), propio = require('./gestor-propio'), ajustes = require('./ajustes'), { wait, porPerfil } = require('./comun'), { ejecutable, entorno } = require('./ejecutables')
 
 const pedir = (puerto, metodo, ruta, cuerpo) => new Promise((ok, mal) => {
   const b = cuerpo && JSON.stringify(cuerpo)
@@ -47,7 +49,7 @@ const iniciar = async p => { // bw serve, si bw está instalado: true si respond
 process.on('exit', () => { for (const h of hijos.values()) try { h.kill() } catch {} })
 
 const hacerBitwarden = cfg => ({
-  id: 'bitwarden', nombre: 'Bitwarden',
+  id: 'bitwarden', nombre: 'Bitwarden', sincroniza: true, aaguid: Buffer.from('d548826e79b4db40a3d811116f7e8349', 'hex'), // el AAGUID de Bitwarden (passkeys.js)
   on: () => cfg().on === true,
   puerto: () => { const n = Number(cfg().puerto); return Number.isInteger(n) && n > 0 && n < 65536 ? n : 8087 },
   instalado: () => !!elBw(),
@@ -65,10 +67,7 @@ const hacerBitwarden = cfg => ({
     if (e !== 'unlocked') return { aviso: { texto: t('No encuentro bw (la CLI de Bitwarden) ni bw serve en el puerto {p}', { p: this.puerto() }) } }
     const r = await pedir(this.puerto(), 'GET', '/list/object/items?url=' + encodeURIComponent(u))
     if (!r.success) throw new Error(r.message || t('Bitwarden no respondió'))
-    // id, el secreto del código (totp) y las passkeys, solo para main: a la página van el nombre y el usuario
-    const items = (r.data?.data || []).filter(i => i.type === 1 && i.login && (i.login.username || i.login.password || i.login.totp || i.login.fido2Credentials?.length))
-      .map(i => ({ id: i.id, n: String(i.name || ''), u: String(i.login.username || ''), p: String(i.login.password || ''), totp: String(i.login.totp || ''), pk: i.login.fido2Credentials || [] }))
-    return { items }
+    return { items: propio.resumir(r.data?.data) }
   },
   // La bóveda (bitwarden.html): todo por bw serve, que guarda en el servidor de Bitwarden
   async api(metodo, ruta, cuerpo) {
@@ -78,6 +77,7 @@ const hacerBitwarden = cfg => ({
   },
   async lista(q) { return (await this.api('GET', '/list/object/items' + (q ? '?search=' + encodeURIComponent(q) : ''))).data || [] },
   async carpetas() { return (await this.api('GET', '/list/object/folders')).data || [] },
+  crearCarpeta(n) { return this.api('POST', '/object/folder', { name: String(n || '').trim() }) },
   item(id) { return this.api('GET', '/object/item/' + encodeURIComponent(id)) },
   crear(o) { return this.api('POST', '/object/item', o) },
   editar(id, o) { return this.api('PUT', '/object/item/' + encodeURIComponent(id), o) },
@@ -97,31 +97,98 @@ const hacerBitwarden = cfg => ({
   async bloquear() { await pedir(this.puerto(), 'POST', '/lock') },
 })
 
-module.exports = porPerfil((dir, perfil) => {
-  const aj = ajustes.perfil(perfil), cfg = k => aj.prefs.gestores?.[k] || {}
-  const poner = (k, o) => aj.save({ gestores: { ...aj.prefs.gestores, [k]: { ...cfg(k), ...o } } })
-  const GESTORES = [hacerBitwarden(() => cfg('bitwarden'))]
+// Abrir el gestor desde una ventana (el desplegable, las passkeys, «¿Guardar?»): la bóveda propia sin crear se crea sola con el llavero
+// del sistema, o con una contraseña maestra (dos veces) si no hay llavero; bloqueada, se desbloquea con la tarjeta de argonauta (dialogo.js).
+// true si quedó abierto; false si el usuario no quiso o no se pudo
+const abrir = async (g, dlg, note, texto) => {
+  for (;;) {
+    let e; try { e = await g.estado() } catch (x) { note(`${g.nombre}: ${x.message}`, 'err'); return false }
+    if (e === 'unlocked') return true
+    let r
+    if (e === 'nueva' && g.llavero()) { try { await g.crearBoveda(); continue } catch (x) { note(`${g.nombre}: ${x.message}`, 'err'); return false } }
+    if (e === 'nueva') {
+      const c = await dlg.clave({ titulo: t('Tus contraseñas en argonauta'), texto: t('Este equipo no tiene un llavero del sistema que las proteja: elige una contraseña maestra ({n} caracteres o más). Si la olvidas, no hay forma de recuperarlas.', { n: g.minimo }), boton: t('Siguiente') })
+      if (!c) return false
+      const c2 = await dlg.clave({ titulo: t('Tus contraseñas en argonauta'), texto: t('Escribe la contraseña maestra otra vez'), boton: t('Listo') })
+      if (!c2) return false
+      if (c !== c2) { note(t('Las dos contraseñas no coinciden'), 'err'); continue }
+      try { r = await g.crearBoveda(c) } catch (x) { r = { error: x.message } }
+    } else if (e === 'locked') {
+      const c = await dlg.clave({ titulo: t('Desbloquear {g}', { g: g.nombre }), texto: texto || (g.propio ? t('Tu contraseña maestra descifra la bóveda en este equipo; argonauta no la guarda.') : t('Tu contraseña maestra va solo a {g}, en este equipo; argonauta no la guarda.', { g: g.nombre })), boton: t('Desbloquear') })
+      if (!c) return false
+      try { r = await g.desbloquear(c) } catch (x) { r = { error: x.message } }
+    } else { if (e === 'llavero') note(`${g.nombre}: ${t('El llavero del sistema no abre la bóveda')}`, 'err'); return false }
+    if (r?.error) note(`${g.nombre}: ${r.error}`, 'err')
+  }
+}
+
+// Pasar las cuentas de un gestor al otro (los dos abiertos): sin repetir las que ya están (misma dirección, usuario y clave)
+const huella = i => JSON.stringify([i.login?.uris?.[0]?.uri || '', i.login?.username || '', i.login?.password || '', i.type === 2 ? i.name : ''])
+const traspasar = async (de, a) => {
+  for (const g of [de, a]) if (await g.estado() !== 'unlocked') throw new Error(t('Desbloquea {g} primero', { g: g.nombre }))
+  const items = (await de.lista('')).filter(i => i.type === 1 || i.type === 2), folders = (await de.carpetas()).filter(c => c.id)
+  if (a.propio) return a.importar({ items, folders })
+  const ya = new Set((await a.lista('')).map(huella)), carpetas = new Map((await a.carpetas()).filter(c => c.id).map(c => [c.name, c.id]))
+  let nuevas = 0, repetidas = 0
+  for (const i of items) {
+    if (ya.has(huella(i))) { repetidas++; continue }
+    const c = folders.find(f => f.id === i.folderId)
+    if (c && !carpetas.has(c.name)) carpetas.set(c.name, (await a.crearCarpeta(c.name)).id)
+    const { id, creationDate, revisionDate, ...resto } = i
+    await a.crear({ ...resto, folderId: c ? carpetas.get(c.name) : null }); ya.add(huella(i)); nuevas++
+  }
+  return { nuevas, repetidas }
+}
+
+// ajustes.json del perfil → gestores: { usar: 'argonauta' | 'bitwarden' | 'ninguno', argonauta: { bloqueo }, bitwarden: { puerto } }.
+// Sin usar, argonauta (o Bitwarden, si estaba encendido de antes: gestores.bitwarden.on)
+const USOS = ['argonauta', 'bitwarden', 'ninguno']
+const fabrica = porPerfil((dir, perfil) => {
+  const aj = ajustes.perfil(perfil), crudo = k => aj.prefs.gestores?.[k] || {}
+  const usar = () => { const u = aj.prefs.gestores?.usar; return USOS.includes(u) ? u : crudo('bitwarden').on === true ? 'bitwarden' : 'argonauta' }
+  const cfg = k => ({ ...crudo(k), on: usar() === k })
+  const poner = (k, o) => aj.save({ gestores: { ...aj.prefs.gestores, [k]: { ...crudo(k), ...o } } })
+  const ponerUso = u => { const { on: _a, ...a } = crudo('argonauta'), { on: _b, ...b } = crudo('bitwarden'); aj.save({ gestores: { ...aj.prefs.gestores, argonauta: a, bitwarden: b, usar: u } }) }
+  const GESTORES = [propio(dir, () => cfg('argonauta')), hacerBitwarden(() => cfg('bitwarden'))]
   const gestor = id => GESTORES.find(g => g.id === id)
   const activos = () => GESTORES.filter(g => g.on())
+  const principal = () => activos()[0] || null // el de la bóveda, las passkeys y «¿Guardar?»: uno a la vez
   // Lo de cada gestor activo para esa URL: [{ id, g: nombre, items: [{ n, u, p }], aviso: { texto, accion } }]
   const buscar = u => Promise.all(activos().map(async g => {
-    try { return { id: g.id, g: g.nombre, items: [], ...await g.buscar(u) } }
-    catch (e) { return { id: g.id, g: g.nombre, items: [], aviso: { texto: e.message } } }
+    try { return { id: g.id, g: g.nombre, propio: !!g.propio, items: [], ...await g.buscar(u) } }
+    catch (e) { return { id: g.id, g: g.nombre, propio: !!g.propio, items: [], aviso: { texto: e.message } } }
   }))
   // Para Ajustes › Contraseñas
-  const lista = async () => Promise.all(GESTORES.map(async g => {
-    const o = { id: g.id, nombre: g.nombre, on: g.on(), puerto: g.puerto(), instalado: g.instalado() }
-    if (o.on) try { o.estado = await g.estado() } catch (e) { o.estado = 'error'; o.error = e.message }
+  const lista = async () => ({ usar: usar(), l: await Promise.all(GESTORES.map(async g => {
+    const o = { id: g.id, nombre: g.nombre, on: g.on(), puerto: g.puerto(), instalado: g.instalado(), propio: !!g.propio }
+    if (g.propio) Object.assign(o, { bloqueo: g.bloqueo(), llavero: g.llavero(), minimo: g.minimo })
+    if (o.on || g.propio) try { o.estado = await g.estado(); if (g.propio) Object.assign(o, { cuantas: g.cuantas(), protegida: g.protegida() }) } catch (e) { o.estado = 'error'; o.error = e.message }
     return o
-  }))
-  const op = async ({ op: k, id, on, puerto, clave }) => { // devuelve el mensaje
+  })) })
+  const op = async ({ op: k, id, on, puerto, clave, nueva, nueva2, minutos }) => { // devuelve el mensaje
+    if (k === 'usar') { if (!USOS.includes(id)) return ''; ponerUso(id); return id === 'ninguno' ? t('Sin gestor de contraseñas en este perfil') : t('Tus contraseñas, en {g}', { g: gestor(id).nombre }) }
     const g = gestor(id); if (!g) return ''
-    if (k === 'on') { poner(id, { on: !!on }); return t(on ? '{g}: activado. Sus claves salen en el desplegable de los login' : '{g}: desactivado', { g: g.nombre }) }
+    if (k === 'on') { ponerUso(on ? id : usar() === id ? 'ninguno' : usar()); return on ? t('Tus contraseñas, en {g}', { g: g.nombre }) : t('{g}: desactivado', { g: g.nombre }) }
     if (k === 'puerto') { const n = Number(puerto); if (!Number.isInteger(n) || n < 1 || n > 65535) throw new Error(t('Puerto no válido')); poner(id, { puerto: n === 8087 ? undefined : n }); return t('Puerto guardado') }
     if (k === 'desbloquear') { const r = await g.desbloquear(String(clave || '')); if (r.error) throw new Error(r.error); return t('{g}: desbloqueado', { g: g.nombre }) }
     if (k === 'bloquear') { await g.bloquear(); return t('{g}: bloqueado', { g: g.nombre }) }
+    // Pasar las cuentas: «traer» las de Bitwarden a argonauta, o «llevar» las de argonauta a Bitwarden
+    if (k === 'traer' || k === 'llevar') {
+      const P = gestor('argonauta'), B = gestor('bitwarden'), [de, a] = k === 'traer' ? [B, P] : [P, B]
+      if (a.propio && await a.estado() === 'nueva' && a.llavero()) await a.crearBoveda()
+      const r = await traspasar(de, a)
+      return t('{n} cuentas pasaron de {de} a {a} · ya estaban: {r}', { n: r.nuevas, r: r.repetidas, de: de.nombre, a: a.nombre })
+    }
+    if (!g.propio) return ''
+    // Los de la bóveda propia
+    const iguales = () => { if (String(nueva || '') !== String(nueva2 || '')) throw new Error(t('Las dos contraseñas no coinciden')) }
+    if (k === 'crear') { iguales(); await g.crearBoveda(nueva ? String(nueva) : undefined); return nueva ? t('Bóveda creada, con contraseña maestra. Si la olvidas, no hay forma de recuperarla') : t('Bóveda creada') }
+    if (k === 'maestra') { iguales(); await g.ponerMaestra(String(clave || ''), String(nueva || '')); return t('Contraseña maestra guardada: se pide al abrir argonauta y tras un rato sin usarla') }
+    if (k === 'sinMaestra') { await g.quitarMaestra(String(clave || '')); return t('Sin contraseña maestra: la protege el llavero del sistema') }
+    if (k === 'bloqueo') { const n = Number(minutos); if (!Number.isInteger(n) || n < 0 || n > 1440) throw new Error(t('Minutos no válidos')); poner(id, { bloqueo: n === 15 ? undefined : n }); return t('Guardado') }
     return ''
   }
 
-  return { gestor, activos, buscar, lista, op }
+  return { gestor, activos, principal, buscar, lista, op, usar }
 })
+module.exports = Object.assign(fabrica, { abrir })

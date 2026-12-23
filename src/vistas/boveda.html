@@ -1,7 +1,8 @@
 <!--
-  La bóveda de Bitwarden (boveda.js): una tarjeta debajo del botón del escudo, como la ventanita de la extensión oficial. La vista
+  La bóveda del gestor de contraseñas (boveda.js; el propio de argonauta o Bitwarden): una tarjeta debajo del botón del escudo, como la
+  ventanita de la extensión de Bitwarden. La vista
   ocupa el área de la página; un clic fuera la cierra. Pide con arg:bov:{ n, op, … } (estado, lista, item, codigo, guardar, borrar,
-  generar, carpeta, desbloquear, bloquear, sincronizar, copiar, abrir, ajustes) y main contesta respuesta(n, { ok } o { error }).
+  generar, carpeta, desbloquear, crear, bloquear, sincronizar, copiar, abrir, ajustes) y main contesta respuesta(n, { ok } o { error }).
   main llama a abrir() al mostrarla. Las claves solo llegan al abrir una cuenta, y se copian por main (el portapapeles se vacía a los 60 s).
 -->
 <style>
@@ -54,7 +55,7 @@
 <div id=c>
   <header>
     <button class=ic id=atras title="{{Volver}}" hidden><svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.6 stroke-linecap=round stroke-linejoin=round><path d="M10 3L5 8l5 5"/></svg></button>
-    <h1><svg width=16 height=16 viewBox="0 0 16 16" fill=none stroke=#8ab4f8 stroke-width=1.4 stroke-linejoin=round><path d="M8 1.5l5.5 2v4.2c0 3.3-2.3 5.8-5.5 6.8-3.2-1-5.5-3.5-5.5-6.8V3.5z"/></svg><span id=tit>Bitwarden</span></h1>
+    <h1><svg width=16 height=16 viewBox="0 0 16 16" fill=none stroke=#8ab4f8 stroke-width=1.4 stroke-linejoin=round><path d="M8 1.5l5.5 2v4.2c0 3.3-2.3 5.8-5.5 6.8-3.2-1-5.5-3.5-5.5-6.8V3.5z"/></svg><span id=tit>{{Contraseñas}}</span></h1>
     <button class=ic id=nuevo title="{{Nueva cuenta}}"><svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.6 stroke-linecap=round><path d="M8 3v10M3 8h10"/></svg></button>
     <button class=ic id=sinc title="{{Sincronizar con el servidor}}"><svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round stroke-linejoin=round><path d="M13.5 8a5.5 5.5 0 0 1-9.6 3.7M2.5 8a5.5 5.5 0 0 1 9.6-3.7M12.5 1.8v2.8H9.7M3.5 14.2v-2.8h2.8"/></svg></button>
     <button class=ic id=bloq title="{{Bloquear}}"><svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4 stroke-linejoin=round><rect x=3 y=7 width=10 height=7 rx=1.5 /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg></button>
@@ -63,8 +64,11 @@
   <div id=err hidden></div>
   <!-- sin configurar, bloqueado -->
   <div id=aviso class=msg hidden></div>
-  <form id=desb class=msg hidden><b>{{La bóveda está bloqueada}}</b><span>{{Tu contraseña maestra va solo a Bitwarden (bw), en este equipo.}}</span>
+  <form id=desb class=msg hidden><b>{{La bóveda está bloqueada}}</b><span id=desbT></span>
     <input id=clave type=password placeholder="{{Contraseña maestra}}" autocomplete=off><button class=pri id=desbOk>{{Desbloquear}}</button></form>
+  <form id=nueva class=msg hidden><b>{{Tus contraseñas en argonauta}}</b><span id=nuevaT></span>
+    <input id=nc1 type=password placeholder="{{Contraseña maestra}}" autocomplete=new-password><input id=nc2 type=password placeholder="{{Otra vez}}" autocomplete=new-password>
+    <button class=pri id=nuevaOk>{{Crear la bóveda}}</button></form>
   <!-- la lista -->
   <div id=lst hidden style="display:flex;flex-direction:column;min-height:0;flex:1">
     <input id=q placeholder="{{Buscar en la bóveda}}" spellcheck=false>
@@ -94,17 +98,24 @@
   const error = m => { err.textContent = m || ''; err.hidden = !m }
   let E = {}, actual = null, tic = null, buscarT = null
   const ver = (id, tit) => { // una pantalla a la vez
-    for (const p of ['aviso', 'desb', 'lst', 'det', 'ed']) $(p).hidden = p !== id
-    atras.hidden = !['det', 'ed'].includes(id); $('tit').textContent = tit || 'Bitwarden'
-    const ok = E.estado === 'unlocked'; nuevo.hidden = sinc.hidden = bloq.hidden = !ok || id === 'ed'
+    for (const p of ['aviso', 'desb', 'nueva', 'lst', 'det', 'ed']) $(p).hidden = p !== id
+    atras.hidden = !['det', 'ed'].includes(id); $('tit').textContent = tit || E.nombre || '{{Contraseñas}}'
+    const ok = E.estado === 'unlocked'; nuevo.hidden = !ok || id === 'ed'; sinc.hidden = nuevo.hidden || !E.sincroniza; bloq.hidden = nuevo.hidden || !E.bloquea
     clearInterval(tic); error('')
   }
   async function abrir() {
     try { E = await pide('estado') } catch (e) { E = { estado: 'error', error: e.message } }
     if (E.estado === 'unlocked') return lista()
-    if (E.estado === 'locked') { ver('desb'); clave.value = ''; return clave.focus() }
-    aviso.replaceChildren(el('b', '', E.estado === 'apagado' ? '{{Bitwarden está apagado}}' : E.estado === 'unauthenticated' ? '{{Sin sesión en Bitwarden}}' : '{{No encuentro Bitwarden}}'),
-      el('span', '', E.estado === 'apagado' ? '{{Enciéndelo en Ajustes › Contraseñas para ver tu bóveda aquí.}}' : E.estado === 'unauthenticated' ? '{{Inicia sesión una vez en la terminal: bw login}}' : E.error || '{{Instala la CLI de Bitwarden (npm install -g @bitwarden/cli) e inicia sesión una vez en la terminal con bw login. Si ya corres bw serve, pon su puerto abajo.}}'))
+    if (E.estado === 'locked') {
+      desbT.textContent = E.propio ? '{{Tu contraseña maestra descifra la bóveda en este equipo; argonauta no la guarda.}}' : '{{Tu contraseña maestra va solo a Bitwarden (bw), en este equipo.}}'
+      ver('desb'); clave.value = ''; return clave.focus()
+    }
+    if (E.estado === 'nueva') { // sin llavero del sistema: con contraseña maestra
+      nuevaT.textContent = $t('{{Este equipo no tiene un llavero del sistema que las proteja: elige una contraseña maestra ({n} caracteres o más). Si la olvidas, no hay forma de recuperarlas.}}', { n: E.minimo })
+      ver('nueva'); nc1.value = nc2.value = ''; return nc1.focus()
+    }
+    aviso.replaceChildren(el('b', '', E.estado === 'apagado' ? '{{No hay un gestor de contraseñas en este perfil}}' : E.estado === 'llavero' ? '{{El llavero del sistema no abre la bóveda}}' : E.estado === 'unauthenticated' ? '{{Sin sesión en Bitwarden}}' : '{{No encuentro Bitwarden}}'),
+      el('span', '', E.estado === 'apagado' ? '{{Elige argonauta o Bitwarden en Ajustes › Contraseñas para ver tu bóveda aquí.}}' : E.estado === 'llavero' ? '{{Cambió el llavero del sistema (o se borró). Si sincronizas, al quitar boveda.json vuelve desde otro equipo.}}' : E.estado === 'unauthenticated' ? '{{Inicia sesión una vez en la terminal: bw login}}' : E.error || '{{Instala la CLI de Bitwarden (npm install -g @bitwarden/cli) e inicia sesión una vez en la terminal con bw login. Si ya corres bw serve, pon su puerto abajo.}}'))
     const b = el('button', 'pri', '{{Abrir Ajustes › Contraseñas}}'); b.onclick = () => pide('ajustes'); aviso.append(b); ver('aviso')
   }
   // La lista: las de este sitio, y todas (o lo buscado)
@@ -200,6 +211,10 @@
   desb.onsubmit = async e => {
     e.preventDefault(); const c = clave.value; clave.value = ''; if (!c) return
     desbOk.disabled = true; try { await pide('desbloquear', { clave: c }); await abrir() } catch (x) { error(x.message); clave.focus() } finally { desbOk.disabled = false }
+  }
+  nueva.onsubmit = async e => {
+    e.preventDefault(); const a = nc1.value, b = nc2.value; if (!a) return nc1.focus()
+    nuevaOk.disabled = true; try { await pide('crear', { clave: a, clave2: b }); nc1.value = nc2.value = ''; await abrir() } catch (x) { error(x.message); nc1.focus() } finally { nuevaOk.disabled = false }
   }
   cerrar.onclick = () => console.log('arg:bov-close')
   document.body.onmousedown = e => { if (e.target === document.body) console.log('arg:bov-close') } // un clic fuera de la tarjeta
