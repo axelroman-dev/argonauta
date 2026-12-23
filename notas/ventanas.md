@@ -18,7 +18,14 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
   La página de un `window.open` se cree a la vista aunque su `View` esté oculto: `esconder()`.
   **Arrastrarlas** (22 de diciembre de 2026, pedido del usuario; `arrastre.html`, la pieza que comparten la tira y «una sola barra»): entre otras las ordena; soltarla a más de 24 px de la barra la pasa a una ventana nueva
   (`aparte(p, punto)`, sin recargar). Con el puntero capturado, no con el arrastre de HTML: ese no dice dónde se soltó fuera de la ventana. En Wayland el lugar de la ventana nueva lo decide el sistema. En «una sola
-  barra» un chip se elige al soltar (elegirlo cambia de barra) y la de la vista se arrastra por su ícono (el resto de `#t` mueve la ventana). Sin hacer: soltarla en otra ventana de argonauta (en Wayland no se sabe cuál hay debajo).
+  barra» un chip se elige al soltar (elegirlo cambia de barra) y la de la vista se arrastra por su ícono (el resto de `#t` mueve la ventana; sin favicon, el globo, para que siempre haya de dónde agarrarla).
+  **Soltarla en la barra de otra ventana** (23 de diciembre de 2026, pedido del usuario: «que se pueda volver a integrar la pestaña a otra ventana»): pasa a esa, del mismo perfil o sesión (`clave`), donde cayó (`lugarEn(x)`
+  en `arrastre.html`), sin recargarse; si era la única, su ventana se cierra. La única se puede arrastrar solo si hay otra ventana adonde llevarla (`otras` en el estado de la tira); soltada en otro lugar, no pasa nada.
+  Cómo se sabe cuál hay debajo (`Marco.sacar`): en X11 y Windows, por la posición de las ventanas (`enBarra`, la última usada primero). **En Wayland** ninguna ventana sabe dónde está (dan 0, 0, y el `screenX` del
+  puntero también es de la ventana): al soltar, el sistema le manda el puntero a la de abajo, y se escucha `before-mouse-event` en la barra de cada otra ventana durante 400 ms (`T.ESPERA`); si no llega, es una ventana nueva.
+  Wayland se reconoce con `comun.wayland()`: `WAYLAND_DISPLAY`, salvo `--ozone-platform=x11` (o el `-hint`). Electron 45 usa Wayland solo, sin el switch; antes se miraba solo el switch, y en Wayland «siempre encima»
+  no avisaba que no se puede y compartir pantalla no usaba el diálogo del escritorio (arreglado el mismo día). Las pruebas corren en X11:
+  el camino de Wayland se prueba forzándolo y emitiendo el evento.
 - **Sin pestañas (por defecto):** Ctrl+N abre otra ventana en blanco (en el perfil de la ventana: antes, siempre el principal) y el gestor de ventanas hace el resto. Ctrl+Alt+N, el clic con
   la rueda, Ctrl+clic y Shift+clic en un enlace (`background-tab` o `new-window` sin tamaño) abren otra ventana con el
   mismo perfil. `target=_blank` y `window.open` sin tamaño también (antes iban a la misma ventana; se cambió por los

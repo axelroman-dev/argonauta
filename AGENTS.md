@@ -28,7 +28,7 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
 - `argo` sin URL abre el inicio (pastilla del perfil, cuatro botones y marcadores; el historial, solo al hacer clic en la barra). `Alt+Inicio` vuelve a él en la misma ventana.
 - Pestañas opcionales, apagadas por defecto (tres estilos). Una pestaña es una ventana entera en un `View` de una `BaseWindow` compartida (`Marco`, `Pestana`). Sin ellas, cada página en su ventana.
 - `target=_blank` y `window.open` sin tamaño abren otra ventana que adopta la página de Chromium; con tamaño, un popup de ese tamaño que también es de argonauta (no pestaña, no se recuerda, se cierra con su madre) para tener el gestor y las passkeys.
-- Arrastrar una pestaña fuera de la barra la pasa a otra ventana (`arrastre.html`, con el puntero capturado).
+- Arrastrar una pestaña fuera de la barra la pasa a otra ventana (`arrastre.html`, con el puntero capturado); a la barra de otra ventana del perfil, a esa (en Wayland, esperando que el puntero entre en ella).
 - `Ctrl+Tab`: visor en grid por uso reciente mientras Ctrl está apretado (sin `preventDefault`: se pierden los `keyUp`). Números de ventana y `Ctrl+1…9`.
 - El incógnito es la ventana aislada (sesión propia, no guarda nada, morada); `--temp`, lo mismo para todo el proceso.
 - Ventanas de la última vez, por perfil; se ofrecen solo si se enciende (o «seguir donde lo dejaste»). `Ctrl+Shift+T` reabre. Sin URL, abre en el último perfil usado.

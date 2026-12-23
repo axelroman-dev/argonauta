@@ -178,7 +178,7 @@ in an earlier version gets, once, a card with what's new (also in the palette: "
 - **Tabs, optional** (off by default; Settings › Appearance › Tabs, the welcome screen or `Ctrl+T`): several pages in one window,
   each with all its tools. Links that open another page go in a tab next to yours; with the wheel or `Ctrl`+click, in the
   background; with `Shift`+click, in a window. `Ctrl+1`…`Ctrl+9` go by position, `Ctrl+Tab` to the previous one you used,
-  `Ctrl+W` closes the tab and `Ctrl+Shift+W` the window. Drag to sort them, or drop them outside the bar to give them their own window; right click: duplicate, move to a new window
+  `Ctrl+W` closes the tab and `Ctrl+Shift+W` the window. Drag to sort them, drop them outside the bar to give them their own window, or onto the bar of another window of the same profile to move them there (even the only one of its window); right click: duplicate, move to a new window
   (without reloading), close the others. Each profile and each isolated session has its own window.
   Three styles: **top** (the strip above the bar), **single bar** (inside the usual bar: the visible one shows the URL and the
   others are chips beside it) and **bottom** (below the page); also where new ones open, which one to show after closing one,

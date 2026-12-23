@@ -1,16 +1,19 @@
 <!--
   Arrastrar una pestaña: la pieza que comparten la tira (pestanas.html) y la barra en el estilo «una sola barra» (titulo.html); vistas.js la pone
-  donde dice arrastre. arrastra(e, { id, lista, ask, fin }): e, lo que se agarra; id(), su pestaña; lista(), todas en orden ([{ id, e }]); fin(), al
-  soltar. Avisa { op: 'mover', id, a } al soltarla entre otras y { op: 'sacar', id, x, y } (de la pantalla) fuera de la barra. Con el puntero capturado y no con el
+  donde dice arrastre. arrastra(e, { id, lista, ask, fin, sola }): e, lo que se agarra; id(), su pestaña; lista(), todas en orden ([{ id, e }]); fin(), al
+  soltar; sola(), si la única se puede arrastrar (hay otra ventana adonde llevarla). Avisa { op: 'mover', id, a } al soltarla entre otras y
+  { op: 'sacar', id, x, y } (de la pantalla) fuera de la barra. lugarEn(x): dónde caería una que llega de otra ventana. Con el puntero capturado y no con el
   arrastre de HTML: ese no dice dónde se soltó fuera de la ventana (en Wayland, nunca), y la página de abajo podía quedarse con la pestaña.
 -->
 <style>
   .va { opacity: .5 } .sale { opacity: 1; outline: 1px dashed #8ab4f8; outline-offset: -1px; color: #8ab4f8 } .izq { box-shadow: -2px 0 #8ab4f8 !important } .der { box-shadow: 2px 0 #8ab4f8 !important }
 </style>
 <script>
-  let lleva = 0 // la que se arrastra
+  let lleva = 0, listaU = () => [] // la que se arrastra; las de esta barra
+  function lugarEn(x) { const l = listaU(), i = l.findIndex(p => { const r = p.e.getBoundingClientRect(); return x < r.left + r.width / 2 }); return i < 0 ? l.length : i }
   const limpia = () => { for (const x of document.querySelectorAll('.izq, .der')) x.classList.remove('izq', 'der') }
-  function arrastra(e, { id, lista, ask, fin = () => {} }) {
+  function arrastra(e, { id, lista, ask, fin = () => {}, sola = () => false }) {
+    listaU = lista
     const FUERA = 24 // lo que hay que alejarse de la barra: menos es ordenar con mal pulso
     e.style.touchAction = 'none'; e.ondragstart = v => v.preventDefault()
     e.onpointerdown = v => {
@@ -18,7 +21,7 @@
       const x0 = v.clientX, y0 = v.clientY, yo = id(); let lugar = -1, fuera = false; e.setPointerCapture(v.pointerId)
       const mueve = v => {
         if (!lleva && Math.hypot(v.clientX - x0, v.clientY - y0) < 6) return
-        const l = lista(), otras = l.filter(p => p.id !== yo); if (!otras.length) return // la única: su ventana ya es suya
+        const l = lista(), otras = l.filter(p => p.id !== yo); if (!otras.length && !sola()) return // la única, sin otra ventana: la suya ya es suya
         lleva = yo; limpia(); lugar = -1
         fuera = v.clientX < -FUERA || v.clientY < -FUERA || v.clientX > innerWidth + FUERA || v.clientY > innerHeight + FUERA
         e.classList.add('va'); e.classList.toggle('sale', fuera); if (fuera) return

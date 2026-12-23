@@ -181,7 +181,7 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
 - **Pestañas, opcionales** (apagadas por defecto; Ajustes › Apariencia › Pestañas, la bienvenida o `Ctrl+T`): varias páginas en una
   ventana, cada una con todas sus herramientas. Los enlaces que abren otra página van en una pestaña junto a la tuya; con
   la rueda o `Ctrl`+clic, en segundo plano; con `Shift`+clic, en una ventana. `Ctrl+1`…`Ctrl+9` van por su lugar,
-  `Ctrl+Tab` a la anterior que usaste, `Ctrl+W` cierra la pestaña y `Ctrl+Shift+W` la ventana. Se ordenan arrastrándolas, y si las sueltas fuera de la barra pasan a su propia ventana;
+  `Ctrl+Tab` a la anterior que usaste, `Ctrl+W` cierra la pestaña y `Ctrl+Shift+W` la ventana. Se ordenan arrastrándolas; si las sueltas fuera de la barra pasan a su propia ventana, y en la barra de otra ventana del mismo perfil, a esa (también la única de su ventana);
   con clic derecho se duplican, se pasan a una ventana nueva (sin recargarlas) o se cierran las otras. Cada perfil y cada
   sesión aislada tiene su ventana. Tres estilos: **arriba** (la tira sobre la barra), **una sola barra** (dentro de la barra de siempre:
   la de la vista muestra la URL y las demás son chips a sus lados) y **abajo** (debajo de la página); también dónde se abren las

@@ -7,7 +7,7 @@ const { app, desktopCapturer, webContents } = require('electron')
 const { t } = require('./idioma'), { wins } = require('./comun'), { COMPARTIR } = require('./vistas'), tarjeta = require('./tarjeta')
 
 // T: lo que las pruebas reemplazan (en ellas no hay una pantalla de verdad que capturar)
-const T = { portal: app.commandLine.getSwitchValue('ozone-platform') === 'wayland', fuentes: o => desktopCapturer.getSources(o), video: s => s }
+const T = { portal: require('./comun').wayland(), fuentes: o => desktopCapturer.getSources(o), video: s => s }
 
 const pedir = async (q, cb) => {
   const dar = o => { try { o ? cb(o) : cb() } catch (e) { console.error(`argonauta: ${e.message}`) } } // la página pudo irse mientras se elegía

@@ -3322,7 +3322,7 @@ web.on('listening', () => tls.on('listening', () => {
         await until(() => !P_.marcos.length, 'todo cerrado')
       }
     })
-    await check('pestañas: arrastrarlas las ordena, y soltarlas fuera de la barra las pasa a otra ventana sin recargarlas (la tira y una sola barra)', async () => {
+    await check('pestañas: arrastrarlas las ordena, soltarlas fuera de la barra las pasa a otra ventana sin recargarlas, y en la barra de otra vuelven a esa (la tira y una sola barra)', async () => {
       const aj = require('./src/ajustes'), P_ = require('./src/pestanas'), { wins, abrir } = require('./src/comun'), antes = new Set(wins)
       for (const estilo of ['arriba', 'una']) try {
         aj.save({ pestanas: true, pest: { estilo } }); abrir.open(`${L}/dos`); const m = await until(() => P_.marcos[0], 'el marco'), uno = m.act, pag = p => p.contentView.children[1].webContents
@@ -3337,6 +3337,23 @@ web.on('listening', () => tls.on('listening', () => {
         m.activar(dos); await until(() => js(w, `${q}?.textContent.includes("Dos")`), 'de vuelta')
         await lleva(200, 300); await until(() => js(w, '!!document.querySelector(".sale")'), 'avisa que sale'); raton('mouseUp', 200, 300)
         await until(() => P_.marcos.length === 2 && uno.marco !== m && m.l.length === 1, 'su propia ventana'); if (await js(pag(uno), 'window.sigo') !== 1) throw new Error('se recargó')
+        // de vuelta a otra ventana: la única de la suya también se arrastra (hay otra adonde llevarla); soltarla lejos de toda barra no hace nada
+        const m2 = uno.marco, bw = () => estilo === 'una' ? uno.me.barraVista().webContents : m2.tira.webContents, q2 = estilo === 'una' ? 'fi' : 'l.children[0]'
+        m.win.setBounds({ x: 100, y: 100, width: 900, height: 600 }); m2.win.setBounds({ x: 1000, y: 400, width: 800, height: 500 }); await wait(200)
+        await until(() => js(bw(), 'otras'), 'sabe que hay otra ventana'); const c2 = JSON.parse(await js(bw(), `JSON.stringify(${q2}.getBoundingClientRect())`))
+        const r2 = (type, x, y) => bw().sendInputEvent({ type, x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1, modifiers: type === 'mouseMove' ? ['leftButtonDown'] : [] })
+        r2('mouseDown', c2.x + 8, c2.y + 8); r2('mouseMove', c2.x + 20, c2.y + 8); r2('mouseMove', 300, 300); await until(() => js(bw(), '!!document.querySelector(".sale")'), 'la única también sale')
+        r2('mouseUp', 300, 300); await wait(300); if (P_.marcos.length !== 2 || uno.marco !== m2) throw new Error('se movió sin caer en una barra') // los eventos simulados dicen 0, 0 en la pantalla: fuera de la otra
+        // X11: por la posición en la pantalla; cae al principio de la barra de la otra, sin recargarse, y su ventana se cierra
+        const mb = m.win.getContentBounds(); m2.op({ op: 'sacar', id: uno.me.n, x: mb.x + 4, y: mb.y + (estilo === 'abajo' ? mb.height - 10 : 10) })
+        await until(() => P_.marcos.length === 1 && uno.marco === m && m.l[0] === uno && m.l.length === 2, 'de vuelta en la otra ventana'); if (await js(pag(uno), 'window.sigo') !== 1) throw new Error('se recargó al volver')
+        // Wayland: sin posiciones; espera a que el puntero entre en la barra de otra (si no entra, nada), y cae donde entró
+        m.aparte(uno); await until(() => P_.marcos.length === 2 && uno.marco !== m, 'aparte otra vez'); const m3 = uno.marco, wl = P_.T.wayland; P_.T.wayland = () => true
+        try {
+          m3.op({ op: 'sacar', id: uno.me.n, x: 5, y: 5 }); await wait(P_.T.ESPERA + 200); if (uno.marco !== m3 || P_.marcos.length !== 2) throw new Error('Wayland: se movió sin que el puntero entrara')
+          m3.op({ op: 'sacar', id: uno.me.n, x: 5, y: 5 }); await wait(50); m.barraWc().emit('before-mouse-event', {}, { type: 'mouseMove', x: 5000, y: 10 })
+          await until(() => P_.marcos.length === 1 && uno.marco === m && m.l[1] === uno, 'Wayland: al final de la barra donde entró')
+        } finally { P_.T.wayland = wl }
       } finally {
         aj.save({ pestanas: undefined, pest: undefined }); for (const w of [...wins]) if (!antes.has(w)) { w.win.removeAllListeners('close'); w.win.close() }
         await until(() => !P_.marcos.length, 'todo cerrado')

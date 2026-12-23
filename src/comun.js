@@ -14,6 +14,12 @@ const rm = d => { try { fs.rmSync(d, { recursive: true, force: true }) } catch {
 const wait = ms => new Promise(r => setTimeout(r, ms))
 const home = p => p.replace(os.homedir(), '~')
 const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
+// ¿Corre en Wayland? Electron 45 lo usa solo en un escritorio Wayland (sin --ozone-platform): no alcanza con mirar el switch
+const wayland = () => {
+  if (process.platform !== 'linux') return false
+  const sw = app.commandLine.getSwitchValue('ozone-platform') || app.commandLine.getSwitchValue('ozone-platform-hint')
+  return sw === 'wayland' || (sw !== 'x11' && !!process.env.WAYLAND_DISPLAY)
+}
 
 // Una ruta a un archivo o carpeta que existe -> file://. Absoluta o con ~; relativa solo si rel (la de la línea de
 // comandos, contra la carpeta desde donde se corrió argo: OWD en el AppImage, cuyo AppRun cambia de carpeta)
@@ -96,4 +102,4 @@ const reiniciar = () => { require('./ventanas').reinicio(); app.relaunch(process
 // La documentación en la web, en el idioma de la interfaz (docs/docs/ y docs/es/docs/ del repo); ARGONAUTA_DOCS, en las pruebas
 const urlDocs = () => process.env.ARGONAUTA_DOCS || 'https://argonauta.axelroman.dev/' + (require('./idioma').actual === 'es' ? 'es/' : '') + 'docs/'
 
-module.exports = { real, urlDocs, reiniciar, DIR, TMP, PRINCIPAL, datos, porPerfil, perfilDeArgs, alCambiar, cambio, rm, wait, home, esc, fix, local, persist, lanIp, readJson, writeJson, wins, abrir }
+module.exports = { wayland, real, urlDocs, reiniciar, DIR, TMP, PRINCIPAL, datos, porPerfil, perfilDeArgs, alCambiar, cambio, rm, wait, home, esc, fix, local, persist, lanIp, readJson, writeJson, wins, abrir }

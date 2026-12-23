@@ -280,7 +280,8 @@
   // Las pestañas, si van en esta barra (estilo «una sola barra»); null: sin ellas. o: lo mismo que state() de pestanas.html
   const pest = o => console.log('arg:pest:' + JSON.stringify(o)), X = '<svg width=8 height=8 fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round><path d="M1 1l6 6M7 1l-6 6"/></svg>'
   const MUNDO = '<svg class=g viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.3><circle cx=8 cy=8 r=6 /><path d="M2 8h12M8 2c2 2 2.6 4 2.6 6S10 12 8 14C6 12 5.4 10 5.4 8S6 4 8 2z"/></svg>'
-  let actual = 0, espera
+  const GLOBO = 'data:image/svg+xml,' + encodeURIComponent(MUNDO.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"').replace(/currentColor/g, '#66666f'))
+  let actual = 0, espera, otras = false // otras: hay otra ventana del perfil adonde llevar la única
   // Las de la barra, en orden: la de la vista es #t. Mientras se arrastra una no se vuelven a pintar (se perdería la que se lleva)
   const lista = () => [...pi.children, t, ...pd.children].map(e => ({ id: e === t ? actual : +e.dataset.id, e })), fin = () => { if (espera !== undefined) { const o = espera; espera = undefined; tabs(o) } }
   const chip = p => {
@@ -293,20 +294,21 @@
     e.onclick = () => pest({ op: 'ir', id }) // al soltar: elegirla cambia de barra, y no se podría arrastrar
     e.onauxclick = v => { if (v.button === 1) pest({ op: 'cerrar', id }) }
     e.oncontextmenu = v => { v.preventDefault(); pest({ op: 'menu', id }) }
-    arrastra(e, { id: () => id, lista, ask: pest, fin })
+    arrastra(e, { id: () => id, lista, ask: pest, fin, sola: () => otras })
     return e
   }
   function tabs(o) {
     if (lleva) { espera = o; return }
+    otras = !!o?.otras
     document.body.classList.toggle('tabs', !!o); mas.hidden = !o
     if (!o) { pi.replaceChildren(); pd.replaceChildren(); cabe(); ubica(); return }
     document.body.classList.toggle('xh', o.x === 'hover'); document.body.classList.toggle('aj', o.ancho === 'ajustar')
     const i = o.l.findIndex(p => p.act), a = o.l[i]; actual = a?.id || 0
     pi.replaceChildren(...o.l.slice(0, i).map(p => chip(p))); pd.replaceChildren(...o.l.slice(i + 1).map(p => chip(p)))
-    fi.className = a?.carga ? 'c' : ''; fi.hidden = !a?.carga && !a?.ic; if (a?.ic && !a.carga) fi.src = a.ic; else fi.removeAttribute('src')
+    fi.className = a?.carga ? 'c' : ''; if (a?.carga) fi.removeAttribute('src'); else fi.src = a?.ic || GLOBO // sin favicon, el globo: es de donde se arrastra
     mas.title = '{{Pestaña nueva}}' + (o.nueva ? ` (${o.nueva})` : ''); tx.title = '{{Cerrar la pestaña}}' + (o.cerrar ? ` (${o.cerrar})` : ''); cabe(); ubica()
   }
-  arrastra(fi, { id: () => actual, lista, ask: pest, fin }) // la de la vista, por su ícono: el resto de #t mueve la ventana
+  arrastra(fi, { id: () => actual, lista, ask: pest, fin, sola: () => otras }) // la de la vista, por su ícono: el resto de #t mueve la ventana
   mas.onclick = () => pest({ op: 'nueva' }); tx.onclick = e => { e.stopPropagation(); pest({ op: 'cerrar', id: actual }) }
   t.oncontextmenu = e => { if (actual && !e.target.closest('#u')) { e.preventDefault(); pest({ op: 'menu', id: actual }) } }
   t.onauxclick = e => { if (actual && e.button === 1) pest({ op: 'cerrar', id: actual }) }
