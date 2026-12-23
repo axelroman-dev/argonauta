@@ -62,6 +62,7 @@
   button { all: unset; cursor: pointer; color: #999; border-radius: 6px; display: grid; place-items: center; height: 30px; min-width: 30px; padding: 0 2px }
   button:hover { background: #2a2a2e; color: #fff }
   button:disabled { opacity: .4; pointer-events: none }
+  button:focus-visible, a:focus-visible { outline: 2px solid #5b8def; outline-offset: 1px } /* all: unset les quita el del sistema: con el teclado no se veía dónde estabas */
   button.on { color: #8ab4f8 }
   .pri { color: #8ab4f8; padding: 0 10px }
   .add { color: #8ab4f8; padding: 0 10px; margin-top: 6px; height: 28px; justify-self: start }
@@ -172,6 +173,7 @@
     }))
     if (!r.length) res.append(el('p', { textContent: '{{Nada con eso}}' }))
   }
+  if (window.st) st.setAttribute('role', 'status') // los lectores de pantalla leen lo que pasó (guardado, errores)
   const ir = (s, x) => console.log('arg:ajustes-ir:' + JSON.stringify({ s, q: x.replace(/<[^>]+>/g, '') }))
   busca.oninput = buscar
   busca.onkeydown = e => {

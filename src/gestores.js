@@ -166,7 +166,10 @@ const fabrica = porPerfil((dir, perfil) => {
     return o
   })) })
   const op = async ({ op: k, id, on, puerto, clave, nueva, nueva2, minutos }) => { // devuelve el mensaje
-    if (k === 'usar') { if (!USOS.includes(id)) return ''; ponerUso(id); return id === 'ninguno' ? t('Sin gestor de contraseñas en este perfil') : t('Tus contraseñas, en {g}', { g: gestor(id).nombre }) }
+    if (k === 'usar') { // Ajustes › Contraseñas ya lo confirmó (con lo que pasa con las que tiene)
+      if (!USOS.includes(id)) return ''
+      if (usar() === 'argonauta' && id !== 'argonauta') await gestor('argonauta').bloquear().catch(() => {}) // con contraseña maestra, no queda abierta en memoria sin usarse
+      ponerUso(id); return id === 'ninguno' ? t('Sin gestor de contraseñas en este perfil') : t('Tus contraseñas, en {g}', { g: gestor(id).nombre }) }
     const g = gestor(id); if (!g) return ''
     if (k === 'on') { ponerUso(on ? id : usar() === id ? 'ninguno' : usar()); return on ? t('Tus contraseñas, en {g}', { g: g.nombre }) : t('{g}: desactivado', { g: g.nombre }) }
     if (k === 'puerto') { const n = Number(puerto); if (!Number.isInteger(n) || n < 1 || n > 65535) throw new Error(t('Puerto no válido')); poner(id, { puerto: n === 8087 ? undefined : n }); return t('Puerto guardado') }

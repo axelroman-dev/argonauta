@@ -174,6 +174,8 @@ web.on('listening', () => tls.on('listening', () => {
     // La tarjeta con la que argonauta pregunta (dialogo.js): su texto ('' si no se ve) y sus botones
     const tarjeta = async (w = win) => { const d = view('dialogo', w); return d?.getVisible() ? js(d.webContents, 'c.innerText') : '' }
     const pregunta = (t, w) => until(async () => (await tarjeta(w)).includes(t), `tarjeta «${t}»`), sinTarjeta = w => until(async () => !await tarjeta(w), 'sin la tarjeta')
+    // Ajustes › Contraseñas: elegir otro gestor pide confirmación (el foco, en Cancelar); confirmarla
+    const eligeGestor = async (w, i) => { await js(w, `document.querySelectorAll("input[name=usar]")[${i}].click(), 1`); await until(() => js(w, '!!document.querySelector(".conf") && document.activeElement.textContent === "Cancelar"'), 'pide confirmación'); await js(w, 'document.querySelector(".conf .pri").click(), 1') }
     const toca = async (n, w = win) => { const d = view('dialogo', w).webContents; await until(() => js(d, 'lista()'), 'tarjeta lista'); await js(d, `[...b.children].find(e => e.textContent === ${JSON.stringify(n)}).click(), 1`) }
     // Los toasts que se ven (abajo a la derecha), uno por línea
     const avisos = async (w = win) => { const t = view('toast', w); return t?.getVisible() ? js(t.webContents, '[...w.querySelectorAll(".c.on")].map(c => c.textContent).join("\\n")') : '' }
@@ -2231,7 +2233,7 @@ web.on('listening', () => tls.on('listening', () => {
         ;[...require('./src/comun').wins].find(w => w.win === win).ajustes('contrasenas'); await until(() => view('contrasenas')?.getVisible(), 'Ajustes › Contraseñas')
         await until(() => js(view('contrasenas').webContents, '/Desbloqueado/.test(lista.innerText)'), 'su estado')
         if (process.env.FOTOS) fs.writeFileSync(path.join(process.env.FOTOS, 'contrasenas.png'), (await view('contrasenas').webContents.capturePage()).toPNG())
-        await js(view('contrasenas').webContents, 'document.querySelectorAll("input[name=usar]")[2].click(), 1')
+        await eligeGestor(view('contrasenas').webContents, 2)
         await until(() => aj.prefs.gestores?.usar === 'ninguno', 'ninguno en ajustes.json'); key(view('contrasenas').webContents, 'Escape')
         // el código de verificación: en un campo y en seis cajitas; el secreto no llega a la página
         aj.save({ gestores: { bitwarden: { on: true, puerto: bw.address().port } } })
@@ -2306,8 +2308,23 @@ web.on('listening', () => tls.on('listening', () => {
         await until(() => js(vc(), '/2 cuentas · con contraseña maestra/.test(lista.innerText) && /Importar/.test(lista.innerText) && document.querySelectorAll("input[name=usar]")[0].checked && document.querySelectorAll("input[name=usar]")[0].getBoundingClientRect().width > 8'), 'su estado (y el botón de opción se ve)')
         if (process.env.FOTOS) { await wait(400); fs.writeFileSync(path.join(process.env.FOTOS, 'contrasenas-argonauta.png'), (await vc().capturePage()).toPNG()) }
         await G.op({ op: 'sinMaestra', id: 'argonauta', clave: 'maestra-123' }); if (g.protegida()) throw new Error('sigue con contraseña maestra')
-        await js(vc(), 'document.querySelectorAll("input[name=usar]")[1].click(), 1'); await until(() => G.principal()?.id === 'bitwarden', 'Bitwarden elegido')
-        await js(vc(), 'document.querySelectorAll("input[name=usar]")[2].click(), 1'); await until(() => G.usar() === 'ninguno' && !G.principal(), 'ninguno')
+        ;[...require('./src/comun').wins].find(w => w.win === win).ajustes('contrasenas'); await until(() => js(vc(), '/protegidas por el llavero/.test(lista.innerText)'), 'al día, sin contraseña maestra')
+        // cambiar pide confirmación y dice qué pasa con las que tiene; Cancelar (o el foco, que empieza ahí) no cambia nada
+        await js(vc(), 'document.querySelectorAll("input[name=usar]")[1].click(), 1')
+        await until(() => js(vc(), '/Tus 2 contraseñas de argonauta no se borran/.test(document.querySelector(".conf")?.innerText) && document.querySelectorAll("input[name=usar]")[0].checked'), 'la confirmación, con lo que pasa')
+        if (G.usar() !== 'argonauta') throw new Error('cambió sin confirmar')
+        if (process.env.FOTOS) { await wait(400); fs.writeFileSync(path.join(process.env.FOTOS, 'contrasenas-confirmar.png'), (await vc().capturePage()).toPNG()) }
+        await js(vc(), 'document.activeElement.click(), 1'); await until(() => js(vc(), '!document.querySelector(".conf") && document.activeElement.value === "argonauta"'), 'cancelado, el foco de vuelta')
+        if (G.usar() !== 'argonauta') throw new Error('cambió al cancelar')
+        // la contraseña maestra: avisa mientras se escribe y no deja mandarla corta o distinta; se puede ver
+        await js(vc(), '[...document.querySelectorAll("button")].find(b => b.textContent === "Pedir una contraseña maestra…").click(), 1')
+        await until(() => js(vc(), '(() => { const [a, b] = document.querySelectorAll(".sub input"); a.value = "corta"; a.dispatchEvent(new Event("input")); return /Al menos 8/.test(document.querySelector(".sub .aviso").textContent) && document.querySelector(".sub .pri").disabled })()'), 'avisa: corta')
+        await until(() => js(vc(), '(() => { const [a, b] = document.querySelectorAll(".sub input"); a.value = "larga-larga"; b.value = "otra-otra-x"; b.dispatchEvent(new Event("input")); return /no coinciden/.test(document.querySelector(".sub .aviso").textContent) && document.querySelector(".sub .pri").disabled })()'), 'avisa: distintas')
+        await js(vc(), '[...document.querySelectorAll(".sub button")].find(b => b.textContent === "Mostrar").click(), 1'); if (!await js(vc(), '[...document.querySelectorAll(".sub input")].every(i => i.type === "text")')) throw new Error('Mostrar no muestra')
+        if (g.protegida()) throw new Error('la puso sin coincidir')
+        if (process.env.FOTOS) { await wait(400); fs.writeFileSync(path.join(process.env.FOTOS, 'contrasenas-maestra.png'), (await vc().capturePage()).toPNG()) }
+        await eligeGestor(vc(), 1); await until(() => G.principal()?.id === 'bitwarden', 'Bitwarden elegido')
+        await eligeGestor(vc(), 2); await until(() => G.usar() === 'ninguno' && !G.principal(), 'ninguno')
         await until(() => js(title.webContents, 'bov.hidden'), 'sin escudo con ninguno')
         await carga(); await wait(500); if (/propia/.test(await lista())) throw new Error('con ninguno sigue en el desplegable')
         key(vc(), 'Escape')

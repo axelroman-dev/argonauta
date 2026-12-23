@@ -63,6 +63,12 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
     en localhost, Usuarios de prueba (las cuentas de una app en desarrollo son de prueba, y ahí tienen nombre o rol y `Ctrl+U`); afuera, el
     gestor. Sin gestor, un perfil con nombre sigue guardando los de afuera en Usuarios de prueba. El usuario también propuso «siempre el gestor
     y los de prueba a mano»: es cambiar `ge` en `login.js` si lo prefiere.
+  - **Cambiar de gestor, con confirmación** (mismo día, pedido del usuario: «blindar esa parte»): el botón de opción no cambia nada; abre
+    debajo una tarjeta que dice qué pasa con las que tiene (no se borran, dejan de ofrecerse y de sincronizarse; cómo llevarlas o traerlas;
+    Bitwarden sin instalar) y el foco empieza en Cancelar (las flechas mueven un grupo de opciones, y un Enter por reflejo no cambia nada).
+    Al dejar argonauta con contraseña maestra, se bloquea. Accesibilidad de la sección: etiquetas en los campos (el placeholder no lo es),
+    Mostrar u Ocultar, aviso de Bloq Mayús, «corta» o «no coinciden» mientras se escribe (el botón, desactivado), el foco no se pierde al
+    volver a pintar, y un enlace a Usuarios de prueba. En todos los ajustes: foco visible en botones y enlaces, y el pie con `role=status`.
   - **Integrado:** con nada guardado para el sitio, su grupo no sale en el desplegable ni en los códigos (Bitwarden sí dice «Nada guardado»). Sin
     crear no se crea por mirar: se crea al guardar (con el llavero, sin preguntar). Una página que llama a `navigator.credentials.get` sin bóveda
     sigue con lo de Electron. El submenú del clic derecho, solo en campos editables (Bitwarden, siempre, como su extensión). El escudo, por defecto.
