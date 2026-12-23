@@ -48,7 +48,9 @@ app.on('before-quit', () => {
 // restore: { entries, index } de una ventana cerrada (Ctrl+Shift+T), para volver con su historial
 // Con pestañas (pestanas.js), win es una Pestana y no una BaseWindow. de: la ventana (su `me`) desde la que se pide; aparte: en otra
 // ventana; fondo: sin pasar a ella; junto: a la derecha de esa
-function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = null, restore, de, aparte, fondo, junto, ajustesPag, ajustesQ, desde, gestorDe = '' } = {}) {
+// popup: { width, height, left, top } de un window.open con tamaño (el login de Google, OAuth, pagos): una ventana de argonauta de ese
+// tamaño, nunca una pestaña, que no se recuerda y se cierra con la que la abrió (con el desplegable, las passkeys y el gestor)
+function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = null, restore, de, aparte, fondo, junto, ajustesPag, ajustesQ, desde, gestorDe = '', popup = null } = {}) {
   const iso = isolate && (isolate === true ? guard(temp(`aislada-${++isolated}`)) : isolate) // en el directorio temporal
   const own = perfil && profileSes(perfil) // --perfil=nombre (null si otro proceso lo tiene: entonces, lo de siempre)
   if (perfil && !own) console.error(t('argonauta: el perfil {p} está en uso por otro proceso; esta ventana no lo usa', { p: perfil }))
@@ -62,7 +64,13 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const at = v && !wins.size && screen.getAllDisplays().some(({ workArea: a }) => v.x >= a.x && v.y >= a.y && v.x < a.x + a.width - 50 && v.y < a.y + a.height - 50)
   const caja = { width: 1280, height: 800, ...(ok(v?.width) && ok(v?.height) && { width: v.width, height: v.height }),
     ...(at && { x: v.x, y: v.y }), ...(ajustesPag && (a => ({ width: Math.min(1100, a.width - 40), height: Math.min(760, a.height - 40) }))(screen.getPrimaryDisplay().workAreaSize)), icon: APP_ICON, frame: false, backgroundColor: '#666' } // los ajustes, en una ventana de su tamaño
-  const win = pestanas.donde({ de, aparte, fondo, junto, clave: iso || P, o: caja }) || new BaseWindow(caja), tab = !!win.marco
+  if (popup) { // con la barra de título (38 px) encima de lo que pidió la página, y dentro de la pantalla
+    const a = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea, n = (v, d, min, max) => Math.round(Math.min(max, Math.max(min, Number.isFinite(v) ? v : d)))
+    caja.width = n(popup.width, 500, 320, a.width); caja.height = n(popup.height + 38, 640, 260, a.height); delete caja.x; delete caja.y
+    if (Number.isFinite(popup.left) && Number.isFinite(popup.top)) { caja.x = n(popup.left, a.x, a.x, a.x + a.width - caja.width); caja.y = n(popup.top, a.y, a.y, a.y + a.height - caja.height) }
+  }
+  const win = (!popup && pestanas.donde({ de, aparte, fondo, junto, clave: iso || P, o: caja })) || new BaseWindow(caja), tab = !!win.marco
+  if (popup && parent?.win) parent.win.once('closed', () => win.isDestroyed() || win.close())
   // Los ajustes van en su propia pestaña (con pestañas) o en su propia ventana (sin ellas); ajustesPag: la sección. El panel, a todo
   // el tamaño y sin Esc. Lo que depende de «esta página» (el host de Mocks o Usuarios de prueba, usar una sesión, abrir del historial) va a
   // la ventana desde la que se abrieron (desde) o, si se cerró, a la última usada (de esta ventana con pestañas; si no, del perfil).
@@ -297,7 +305,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const me = { iso, atajos: () => alDia(), releer: () => releer(), ia, P, PG, win, compartir: com, permisos: per, dialogo: dlg, campos: () => campos(), descargas: des, tiene: w => !!w && w === wc, descargo, cerrandose: () => cerrando, n: num, nDe: x => tab ? x.win.marco === win.marco ? win.lugar : 0 : x.win.marco ? 0 : num, // el número con que se va a ella desde x
     teclas: (e, i) => keys(e, i), pestana: () => pestana(), tira: s => { tiraS = s; if (!title.webContents.isLoading()) title.webContents.executeJavaScript(`tabs(${JSON.stringify(s)})`).catch(() => {}) }, pastilla: x => iso ? dv.toggleInfo(x, 'iso') : panel.open('perfiles'), duplicar: () => dup(), recargar: () => reload(), reabrir: () => reopen(), used: Date.now(), thumb: null, perfil: () => iso ? apariencia.iso() : P && (a => ({ n: a.n, c: a.color, svg: a.svg }))(apariencia.de(P)), label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (s, o) => note(s, o), ajustes: (s, q) => panel.open(s, q), esAjustes: () => pag, desde: w => { desdeV = w }, irA: u => nav(u), usarSesion: n => paleta.usarSesion(n), users: s => users(s), rules: u => rules(u), focused: () => !win.isDestroyed() && win.isFocused(),
     state: () => { // para reabrirla: URL, perfil e historial (no las aisladas: su sesión se borra; ni las en blanco)
-      if (iso || !wc || wc.isDestroyed() || (blank() && !failed)) return null
+      if (iso || popup || !wc || wc.isDestroyed() || (blank() && !failed)) return null
       const h = wc.navigationHistory
       return { url: failed || wc.getURL(), perfil: own ? perfil : '', entries: failed ? null : h.getAllEntries(), index: h.getActiveIndex() }
     }, url: () => failed || (blank() ? '' : wc.getURL()),
@@ -654,11 +662,12 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     }
     wc.setWindowOpenHandler(({ url, disposition, features, postBody }) => {
       if (bloquear(url, postBody)) return { action: 'deny' }
-      if (disposition === 'new-window' && features) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: '#fff' } }
+      // con tamaño: un popup (login con Google, OAuth), también de argonauta para que tenga el gestor de contraseñas y las passkeys
+      const popup = disposition === 'new-window' && features ? medida(features) : null
       // foreground-tab: la decidió la página (target=_blank, window.open); background-tab y new-window: rueda, Ctrl/Shift+clic
-      const from = disposition === 'foreground-tab' ? me : null
+      const from = disposition === 'foreground-tab' || popup ? me : null
       return { action: 'allow', createWindow: o => {
-        open('', false, { ...mio, fondo: disposition === 'background-tab', aparte: disposition === 'new-window', junto: true, adopt: o.webContents, ses, parent: from })
+        open('', false, { ...mio, fondo: disposition === 'background-tab', aparte: disposition === 'new-window', junto: true, adopt: o.webContents, ses, parent: from, popup })
         // Electron cierra la hija cuando la página madre se destruye (current-render-view-deleted): al cerrar la pantalla
         // del sistema se cerraba su reporte de Jasper. Se quita ese oyente, que agrega justo después de createWindow
         const keep = wc.listeners('current-render-view-deleted')
@@ -666,7 +675,6 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
         return o.webContents
       } }
     })
-    wc.on('did-create-window', p => win.once('closed', () => p.isDestroyed() || p.close()))
     wc.on('context-menu', (e, p) => contextMenu(win, wc, p, { hist, reload, pestana: tab, twin: u => twin(u, { fondo: true }), devtools: () => dt.open(), guardar: u => des.guardar(wc, u), bitwarden: () => rel.menu(p) }))
     wc.on('did-finish-load', () => setTimeout(snap, 800)) // la miniatura del visor de ventanas, ya pintada
     wc.on('page-title-updated', (e, ti, explicit) => { pageTitle = explicit ? ti : ''; keep(wc.getURL()); paintTitle() }) // sin <title>, Chromium da la URL
@@ -799,7 +807,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (!quitting && ![...wins].some(w => w !== me && !w.esAjustes()) && todas.length) try { ventanas.keep(todas, ownsLocal()) } catch {} // la de los ajustes no cuenta
   })
   win.on('close', e => { // se recuerdan el tamaño y la posición (no los de móvil/tablet)
-    if (!e.defaultPrevented && !device && !pag) ajustes.save({ ventana: { ...(win.isMaximized() || win.isFullScreen() ? win.getNormalBounds() : win.getBounds()), maximized: win.isMaximized() } })
+    if (!e.defaultPrevented && !device && !pag && !popup) ajustes.save({ ventana: { ...(win.isMaximized() || win.isFullScreen() ? win.getNormalBounds() : win.getBounds()), maximized: win.isMaximized() } })
   })
   if (tab) win.on('medida', () => layout()) // cambió de tamaño mientras no se veía
   win.on('leave-full-screen', () => { if (full) { f11 = htmlFull = full = false; layout() } }) // salió por el gestor de ventanas
@@ -817,12 +825,14 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     ready(ses).then(() => w.isDestroyed() || w.navigationHistory.restore({ entries: restore.entries, index: restore.index })).catch(() => w.isDestroyed() || nav(url))
   }
   else mount(url), url === 'about:blank' ? wc.loadURL(url) : nav(url) // about:blank se carga igual: sin documento no llegan las teclas
-  if (v?.maximized && (!tab || win.primera)) win.maximize() // después de mount: en Windows maximizar emite resize en el acto, y layout() necesita la página
+  if (v?.maximized && !popup && (!tab || win.primera)) win.maximize() // después de mount: en Windows maximizar emite resize en el acto, y layout() necesita la página
   if (win.fondo) layout(), win.esconder()
   else ask ? showBar() : pag ? panel.open(ajustesPag, ajustesQ) : wc.focus()
   if (tab && !win.fondo) win.real.show() // la que llega de otro programa (argo <url>) se ve
-  if (!welcomed && (ajustes.firstRun || ajustes.novedades())) { welcomed = true; bien.show(!ajustes.firstRun) } // la primera vez, o con novedades
+  if (!welcomed && !popup && (ajustes.firstRun || ajustes.novedades())) { welcomed = true; bien.show(!ajustes.firstRun) } // la primera vez, o con novedades
 }
 abrir.open = open
+// Las features de window.open ('width=500,height=600,left=10,top=20'): lo que importa para la ventana
+const medida = f => { const o = {}; for (const [, k, v] of String(f).matchAll(/(width|height|left|top)\s*=\s*(-?\d+)/gi)) o[k.toLowerCase()] = +v; return o }
 
 module.exports = { open, opciones }

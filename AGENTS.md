@@ -27,7 +27,7 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
 ### Ventanas, pestañas e inicio → `notas/ventanas.md`
 - `argo` sin URL abre el inicio (pastilla del perfil, cuatro botones y marcadores; el historial, solo al hacer clic en la barra). `Alt+Inicio` vuelve a él en la misma ventana.
 - Pestañas opcionales, apagadas por defecto (tres estilos). Una pestaña es una ventana entera en un `View` de una `BaseWindow` compartida (`Marco`, `Pestana`). Sin ellas, cada página en su ventana.
-- `target=_blank` y `window.open` sin tamaño abren otra ventana que adopta la página de Chromium; solo con tamaño es un popup real (OAuth).
+- `target=_blank` y `window.open` sin tamaño abren otra ventana que adopta la página de Chromium; con tamaño, un popup de ese tamaño que también es de argonauta (no pestaña, no se recuerda, se cierra con su madre) para tener el gestor y las passkeys.
 - Arrastrar una pestaña fuera de la barra la pasa a otra ventana (`arrastre.html`, con el puntero capturado).
 - `Ctrl+Tab`: visor en grid por uso reciente mientras Ctrl está apretado (sin `preventDefault`: se pierden los `keyUp`). Números de ventana y `Ctrl+1…9`.
 - El incógnito es la ventana aislada (sesión propia, no guarda nada, morada); `--temp`, lo mismo para todo el proceso.

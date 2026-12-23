@@ -24,8 +24,12 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
   dispositivos sin nombre, decía que no había y no pedía nada): `permisos-pagina.js`, un preload de las páginas https, contesta
   `prompt`/`default` sin decidir y avisa el cambio. Es la excepción a «sin preload ni IPC», que sigue para las vistas internas.
   **Bloqueador de ventanas** (21 de diciembre de 2026, revisión de seguridad: Electron no trae el de Chrome y una página abría todas las que quisiera): fuera de localhost, cada ventana que abre la página necesita un clic o una tecla en los últimos 5 s (`input-event`) y lo gasta; si no, toast con «Abrirla» (solo GET).
-  Solo `window.open` con tamaño (`disposition: 'new-window'` con `features`) abre un popup real de
-  Electron, para OAuth; lo demás, una ventana de argonauta (ver «Sin pestañas»).
+  `window.open` con tamaño (`disposition: 'new-window'` con `features`) es un popup, para OAuth; lo demás, una ventana de argonauta (ver «Sin pestañas»).
+  **El popup también es una ventana de argonauta** (23 de diciembre de 2026, lo vio el usuario: el login con Google de claude.ai no
+  ofrecía Bitwarden ni la passkey): antes era una `BrowserWindow` de Electron, sin nada de lo que argonauta engancha a una ventana
+  (el desplegable, las passkeys, la tarjeta que pregunta, el escudo). Ahora adopta la página como un `target=_blank` (`popup` en
+  `open()`): del tamaño de las features más la barra de título, dentro de la pantalla, nunca en una pestaña, sin recordarse (ni para
+  reabrir ni su tamaño) y se cierra con la ventana que lo abrió. `window.close()` de la página lo cierra, como siempre en las adoptadas.
 - **Candado** (18 de diciembre de 2026, pedido del usuario): antes de la URL, solo en sitios externos (verde con `https`, también pedido suyo; antes gris; ámbar abierto con `http`, rojo si la página falló
   por su certificado). Abre su propia tarjeta con **solo la conexión y el certificado** (se probó como sección de ⓘ con cookies, permisos y borrar datos, y
   pidió separarlo); usa la vista de ⓘ (`info.candado`). «Más detalles» agrega ahí mismo lo que cubre, la clave, la cadena y la huella. El certificado sale de `setCertificateVerifyProc`, que solo anota (`perfiles.certDe`, por host, sin puerto).

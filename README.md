@@ -156,8 +156,8 @@ in an earlier version gets, once, a card with what's new (also in the palette: "
 - **Right-click:** a minimal menu depending on where you click: cut, copy, paste and select all in a field; copy the
   selected text, a link or an image; if none of those, back, forward and reload. "Inspect" is always there.
 
-- **Popups:** `window.open` with a size (OAuth, payments…) opens a real popup, with `window.opener`, that closes with
-  its window. `window.open` without a size and links or forms with `target=_blank` open another argonauta window, with
+- **Popups:** `window.open` with a size (OAuth, payments…) opens a popup of that size, with `window.opener`, that closes with
+  its window; it's an argonauta window, so signing in there (with Google, say) gets the logins dropdown and passkeys. `window.open` without a size and links or forms with `target=_blank` open another argonauta window, with
   `window.opener`, the window name and, for a form, the POST (like Jasper report buttons). PDFs show in Chromium's
   viewer (with download and print). Those windows get the chip "↖ Opened from «title»" (click: go to that window;
   "now closed" if it's gone); in the palette's "Go to" they come right after it, indented, and in the `Ctrl+Tab`

@@ -158,8 +158,8 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
 - **Clic derecho:** menú mínimo según dónde se hace: cortar, copiar, pegar y seleccionar todo en un campo; copiar
   el texto elegido, un enlace o una imagen; si no hay nada de eso, atrás, adelante y recargar. Siempre está «Inspeccionar».
 
-- **Popups:** `window.open` con tamaño (los de OAuth, pagos…) abre un popup de verdad, con `window.opener`, que se
-  cierra con su ventana. `window.open` sin tamaño y los enlaces o formularios con `target=_blank` abren otra ventana
+- **Popups:** `window.open` con tamaño (los de OAuth, pagos…) abre un popup de ese tamaño, con `window.opener`, que se
+  cierra con su ventana; es una ventana de argonauta, así que entrar ahí (con Google, por ejemplo) tiene el desplegable de los login y las passkeys. `window.open` sin tamaño y los enlaces o formularios con `target=_blank` abren otra ventana
   de argonauta, con `window.opener`, el nombre de la ventana y, en un formulario, el POST (como los botones de reportes
   de Jasper). Los PDF se ven con el visor de Chromium (con descarga e impresión). Esas ventanas llevan el chip
   «↖ Abierta desde «título»» (clic: se va a esa ventana; «ya cerrada» si no está); en «Ir a» de la paleta van justo

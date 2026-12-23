@@ -585,13 +585,18 @@ web.on('listening', () => tls.on('listening', () => {
       await Promise.race([caida, wait(20000)]); await titled('La página se cayó') // Electron avisa cuando el sistema termina de guardar el volcado (systemd-coredump): segundos, con carga
       key(wc(), 'R', ['control']); await titled('Dos')
     })
-    await check('popups: window.open con tamaño abre uno de verdad; sin tamaño y target=_blank (también POST), otra ventana de argonauta', async () => {
+    await check('popups: window.open con tamaño, una ventana de argonauta de ese tamaño (con el gestor); sin tamaño y target=_blank (también POST), otra ventana de argonauta', async () => {
       await go(`${L}/`, 'Inicio')
-      await js(wc(), 'window.open("/dos", "p", "width=420,height=320"), 1')
-      const pop = await until(() => BrowserWindow.getAllWindows().find(w => w instanceof BrowserWindow), "popup")
-      await titled('Dos', pop.webContents)
-      if (!await pop.webContents.executeJavaScript('!!window.opener')) throw new Error('el popup no tiene window.opener')
-      pop.close()
+      // con tamaño (el login de Google, OAuth): una ventana de argonauta, nunca de Electron, para que tenga el desplegable y las passkeys
+      await js(wc(), 'window.pop = window.open("/dos", "p", "width=420,height=320"), 1')
+      const pop = await until(() => BaseWindow.getAllWindows().find(w => w !== win && !w.isDestroyed()), 'popup'), pwc = await until(() => pop.contentView.children[1]?.webContents, 'su página')
+      await titled('Dos', pwc)
+      if (BrowserWindow.getAllWindows().some(w => w instanceof BrowserWindow)) throw new Error('el popup es una ventana de Electron')
+      if (![...require('./src/comun').wins].some(w => w.tiene(pwc))) throw new Error('el popup no es una ventana de argonauta')
+      const [pw, ph] = pop.getSize(); if (pw !== 420 || ph !== 358) throw new Error('tamaño ' + pw + '×' + ph)
+      if (!await pwc.executeJavaScript('!!window.opener')) throw new Error('el popup no tiene window.opener')
+      if ([...require('./src/comun').wins].find(w => w.tiene(pwc)).state() !== null) throw new Error('el popup se recordaría al reabrir')
+      await js(wc(), 'window.pop.close(), 1'); await until(() => pop.isDestroyed(), 'window.close() cierra el popup')
       const other = () => BaseWindow.getAllWindows().find(w => w !== win && !(w instanceof BrowserWindow) && !w.isDestroyed())
       const page2 = async what => { const w2 = await until(other, what); return [w2, await until(() => w2.contentView.children[1]?.webContents, 'página')] }
       // window.open sin tamaño: otra ventana de argonauta, con window.opener; window.close() desde la página la cierra
