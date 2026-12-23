@@ -660,14 +660,14 @@ even if the form appears without a reload. A click, or the arrows and `Enter`, f
 can also be just `"localhost"` for any port. The file is reread on every page, so no restart is needed.
 
 - Passwords are stored in plain text: use it only with test users and `chmod 600` it (otherwise the dropdown warns).
-  For real passwords, a password manager (below), or KeePassXC with Auto-Type.
+  For real passwords, a password manager (below).
 - The page only receives the name and username; the password is typed into the field when you pick one. The
   dropdown runs in an isolated world: the page's JavaScript doesn't see its code.
 
-### Passwords (argonauta's own or Bitwarden)
+### Passwords (argonauta's own, Bitwarden or KeePassXC)
 
 Settings › Passwords chooses where each profile keeps its passwords, like picking a default browser: **argonauta**
-(the default), **Bitwarden** or **none**. Their logins for the site show in the login dropdown, in their own group, below
+(the default), **Bitwarden**, **KeePassXC** or **none**. Their logins for the site show in the login dropdown, in their own group, below
 the test users (those stay apart: plain text, per host, for development); the page gets only the name and username until
 you pick one. After a login that works, "Save the login?" offers a single place: on `localhost`, the test users (an app in
 development has test accounts); on any other site, the password manager (never in isolated windows or with `--temp`). Switching doesn't delete anything, and you can bring the logins from Bitwarden or move them there.
@@ -686,9 +686,17 @@ Bitwarden's, by base domain (`localhost` and IPs, by host and port).
 or its standalone binary; argonauta also finds it in `~/.bun/bin` and runs it with its own Node, without a `node` in the PATH): log in once in a terminal with `bw login`; argonauta starts `bw serve` on `127.0.0.1:8087` when needed (or uses
 the one you already run, on the port you set) and stops it on quit. When the vault is locked, the dropdown offers
 "Locked: unlock…", which asks for the master password in a card; it goes only to `bw`. Its logins are never stored in
-argonauta. The extensions of Bitwarden or KeePassXC don't work in Electron (it lacks `webNavigation` and native messaging);
-KeePassXC will come later, the same way. `bw` itself is a single one, so the profiles that use it (on the same port) share
+argonauta. The extensions of Bitwarden or KeePassXC don't work in Electron (it lacks `webNavigation` and native messaging),
+so argonauta talks to them itself. `bw` itself is a single one, so the profiles that use it (on the same port) share
 the account and its unlocked state. Each profile chooses separately; an isolated window follows the profile it was opened from.
+
+**KeePassXC** uses its browser integration, the same one as its extension: turn it on in KeePassXC › Settings › Browser
+Integration (no browser needs to be ticked) and keep KeePassXC open. The first time, KeePassXC asks you to accept the
+connection and name it (once per database); when it's locked, "Locked: unlock…" opens its own unlock window. Messages are
+encrypted like the extension's (NaCl box), and the connection is kept in the profile (`keepassxc.json`, 600, wrapped by
+the system keyring). KeePassXC only gives a browser the logins of the open site, so the vault shows those; saving and
+updating a password work, while deleting, folders, notes and verification codes stay in KeePassXC. Passkeys keep
+Electron's behavior.
 
 - **Verification codes (TOTP):** when you focus a code field (`one-time-code`, or named `otp`, `2fa`, `code`…), the dropdown
   offers the current code of the site's logins, with the seconds left; it also fills the six-box ones. argonauta computes

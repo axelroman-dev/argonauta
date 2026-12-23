@@ -43,7 +43,7 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
   con correo y contraseña; sus etiquetas `server-v*` no llevan versión de GitHub.
 
 ### Contraseñas y formularios → `notas/contrasenas.md`
-- Las contraseñas de argonauta (`gestor-propio.js`), por defecto; o Bitwarden por su CLI (`bw serve`, no por extensión), o ninguno: `gestores.usar`, de cada perfil (`PG`). Todos hablan como Bitwarden (`principal()`). La de argonauta: cada cuenta cifrada aparte con una clave que guarda el llavero del sistema (o una contraseña maestra opcional; no Argon2: Electron no lo trae) y que viaja con el sync. KeePassXC, pendiente.
+- Las contraseñas de argonauta (`gestor-propio.js`), por defecto; o Bitwarden por su CLI (`bw serve`, no por extensión), o KeePassXC por su protocolo de navegador (`keepassxc.js`, al socket, cifrado con `nacl.js` a mano), o ninguno: `gestores.usar`, de cada perfil (`PG`). Todos hablan como Bitwarden (`principal()`). La de argonauta: cada cuenta cifrada aparte con una clave que guarda el llavero del sistema (o una contraseña maestra opcional; no Argon2: Electron no lo trae) y que viaja con el sync. KeePassXC solo da las cuentas del sitio abierto: la bóveda muestra esas, sin borrar.
 - Las claves del gestor y las de prueba (`usuarios.json`) van en el mismo desplegable, en grupos distintos; el de autocompletar es otro.
 - «¿Guardar el inicio de sesión?» ofrece un solo lugar: en localhost, Usuarios de prueba; afuera, el gestor (sin gestor, Usuarios de prueba en un perfil con nombre). Nunca en aisladas ni con `--temp`.
 - En localhost, la tarjeta de la bóveda (botón, `Ctrl+Shift+Y`, paleta) empieza por los usuarios de prueba del sitio, editables ahí; un botón pasa a la bóveda (pedido del usuario).
@@ -105,7 +105,7 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
     **Una tarjeta nueva sobre la página** se hace con `tarjeta.js` (`tarjeta(x, VISTA, 'pre', op)`: crearla, mostrarla, cerrarla, sus
     avisos `arg:pre:` y `run('función', datos)`), y los programas del usuario (`bw`, `claude`) se buscan con `ejecutables.js`.
   - Datos: `perfiles.js` (dueño único, socket, sesiones, permisos), `extensiones.js`, `mocks.js`, `usuarios.js`,
-    `historial.js`, `gestores.js` y `gestor-propio.js` (contraseñas), `llavero.js` (el del sistema: la bóveda y las claves del sync), `ajustes.js` (se lee `ajustes.prefs`: `save()` lo reemplaza), `sync.js` (sin Electron, también la CLI) y `sincronizar.js` (el sync en el navegador), `red.js` (`webRequest` por sesión,
+    `historial.js`, `gestores.js`, `gestor-propio.js` y `keepassxc.js` con `nacl.js` (contraseñas), `llavero.js` (el del sistema: la bóveda y las claves del sync), `ajustes.js` (se lee `ajustes.prefs`: `save()` lo reemplaza), `sync.js` (sin Electron, también la CLI) y `sincronizar.js` (el sync en el navegador), `red.js` (`webRequest` por sesión,
     encabezados extra), `version.js`, `qr.js`. `emulacion.js` (CDP), `menu.js`,
     `selector.js` (el desplegable de usuarios: corre en la página, serializado), `teclas.js` (atajos y `--help`).
   - `src/vistas/*.html`: las vistas internas. `vistas.js` las lee y las convierte en `data:` URLs (con `charset=utf-8`
@@ -151,10 +151,9 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
 
 ## Sacar una versión
 Subir `version` en `package.json` (y la tarjeta de novedades, si cambió), commit, push, **esperar que pase `pruebas`** y después la etiqueta `vX.Y.Z`: el workflow
-`version` publica el instalador y el AppImage. Varias el mismo día está bien. La última, 0.27.1 (23 de diciembre de 2026); lo que trajo cada una, en `notas/proyecto.md`.
+`version` publica el instalador y el AppImage. Varias el mismo día está bien. La última, 0.28.0 (23 de diciembre de 2026); lo que trajo cada una, en `notas/proyecto.md`.
 
 ## Pendiente
-- **KeePassXC** en el gestor de contraseñas: el usuario ya dijo que sí (cómo, en `notas/contrasenas.md`).
 - **argonauta-server, modo empresa**: planeado, sin empezar (`notas/perfiles-y-sync.md`).
 - **Sin probar a mano por el usuario:** las sesiones guardadas con su backend Java, los detalles de las peticiones, el aviso del HMR con Vite de verdad y los encabezados extra.
 - `/tmp/argonauta-<pid>` sobrevive al cierre: Chromium escribe `Local State`/`Preferences` después del `exit` de Node (se limpia al arrancar).

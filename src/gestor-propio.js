@@ -73,6 +73,17 @@ const copia = o => JSON.parse(JSON.stringify(o))
 const resumir = l => (l || []).filter(i => i.type === 1 && i.login && (i.login.username || i.login.password || i.login.totp || i.login.fido2Credentials?.length))
   .map(i => ({ id: i.id, n: String(i.name || ''), u: String(i.login.username || ''), p: String(i.login.password || ''), totp: String(i.login.totp || ''), pk: i.login.fido2Credentials || [] }))
 
+// Una contraseña al azar: de cada grupo elegido, al menos una (también la usa KeePassXC: su generador abre una ventana suya)
+function generar(o = {}) {
+  const L = Math.min(128, Math.max(8, Number(o.largo) || 20))
+  const grupos = [['uppercase', 'ABCDEFGHJKLMNPQRSTUVWXYZ'], ['lowercase', 'abcdefghijkmnopqrstuvwxyz'], ['number', '23456789'], ['special', '!@#$%^&*']]
+    .filter(([n]) => o[n] !== false).map(([, s]) => s)
+  const todo = grupos.join('') || 'abcdefghijkmnopqrstuvwxyz', c = grupos.map(s => s[crypto.randomInt(s.length)])
+  while (c.length < L) c.push(todo[crypto.randomInt(todo.length)])
+  for (let i = c.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [c[i], c[j]] = [c[j], c[i]] }
+  return c.join('')
+}
+
 // CSV de Chrome, Edge, Firefox, Safari o Bitwarden: por el nombre de las columnas
 const csv = s => {
   const filas = [], f = []; let c = '', q = false
@@ -239,15 +250,7 @@ module.exports = (dir, cfg) => {
       const name = String(n || '').trim(); if (!name) throw new Error(t('Falta el nombre'))
       const c = { id: crypto.randomUUID(), name }; abierta(); guardar(() => datos.folders.push(c)); return copia(c)
     },
-    async generar(o = {}) { // de cada grupo elegido, al menos una
-      const L = Math.min(128, Math.max(8, Number(o.largo) || 20))
-      const grupos = [['uppercase', 'ABCDEFGHJKLMNPQRSTUVWXYZ'], ['lowercase', 'abcdefghijkmnopqrstuvwxyz'], ['number', '23456789'], ['special', '!@#$%^&*']]
-        .filter(([n]) => o[n] !== false).map(([, s]) => s)
-      const todo = grupos.join('') || 'abcdefghijkmnopqrstuvwxyz', c = grupos.map(s => s[crypto.randomInt(s.length)])
-      while (c.length < L) c.push(todo[crypto.randomInt(todo.length)])
-      for (let i = c.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [c[i], c[j]] = [c[j], c[i]] }
-      return c.join('')
-    },
+    async generar(o = {}) { return generar(o) },
     async sincronizar() {},
     // Importar: un JSON de Bitwarden sin cifrar, un CSV (Chrome, Edge, Firefox, Safari, Bitwarden) o { items, folders } (traer las de
     // Bitwarden: gestores.js). Lo que ya estaba (misma dirección, usuario y clave) no se repite. Da cuántas entraron y cuántas ya estaban
@@ -311,4 +314,5 @@ module.exports = (dir, cfg) => {
 }
 module.exports.coincide = coincide
 module.exports.resumir = resumir
+module.exports.generar = generar
 module.exports.llavero = () => !!llavero()

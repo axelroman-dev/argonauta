@@ -45,7 +45,7 @@ module.exports = ctx => {
     const sm = submenu => ({ label: g.nombre, submenu })
     const boveda_ = { label: t('Abrir la bóveda'), click: () => ctx.bov.show() }
     const r = await g.buscar(u)
-    if (r.aviso) return sm([r.aviso.accion ? { label: r.aviso.accion === 'crear' ? r.aviso.texto : t('Desbloquear…'), click: () => desbloquear(g.id) } : { label: r.aviso.texto, enabled: false }, { type: 'separator' }, boveda_])
+    if (r.aviso) return sm([r.aviso.accion ? { label: r.aviso.accion === 'desbloquear' ? t('Desbloquear…') : r.aviso.texto, click: () => desbloquear(g.id) } : { label: r.aviso.texto, enabled: false }, { type: 'separator' }, boveda_])
     const esc = s => s.replace(/&/g, '&&'), nombre = i => esc(i.u && i.n && i.u !== i.n ? `${i.u} · ${i.n}` : i.u || i.n)
     const copia = (s, secreto) => boveda.copiar(s, secreto).then(() => note(secreto ? t('Copiado: se borra del portapapeles en 60 s') : t('Copiado'), { tono: 'ok', id: 'bov' }))
     const sub = (filtro, fn) => { const l = r.items.filter(filtro); return l.length ? l.map(i => ({ label: nombre(i), click: () => fn(i) })) : [{ label: t('Nada guardado para este sitio'), enabled: false }] }
@@ -75,7 +75,7 @@ module.exports = ctx => {
     const x = m && (m[1] === 'otp' ? otpEn : ofrecidosEn) === deOrigen(ctx.wc.getURL()) && lista[parseInt(m[2])]
     if (x && !x.m) world(`window.__arg?.pedido === ${JSON.stringify(text.slice(4))} && !(window.__arg.pedido = '')`).then(ok => {
       if (!ok) return
-      if (x.a === 'desbloquear' || x.a === 'crear') return desbloquear(x.id)
+      if (x.a === 'desbloquear' || x.a === 'crear' || x.a === 'asociar') return desbloquear(x.id)
       if (m[1] === 'otp') { const c = totpM.codigo(x.otp); return c && world(`__arg.fillOtp(${JSON.stringify(c.codigo)})`) } // recalculado: pudo cambiar mientras elegía
       usadoGestor = x.id ? { host: new URL(ctx.wc.getURL()).host, u: x.u, p: x.p } : null
       world(`__arg.fill(${JSON.stringify(x.u)}, ${JSON.stringify(x.p)}, ${!!m[3]})`)

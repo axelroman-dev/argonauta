@@ -13,6 +13,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), `argonauta-prueba-${process.pi
 app.setPath('appData', dir); app.setPath('pictures', dir); app.setPath('downloads', path.join(dir, 'Descargas'))
 process.env.ARGONAUTA_IDIOMA = 'es' // las pruebas miran los textos en español, sea cual sea el idioma del sistema
 process.env.ARGONAUTA_SYNC_MS = '300' // el sync tras guardar, enseguida
+process.env.ARGONAUTA_KEEPASSXC = path.join(os.tmpdir(), `argonauta-sin-keepassxc-${process.pid}`) // nunca el KeePassXC de verdad del que corre las pruebas (su prueba pone uno falso)
 process.env.ARGONAUTA_LLAVERO ||= 'prueba' // las contraseñas de argonauta: un llavero del sistema falso, igual en Linux (Xvfb no tiene), Windows y macOS // las capturas también van al directorio temporal
 fs.mkdirSync(path.join(dir, 'argonauta')); fs.writeFileSync(path.join(dir, 'argonauta', 'ajustes.json'), '{ "bienvenida": "prueba" }') // sin la bienvenida
 app.commandLine.appendSwitch('host-resolver-rules', 'MAP externo.test 127.0.0.1')
@@ -2261,7 +2262,7 @@ web.on('listening', () => tls.on('listening', () => {
         ;[...require('./src/comun').wins].find(w => w.win === win).ajustes('contrasenas'); await until(() => view('contrasenas')?.getVisible(), 'Ajustes › Contraseñas')
         await until(() => js(view('contrasenas').webContents, '/Desbloqueado/.test(lista.innerText)'), 'su estado')
         if (process.env.FOTOS) fs.writeFileSync(path.join(process.env.FOTOS, 'contrasenas.png'), (await view('contrasenas').webContents.capturePage()).toPNG())
-        await eligeGestor(view('contrasenas').webContents, 2)
+        await eligeGestor(view('contrasenas').webContents, 3) // argonauta, Bitwarden, KeePassXC, ninguno
         await until(() => aj.prefs.gestores?.usar === 'ninguno', 'ninguno en ajustes.json'); key(view('contrasenas').webContents, 'Escape')
         // el código de verificación: en un campo y en seis cajitas; el secreto no llega a la página
         aj.save({ gestores: { bitwarden: { on: true, puerto: bw.address().port } } })
@@ -2359,7 +2360,7 @@ web.on('listening', () => tls.on('listening', () => {
         await js(vc(), 'document.querySelectorAll("input[name=usar]")[2].click(), 1'); await until(() => js(vc(), '!!document.querySelector(".conf")'), 'la siguiente confirmación')
         await js(vc(), 'load({ ...O, usar: "bitwarden", msg: "tarde" }), 1'); if (!await js(vc(), '!!document.querySelector(".conf") && st.textContent === "tarde"')) throw new Error('una respuesta tardía borró la confirmación')
         await js(vc(), 'document.querySelector(".conf .sec, .conf button:not(.pri)").click(), 1')
-        await eligeGestor(vc(), 2); await until(() => G.usar() === 'ninguno' && !G.principal(), 'ninguno')
+        await eligeGestor(vc(), 3); await until(() => G.usar() === 'ninguno' && !G.principal(), 'ninguno')
         await until(() => js(title.webContents, 'bov.hidden'), 'sin escudo con ninguno')
         await carga(); await wait(500); if (/propia/.test(await lista())) throw new Error('con ninguno sigue en el desplegable')
         key(vc(), 'Escape')
@@ -2525,6 +2526,96 @@ web.on('listening', () => tls.on('listening', () => {
         aj.save({ gestores: undefined }); menu = null; wc().emit('context-menu', {}, { isEditable: true, editFlags: {}, x: 50, y: 50, linkURL: '', srcURL: '', mediaType: 'none', selectionText: '' })
         await until(() => menu, 'el menú'); if (menu.some(i => i.label === 'Bitwarden')) throw new Error('Bitwarden con Bitwarden apagado')
       } finally { Menu.buildFromTemplate = real; aj.save({ gestores: undefined }); bw.close(); await go(`${L}/`, 'Inicio') }
+    })
+    await check('KeePassXC: por su protocolo (cifrado como libsodium); desbloquear y conectar en su ventana, el desplegable, guardar y actualizar, la bóveda del sitio, desconectar', async () => {
+      // NaCl box igual que libsodium (crypto_box_easy, vectores sacados de libsodium)
+      const N = require('./src/nacl'), H = s => Buffer.from(s, 'hex')
+      for (const v of [
+        { ask: '5091949c38895a2c1ad10cf97699848bb7e39ec8710b0dce7db412e12b3b1201', apk: '64c26c35572248e37641826a2c9eb3eea470d921cf67835da376926bc2312158', bsk: '841a11b0b2f678013d0a29af3fe35d0269b5847d1dff1b33b1a63da53cd73051', bpk: '42c707cc4bc148dc3a31ce37d274dd0c7ed61a5d42625d0ffc41344971850038', n: '5e7302cfcbca1963124ba5eb0378906600f4b975d3a2b605', m: '', c: 'f369a1067bd2f148419b7b37d0443afe' },
+        { ask: 'e7cefe3e7b625e3838fc3d840de88386dc596f6921e82465456d9fb6b1d26adb', apk: '32c4edb07f909e23e92d02b48ae81f76fc42461b194b1459257e91b712cd160f', bsk: '4b74ec70a35fc6ca326382c02d881cc6ad81d3b94446fad15ecb305e225fc674', bpk: '5d53fa3c149f1d0968db08e27522c34bcb587a98d7d11eb747869074a41d2209', n: '43986e933f557d1e7eed2517c33801b4646b5e9897fce8a2', m: '1f4939310c251a187f3f45d2801002c6c3', c: '90ffdd71b67f39066f3fd275267f069505965199c91925353235c25dd902fd9193' },
+        { ask: '45c792f5db822abf367fddcdcda65aa03b5e5e7d4db1f31b4e209ca5c0a55b20', apk: 'd1dad660c06ac77a5da65ce6364762555bdb8c152f53248d8a80dd34017d7b7b', bsk: 'd5c1990a0c0e82bd2151a59a934c439bdf4cdeb382065f97c1eeed037c783832', bpk: '111bc8105557b81e2434a9721dad18d1b19aad282bf080baaa545ec2d15dd46f', n: 'e2ede460fae54856004bdded02a5b1afa110921af7193729',
+          m: '324ce2c4a46d757ffc1e7577a1fb3ba500a176442c5850dcb6f81d857f247480119561dd3de682024f7a69a0fea81295e7e0b9fefc07ef6e7a2e83c38960b5b675', c: '601ee92dbcdfe8a7e55fe7149fcca741a13cfa43075e82701c7c38928b6b2cfc8ecff2c4d46cbffbb0b02cf68b96068d4b2603110b3c9ac6ab7198a6d76880c9ceeb34272a3bb19277e8b8a9e13e2b6709' },
+      ]) {
+        if (N.publica(H(v.ask)).toString('hex') !== v.apk) throw new Error('la pública')
+        if (N.box(H(v.m), H(v.n), H(v.bpk), H(v.ask)).toString('hex') !== v.c) throw new Error('box distinto de libsodium, ' + v.m.length / 2 + ' bytes')
+        if (N.boxAbrir(H(v.c), H(v.n), H(v.apk), H(v.bsk))?.toString('hex') !== v.m) throw new Error('no abre lo de libsodium')
+        const mal = H(v.c); mal[0] ^= 1; if (N.boxAbrir(mal, H(v.n), H(v.apk), H(v.bsk))) throw new Error('abre un mensaje alterado')
+      }
+      // Un KeePassXC falso con el protocolo de verdad: cifra con un par suyo por conexión, desbloquea al pedirlo (como si el usuario lo hiciera)
+      // y acepta la asociación
+      const net = require('net'), aj = require('./src/ajustes'), kxm = require('./src/keepassxc')
+      const kx = { cerrada: true, hash: 'h-prueba', asoc: {}, cuentas: [{ uuid: 'k1', name: 'Cuenta KP', login: 'kpuser', password: 'kp-secreto' }], pedidas: [] }
+      const srv = net.createServer(s => {
+        const par = N.pares(); let cpk = null, buf = ''; s.setEncoding('utf8')
+        const manda = o => s.write(JSON.stringify(o))
+        s.on('data', d => { buf += d; let m; try { m = JSON.parse(buf) } catch { return } buf = ''
+          if (m.action === 'change-public-keys') { cpk = Buffer.from(m.publicKey, 'base64'); return manda({ action: m.action, version: '2.8.0', publicKey: par.publica.toString('base64'), nonce: N.incrementar(Buffer.from(m.nonce, 'base64')).toString('base64'), success: 'true' }) }
+          const n = Buffer.from(m.nonce, 'base64'), raw = cpk && N.boxAbrir(Buffer.from(m.message, 'base64'), n, cpk, par.privada)
+          const err = (c, e) => manda({ action: m.action, errorCode: String(c), error: e })
+          if (!raw) return err(4, 'Cannot decrypt message')
+          const q = JSON.parse(raw.toString('utf8')); kx.pedidas.push({ ...q, trigger: m.triggerUnlock })
+          const ok = o => { const n2 = N.incrementar(n); manda({ action: m.action, nonce: n2.toString('base64'), message: N.box(Buffer.from(JSON.stringify({ ...o, version: '2.8.0', success: 'true', nonce: n2.toString('base64') })), n2, cpk, par.privada).toString('base64') }) }
+          if (q.action === 'get-databasehash') { if (!kx.cerrada) return ok({ hash: kx.hash }); if (m.triggerUnlock === 'true') setTimeout(() => { kx.cerrada = false }, 300); return err(1, 'Database not opened') }
+          if (kx.cerrada) return err(1, 'Database not opened')
+          if (q.action === 'associate') { kx.asoc['argonauta-prueba'] = q.idKey; return ok({ hash: kx.hash, id: 'argonauta-prueba' }) }
+          if (q.action === 'test-associate') return kx.asoc[q.id] && kx.asoc[q.id] === q.key ? ok({ hash: kx.hash, id: q.id }) : err(8, 'Association failed')
+          if (!(q.keys || [{ id: q.id, key: kx.asoc[q.id] }]).some(k => k.key && kx.asoc[k.id] === k.key)) return err(8, 'Association failed')
+          if (q.action === 'get-logins') { const l = new URL(q.url).hostname === 'localhost' ? kx.cuentas : []; return l.length ? ok({ count: l.length, entries: l, hash: kx.hash, id: '' }) : err(15, 'No logins found') }
+          if (q.action === 'set-login') {
+            if (q.uuid) Object.assign(kx.cuentas.find(c => c.uuid === q.uuid), { login: q.login, password: q.password })
+            else kx.cuentas.push({ uuid: 'k' + (kx.cuentas.length + 1), name: new URL(q.url).host, login: q.login, password: q.password })
+            return ok({ count: null, entries: null, error: '' })
+          }
+          if (q.action === 'lock-database') { kx.cerrada = true; return err(1, 'Database not opened') }
+          err(12, 'Incorrect action')
+        })
+      })
+      const sock = process.platform === 'win32' ? `\\\\.\\pipe\\argonauta-kx-${process.pid}` : path.join(os.tmpdir(), `akx-${process.pid}`)
+      await new Promise(r => srv.listen(sock, r)); kxm.cerrar(); process.env.ARGONAUTA_KEEPASSXC = sock
+      const G = require('./src/gestores'), g = G.gestor('keepassxc'), KJ = path.join(dir, 'argonauta', 'keepassxc.json')
+      fs.writeFileSync(path.join(dir, 'argonauta', 'usuarios.json'), JSON.stringify({ [`localhost:${P}`]: [{ nombre: 'Ana', usuario: 'ana', clave: 'a1' }] }), { mode: 0o600 })
+      const iso = c => wc().executeJavaScriptInIsolatedWorld(1001, [{ code: c }]), lista = () => iso('JSON.stringify(window.__arg?.list || [])')
+      const carga = async () => { await go(`${L}/login`, 'Login'); await until(() => iso('!!window.__arg?.box'), 'el desplegable listo'); await js(wc(), 'u.focus(), 1') }
+      try {
+        await G.op({ op: 'usar', id: 'keepassxc' }); if (await g.estado() !== 'locked') throw new Error('estado: ' + await g.estado())
+        // bloqueado y sin conectar: el desplegable ofrece desbloquear; elegirlo pide a KeePassXC su ventana y después la conexión
+        await carga(); await until(async () => /desbloquear/i.test(await lista()), 'desbloquear en el desplegable'); await until(() => iso('__arg.visible()'), 'abierto'); await wait(500)
+        key(wc(), 'Down'); key(wc(), 'Enter'); await wait(300); const tras = await js(wc(), 'u.value')
+        await until(async () => /kpuser/.test(await lista()), 'desbloqueado y conectado: sus cuentas', 15000).catch(async e => { throw new Error(e.message + ': ' + JSON.stringify({ tras, l: await lista(), kx: { cerrada: kx.cerrada, asoc: kx.asoc, p: kx.pedidas.map(q => q.action + (q.trigger ? '!' : '')) }, av: await avisos() })) })
+        if (!kx.pedidas.some(q => q.action === 'get-databasehash' && q.trigger === 'true')) throw new Error('no pidió la ventana de desbloquear')
+        if (!kx.asoc['argonauta-prueba']) throw new Error('no se asoció')
+        const l = await lista(); if (/kp-secreto/.test(l)) throw new Error('la clave llegó a la página: ' + l)
+        if (JSON.stringify(JSON.parse(l).map(x => [x.u, x.g])) !== '[["ana",""],["kpuser","KeePassXC"]]') throw new Error(l)
+        const gl = kx.pedidas.filter(q => q.action === 'get-logins').at(-1); if (gl.url !== `${L}/login` || gl.keys?.[0]?.id !== 'argonauta-prueba') throw new Error(JSON.stringify(gl))
+        const kj = fs.readFileSync(KJ, 'utf8'); if (!/"llavero"/.test(kj) || /argonauta-prueba/.test(kj)) throw new Error('keepassxc.json sin el llavero: ' + kj)
+        if (process.platform !== 'win32' && (fs.statSync(KJ).mode & 0o777) !== 0o600) throw new Error('keepassxc.json sin permisos 600')
+        await until(() => iso('__arg.visible()'), 'abierto'); key(wc(), 'Down'); key(wc(), 'Enter')
+        await until(async () => await js(wc(), 'u.value + ":" + p.value') === 'kpuser:kp-secreto', 'rellenado desde KeePassXC')
+        // guardar uno nuevo y actualizar una clave (set-login, con la dirección del sitio); borrar no se puede
+        await g.crear({ type: 1, name: 'x', login: { username: 'nuevo', password: 'n1', uris: [{ uri: `${L}/login` }] } })
+        if (!kx.cuentas.some(c => c.login === 'nuevo' && c.password === 'n1') || kx.pedidas.filter(q => q.action === 'set-login').at(-1).url !== L) throw new Error('set-login: ' + JSON.stringify(kx.pedidas.at(-2)))
+        const it = await g.item('k1'); await g.editar('k1', { ...it, login: { ...it.login, password: 'kp-2' } })
+        if (kx.cuentas[0].password !== 'kp-2' || kx.cuentas.length !== 2) throw new Error('actualizar: ' + JSON.stringify(kx.cuentas))
+        if (!await g.borrar('k1').then(() => false, e => /KeePassXC/.test(e.message))) throw new Error('borró')
+        // la bóveda: las del sitio, sin «Todas» ni borrar; el editor, usuario, clave y dirección
+        const V = () => view('boveda'), ev = c => js(V().webContents, c)
+        key(wc(), 'Y', ['control', 'shift']); await until(() => V()?.getVisible(), 'la tarjeta'); await until(() => ev('!pru.hidden'), 'los de prueba (localhost)'); await ev('pBov.click(), 1')
+        await until(() => ev('!lst.hidden && /kpuser/.test(filas.innerText) && /nuevo/.test(filas.innerText) && /solo le da/.test(filas.innerText) && !/Todas/i.test(filas.innerText)'), 'las del sitio')
+        await ev('filas.querySelector(".r").click(), 1'); await until(() => ev('!det.hidden && borrar.hidden'), 'una cuenta, sin borrar')
+        await ev('editar.click(), 1'); await until(() => ev('!ed.hidden && eN.closest("label").hidden && eT.closest("label").hidden && eC.closest("label").hidden && !eU.closest("label").hidden && !eP.closest("label").hidden'), 'el editor de KeePassXC')
+        key(V().webContents, 'Escape'); await until(() => !V().getVisible(), 'cerrada')
+        // Ajustes › Contraseñas: KeePassXC elegido y desbloqueado
+        ;[...require('./src/comun').wins].find(w => w.win === win).ajustes('contrasenas'); await until(() => view('contrasenas')?.getVisible(), 'Ajustes › Contraseñas')
+        await until(() => js(view('contrasenas').webContents, 'document.querySelector("input[value=keepassxc]").checked && /Desbloqueado/.test(lista.innerText) && /Desconectar/.test(lista.innerText)'), 'su estado')
+        key(view('contrasenas').webContents, 'Escape')
+        // desconectar olvida la asociación; sin KeePassXC, «falta»
+        await G.op({ op: 'olvidar', id: 'keepassxc' }); if (fs.existsSync(KJ) || await g.estado() !== 'sinAsociar') throw new Error('sigue conectado')
+        kxm.cerrar(); await new Promise(r => srv.close(r)); if (await g.estado() !== 'falta') throw new Error('sin KeePassXC: ' + await g.estado())
+      } finally {
+        process.env.ARGONAUTA_KEEPASSXC = path.join(os.tmpdir(), `argonauta-sin-keepassxc-${process.pid}`); srv.close(); kxm.cerrar(); aj.save({ gestores: undefined }); for (const w of require('./src/comun').wins) w.paint()
+        for (const f of [KJ, path.join(dir, 'argonauta', 'usuarios.json')]) fs.rmSync(f, { force: true })
+        await go(`${L}/`, 'Inicio')
+      }
     })
     await check('extensiones: el botón de la barra abre el gestor, con el catálogo de las probadas', async () => {
       const tb = win.contentView.children[0].webContents
@@ -2882,7 +2973,7 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('bienvenida: seis pasos (zen o clásico; Tus máquinas conecta un repo), desde la paleta; Esc la cierra y queda anotada; las novedades', async () => {
       const ajustes = require('./src/ajustes')
-      if (!ajustes.novedades('0.7.2') || !ajustes.novedades('0.11.2') || !ajustes.novedades('0.25.0') || !ajustes.novedades('0.26.1') || ajustes.novedades('0.27.0') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.27.0' || ajustes.vista('0.27.1') !== '0.27.1') throw new Error('novedades()')
+      if (!ajustes.novedades('0.7.2') || !ajustes.novedades('0.11.2') || !ajustes.novedades('0.25.0') || !ajustes.novedades('0.27.1') || ajustes.novedades('0.28.0') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.28.0' || ajustes.vista('0.28.1') !== '0.28.1') throw new Error('novedades()')
       if (require('./src/ajustes').firstRun) throw new Error('con ajustes.json no es la primera vez')
       shift('P'); const pal = await until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta')
       await js(pal.webContents, 'i.value = "bienvenida"; i.oninput(), 1'); key(pal.webContents, 'Return')

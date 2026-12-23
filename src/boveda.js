@@ -33,7 +33,7 @@ module.exports = Object.assign(x => {
     async estado() {
       const g = gestores.de(x.PG).principal(); if (!g) return { estado: 'apagado' }
       let e = await g.estado(); if (e === 'nueva' && g.llavero()) { await g.crearBoveda(); e = await g.estado() } // con el llavero, se crea sola
-      const u = x.url(), o = { estado: e, host: host(u), local: require('./comun').local(u), nombre: g.nombre, propio: !!g.propio, sincroniza: !!g.sincroniza, bloquea: !g.propio || g.protegida(), minimo: g.minimo }
+      const u = x.url(), o = { estado: e, host: host(u), local: require('./comun').local(u), nombre: g.nombre, propio: !!g.propio, sincroniza: !!g.sincroniza, bloquea: !g.propio || g.protegida(), minimo: g.minimo, externo: !!g.externo, limites: g.limites || null } // KeePassXC: lo que su protocolo no tiene, no se muestra
       if (e === 'unlocked') {
         if (/^https?:/.test(u)) o.sitio = ((await g.buscar(u)).items || []).map(i => ({ id: i.id, n: i.n, u: i.u, totp: !!i.totp, pk: !!i.pk.length }))
         o.carpetas = (await g.carpetas()).filter(c => c.id).map(c => ({ id: c.id, n: c.name }))
@@ -58,6 +58,7 @@ module.exports = Object.assign(x => {
     async borrar(o) { await bw().borrar(String(o.id)); return true }, // en Bitwarden, a su papelera
     async generar(o) { return bw().generar(o) },
     async carpeta(o) { const r = await bw().crearCarpeta(String(o.n || '')); return { id: r.id, n: r.name } },
+    async asociar() { await bw().asociar(); return true }, // KeePassXC: se acepta en su ventana
     async desbloquear(o) { const r = await bw().desbloquear(String(o.clave || '')); if (r.error) throw new Error(r.error); return true },
     async crear(o) { // la bóveda propia, la primera vez, en un equipo sin llavero del sistema: con contraseña maestra
       const g = bw(); if (!g.propio) return false

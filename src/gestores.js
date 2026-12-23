@@ -1,4 +1,4 @@
-// Gestores de contraseñas: el de argonauta (gestor-propio.js, el de siempre), Bitwarden o ninguno; uno a la vez en cada perfil, como
+// Gestores de contraseñas: el de argonauta (gestor-propio.js, el de siempre), Bitwarden, KeePassXC (keepassxc.js) o ninguno; uno a la vez en cada perfil, como
 // elegir el navegador predeterminado. Todos hablan como Bitwarden (sus métodos y el formato de sus cuentas). Sus claves en el desplegable
 // de los login (selector.js), en su propio grupo, debajo de las de prueba (usuarios.json, que siguen aparte). Las de Bitwarden no se
 // guardan en argonauta; las de argonauta viajan con el sync (cifradas). Se le piden al gestor al enfocar un login, y la página solo
@@ -10,7 +10,7 @@
 // corriendo y bw está instalado, argonauta lo arranca y lo cierra al salir. Iniciar sesión es una vez, en la terminal (bw login);
 // desbloquear, con la contraseña maestra en la tarjeta de argonauta (dialogo.js), que va solo a bw.
 const http = require('http'), { spawn } = require('child_process'), fs = require('fs')
-const { t } = require('./idioma'), propio = require('./gestor-propio'), ajustes = require('./ajustes'), { wait, porPerfil } = require('./comun'), { ejecutable, entorno } = require('./ejecutables')
+const { t } = require('./idioma'), propio = require('./gestor-propio'), keepassxc = require('./keepassxc'), ajustes = require('./ajustes'), { wait, porPerfil } = require('./comun'), { ejecutable, entorno } = require('./ejecutables')
 
 const pedir = (puerto, metodo, ruta, cuerpo) => new Promise((ok, mal) => {
   const b = cuerpo && JSON.stringify(cuerpo)
@@ -101,7 +101,7 @@ const hacerBitwarden = cfg => ({
 // del sistema, o con una contraseña maestra (dos veces) si no hay llavero; bloqueada, se desbloquea con la tarjeta de argonauta (dialogo.js).
 // true si quedó abierto; false si el usuario no quiso o no se pudo
 const abrir = async (g, dlg, note, texto) => {
-  for (;;) {
+  for (let vuelta = 0; vuelta < 6; vuelta++) { // KeePassXC: conectar y después desbloquear; no más que eso
     let e; try { e = await g.estado() } catch (x) { note(`${g.nombre}: ${x.message}`, 'err'); return false }
     if (e === 'unlocked') return true
     let r
@@ -113,13 +113,21 @@ const abrir = async (g, dlg, note, texto) => {
       if (!c2) return false
       if (c !== c2) { note(t('Las dos contraseñas no coinciden'), 'err'); continue }
       try { r = await g.crearBoveda(c) } catch (x) { r = { error: x.message } }
-    } else if (e === 'locked') {
+    } else if (e === 'locked' && !g.externo) {
       const c = await dlg.clave({ titulo: t('Desbloquear {g}', { g: g.nombre }), texto: texto || (g.propio ? t('Tu contraseña maestra descifra la bóveda en este equipo; argonauta no la guarda.') : t('Tu contraseña maestra va solo a {g}, en este equipo; argonauta no la guarda.', { g: g.nombre })), boton: t('Desbloquear') })
       if (!c) return false
       try { r = await g.desbloquear(c) } catch (x) { r = { error: x.message } }
-    } else { if (e === 'llavero') note(`${g.nombre}: ${t('El llavero del sistema no abre la bóveda')}`, 'err'); return false }
+    } else if (e === 'locked' && g.externo) { // KeePassXC: se desbloquea en su ventana
+      note(t('Desbloquea {g} en su ventana', { g: g.nombre }), { id: 'gestor' })
+      try { r = await g.desbloquear() } catch (x) { r = { error: x.message } }
+      if (r?.error) { note(`${g.nombre}: ${r.error}`, 'err'); return false }
+    } else if (e === 'sinAsociar') { // KeePassXC: aceptar la conexión en su ventana, una vez
+      note(t('Acepta la conexión con argonauta en la ventana de {g}', { g: g.nombre }), { id: 'gestor' })
+      try { await g.asociar() } catch (x) { note(`${g.nombre}: ${x.message}`, 'err'); return false }
+    } else { if (e === 'falta' && g.externo) note(t('Abre KeePassXC con la integración con navegadores encendida'), 'err'); if (e === 'llavero') note(`${g.nombre}: ${t('El llavero del sistema no abre la bóveda')}`, 'err'); return false }
     if (r?.error) note(`${g.nombre}: ${r.error}`, 'err')
   }
+  return false
 }
 
 // Pasar las cuentas de un gestor al otro (los dos abiertos): sin repetir las que ya están (misma dirección, usuario y clave)
@@ -140,16 +148,16 @@ const traspasar = async (de, a) => {
   return { nuevas, repetidas }
 }
 
-// ajustes.json del perfil → gestores: { usar: 'argonauta' | 'bitwarden' | 'ninguno', argonauta: { bloqueo }, bitwarden: { puerto } }.
+// ajustes.json del perfil → gestores: { usar: 'argonauta' | 'bitwarden' | 'keepassxc' | 'ninguno', argonauta: { bloqueo }, bitwarden: { puerto } }.
 // Sin usar, argonauta (o Bitwarden, si estaba encendido de antes: gestores.bitwarden.on)
-const USOS = ['argonauta', 'bitwarden', 'ninguno']
+const USOS = ['argonauta', 'bitwarden', 'keepassxc', 'ninguno']
 const fabrica = porPerfil((dir, perfil) => {
   const aj = ajustes.perfil(perfil), crudo = k => aj.prefs.gestores?.[k] || {}
   const usar = () => { const u = aj.prefs.gestores?.usar; return USOS.includes(u) ? u : crudo('bitwarden').on === true ? 'bitwarden' : 'argonauta' }
   const cfg = k => ({ ...crudo(k), on: usar() === k })
   const poner = (k, o) => aj.save({ gestores: { ...aj.prefs.gestores, [k]: { ...crudo(k), ...o } } })
   const ponerUso = u => { const { on: _a, ...a } = crudo('argonauta'), { on: _b, ...b } = crudo('bitwarden'); aj.save({ gestores: { ...aj.prefs.gestores, argonauta: a, bitwarden: b, usar: u } }) }
-  const GESTORES = [propio(dir, () => cfg('argonauta')), hacerBitwarden(() => cfg('bitwarden'))]
+  const GESTORES = [propio(dir, () => cfg('argonauta')), hacerBitwarden(() => cfg('bitwarden')), keepassxc(dir, () => cfg('keepassxc'), propio.generar)]
   const gestor = id => GESTORES.find(g => g.id === id)
   const activos = () => GESTORES.filter(g => g.on())
   const principal = () => activos()[0] || null // el de la bóveda, las passkeys y «¿Guardar?»: uno a la vez
@@ -160,7 +168,7 @@ const fabrica = porPerfil((dir, perfil) => {
   }))
   // Para Ajustes › Contraseñas
   const lista = async () => ({ usar: usar(), l: await Promise.all(GESTORES.map(async g => {
-    const o = { id: g.id, nombre: g.nombre, on: g.on(), puerto: g.puerto(), instalado: g.instalado(), propio: !!g.propio }
+    const o = { id: g.id, nombre: g.nombre, on: g.on(), puerto: g.puerto(), instalado: g.instalado(), propio: !!g.propio, externo: !!g.externo }
     if (g.propio) Object.assign(o, { bloqueo: g.bloqueo(), llavero: g.llavero(), minimo: g.minimo })
     if (o.on || g.propio) try { o.estado = await g.estado(); if (g.propio) Object.assign(o, { cuantas: g.cuantas(), protegida: g.protegida() }) } catch (e) { o.estado = 'error'; o.error = e.message }
     return o
@@ -175,6 +183,12 @@ const fabrica = porPerfil((dir, perfil) => {
     if (k === 'puerto') { const n = Number(puerto); if (!Number.isInteger(n) || n < 1 || n > 65535) throw new Error(t('Puerto no válido')); poner(id, { puerto: n === 8087 ? undefined : n }); return t('Puerto guardado') }
     if (k === 'desbloquear') { const r = await g.desbloquear(String(clave || '')); if (r.error) throw new Error(r.error); return t('{g}: desbloqueado', { g: g.nombre }) }
     if (k === 'bloquear') { await g.bloquear(); return t('{g}: bloqueado', { g: g.nombre }) }
+    if (g.externo) { // KeePassXC: conectar (lo acepta en su ventana), desbloquear en su ventana, desconectar
+      if (k === 'asociar') return t('Conectado con KeePassXC como «{n}»', { n: await g.asociar() })
+      if (k === 'abrir') { const r = await g.desbloquear(); if (r.error) throw new Error(r.error); return t('{g}: desbloqueado', { g: g.nombre }) }
+      if (k === 'olvidar') { g.olvidar(); return t('argonauta ya no está conectado con KeePassXC (quita la conexión también en KeePassXC › Ajustes de la base › Integración con navegadores)') }
+      return ''
+    }
     // Pasar las cuentas: «traer» las de Bitwarden a argonauta, o «llevar» las de argonauta a Bitwarden
     if (k === 'traer' || k === 'llevar') {
       const P = gestor('argonauta'), B = gestor('bitwarden'), [de, a] = k === 'traer' ? [B, P] : [P, B]

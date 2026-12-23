@@ -1,10 +1,10 @@
 <!--
   Ajustes › Contraseñas: dónde se guardan las contraseñas de este perfil (gestores.js; una opción, como el navegador predeterminado):
-  argonauta (gestor-propio.js, la de siempre), Bitwarden o ninguno. Sus claves salen en el desplegable de los login junto a las de prueba
+  argonauta (gestor-propio.js, la de siempre), Bitwarden, KeePassXC (keepassxc.js) o ninguno. Sus claves salen en el desplegable de los login junto a las de prueba
   (Usuarios de prueba, que siguen aparte). main llama a load({ usar, l: [{ id, nombre, on, puerto, instalado, propio, estado, error,
   bloqueo, llavero, minimo, cuantas, protegida }], msg, bad }). Cambiar de gestor pide confirmación (pide()): con las flechas del teclado
   un grupo de opciones cambia al moverse, y un clic de más dejaba las contraseñas sin ofrecerse. Avisa arg:gestores:{ op: usar | puerto | desbloquear | bloquear | estado |
-  crear | maestra | sinMaestra | bloqueo | importar | exportar | traer | llevar, id, puerto, clave, nueva, nueva2, minutos }.
+  crear | maestra | sinMaestra | bloqueo | importar | exportar | traer | llevar | asociar | abrir | olvidar, id, puerto, clave, nueva, nueva2, minutos }.
 -->
 <style>
   .op { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid #2a2a2e; border-radius: 10px; cursor: pointer; margin-bottom: 8px }
@@ -44,7 +44,7 @@
   let esperando = false // se mandó algo: su respuesta (load con msg) pinta, aunque haya un formulario escrito (el que se mandó)
   const send = o => { esperando = true; console.log('arg:gestores:' + JSON.stringify(o)) }
   const ESTADO = { unlocked: ['ok', '{{Desbloqueado}}'], locked: ['warn', '{{Bloqueado}}'], unauthenticated: ['warn', '{{Sin sesión: bw login en la terminal}}'],
-    falta: ['err', '{{No encuentro bw serve}}'], error: ['err', '{{Error}}'], llavero: ['err', '{{El llavero del sistema no abre la bóveda}}'] }
+    falta: ['err', '{{No encuentro bw serve}}'], sinAsociar: ['warn', '{{Sin conectar con argonauta}}'], error: ['err', '{{Error}}'], llavero: ['err', '{{El llavero del sistema no abre la bóveda}}'] }
   prueba.onclick = () => console.log('arg:ajustes:credenciales'); prueba.onkeydown = e => { if (e.key === 'Enter') prueba.click() }
   const clave = (ph, ac = 'off') => el('input', { type: 'password', placeholder: ph, autocomplete: ac, ariaLabel: ph }) // el placeholder no es una etiqueta
   // Un formulario de contraseñas: los campos, el botón y lo que manda (Enter en el último también lo manda). Mostrar u ocultar lo escrito,
@@ -74,10 +74,13 @@
     for (const r of lista.querySelectorAll('input[name=usar]')) r.checked = r.value === O.usar // hasta confirmar, sigue el de antes
     document.querySelector('.conf')?.remove()
     if (id === O.usar) return alDia()
-    const P = O.l.find(g => g.id === 'argonauta'), B = O.l.find(g => g.id === 'bitwarden'), nombre = { argonauta: 'argonauta', bitwarden: 'Bitwarden' }
+    const P = O.l.find(g => g.id === 'argonauta'), B = O.l.find(g => g.id === 'bitwarden'), K = O.l.find(g => g.id === 'keepassxc'), nombre = { argonauta: 'argonauta', bitwarden: 'Bitwarden', keepassxc: 'KeePassXC' }
     const l = []
     if (O.usar === 'argonauta' && P?.cuantas) l.push($t('{{Tus {n} contraseñas de argonauta no se borran: se quedan en este equipo, pero no se ofrecen ni se sincronizan hasta que vuelvas a elegirlo.}}', { n: P.cuantas }))
     if (O.usar === 'bitwarden') l.push('{{Las de Bitwarden siguen en Bitwarden.}}')
+    if (O.usar === 'keepassxc') l.push('{{Las de KeePassXC siguen en KeePassXC.}}')
+    if (id === 'keepassxc') l.push(K?.instalado ? '{{KeePassXC te va a pedir, una vez, aceptar la conexión con argonauta. Solo da las cuentas del sitio abierto, y borrar se hace en KeePassXC.}}'
+      : '{{No encuentro KeePassXC abierto con la integración con navegadores (KeePassXC › Ajustes › Integración con navegadores): hasta entonces, no habrá contraseñas en los login.}}')
     if (id === 'bitwarden' && !B?.instalado) l.push('{{Bitwarden no está instalado en este equipo (bw): hasta que lo instales e inicies sesión, no habrá contraseñas en los login.}}')
     if (id === 'bitwarden' && O.usar === 'argonauta' && P?.cuantas) l.push('{{Para tenerlas allá, después usa «Llevarlas a Bitwarden».}}')
     if (id === 'argonauta' && O.usar === 'bitwarden') l.push('{{Para tenerlas aquí, después usa «Traer las de Bitwarden».}}')
@@ -107,6 +110,7 @@
     const OPS = [
       ['argonauta', 'argonauta', '{{Cifradas en este equipo, sin nada más que instalar ni recordar; con el sync, viajan cifradas a tus otros equipos.}}', () => propio(P, B)],
       ['bitwarden', 'Bitwarden', '{{Con su CLI (bw): argonauta arranca bw serve si hace falta y lo cierra al salir.}}', () => bitwarden(B, P)],
+      ['keepassxc', 'KeePassXC', '{{Tu base de KeePassXC, con KeePassXC abierto en este equipo, por su integración con navegadores.}}', () => keepassxc(o.l.find(g => g.id === 'keepassxc'))],
       ['ninguno', '{{Ninguno}}', '{{Sin claves en el desplegable ni «¿Guardar el inicio de sesión?». Los usuarios de prueba siguen igual.}}', null],
     ]
     lista.replaceChildren(...OPS.flatMap(([id, n, d, det]) => {
@@ -172,6 +176,22 @@
     return out
   }
 
+  // KeePassXC: el estado; conectar y desbloquear se aceptan en su ventana; desconectar olvida la asociación de este perfil
+  function keepassxc(g) {
+    const out = [], [c, txt] = g.estado === 'falta' ? ['err', '{{No encuentro KeePassXC}}'] : ESTADO[g.estado] || ESTADO.error
+    const est = punto(c, g.error ? txt + ': ' + g.error : txt)
+    est.append(el('button', { textContent: '{{Comprobar}}', onclick: () => send({ op: 'estado', id: g.id }) }))
+    if (g.estado === 'unlocked') est.append(el('button', { textContent: '{{Bloquear}}', onclick: () => send({ op: 'bloquear', id: g.id }) }))
+    out.push(est)
+    const espera = (b, op) => () => { b.disabled = true; b.textContent = '{{Esperando a KeePassXC…}}'; status(b.textContent); send({ op, id: g.id }) }
+    if (g.estado === 'sinAsociar') { const b = el('button', { className: 'pri', textContent: '{{Conectar con KeePassXC}}' }); b.onclick = espera(b, 'asociar')
+      out.push(el('div', { className: 'ayuda', textContent: '{{KeePassXC te pide aceptar la conexión y ponerle un nombre: una vez por base de datos.}}' }), b) }
+    if (g.estado === 'locked') { const b = el('button', { className: 'pri', textContent: '{{Desbloquear en KeePassXC}}' }); b.onclick = espera(b, 'abrir'); out.push(b) }
+    if (g.estado === 'falta') out.push(el('div', { className: 'ayuda', textContent: '{{Ábrelo y enciende la integración con navegadores: KeePassXC › Ajustes › Integración con navegadores.}}' }))
+    if (g.estado === 'unlocked') out.push(el('div', { className: 'ayuda', textContent: '{{Solo da las cuentas del sitio abierto. Borrar, carpetas, notas y códigos de verificación, en KeePassXC.}}' }),
+      el('button', { textContent: '{{Desconectar}}', title: '{{Olvida la conexión en este perfil}}', onclick: () => send({ op: 'olvidar', id: g.id }) }))
+    return out
+  }
   // Bitwarden: el estado, desbloquear, el puerto de bw serve y llevar allá las de argonauta
   function bitwarden(g, P) {
     const out = [], [c, txt] = ESTADO[g.estado] || ESTADO.error

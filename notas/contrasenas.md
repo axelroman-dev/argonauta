@@ -2,8 +2,7 @@
 
 El detalle y el porqué de cada decisión, en el orden en que se tomaron. El resumen está en `AGENTS.md`; al cambiar una decisión, actualizar las dos.
 
-- **Sin extensión de KeePassXC:** Electron no implementa *native messaging*. La alternativa es Auto-Type con
-  `--ozone-platform=x11`, o el gestor de contraseñas integrado (abajo), cuando llegue KeePassXC.
+- **Sin extensión de KeePassXC:** Electron no implementa *native messaging*: argonauta habla su protocolo por su cuenta (abajo, KeePassXC).
 - **Gestores de contraseñas** (21 de diciembre de 2026, pedido del usuario: Bitwarden o KeePassXC «sin que choque con las credenciales»;
   `gestores.js`, Ajustes › Contraseñas, sección `contrasenas`): integrados en argonauta, no por extensión (ver Extensiones en `desarrollo.md`). Sus claves van **en el mismo
   desplegable de los login** (`selector.js`), en su propio grupo debajo de las de prueba («De prueba»): un solo lugar, sin mezclar los datos. Nunca se
@@ -115,7 +114,25 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
     regex, nunca: no se ejecuta lo que viene en los datos). `localhost` y las IP, por host **y puerto**: cada app en desarrollo, la suya.
   - **Importar** (CSV de Chrome, Edge, Firefox, Safari o Bitwarden por el nombre de las columnas, o JSON de Bitwarden sin cifrar) y **exportar**
     (JSON de Bitwarden sin cifrar, archivo 600; con contraseña maestra, la pide). Passkeys propias con AAGUID en ceros.
-- **KeePassXC en el gestor de contraseñas** (el usuario dijo que sí el 21 de diciembre de 2026, después de Bitwarden): un segundo gestor en
-  `GESTORES` (`gestores.js`) que habla el protocolo de KeePassXC-Browser con `keepassxc-proxy` (stdin/stdout, JSON con largo delante): asociarse
-  (`associate`, la clave guardada en la máquina, 600), `get-logins` por URL. Va cifrado con NaCl box (X25519 + XSalsa20-Poly1305): Node trae X25519
-  pero no XSalsa20-Poly1305, y no se suman dependencias: escribirlo a mano y probarlo con vectores conocidos. En Windows, el proxy es un named pipe.
+- **KeePassXC en el gestor de contraseñas** (el usuario dijo que sí el 21 de diciembre de 2026; hecho el 23): un tercer gestor en `GESTORES`
+  (`keepassxc.js`), con el protocolo de KeePassXC-Browser. **Directo al socket de KeePassXC**, no por `keepassxc-proxy`: el proxy solo
+  traduce native messaging (largo delante) a ese socket, y así no hay que encontrarlo ni arrancarlo. Linux:
+  `$XDG_RUNTIME_DIR/app/org.keepassxc.KeePassXC/org.keepassxc.KeePassXC.BrowserServer` (flatpak y 2.7+), `$XDG_RUNTIME_DIR/…` y `$TMPDIR`;
+  Windows, el named pipe `org.keepassxc.KeePassXC.BrowserServer_<usuario>`. Probado contra el KeePassXC 2.8 (flatpak) del usuario: el
+  intercambio de claves y «bloqueada» (sin asociarse: eso abre una ventana suya).
+  - **Cifrado:** NaCl box escrito a mano (`nacl.js`: HSalsa20, XSalsa20, Poly1305 con BigInt; X25519 sí es de Node, por JWK y PKCS#8).
+    Igual que libsodium en 10 largos (0 a 1000 bytes), en Node y en el de Electron (BoringSSL); tres vectores de libsodium quedan en la
+    prueba. Un par de claves nuevo por conexión; KeePassXC contesta con el nonce de la pregunta incrementado (se comprueba).
+  - **Asociarse:** KeePassXC muestra su ventana, el usuario acepta y le pone un nombre; se guarda por hash de la base `{ id, key }` (la
+    clave pública de identidad) en `keepassxc.json` del perfil, 600, envuelto por el llavero si hay uno. «Desconectar» lo borra (en
+    KeePassXC queda hasta quitarlo ahí). `test-associate` una vez por base y conexión.
+  - **Estados:** `unlocked`, `locked` (código 1), `sinAsociar`, `falta` (sin socket). Desbloquear no es con contraseña: `get-databasehash`
+    con `triggerUnlock` hace que KeePassXC muestre su ventana, y se espera hasta 2 min (`gestores.abrir`, rama `externo`).
+  - **Lo que el protocolo no tiene:** listar todas (`get-logins` es por URL: la bóveda muestra las del sitio, `limites.soloSitio`, y busca
+    entre las ya vistas), borrar, carpetas, notas, el secreto TOTP (da el código, no el secreto) y el nombre al guardar (`set-login` lo
+    pone por la URL). Guardar y actualizar, por `set-login` (actualizar puede preguntar en KeePassXC). El generador es el de argonauta (el
+    de KeePassXC abre una ventana suya). Las passkeys siguen con lo de Electron (`sinPasskeys`): passkeys.js firma con claves que
+    entrega el gestor, y KeePassXC no las entrega.
+  - **Pruebas:** un KeePassXC falso con el protocolo (cifra con `nacl.js` del lado del servidor). `ARGONAUTA_KEEPASSXC` apunta a la ruta
+    del socket; pruebas.js la pone siempre en una que no existe: al sumar KeePassXC, la prueba de Bitwarden elegía por posición y lo
+    encendió, y argonauta se conectó al KeePassXC de verdad del usuario (le abrió la ventana de desbloquear).

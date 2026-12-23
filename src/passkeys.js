@@ -35,7 +35,7 @@ const rpValido = (rp, host) => !!rp && (rp === host || (host.endsWith('.' + rp) 
 const flags = (at = false) => 0x01 | 0x04 | 0x08 | 0x10 | (at ? 0x40 : 0) // presente, verificado, con respaldo (sincronizada); AT: trae la clave
 const datosAut = (rp, at) => { const c = Buffer.alloc(4); return Buffer.concat([sha256(Buffer.from(rp)), Buffer.from([flags(!!at)]), c, ...(at ? [at] : [])]) }
 
-const bwDe = w => gestores.de(w.PG).principal() // el del perfil de la ventana, o null
+const bwDe = w => { const g = gestores.de(w.PG).principal(); return g && !g.sinPasskeys ? g : null } // el del perfil de la ventana, o null (KeePassXC no da sus passkeys: lo de Electron)
 let cache = null // { t, l, bw }: las cuentas con passkeys, unos segundos (un get y su reintento no piden dos veces)
 const conPasskeys = async bw => {
   if (cache && cache.bw === bw && Date.now() - cache.t < 5000) return cache.l

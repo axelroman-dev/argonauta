@@ -665,14 +665,14 @@ con `Shift` (`Shift+clic`, `Shift+Enter`) además se envía; `Esc` cierra. `Ctrl
 `"localhost"` para cualquier puerto. El archivo se relee en cada página, así que no hace falta reiniciar.
 
 - Las claves quedan en texto plano: úsalo solo con usuarios de prueba y dale `chmod 600` (si no, el desplegable lo avisa).
-  Para contraseñas reales, un gestor de contraseñas (abajo), o KeePassXC con Auto-Type.
+  Para contraseñas reales, un gestor de contraseñas (abajo).
 - La página solo recibe nombre y usuario; la clave se escribe en el campo al elegir. El desplegable corre en un
   mundo aislado: el JavaScript de la página no ve su código.
 
-### Contraseñas (las de argonauta o Bitwarden)
+### Contraseñas (las de argonauta, Bitwarden o KeePassXC)
 
 Ajustes › Contraseñas elige dónde guarda cada perfil sus contraseñas, como elegir el navegador predeterminado: **argonauta**
-(el de siempre), **Bitwarden** o **ninguno**. Sus claves del sitio salen en el desplegable de los login, en su propio grupo,
+(el de siempre), **Bitwarden**, **KeePassXC** o **ninguno**. Sus claves del sitio salen en el desplegable de los login, en su propio grupo,
 debajo de los usuarios de prueba (esos siguen aparte: texto plano, por host, para desarrollar); la página recibe solo el nombre
 y el usuario hasta que eliges uno. Tras un login que funciona, «¿Guardar el inicio de sesión?» ofrece un solo lugar: en `localhost`,
 los usuarios de prueba (una app en desarrollo tiene cuentas de prueba); en cualquier otro sitio, el gestor de contraseñas (nunca en
@@ -694,9 +694,17 @@ o su ejecutable; argonauta también lo encuentra en `~/.bun/bin` y lo corre con 
 inicia sesión una vez en la terminal con `bw login`; argonauta arranca `bw serve` en `127.0.0.1:8087` cuando hace falta (o
 usa el que ya corres, en el puerto que pongas) y lo cierra al salir. Con la bóveda bloqueada, el desplegable ofrece
 «Bloqueado: desbloquear…», que pide la contraseña maestra en una tarjeta; va solo a `bw`. Sus claves nunca se guardan en
-argonauta. Las extensiones de Bitwarden o KeePassXC no funcionan en Electron (no tiene `webNavigation` ni native messaging);
-KeePassXC llegará después, de la misma forma. `bw` es uno solo: los perfiles que lo usan (en el mismo puerto) comparten la
+argonauta. Las extensiones de Bitwarden o KeePassXC no funcionan en Electron (no tiene `webNavigation` ni native messaging):
+argonauta habla con ellos por su cuenta. `bw` es uno solo: los perfiles que lo usan (en el mismo puerto) comparten la
 cuenta y si está desbloqueado. Cada perfil elige por separado; una ventana aislada sigue al perfil desde el que se abre.
+
+**KeePassXC** usa su integración con navegadores, la misma que su extensión: enciéndela en KeePassXC › Ajustes › Integración
+con navegadores (no hace falta marcar ningún navegador) y deja KeePassXC abierto. La primera vez, KeePassXC te pide aceptar
+la conexión y ponerle un nombre (una vez por base de datos); bloqueado, «Bloqueado: desbloquear…» abre su propia ventana para
+desbloquear. Los mensajes van cifrados como los de la extensión (NaCl box), y la conexión queda en el perfil (`keepassxc.json`,
+600, envuelto por el llavero del sistema). KeePassXC solo le da a un navegador las cuentas del sitio abierto, así que la
+bóveda muestra esas; guardar y actualizar una clave funcionan, y borrar, carpetas, notas y códigos de verificación quedan en
+KeePassXC. Las passkeys siguen con lo de Electron.
 
 - **Códigos de verificación (TOTP):** al enfocar un campo de código (`one-time-code`, o con nombre `otp`, `2fa`, `code`…), el
   desplegable ofrece el código actual de las cuentas del sitio, con los segundos que le quedan; también rellena los de seis

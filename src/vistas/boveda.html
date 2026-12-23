@@ -147,6 +147,14 @@
     if (m === 'prueba') return pruebas()
     try { E = await pide('estado') } catch (e) { E = { estado: 'error', error: e.message } }
     if (E.estado === 'unlocked') return lista()
+    if (E.externo && ['locked', 'sinAsociar'].includes(E.estado)) { // KeePassXC: se desbloquea, y se acepta la conexión, en su ventana
+      const asoc = E.estado === 'sinAsociar', b = el('button', 'pri', asoc ? '{{Conectar con KeePassXC}}' : '{{Desbloquear en KeePassXC}}')
+      aviso.replaceChildren(el('b', '', asoc ? '{{argonauta no está conectado con KeePassXC}}' : '{{KeePassXC está bloqueado}}'),
+        el('span', '', asoc ? '{{KeePassXC te pide aceptar la conexión y ponerle un nombre: una vez por base de datos.}}' : '{{Se desbloquea en la ventana de KeePassXC.}}'), b)
+      b.onclick = async () => { b.disabled = true; b.textContent = '{{Esperando a KeePassXC…}}'; di(b.textContent)
+        try { await pide(asoc ? 'asociar' : 'desbloquear') } catch (e) { error(e.message) } b.disabled = false; abrir() }
+      ver('aviso'); return b.focus()
+    }
     if (E.estado === 'locked') {
       desbT.textContent = E.propio ? '{{Tu contraseña maestra descifra la bóveda en este equipo; argonauta no la guarda.}}' : '{{Tu contraseña maestra va solo a Bitwarden (bw), en este equipo.}}'
       ver('desb'); clave.value = ''; pintaDesb(); return clave.focus()
@@ -155,8 +163,8 @@
       nuevaT.textContent = $t('{{Este equipo no tiene un llavero del sistema que las proteja: elige una contraseña maestra ({n} caracteres o más). Si la olvidas, no hay forma de recuperarlas.}}', { n: E.minimo })
       ver('nueva'); nc1.value = nc2.value = ''; pintaNueva(); return nc1.focus()
     }
-    aviso.replaceChildren(el('b', '', E.estado === 'apagado' ? '{{No hay un gestor de contraseñas en este perfil}}' : E.estado === 'llavero' ? '{{El llavero del sistema no abre la bóveda}}' : E.estado === 'unauthenticated' ? '{{Sin sesión en Bitwarden}}' : '{{No encuentro Bitwarden}}'),
-      el('span', '', E.estado === 'apagado' ? '{{Elige argonauta o Bitwarden en Ajustes › Contraseñas para ver tu bóveda aquí.}}' : E.estado === 'llavero' ? '{{Cambió el llavero del sistema (o se borró). Si sincronizas, al quitar boveda.json vuelve desde otro equipo.}}' : E.estado === 'unauthenticated' ? '{{Inicia sesión una vez en la terminal: bw login}}' : E.error || '{{Instala la CLI de Bitwarden (npm install -g @bitwarden/cli) e inicia sesión una vez en la terminal con bw login. Si ya corres bw serve, pon su puerto abajo.}}'))
+    aviso.replaceChildren(el('b', '', E.estado === 'apagado' ? '{{No hay un gestor de contraseñas en este perfil}}' : E.estado === 'llavero' ? '{{El llavero del sistema no abre la bóveda}}' : E.estado === 'unauthenticated' ? '{{Sin sesión en Bitwarden}}' : E.externo ? '{{No encuentro KeePassXC}}' : '{{No encuentro Bitwarden}}'),
+      el('span', '', E.externo && E.estado === 'falta' ? '{{Ábrelo y enciende la integración con navegadores: KeePassXC › Ajustes › Integración con navegadores.}}' : E.estado === 'apagado' ? '{{Elige argonauta o Bitwarden en Ajustes › Contraseñas para ver tu bóveda aquí.}}' : E.estado === 'llavero' ? '{{Cambió el llavero del sistema (o se borró). Si sincronizas, al quitar boveda.json vuelve desde otro equipo.}}' : E.estado === 'unauthenticated' ? '{{Inicia sesión una vez en la terminal: bw login}}' : E.error || '{{Instala la CLI de Bitwarden (npm install -g @bitwarden/cli) e inicia sesión una vez en la terminal con bw login. Si ya corres bw serve, pon su puerto abajo.}}'))
     const b = el('button', 'pri', '{{Abrir Ajustes › Contraseñas}}'); b.onclick = () => pide('ajustes'); aviso.append(b); ver('aviso'); b.focus()
   }
   // La lista: las de este sitio, y todas (o lo buscado)
@@ -189,6 +197,11 @@
     if (!s && E.local) { // en desarrollo: los login de localhost van a Usuarios de prueba, no aquí
       const d = el('div', 'dev', '{{En localhost, los login se guardan en Usuarios de prueba (Ctrl+U los ofrece).}} '), b = el('button', '', '{{Verlos}}')
       b.onclick = () => pruebas(); d.append(b); out.push(d)
+    }
+    if (!s && E.limites?.soloSitio) { // KeePassXC da solo las de una dirección: no hay «Todas»
+      if (!E.sitio?.length) out.push(el('h2', '', $t('{{Este sitio · {h}}}', { h: E.host || '—' })), el('div', 'vac', '{{Nada guardado para este sitio}}'))
+      out.push(el('div', 'dev', $t('{{{g} solo le da a un navegador las cuentas del sitio abierto: las demás, en {g}.}}', { g: E.nombre })))
+      filas.replaceChildren(...out); return
     }
     let l = []; try { l = await pide('lista', { q: s }) } catch (e) { error(e.message) }
     out.push(el('h2', '', (s ? '{{Resultados}}' : '{{Todas}}') + ` (${l.length})`), ...(l.length ? l.map(fila) : [el('div', 'vac', s ? '{{Nada coincide}}' : '{{La bóveda está vacía}}')]))
@@ -241,7 +254,7 @@
     for (const p of i.pks) out.push(campo('{{Passkey}}', el('span', '', p.rp + (p.u ? ' · ' + p.u : ''))))
     if (i.notas) out.push(campo('{{Notas}}', el('span', '', i.notas)))
     if (!out.length) out.push(el('div', 'vac', '{{Sin datos para mostrar}}'))
-    campos.replaceChildren(...out); editar.focus()
+    campos.replaceChildren(...out); borrar.hidden = !!E.limites?.sinBorrar; editar.focus()
   }
   // Crear o editar
   function edicion(i) {
@@ -251,7 +264,8 @@
     eC.replaceChildren(el('option', '', '{{Sin carpeta}}'), ...(E.carpetas || []).map(c => Object.assign(el('option', '', c.n), { value: c.id })), Object.assign(el('option', '', '{{+ Carpeta nueva…}}'), { value: '+' }))
     eC.firstChild.value = ''; eC.value = i?.carpeta || ''; eCN.hidden = true; edE.textContent = ''
     $('ver').setAttribute('aria-pressed', false); $('ver').title = '{{Mostrar}}'
-    original = foto(); eN.focus()
+    for (const c of ['eN', 'eU', 'eP', 'eT', 'eW', 'eC', 'eF', 'eO']) $(c).closest('label').hidden = !!E.limites?.campos && !E.limites.campos.includes(c) // KeePassXC: usuario, clave y dirección
+    original = foto(); (E.limites?.campos ? eU : eN).focus()
   }
   // Lo escrito en el editor, para no perderlo sin querer (Volver o Cancelar con cambios preguntan)
   let original = ''
