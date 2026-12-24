@@ -52,9 +52,11 @@ const SECTION = Object.fromEntries(SECTIONS.map(n =>
 
 // Página de error propia (Electron, a diferencia de Chrome, deja la vista en blanco). Ctrl+R reintenta la URL original.
 const ERROR = read('error')
-const errorPage = (url, titulo, motivo, detalle) => {
+// seguir: un certificado que no pasa (autofirmado): el botón para continuar igual, que main confirma en su tarjeta
+const SEGUIR = `<div class=seguir>${esc(t('Si sabes qué equipo es (un servidor de tu red, como Proxmox o un router), puedes continuar: argonauta recordará este certificado para este sitio.'))}<br><button onclick="console.log('arg:cert-seguir')">${esc(t('Continuar de todos modos…'))}</button></div>`
+const errorPage = (url, titulo, motivo, detalle, seguir = false) => {
   const v = { url, titulo, motivo, detalle }
-  return data(en(ERROR).replace(/\{\{=(\w+)\}\}/g, (x, k) => esc(v[k])))
+  return data(en(ERROR).replace(/\{\{=(\w+)\}\}/g, (x, k) => esc(v[k])).replace('<!--seguir-->', () => seguir ? SEGUIR : ''))
 }
 const WHY = {
   [-105]: t('Ese host no existe. Revisa que esté bien escrito.'),

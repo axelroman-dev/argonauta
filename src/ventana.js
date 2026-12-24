@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path'), net = require('net')
 const { persist, home, fix, local, lanIp, wins, abrir, urlDocs, wait } = require('./comun')
 const ajustes = require('./ajustes'), apariencia = require('./apariencia'), version = require('./version')
 const { TITLE, HELP, BAR, FIND, TOAST, AUTH, PALETTE, MARKS, errorPage, why, viva: alMostrar, PASIVAS } = require('./vistas')
-const { certDe, LOCAL, holder, PERFILES, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, abrirEn } = require('./perfiles')
+const { certDe, certRechazado, confiarCert, LOCAL, holder, PERFILES, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, abrirEn } = require('./perfiles')
 const historialM = require('./historial'), barraM = require('./barra'), inicioM = require('./inicio'), atajosM = require('./atajos'), buscador = require('./buscador')
 const { ready } = require('./extensiones')
 const camposM = require('./campos')
@@ -240,7 +240,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (tab) aLaTira()
     if (ot !== osTitle) { osTitle = ot; win.setTitle(ot) }
     const ap = P && apariencia.de(P)
-    const o = { pf: iso ? apariencia.iso() : ap ? { n: ap.n, c: ap.color, svg: ap.svg } : null, num: n, title: shown, url: u, local: local(u), cand: local(u) || !/^https?:/.test(u) ? '' : failed ? /^https:/.test(u) && certDe(ses, u)?.error ? 'mal' : '' : /^https:/.test(u) ? 'si' : 'no', name: local(u) ? portName(u) : '', mode: ajustes.urlMode, changed: changed && !!u, chips: c.map(([a, b, d, tip, ...r]) => [a, b, d, atajosM.en(tip), ...r]), back: h.canGoBack(), fwd: h.canGoForward(),
+    const o = { pf: iso ? apariencia.iso() : ap ? { n: ap.n, c: ap.color, svg: ap.svg } : null, num: n, title: shown, url: u, local: local(u), cand: local(u) || !/^https?:/.test(u) ? '' : failed ? /^https:/.test(u) && certDe(ses, u)?.error ? 'mal' : '' : /^https:/.test(u) ? (c => !c?.error ? 'si' : c.aceptado ? 'acep' : 'mal')(certDe(ses, u)) : 'no', name: local(u) ? portName(u) : '', mode: ajustes.urlMode, changed: changed && !!u, chips: c.map(([a, b, d, tip, ...r]) => [a, b, d, atajosM.en(tip), ...r]), back: h.canGoBack(), fwd: h.canGoForward(),
       loading: wc.isLoading() && !wc.getURL().startsWith('data:'), page: !!u, des: descargas.estado(P) || { n: 0, pct: 0, nueva: false }, oculto: barraM.ocultos(PG), orden: barraM.orden(), bar: barraM.pintura(cmds()), casa: inicioM.cfg(), pest: tab && !pestanas.una(), ia: chatIA.boton() ? ia.estado() : '',
       mark: m ? m.f || t('Marcadores') : u ? '' : null }
     title.webContents.executeJavaScript(`state(${JSON.stringify(o)})`).catch(() => {})
@@ -354,7 +354,18 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const hard = () => settled(() => hard1())
   const hard1 = () => { if (failed) return nav(failed); dv.ours(); wc.reloadIgnoringCache(); toast(t('Recargada sin caché'), { icono: 'recargar', id: 'recarga', tipo: 'sincache' }) } // la normal no avisa
   const errs = new Map() // página de error (data:) -> URL que falló, para volver a ella con atrás/adelante
-  const showError = (u, h1, why, detail) => { const d = errorPage(u, h1, why, detail); failed = u; errs.set(d, u); wc.loadURL(d).catch(() => {}) }
+  const showError = (u, h1, why, detail, seguir) => { const d = errorPage(u, h1, why, detail, seguir); failed = u; errs.set(d, u); wc.loadURL(d).catch(() => {}) }
+  // «Continuar de todos modos» en la página de error de un certificado que no pasa: lo avisa la página (no es de fiar), así que
+  // se confirma en la tarjeta de argonauta, con el certificado que falló; aceptado, queda para ese host:puerto y esa huella (perfiles.js)
+  const seguirCert = async () => {
+    const u = failed, r = u && wc.getURL().startsWith('data:') && certRechazado(ses, u); if (!r) return
+    const h = (() => { try { return new URL(u).host } catch { return u } })()
+    const i = await dlg.elegir({ titulo: t('¿Confiar en el certificado de {h}?', { h }),
+      texto: t('Ninguna autoridad conocida lo garantiza ({e}): cualquiera en la red podría hacerse pasar por este sitio. Continúa solo si sabes qué equipo es.', { e: r.error }) +
+        `\n\n${t('Emitido para: {p}', { p: r.para || '—' })}\n${t('Emitido por: {d}', { d: r.de || '—' })}\n${t('Huella: {f}', { f: r.huella })}`,
+      opciones: [t('Confiar y continuar')] })
+    if (i === 0 && failed === u && confiarCert(ses, u, r.huella)) nav(u)
+  }
 
   // Vistas superpuestas: ayuda, credenciales, extensiones, barra de URL, buscar y autenticación
   const toggleHelp = () => { helping = !helping; if (helping) mkv.setVisible(false); help.setVisible(helping); helping ? help.webContents.focus() : rest()
@@ -620,7 +631,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     wc.on('did-navigate-in-page', (e, u, main) => main && (keep(u), paintTitle())) // rutas de SPA (pushState) y #hash
     wc.on('did-start-loading', () => paintTitle()); wc.on('did-stop-loading', () => { dlg.quieta(); paintTitle() }) // barra de carga y botón de recargar/detener
     wc.on('did-fail-load', (e, code, desc, u, main) => { // -3 = navegación cancelada (no es un error real)
-      if (main && code !== -3 && !u.startsWith('data:')) showError(u, t('No se pudo abrir la página'), why(code), `${desc} (${code})`)
+      if (main && code !== -3 && !u.startsWith('data:')) showError(u, t('No se pudo abrir la página'), why(code), `${desc} (${code})`, code <= -200 && code > -300 && !!certRechazado(ses, u))
     })
     wc.on('render-process-gone', (e, d) => { // sin esto la ventana queda en blanco
       if (w !== wc || d.reason === 'clean-exit' || win.isDestroyed() || col.caida(w)) return
@@ -642,6 +653,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       const text = String(e.message ?? a[1]), src = (e.sourceId ?? a[3]) ? `${e.sourceId ?? a[3]}:${e.lineNumber ?? a[2]}` : ''
       if (dv.consoleMsg(text, (e.level ?? a[0]) === 'error' || a[0] === 3, src, dev)) return // los errores se cuentan; los de CORS avisan
       if (text === 'arg:enviado') return log.sent() // un login enviado (guardar.js)
+      if (text === 'arg:cert-seguir') return seguirCert() // la página de error de un certificado: confirmarlo
       if (text === 'arg:imprimiendo') return col.imprimiendo() // window.print() del sistema: detiene a la página
       if (text === 'arg:imprimir') return imp.show() // window.print() sin impresoras (imprimir.js)
       if (text === 'arg:visor:copiar') return world('window.__visor?.copia').then(s => s && copiarVisor(s))

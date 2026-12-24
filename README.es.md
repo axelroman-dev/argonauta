@@ -200,7 +200,8 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
 - **`alert()`, `confirm()` y `prompt()`:** con la tarjeta de argonauta, que dice qué sitio habla. Enter acepta, Esc cancela y, desde el
   segundo, se puede callar a la página hasta que navegue. `prompt()`, que Electron no trae, también funciona (no dentro de un iframe).
 - **HTTPS en localhost:** se aceptan certificados propios (mkcert, `vite --https`). En otros hosts, un certificado
-  inválido muestra la página de error.
+  inválido muestra la página de error; si es uno propio de un equipo que conoces (Proxmox, un router o un NAS por IP), «Continuar de todos modos»
+  pide confirmar y lo recuerda para ese host y puerto, fijado a su huella: si el certificado cambia, vuelve a preguntar.
 - **Autenticación HTTP** (usuario y clave del servidor, o de un proxy): se piden en un diálogo; Esc cancela.
 - **Cambios sin guardar:** si la página lo pide (`beforeunload`), pregunta antes de recargar, salir de ella o cerrar la ventana.
   También pregunta al cerrar una ventana donde Claude Code está trabajando, o la última con algo bajando. Cada pregunta se puede

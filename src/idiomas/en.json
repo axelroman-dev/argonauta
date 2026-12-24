@@ -2231,5 +2231,15 @@
   "argonauta {v} está disponible": "argonauta {v} is available",
   "tienes la {a}": "you have {a}",
   "Se abrió la página de la versión": "The release page was opened",
-  "argonauta {v} está disponible: clic para ver las novedades y actualizar": "argonauta {v} is available: click to see what is new and update"
+  "argonauta {v} está disponible: clic para ver las novedades y actualizar": "argonauta {v} is available: click to see what is new and update",
+  "¿Confiar en el certificado de {h}?": "Trust the certificate of {h}?",
+  "Ninguna autoridad conocida lo garantiza ({e}): cualquiera en la red podría hacerse pasar por este sitio. Continúa solo si sabes qué equipo es.": "No known authority vouches for it ({e}): anyone on the network could pretend to be this site. Continue only if you know which machine it is.",
+  "Emitido para: {p}": "Issued to: {p}",
+  "Emitido por: {d}": "Issued by: {d}",
+  "Huella: {f}": "Fingerprint: {f}",
+  "Confiar y continuar": "Trust and continue",
+  "Si sabes qué equipo es (un servidor de tu red, como Proxmox o un router), puedes continuar: argonauta recordará este certificado para este sitio.": "If you know which machine it is (a server on your network, like Proxmox or a router), you can continue: argonauta will remember this certificate for this site.",
+  "Continuar de todos modos…": "Continue anyway…",
+  "Certificado no verificado, aceptado a mano · clic: el certificado": "Unverified certificate, accepted by hand · click: the certificate",
+  "Cifrada, pero sin verificar: aceptaste este certificado a mano ({e})": "Encrypted, but unverified: you accepted this certificate by hand ({e})"
 }

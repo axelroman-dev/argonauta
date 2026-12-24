@@ -64,7 +64,8 @@ const conexion = ({ u, failed, cert: c }, ahora = Date.now()) => {
   if (!seg) return [[t('Conexión'), l ? t('Local, sin cifrar: no sale de este equipo') : t('Sin cifrar (HTTP): lo que envíes se puede leer en la red'), l ? '' : 'warn']]
   const dias = c ? Math.floor((c.vence - ahora) / 86400000) : 0, fecha = c && new Date(c.vence).toLocaleDateString(actual, { day: 'numeric', month: 'short', year: 'numeric' })
   return [
-    ...(c?.error ? [[t('Conexión'), l ? t('Cifrada, con un certificado que solo se acepta en localhost') : t('No es segura: {e}', { e: c.error.replace(/^net::/, '') }), l ? 'warn' : 'err']]
+    ...(c?.error ? [[t('Conexión'), l ? t('Cifrada, con un certificado que solo se acepta en localhost') : c.aceptado ? t('Cifrada, pero sin verificar: aceptaste este certificado a mano ({e})', { e: c.error.replace(/^net::/, '') })
+      : t('No es segura: {e}', { e: c.error.replace(/^net::/, '') }), l || c.aceptado ? 'warn' : 'err']]
       : failed ? [] : [[t('Conexión'), t('Segura (HTTPS)'), 'ok']]),
     ...(c ? [[t('Emitido para'), c.para], [t('Emitido por'), c.de],
       [t('Vence'), fecha + ' · ' + (c.vence < ahora ? t('vencido') : dias < 1 ? t('vence hoy') : t(dias === 1 ? 'queda 1 día' : 'quedan {n} días', { n: dias })), c.vence < ahora ? 'err' : dias < 15 ? 'warn' : '']] : []),

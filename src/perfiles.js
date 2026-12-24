@@ -9,7 +9,7 @@
 const { app, session } = require('electron')
 const { t } = require('./idioma')
 const fs = require('fs'), path = require('path'), net = require('net')
-const { DIR, TMP, PRINCIPAL, rm, fix, local, persist, wins, abrir } = require('./comun'), { WIN, sockPath } = require('./rutas'), { loadExts } = require('./extensiones')
+const { DIR, TMP, PRINCIPAL, rm, fix, local, persist, wins, abrir, datos, readJson, writeJson } = require('./comun'), { WIN, sockPath } = require('./rutas'), { loadExts } = require('./extensiones')
 
 const LOCAL = path.join(DIR, 'localhost'), CHAT = path.join(DIR, 'ia'), PERFILES = path.join(DIR, 'perfiles')
 
@@ -66,7 +66,12 @@ const SAFE = new Set(['fullscreen', 'clipboard-sanitized-write', 'pointerLock'])
 const guarded = new WeakSet()
 // El certificado con el que respondió cada host, por sesión (para el candado y el panel ⓘ): solo se anota, decide Chromium
 const certs = new WeakMap()
-const certDe = (s, u) => { if (!/^https:/i.test(u)) return null; try { return certs.get(s)?.get(new URL(u).hostname.replace(/^\[|\]$/g, '')) || null } catch { return null } }
+// aceptado: no pasa, pero el usuario confió en él a mano (el candado, en naranja)
+const certDe = (s, u) => {
+  if (!/^https:/i.test(u)) return null
+  let c; try { c = certs.get(s)?.get(new URL(u).hostname.replace(/^\[|\]$/g, '')) } catch {}
+  return c ? { ...c, aceptado: !!c.error && confia(s, u, c.huella) } : null
+}
 const guard = (s, pf) => { // permisos y extensiones, una vez por sesión; pf: su perfil con nombre
   if (guarded.has(s)) return s
   guarded.add(s)
@@ -75,16 +80,43 @@ const guard = (s, pf) => { // permisos y extensiones, una vez por sesión; pf: s
   require('./permisos').conectar(s, pf)
   s.setDisplayMediaRequestHandler((q, cb) => require('./compartir').pedir(q, cb))
   const m = new Map(); certs.set(s, m)
+  confiados.set(s, { pf, l: null })
   s.setCertificateVerifyProc((r, cb) => {
     const c = r.certificate, cadena = []; for (let k = c; k && cadena.length < 8 && !cadena.includes(k.subjectName); k = k.issuerCert) cadena.push(k.subjectName)
-    m.delete(r.hostname); m.set(r.hostname, { para: c.subjectName, de: c.issuer?.organizations?.[0] || c.issuerName, vence: c.validExpiry * 1000, pem: c.data, cadena, error: r.errorCode ? r.verificationResult : '' })
+    m.delete(r.hostname); m.set(r.hostname, { para: c.subjectName, de: c.issuer?.organizations?.[0] || c.issuerName, vence: c.validExpiry * 1000, pem: c.data, huella: c.fingerprint, cadena, error: r.errorCode ? r.verificationResult : '' })
     if (m.size > 200) m.delete(m.keys().next().value)
     cb(-3) // lo que diga Chromium
   })
   loadExts(s)
   return s
 }
-app.on('certificate-error', (e, w, u, err, cert, cb) => { if (local(u)) e.preventDefault(), cb(true); else cb(false) })
+// Certificados que no pasan (autofirmados: un Proxmox, un router, un NAS por IP): localhost se acepta; los demás, solo si el
+// usuario los aceptó a mano desde la página de error (ventana.js, con la tarjeta de argonauta), fijados a su huella: si el
+// servidor cambia de certificado, vuelve a fallar. Se recuerdan en certificados.json del perfil ({ 'host:puerto': [huella] }),
+// que no viaja con el sync; en las sesiones temporales, hasta cerrar.
+const CERTS = 'certificados.json', confiados = new WeakMap() // sesión -> { donde, l: { 'host:puerto': [huella] } }
+const rechazados = new WeakMap() // sesión -> Map('host:puerto' -> { huella, error, para, de }): el último que no pasó
+const hostPuerto = u => { try { const x = new URL(u); return x.protocol === 'https:' || x.protocol === 'wss:' ? `${x.hostname}:${x.port || 443}` : '' } catch { return '' } }
+const donde = (s, c) => c.pf ? path.join(datos(c.pf), CERTS) : s === localSes ? path.join(datos(''), CERTS) : null // las temporales y aisladas, solo en memoria
+const deConfianza = s => { const c = confiados.get(s); if (!c) return {}; if (!c.l) { const f = donde(s, c); c.l = f ? readJson(f).all : {} } return c.l }
+const confia = (s, u, huella) => { const hp = hostPuerto(u); return !!hp && !!huella && Array.isArray(deConfianza(s)[hp]) && deConfianza(s)[hp].includes(huella) }
+const certRechazado = (s, u) => rechazados.get(s)?.get(hostPuerto(u)) || null
+// El usuario lo aceptó: el certificado que falló en ese host:puerto (no otro que llegue después)
+const confiarCert = (s, u, huella) => {
+  const hp = hostPuerto(u), c = confiados.get(s), r = certRechazado(s, u); if (!hp || !c || !r || r.huella !== huella) return false
+  const l = deConfianza(s); l[hp] = [...new Set([...(Array.isArray(l[hp]) ? l[hp] : []), huella])].slice(-4)
+  const f = donde(s, c); if (f) try { writeJson(f, l) } catch {}
+  return true
+}
+app.on('certificate-error', (e, w, u, err, cert, cb) => {
+  if (local(u) || confia(w.session, u, cert?.fingerprint)) { e.preventDefault(); return cb(true) }
+  const hp = hostPuerto(u)
+  if (hp && cert?.fingerprint) {
+    const m = rechazados.get(w.session) || new Map(); rechazados.set(w.session, m); m.delete(hp)
+    m.set(hp, { huella: cert.fingerprint, error: String(err), para: cert.subjectName || '', de: cert.issuerName || '' }); if (m.size > 50) m.delete(m.keys().next().value)
+  }
+  cb(false)
+})
 
 const temp = (name = 'sesion') => session.fromPath(path.join(TMP, name))
 let localSes = null // la sesión persistente del perfil principal, si este proceso es el dueño
@@ -183,4 +215,4 @@ const abrirEn = (n, u = 'about:blank') => {
   const c = net.connect(sockPath(d), () => c.write(u.replace(/[\r\n]/g, '') + '\n')); c.on('error', () => {})
 }
 
-module.exports = { recordarExternos, certDe, iaSes, LOCAL, PERFILES, lista, ordenar, crear, renombrar, borrar, abrirEn, holder, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, keepSessionCookies }
+module.exports = { recordarExternos, certDe, certRechazado, confiarCert, iaSes, LOCAL, PERFILES, lista, ordenar, crear, renombrar, borrar, abrirEn, holder, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, keepSessionCookies }

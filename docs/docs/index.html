@@ -221,7 +221,7 @@ argo dist/index.html       # a file on your computer</code></pre>
   <section id="permisos">
     <h2><a href="#permisos">Permissions and security</a></h2>
     <ul>
-      <li><strong>Localhost</strong> gets the permissions it asks for, and its own certificates are accepted.</li>
+      <li><strong>Localhost</strong> gets the permissions it asks for, and its own certificates are accepted. On other hosts (a Proxmox or a router by IP), the error page offers “Continue anyway”, which asks first and remembers that certificate.</li>
       <li><strong>On other sites</strong>, the camera, microphone, location, notifications and reading the clipboard are asked for, and only over https. The ⓘ button lists them so you can change them.</li>
       <li><strong>The padlock</strong> next to the URL shows the site’s connection and certificate.</li>
       <li><strong>Screen sharing:</strong> you always choose what is shared.</li>

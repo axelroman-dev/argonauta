@@ -1,4 +1,5 @@
-<!-- Página de error propia (carga fallida o página caída). main reemplaza {{=titulo}}, {{=url}}, {{=motivo}} y {{=detalle}}, ya escapados. -->
+<!-- Página de error propia (carga fallida o página caída). main reemplaza {{=titulo}}, {{=url}}, {{=motivo}} y {{=detalle}}, ya escapados.
+  Con un certificado que no pasa, el marcador «seguir» (un comentario, más abajo) es el botón «Continuar de todos modos»: avisa arg:cert-seguir y main lo confirma en su tarjeta. -->
 <title>{{=titulo}}</title>
 <style>
   body { margin: 0; height: 100vh; display: grid; place-items: center; background: #161618; color: #aaa; font: 15px system-ui }
@@ -6,6 +7,9 @@
   h1 { margin: 0 0 12px; color: #fff; font-size: 22px; font-weight: 600 }
   .u { font: 14px ui-monospace, monospace; color: #8ab4f8; word-break: break-all }
   code { color: #777; font-size: 13px }
+  .seguir { margin: 22px 0; padding: 14px 16px; border: 1px solid #4a4130; border-radius: 8px; background: #221f1a; color: #b9ad94; font-size: 14px; line-height: 1.5 }
+  .seguir button { all: unset; cursor: pointer; display: inline-block; margin-top: 10px; padding: 6px 12px; border-radius: 6px; background: #2a2620; border: 1px solid #5a4e36; color: #e3c47d }
+  .seguir button:hover { background: #352f25 }
   kbd {
     font: 12px ui-monospace, monospace; color: #ddd; background: #2a2a2e;
     border: 1px solid #3a3a40; border-radius: 4px; padding: 2px 6px;
@@ -16,5 +20,6 @@
   <p class=u>{{=url}}</p>
   <p>{{=motivo}}</p>
   <p><code>{{=detalle}}</code></p>
+  <!--seguir-->
   <p><kbd>Ctrl+R</kbd> {{reintentar}} &nbsp; <kbd>Ctrl+L</kbd> {{cambiar la URL}}</p>
 </main>

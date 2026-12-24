@@ -197,7 +197,8 @@ in an earlier version gets, once, a card with what's new (also in the palette: "
 - **`alert()`, `confirm()` and `prompt()`:** in argonauta's own card, which says which site is talking. Enter accepts, Esc cancels and,
   from the second one on, you can silence the page until it navigates. `prompt()`, which Electron lacks, works too (not inside an iframe).
 - **HTTPS on localhost:** self-signed certificates are accepted (mkcert, `vite --https`). On other hosts, an invalid
-  certificate shows the error page.
+  certificate shows the error page; if it's a self-signed one from a machine you know (Proxmox, a router or a NAS by IP), "Continue anyway"
+  asks you to confirm and remembers it for that host and port, pinned to its fingerprint: if the certificate changes, it asks again.
 - **HTTP authentication** (server or proxy username and password): asked in a dialog; Esc cancels.
 - **Unsaved changes:** if the page asks for it (`beforeunload`), it asks before reloading, leaving it or closing the window.
   It also asks when you close a window where Claude Code is working, or the last one with a download running. Each question can be

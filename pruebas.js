@@ -16,7 +16,7 @@ process.env.ARGONAUTA_SYNC_MS = '300' // el sync tras guardar, enseguida
 process.env.ARGONAUTA_KEEPASSXC = path.join(os.tmpdir(), `argonauta-sin-keepassxc-${process.pid}`) // nunca el KeePassXC de verdad del que corre las pruebas (su prueba pone uno falso)
 process.env.ARGONAUTA_LLAVERO ||= 'prueba' // las contraseñas de argonauta: un llavero del sistema falso, igual en Linux (Xvfb no tiene), Windows y macOS // las capturas también van al directorio temporal
 fs.mkdirSync(path.join(dir, 'argonauta')); fs.writeFileSync(path.join(dir, 'argonauta', 'ajustes.json'), '{ "bienvenida": "prueba" }') // sin la bienvenida
-app.commandLine.appendSwitch('host-resolver-rules', 'MAP externo.test 127.0.0.1')
+app.commandLine.appendSwitch('host-resolver-rules', 'MAP externo.test 127.0.0.1, MAP proxmox.test 127.0.0.1')
 app.commandLine.appendSwitch('use-fake-device-for-media-stream') // una cámara y un micrófono de mentira
 // Extensión de prueba: un script estático y otro que registra su service worker (como React DevTools)
 const ext = path.join(dir, 'argonauta', 'extensiones', 'prueba'); fs.mkdirSync(ext, { recursive: true })
@@ -525,6 +525,28 @@ web.on('listening', () => tls.on('listening', () => {
     await check('certificado propio: se acepta en localhost y no en otro host', async () => {
       await go(`https://localhost:${S}/seguro`, 'Seguro')
       await go(`https://externo.test:${S}/seguro`, 'No se pudo abrir la página')
+    })
+    await check('certificado propio fuera de localhost (un Proxmox por IP): «Continuar de todos modos» lo confirma en la tarjeta y lo recuerda por su huella', async () => {
+      const U = `https://proxmox.test:${S}/seguro`, f = path.join(dir, 'argonauta', 'certificados.json'), d = () => view('dialogo')
+      const titulo = () => d()?.getVisible() ? js(d().webContents, 'h.textContent') : ''
+      try {
+        await go(U, 'No se pudo abrir la página')
+        if (!(await js(wc(), '!!document.querySelector(".seguir button")'))) throw new Error('sin «Continuar de todos modos»')
+        if (/-->|arg:cert/.test(await js(wc(), 'document.body.innerText'))) throw new Error('se ve texto del comentario: ' + await js(wc(), 'document.body.innerText'))
+        // un arg: que no viene de una página de error de certificado no hace nada
+        await go(`${L}/dos`, 'Dos'); await js(wc(), 'console.log("arg:cert-seguir"), 1'); await wait(400); if (await titulo()) throw new Error('preguntó sin certificado')
+        await go(U, 'No se pudo abrir la página'); await js(wc(), 'document.querySelector(".seguir button").click(), 1')
+        await until(async () => await titulo() === `¿Confiar en el certificado de proxmox.test:${S}?`, 'la tarjeta')
+        if (!/Huella: sha256\//.test(await js(d().webContents, 'p.textContent'))) throw new Error(await js(d().webContents, 'p.textContent'))
+        await toca('Cancelar'); await wait(300); if (!wc().getURL().startsWith('data:')) throw new Error('Cancelar siguió')
+        await js(wc(), 'document.querySelector(".seguir button").click(), 1'); await until(async () => !!await titulo(), 'la tarjeta otra vez')
+        await toca('Confiar y continuar'); await titled('Seguro')
+        // el candado no se pone verde: naranja, y su tarjeta dice que se aceptó a mano
+        await until(() => js(title.webContents, 'ca.className === "acep"'), 'candado naranja')
+        const g = JSON.parse(fs.readFileSync(f, 'utf8'))[`proxmox.test:${S}`]; if (!Array.isArray(g) || !/^sha256\//.test(g[0])) throw new Error(fs.readFileSync(f, 'utf8'))
+        await go(`${L}/dos`, 'Dos'); await go(U, 'Seguro') // queda aceptado
+        await go(`https://externo.test:${S}/seguro`, 'No se pudo abrir la página') // otro host, no
+      } finally { fs.rmSync(f, { force: true }) }
     })
     await check('atrás desde una página de error no vuelve a fallar', async () => {
       await go(`https://localhost:${S}/seguro`, 'Seguro'); await go(`https://externo.test:${S}/seguro`, 'No se pudo abrir la página')
