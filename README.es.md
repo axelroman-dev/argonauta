@@ -270,7 +270,7 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
 
 - **Historial:** las páginas que visitas (con su título) se guardan por perfil, también las de sitios externos: el
   principal en `~/.config/argonauta/localhost/historial.json` y los que tienen nombre en su carpeta (las últimas 1000). Al escribir en `Ctrl+L` aparecen las que
-  coinciden (en una ventana en blanco, como al abrir `argo` sin URL, aparecen las últimas con un clic en la barra o ↓;
+  coinciden (en una ventana en blanco, como al abrir `argo` sin URL, aparecen las últimas con un clic en la barra o ↓, y se van al salir de ella;
   arriba se ve el perfil de la ventana, que con un clic cambia a otro, y debajo los comandos más usados con su atajo);
   las flechas ponen una en la barra, Enter la abre y `Shift+Supr` la borra. Además, lo que se escribe se completa
   en línea con la URL más reciente que empieza igual: primero el host (`loc` → `localhost:5173`) y, después de la

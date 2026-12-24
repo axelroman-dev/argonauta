@@ -235,12 +235,12 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const c = chips(), t2 = topH(c) > G(); if (t2 !== two || G() !== altoV) { two = t2; altoV = G(); layout() }
     dlg.paint() // la pregunta que haya, en su tarjeta
     const m = u && marcadores.find(u) // la estrella: ☆ o ★ (con la carpeta en la ayuda)
-    const n = numShown(), shown = pag ? t('Ajustes') : idle() ? 'argonauta' : pageTitle // «argonauta» solo en la ventana en blanco
-    const ot = `${n ? n + ' · ' : ''}${shown || u.replace(/^https?:\/\//, '')}` // en la barra de tareas y el Alt+Tab: sin título, la URL
+    const n = numShown(), shown = pag ? t('Ajustes') : idle() ? '' : pageTitle // el inicio, sin título: el campo de la URL vacío (pedido del usuario)
+    const ot = `${n ? n + ' · ' : ''}${shown || u.replace(/^https?:\/\//, '') || 'argonauta'}` // en la barra de tareas y el Alt+Tab: sin título, la URL; el inicio, «argonauta»
     if (tab) aLaTira()
     if (ot !== osTitle) { osTitle = ot; win.setTitle(ot) }
     const ap = P && apariencia.de(P)
-    const o = { pf: iso ? apariencia.iso() : ap ? { n: ap.n, c: ap.color, svg: ap.svg } : null, num: n, title: shown, url: u, local: local(u), cand: local(u) || !/^https?:/.test(u) ? '' : failed ? /^https:/.test(u) && certDe(ses, u)?.error ? 'mal' : '' : /^https:/.test(u) ? (c => !c?.error ? 'si' : c.aceptado ? 'acep' : 'mal')(certDe(ses, u)) : 'no', name: local(u) ? portName(u) : '', mode: ajustes.urlMode, changed: changed && !!u, chips: c.map(([a, b, d, tip, ...r]) => [a, b, d, atajosM.en(tip), ...r]), back: h.canGoBack(), fwd: h.canGoForward(),
+    const o = { pf: iso ? apariencia.iso() : ap ? { n: ap.n, c: ap.color, svg: ap.svg } : null, num: n, title: shown, url: u, local: local(u), cand: local(u) || !/^https?:/.test(u) ? '' : failed ? /^https:/.test(u) && certDe(ses, u)?.error ? 'mal' : '' : /^https:/.test(u) ? (c => !c?.error ? 'si' : c.aceptado ? 'acep' : 'mal')(certDe(ses, u)) : 'no', name: local(u) ? portName(u) : '', mode: ajustes.urlMode, inicio: idle() && !pag, changed: changed && !!u, chips: c.map(([a, b, d, tip, ...r]) => [a, b, d, atajosM.en(tip), ...r]), back: h.canGoBack(), fwd: h.canGoForward(),
       loading: wc.isLoading() && !wc.getURL().startsWith('data:'), page: !!u, des: descargas.estado(P) || { n: 0, pct: 0, nueva: false }, oculto: barraM.ocultos(PG), orden: barraM.orden(), bar: barraM.pintura(cmds()), casa: inicioM.cfg(), pest: tab && !pestanas.una(), ia: chatIA.boton() ? ia.estado() : '',
       mark: m ? m.f || t('Marcadores') : u ? '' : null }
     title.webContents.executeJavaScript(`state(${JSON.stringify(o)})`).catch(() => {})

@@ -218,6 +218,9 @@
     e.preventDefault()
   }
   i.onmousedown = () => { if (home && !hist) hist = true, show() } // el historial del inicio: al hacer clic en la barra
+  // …y se va al salir de ella (un clic en el fondo, en la barra de título u otra ventana); lo escrito queda
+  i.onblur = () => { if (!home) return; hist = false; sel = -1; l.hidden = true; document.body.classList.remove('ab') }
+  i.onfocus = () => { if (home && i.value) show() } // lo escrito vuelve a filtrar
   c.onmousedown = e => { if (e.target !== i) e.preventDefault(), i.focus() } // el ícono y los bordes también son la caja
   onmousedown = e => { if (!c.contains(e.target) && !l.contains(e.target) && !mk.contains(e.target)) console.log('arg:bar' + (document.body.classList.contains('en') && !e.button ? `:${e.clientX}:${e.clientY}` : '')) }
 </script>

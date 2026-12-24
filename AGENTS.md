@@ -25,7 +25,7 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
 - **Fecha y pedido:** «pedido del usuario» en una nota quiere decir que ya eligió: no proponer lo contrario sin un motivo nuevo.
 
 ### Ventanas, pestañas e inicio → `notas/ventanas.md`
-- `argo` sin URL abre el inicio (pastilla del perfil, cuatro botones y marcadores; el historial, solo al hacer clic en la barra). `Alt+Inicio` vuelve a él en la misma ventana.
+- `argo` sin URL abre el inicio (pastilla del perfil, cuatro botones y marcadores; el historial, solo al hacer clic en la barra, y se va al salir de ella). En la barra de título, sin «argonauta»: el campo de la URL vacío, que lleva al buscador del centro. `Alt+Inicio` vuelve a él en la misma ventana.
 - Pestañas opcionales, apagadas por defecto (tres estilos). Una pestaña es una ventana entera en un `View` de una `BaseWindow` compartida (`Marco`, `Pestana`). Sin ellas, cada página en su ventana.
 - `target=_blank` y `window.open` sin tamaño abren otra ventana que adopta la página de Chromium; con tamaño, un popup de ese tamaño que también es de argonauta (no pestaña, no se recuerda, se cierra con su madre) para tener el gestor y las passkeys.
 - Arrastrar una pestaña fuera de la barra la pasa a otra ventana (`arrastre.html`, con el puntero capturado); a la barra de otra ventana del perfil, a esa (en Wayland, esperando que el puntero entre en ella).

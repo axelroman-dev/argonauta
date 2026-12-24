@@ -858,7 +858,7 @@ web.on('listening', () => tls.on('listening', () => {
       const enInicio = () => until(async () => wc().getURL() === 'about:blank' && bar()?.getVisible() && await js(bar().webContents, 'document.body.classList.contains("inicio") && i.value === ""'), 'el inicio')
       try {
         await go(`${L}/dos`, 'Dos'); key(wc(), 'Home', ['alt']); await enInicio()
-        await until(() => tj('ti.textContent === "argonauta" && u.hidden && !atras.classList.contains("off")'), 'barra de título del inicio')
+        await until(() => tj('ti.textContent === "" && !u.hidden && u.classList.contains("vac") && u.textContent === "Busca o escribe una URL…" && !atras.classList.contains("off")'), 'barra de título del inicio: sin «argonauta» y el campo vacío')
         key(bar().webContents, 'Left', ['alt']); await titled('Dos'); await until(() => !bar().getVisible() && wc().getURL() === `${L}/dos`, 'atrás vuelve a la página, sin la barra')
         key(wc(), 'Right', ['alt']); await enInicio(); key(bar().webContents, 'Left', ['alt']); await titled('Dos')
         key(wc(), 'J', ['control', 'alt']); await until(() => view('utilidades')?.getVisible(), 'utilidades'); await tj('ini.click(), 1'); await enInicio(); if (view('utilidades').getVisible()) throw new Error('las utilidades siguen abiertas')
@@ -988,6 +988,11 @@ web.on('listening', () => tls.on('listening', () => {
       await until(async () => (await bj('shown.map(x => x.u)'))[0] === `${L}/dos`, 'historial con un clic en la barra')
       key(bar.webContents, 'Escape'); await until(async () => (await bj('shown.length')) === 0, 'Esc lo oculta')
       key(bar.webContents, 'Down'); await until(async () => (await bj('shown.length')) > 0, 'con ↓')
+      // fuera del buscador (un clic en el fondo) se va
+      bar.webContents.sendInputEvent({ type: 'mouseDown', x: 5, y: 5, button: 'left', clickCount: 1 }); bar.webContents.sendInputEvent({ type: 'mouseUp', x: 5, y: 5, button: 'left', clickCount: 1 })
+      await until(async () => await bj('l.hidden && !hist'), 'un clic fuera lo oculta')
+      // un clic en el campo de la barra de título vuelve al buscador del centro
+      await js(w2.contentView.children[0].webContents, 'u.click(), 1'); await until(async () => await bj('document.activeElement === i'), 'el campo de arriba lleva al del centro')
       // Los botones: «Comandos» abre la paleta
       await bj('ay.firstChild.onmousedown(new MouseEvent("mousedown")), 1')
       const pal = await until(() => view('paleta', w2)?.getVisible() && view('paleta', w2), 'paleta desde el botón')
@@ -1320,14 +1325,14 @@ web.on('listening', () => tls.on('listening', () => {
       key(wc2, 'W', ['control']); await until(() => w2.isDestroyed(), 'cerrada')
       await until(async () => await nu(win) === '' && win.getTitle() === 'Dos', 'con una sola ventana, sin número')
     })
-    await check('título: sin <title>, vacío en la barra y la URL en el del sistema; «argonauta» solo en la ventana en blanco', async () => {
+    await check('título: sin <title>, vacío en la barra y la URL en el del sistema; la ventana en blanco, «argonauta» solo en el del sistema', async () => {
       const ti = (w = win) => w.contentView.children[0].webContents.executeJavaScript('ti.textContent')
       await go(`${L}/dos`, 'Dos'); await until(async () => await ti() === 'Dos', 'título «Dos»')
       wc().loadURL(`${L}/sintitulo`).catch(() => {})
       await until(async () => await ti() === '' && win.getTitle() === `localhost:${P}/sintitulo`, `sin título (hay «${await ti()}», «${win.getTitle()}»)`)
       key(wc(), 'N', ['control'])
       const w2 = await until(() => BaseWindow.getAllWindows().find(w => w !== win && !(w instanceof BrowserWindow)), 'ventana en blanco')
-      await until(async () => await ti(w2) === 'argonauta' && w2.getTitle() === '2 · argonauta', 'la ventana en blanco dice «argonauta»')
+      await until(async () => await ti(w2) === '' && w2.getTitle() === '2 · argonauta', 'la ventana en blanco: sin título en la barra, «argonauta» en el del sistema')
       w2.close(); await until(() => w2.isDestroyed(), 'cerrada')
     })
     await check('estado HTTP 4xx/5xx del documento en la barra', async () => {

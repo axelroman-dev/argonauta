@@ -270,7 +270,7 @@ format, and the same in every language.
 
 - **History:** the pages you visit (with their title) are saved per profile, external sites included: the main one in
   `~/.config/argonauta/localhost/historial.json` and the named ones in their folder (the last 1000). Typing in `Ctrl+L` shows the ones that match (in a
-  blank window, as when opening `argo` without a URL, the latest show up with a click on the bar or ↓; above is the
+  blank window, as when opening `argo` without a URL, the latest show up with a click on the bar or ↓, and go away when you leave it; above is the
   window's profile, which a click switches to another, and below the most used commands with their shortcut); the
   arrows put one in the bar, Enter opens it and `Shift+Del` deletes it. Also, what you type is completed inline with
   the most recent URL that starts the same: first the host (`loc` → `localhost:5173`) and, after the `/`, the path.
