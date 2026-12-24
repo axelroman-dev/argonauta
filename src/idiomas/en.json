@@ -1952,7 +1952,7 @@
   "No hay extensiones instaladas. Elige una del catálogo.": "No extensions installed. Pick one from the catalog.",
   "Contraseñas": "Passwords",
   "Extensiones (Ctrl+Shift+K)": "Extensions (Ctrl+Shift+K)",
-  "KeePassXC, más adelante. Las extensiones de los gestores no funcionan en argonauta: Electron no tiene las funciones de Chrome que usan.": "KeePassXC, coming later. Password manager extensions don’t work in argonauta: Electron lacks the Chrome features they use.",
+  "Las extensiones de los gestores no funcionan en argonauta: Electron no tiene las funciones de Chrome que usan. Por eso Bitwarden y KeePassXC van integrados.": "Password manager extensions don’t work in argonauta: Electron lacks the Chrome features they use. That’s why Bitwarden and KeePassXC are built in.",
   "Desbloqueado": "Unlocked",
   "Bloqueado": "Locked",
   "Sin sesión: bw login en la terminal": "Not logged in: bw login in a terminal",
