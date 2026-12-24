@@ -1,34 +1,13 @@
 {
-  "version": "0.30.0",
+  "version": "0.31.0",
   "items": [
     {
-      "es": "**Versión nueva**: al abrir argonauta ves sus novedades en grande, con el botón de actualizar; mientras trabajas, solo un chip ↑ en la barra.",
-      "en": "**New version**: when argonauta opens you see what is new in large, with the update button; while you work, only a ↑ chip in the bar."
-    },
-    {
-      "es": "**Certificados propios** fuera de localhost (un Proxmox, un router o un NAS por IP): «Continuar de todos modos» lo recuerda por su huella, con el candado en naranja.",
-      "en": "**Self-signed certificates** outside localhost (a Proxmox, a router or a NAS by IP): “Continue anyway” remembers it by its fingerprint, with the padlock in orange."
-    },
-    {
-      "es": "**El inicio**: la barra de título queda despejada para el buscador del centro, y el historial se va al salir de él.",
-      "en": "**The start page**: the title bar stays clear for the central search box, and the history goes away when you leave it."
-    },
-    {
-      "es": "**La pastilla del perfil** abre el selector de perfiles, como Ctrl+Alt+P.",
-      "en": "**The profile pill** opens the profile picker, like Ctrl+Alt+P.",
-      "ir": "perfiles",
+      "es": "**Qué cuentas se sugieren en un sitio**, como en Bitwarden: por dominio base, host, empieza por o exacta; con varios subdominios, «host» ofrece solo las del mismo.",
+      "en": "**Which accounts are suggested on a site**, as in Bitwarden: by base domain, host, starts with or exact; with several subdomains, “host” offers only that one’s.",
+      "ir": "contrasenas",
       "enlace": {
-        "es": "Ver los perfiles",
-        "en": "See the profiles"
-      }
-    },
-    {
-      "es": "**Seguir donde lo dejaste**: si lo último que cerraste fue una ventana en blanco, vuelve al inicio.",
-      "en": "**Continue where you left off**: if the last thing you closed was a blank window, you get the start page.",
-      "ir": "general",
-      "enlace": {
-        "es": "Elegir qué abre al empezar",
-        "en": "Choose what opens at start"
+        "es": "Elegir en Contraseñas",
+        "en": "Choose in Passwords"
       }
     }
   ]
