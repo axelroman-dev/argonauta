@@ -64,7 +64,9 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
   últimas 10 (URL, perfil, `navigationHistory.getAllEntries()`); se reabren con `navigationHistory.restore`. No las
   aisladas (su sesión se borró) ni las en blanco.
 - **Ventanas de la última vez** (`ventanas.js`, 600): al salir todas o, si se cierran de a una, la última (`quitting` evita que pise a
-  todas). El dueño del perfil principal las guarda en `ventanas.json`, y **las de cada perfil con nombre van además a sus datos**, sea cual sea el proceso
+  todas). Si la última que se cierra no tiene nada que reabrir (en blanco o aislada), se anota una lista vacía con su fecha (`vaciar()`, 23 de diciembre de 2026, pedido
+  del usuario: abría Claude, después una en blanco, cerraba Claude y luego argonauta, y al volver se abría Claude): la próxima vez, el inicio. `last()` compara
+  también las vacías por fecha, para no ofrecer lo más viejo de otro perfil. Al salir sin ventanas (`before-quit`) no se vacía: queda lo que guardó la última. El dueño del perfil principal las guarda en `ventanas.json`, y **las de cada perfil con nombre van además a sus datos**, sea cual sea el proceso
   (18 de diciembre de 2026: lo cerrado con `--perfil` no se guardaba y se ofrecía lo viejo del principal). Un perfil ofrece las suyas; el principal, las más
   recientes. `devolver()` abre cada una en su perfil, o se la pasa a quien lo tiene; nunca en otro. El botón del inicio está **apagado por defecto** (pedido
   del usuario; `restaurar` en `ajustes.json`, de la máquina), salvo tras reiniciar o actualizar (`reinicio`); `Ctrl+Shift+T` en blanco y la paleta siguen. **Seguir donde lo dejaste** (21 de diciembre de 2026, se lo pidieron al usuario: «como los navegadores»): tercera opción de General › Al abrir argonauta (`restaurar: 'seguir'`; `true` es ofrecer): la primera ventana en blanco del proceso (`ask`, sin URL) llama a `restoreLast()` sola.

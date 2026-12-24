@@ -1946,6 +1946,15 @@ web.on('listening', () => tls.on('listening', () => {
       await js(g.webContents, 'alab.querySelector("[data-v=seguir]").click(), 1'); await until(async () => aj.prefs.restaurar === 'seguir' && await sel() === 'seguir', 'seguir donde lo dejaste')
       await js(g.webContents, 'alab.querySelector("[data-v=blanco]").click(), 1'); await until(async () => aj.prefs.restaurar === undefined && await sel() === 'blanco', 'de vuelta')
       aj.save({ restaurar: undefined }); key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'cerrado')
+      // si la última que se cerró no tenía nada que reabrir (una en blanco), la próxima vez no se ofrece lo de antes, ni lo más viejo de un perfil
+      const vs = require('./src/ventanas'), Q = path.join(dir, 'argonauta', 'perfiles', 'quedo', 'config', 'ventanas.json')
+      try {
+        fs.writeFileSync(Q, JSON.stringify({ fecha: new Date(Date.now() - 60000).toISOString(), list: [{ url: `${L}/errores`, perfil: 'quedo', entries: null }] }), { mode: 0o600 })
+        vs.keep([{ url: `${L}/dos`, perfil: '', entries: null }], true); if (vs.last('')?.list[0].url !== `${L}/dos`) throw new Error('keep')
+        vs.vaciar('', true); if (vs.last('') !== null) throw new Error('ofrece lo de antes: ' + JSON.stringify(vs.last('')))
+        if (vs.last('quedo')?.list.length !== 1) throw new Error('vaciar el principal tocó el perfil')
+        vs.vaciar('quedo', false); if (vs.last('quedo') !== null) throw new Error('el perfil')
+      } finally { fs.rmSync(Q, { force: true }); fs.rmSync(F, { force: true }) }
     })
     await check('marcadores: Ctrl+D (nombre, URL y carpeta: nueva, anidada; editar y mover), la estrella, el buscador con ✎, las tarjetas y Ajustes › Marcadores', async () => {
       const F = path.join(dir, 'argonauta', 'marcadores.json'), saved = () => { try { return JSON.parse(fs.readFileSync(F, 'utf8')) } catch { return null } }

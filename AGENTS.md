@@ -31,7 +31,7 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
 - Arrastrar una pestaña fuera de la barra la pasa a otra ventana (`arrastre.html`, con el puntero capturado); a la barra de otra ventana del perfil, a esa (en Wayland, esperando que el puntero entre en ella).
 - `Ctrl+Tab`: visor en grid por uso reciente mientras Ctrl está apretado (sin `preventDefault`: se pierden los `keyUp`). Números de ventana y `Ctrl+1…9`.
 - El incógnito es la ventana aislada (sesión propia, no guarda nada, morada); `--temp`, lo mismo para todo el proceso.
-- Ventanas de la última vez, por perfil; se ofrecen solo si se enciende (o «seguir donde lo dejaste»). `Ctrl+Shift+T` reabre. Sin URL, abre en el último perfil usado.
+- Ventanas de la última vez, por perfil; se ofrecen solo si se enciende (o «seguir donde lo dejaste»). Si la última que se cerró estaba en blanco, queda vacío: se vuelve al inicio. `Ctrl+Shift+T` reabre. Sin URL, abre en el último perfil usado.
 - Modo zen o clásico: no se guarda, se deduce. «Siempre encima» no se puede en Wayland. Una ruta que existe se abre como `file://`, en el perfil temporal.
 
 ### Perfiles, sesiones y sync → `notas/perfiles-y-sync.md`

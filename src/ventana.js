@@ -818,7 +818,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (e.defaultPrevented) return
     const st = ultimo || me.state(), todas = entera()?.estados || (st ? [st] : [])
     if (st) closedWins.push(st); if (closedWins.length > 10) closedWins.shift()
-    if (!quitting && ![...wins].some(w => w !== me && !w.esAjustes()) && todas.length) try { ventanas.keep(todas, ownsLocal()) } catch {} // la de los ajustes no cuenta
+    if (!quitting && ![...wins].some(w => w !== me && !w.esAjustes())) try { todas.length ? ventanas.keep(todas, ownsLocal()) : ventanas.vaciar(P, ownsLocal()) } catch {} // la de los ajustes no cuenta; sin nada que reabrir, el inicio
   })
   win.on('close', e => { // se recuerdan el tamaño y la posición (no los de móvil/tablet)
     if (!e.defaultPrevented && !device && !pag && !popup) ajustes.save({ ventana: { ...(win.isMaximized() || win.isFullScreen() ? win.getNormalBounds() : win.getBounds()), maximized: win.isMaximized() } })
