@@ -55,7 +55,7 @@
       const s = document.createElement('span'); s.textContent = o.pf.n; pf.innerHTML = o.pf.svg; pf.append(s); if (o.pf.iso) { const i = document.createElement('i'); i.textContent = 'ⓘ'; pf.append(i) }
       pf.classList.toggle('iso', !!o.pf.iso); pf.style.color = o.pf.c; pf.style.background = o.pf.c + '26'
       pf.title = o.pf.iso ? '{{Ventana aislada, como incógnito: no guarda nada y se borra al cerrarla · clic: qué es}}'
-        : $t('{{Perfil «{n}»: sus cookies, marcadores, mocks y credenciales · clic: Ajustes › Perfiles · Ctrl+Alt+P: otro perfil}}', { n: o.pf.n })
+        : $t('{{Perfil «{n}»: sus cookies, marcadores, mocks y credenciales · clic: otro perfil (Ctrl+Alt+P)}}', { n: o.pf.n })
     }
     for (const [id, e] of hechas) if (!o.l.some(p => p.id === id)) { e.remove(); hechas.delete(id) }
     o.l.forEach((p, i) => {

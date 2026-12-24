@@ -32,7 +32,7 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
   **Apariencia** (`apariencia.js`, elección del usuario: set de 16 íconos propios en SVG frente a emoji o la inicial;
   8 colores): `apariencia: { color, icono }` en el ajustes.json del perfil (viaja con el sync), con uno por defecto
   sacado del nombre. En la barra, **pastilla + línea** de su color (`#pf`, `#pl` en `titulo.html`; reemplazó al chip
-  morado «Perfil «x»»; clic: Ajustes › Perfiles); también en el visor de `Ctrl+Tab` (`me.perfil()`). El principal no
+  morado «Perfil «x»»; clic: el selector de perfiles, como `Ctrl+Alt+P`; hasta el 23 de diciembre de 2026 abría Ajustes › Perfiles, y el usuario pidió el selector); también en el visor de `Ctrl+Tab` (`me.perfil()`). El principal no
   se marca (casa gris solo en las tarjetas). **Ajustes › Perfiles** (`ajustes-perfiles.html`): tarjetas que se arrastran para ordenarlas
   (`ordenPerfiles`, de la máquina; también el principal, y el orden de `Ctrl+Alt+P`), no tabla (el
   usuario no quería un formulario): «Abrir» a la vista y lo demás en un menú `⋯` (editar nombre, color e ícono;

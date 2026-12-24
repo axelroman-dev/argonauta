@@ -567,7 +567,7 @@ cd ~/projects/client-a/web && argo localhost:5173   # in the client-a profile
 
 Each profile has a **color and an icon** (from its own set): the title bar carries a pill with them and a line of that
 color at the bottom, and the `Ctrl+Tab` switcher shows them too, so you can tell from afar which profile each window
-is in. The main one has none. `Ctrl+Alt+P` opens a window in another profile (typing a new name creates it), and
+is in. The main one has none. `Ctrl+Alt+P` (or a click on the pill) opens a window in another profile (typing a new name creates it), and
 **Settings › Profiles** shows them as cards, which you drag to reorder (`Ctrl+Alt+P` follows that order): "Open", and in the `⋯` menu edit the name, color and icon, which repo it
 syncs with, and delete; the "+ New profile" card creates one. Like the localhost one, a profile is used by a single
 process: a second `argo --perfil=staging` passes it the URL and the first one opens the window. "principal" is the name

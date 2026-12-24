@@ -233,7 +233,7 @@
   "Detener la carga": "Stop loading",
   "clic para cambiar su nombre": "click to rename it",
   "clic para darle un nombre": "click to give it a name",
-  "Perfil «{n}»: sus cookies, marcadores, mocks y credenciales · clic: Ajustes › Perfiles · Ctrl+Alt+P: otro perfil": "Profile «{n}»: its cookies, bookmarks, mocks and credentials · click: Settings › Profiles · Ctrl+Alt+P: another profile",
+  "Perfil «{n}»: sus cookies, marcadores, mocks y credenciales · clic: otro perfil (Ctrl+Alt+P)": "Profile «{n}»: its cookies, bookmarks, mocks and credentials · click: another profile (Ctrl+Alt+P)",
   "Ventana {n}: Ctrl+{n} vuelve a ella": "Window {n}: Ctrl+{n} returns to it",
   "En marcadores ({c}): clic para moverla o quitarla (Ctrl+D)": "In bookmarks ({c}): click to move or remove it (Ctrl+D)",
   "Guardar en marcadores (Ctrl+D)": "Bookmark this page (Ctrl+D)",

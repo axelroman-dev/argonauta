@@ -3542,6 +3542,12 @@ web.on('listening', () => tls.on('listening', () => {
       const t2 = await until(() => w2.contentView.children.find(v => v.webContents.getURL().endsWith('#titulo')), 'barra del perfil')
       await until(async () => (await js(t2.webContents, '!pf.hidden && !pl.hidden && !!pf.querySelector("svg") && pf.textContent')) === 'pruebab', 'pastilla del perfil')
       if (!await js(title.webContents, 'pf.hidden && pl.hidden')) throw new Error('la ventana principal lleva pastilla')
+      // su clic abre el selector de perfiles (como Ctrl+Alt+P), no Ajustes › Perfiles
+      await js(t2.webContents, 'pf.click(), 1')
+      const sp = await until(() => w2.contentView.children.find(v => v.webContents.getURL().endsWith('#paleta') && v.getVisible()), 'el selector de perfiles')
+      if (!/Ventana nueva en el perfil/.test(await js(sp.webContents, 'i.placeholder'))) throw new Error(await js(sp.webContents, 'i.placeholder'))
+      if (w2.contentView.children.some(v => v.webContents.getURL().endsWith('#perfiles') && v.getVisible())) throw new Error('abrió Ajustes › Perfiles')
+      key(sp.webContents, 'Escape'); await until(() => !sp.getVisible(), 'selector cerrado')
       if (!fs.existsSync(path.join(PF, 'pruebab', 'config'))) throw new Error('sin la carpeta de datos del perfil')
       // Sus mocks son suyos: el de su carpeta responde en su ventana y no en la principal
       fs.writeFileSync(path.join(PF, 'pruebab', 'config', 'mocks.json'), JSON.stringify({ [new URL(L).host]: [{ ruta: '/api/solo', json: { de: 'pruebab' } }] }))

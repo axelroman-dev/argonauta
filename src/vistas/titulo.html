@@ -232,7 +232,7 @@
     pf.classList.toggle('iso', !!o.pf?.iso); pl.classList.toggle('iso', !!o.pf?.iso)
     if (o.pf) { pf.innerHTML = o.pf.svg + '<span></span>' + (o.pf.iso ? '<i>ⓘ</i>' : ''); pf.children[1].textContent = o.pf.n; pf.style.color = o.pf.c; pf.style.background = o.pf.c + '26'
       pf.title = o.pf.iso ? '{{Ventana aislada, como incógnito: no guarda nada y se borra al cerrarla · clic: qué es}}'
-        : $t('{{Perfil «{n}»: sus cookies, marcadores, mocks y credenciales · clic: Ajustes › Perfiles · Ctrl+Alt+P: otro perfil}}', { n: o.pf.n })
+        : $t('{{Perfil «{n}»: sus cookies, marcadores, mocks y credenciales · clic: otro perfil (Ctrl+Alt+P)}}', { n: o.pf.n })
       pl.style.background = o.pf.c; pl.style.setProperty('--c', o.pf.c) }
     nu.hidden = !o.num; nu.textContent = o.num || ''; nu.title = $t('{{Ventana {n}: Ctrl+{n} vuelve a ella}}', { n: o.num })
     mk.hidden = o.mark == null || no('mk'); mk.classList.toggle('on', !!o.mark)
