@@ -21,8 +21,8 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
   `ajustes.json`, o solo lo creó el sync), en la primera ventana; cinco pasos (qué es, atajos, lo que avisa y revisa al desarrollar, «Tus máquinas»: perfiles y
   conectar un repo del sync, configuración de un clic). Al cerrarla anota `bienvenida: <versión>` (`ajustes.vista`: la
   de las novedades si es mayor, así no vuelven a salir antes de sacar la versión). **Novedades** (`load({ novedades })`,
-  una sola tarjeta, `#nov`): una vez, si la anotada es menor que `NOVEDADES` en `ajustes.js` (subirla al cambiar la
-  tarjeta); también en la paleta. `pruebas.js` y `capturas.js` crean `ajustes.json` antes para que no aparezca.
+  una sola tarjeta, `#nov`): una vez, si la anotada es menor que la `version` de `src/novedades.json` (subirla al cambiarlas;
+  desde el 23 de diciembre de 2026 la lista es un JSON en español e inglés, `novedades.js`, porque también la baja la tarjeta de una versión nueva); también en la paleta. `pruebas.js` y `capturas.js` crean `ajustes.json` antes para que no aparezca.
 - **Historial de todas las páginas, uno por perfil** (18 de diciembre de 2026, pedido del usuario; antes, solo localhost y solo en el
   principal): `historial.js` con `porPerfil`, 1000 entradas, 600, sin sync ni usuario y clave de la URL. No lo dejan las aisladas ni
   `--temp`. Varios procesos escriben el del principal: se guardan los cambios y se aplican sobre el disco. Las cookies de los sitios

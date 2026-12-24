@@ -2,11 +2,13 @@
   Bienvenida (la primera vez que se abre argonauta, o desde la paleta): cinco pasos, qué es, los atajos clave, lo que
   avisa y revisa mientras se desarrolla, tus máquinas (perfiles y sync con git) y la configuración inicial (menú de
   aplicaciones, DevTools de frameworks, URL junto al título). Con novedades: true, en su lugar una sola tarjeta con lo
-  nuevo (para quien ya la vio en una versión anterior). → / Enter avanzan, ← vuelve, Esc la cierra (lo maneja main).
-  main llama a load({ version, novedades, desk (null en Windows), url, exts: [dir instaladas], repos: [nombre],
+  nuevo (para quien ya la vio en una versión anterior); con act, la de una versión nueva: sus novedades y el botón de
+  actualizar (version.js), con el avance en estado(texto, tono, libre). → / Enter avanzan, ← vuelve, Esc la cierra (lo maneja main).
+  Las novedades llegan como datos (novedades.js: { items: [{ texto, ir, enlace }] }) y se pintan como texto, **así** en negrita.
+  main llama a load({ version, novedades: null | { items }, act: null | { v, tienes, solo, items }, desk (null en Windows), url, exts: [dir instaladas], repos: [nombre],
   ias: [{ k, n, q }], ia: los encendidos }) y
   responde done(clave, mensaje, ok) a cada acción. Avisa arg:bienvenida:{"op":"fin"} | {"op":"escritorio"} |
-  {"op":"ext","dir"} | {"op":"url","v"} | {"op":"ia","k"} | {"op":"sync","remoto","frase"} | {"op":"ir","s":"perfiles"|"sync"}.
+  {"op":"ext","dir"} | {"op":"url","v"} | {"op":"ia","k"} | {"op":"sync","remoto","frase"} | {"op":"ir","s":"perfiles"|"sync"} | {"op":"actualizar"} | {"op":"pagina"}.
 -->
 <style>
   :root { color-scheme: dark }
@@ -56,14 +58,18 @@
   #remoto { flex: 1; min-width: 0 } #frase { width: 150px }
   .ya { color: #81c995 }
   /* safe: si no cabe, empieza arriba (centrado a secas se cortaba, y no se llegaba ni con scroll) */
-  #nov { justify-content: safe center; padding: 30px 56px 16px }
+  #nov, #act { justify-content: safe center; padding: 30px 56px 16px }
   #card:has(#nov.on) { height: min(660px, calc(100% - 48px)) }
-  #nov h1 { font-size: 24px }
-  #nov ul { margin: 4px 0 0; padding: 0; list-style: none }
-  #nov li { padding: 14px 0; border-bottom: 1px solid #26262a; color: #999; line-height: 1.55 }
-  #nov li a { display: table; margin: 4px 0 0 }
-  #nov li:last-child { border-bottom: 0 }
-  #nov li a { color: #8ab4f8; cursor: pointer } #nov li a:hover { text-decoration: underline }
+  #card:has(#act.on) { height: auto; max-height: min(660px, calc(100% - 48px)) } /* al alto de sus novedades */
+  #nov h1, #act h1 { font-size: 24px }
+  #nov ul, #act ul { margin: 4px 0 0; padding: 0; list-style: none }
+  #nov li, #act li { padding: 14px 0; border-bottom: 1px solid #26262a; color: #999; line-height: 1.55 }
+  #nov li a, #act li a { display: table; margin: 4px 0 0 }
+  #nov li:last-child, #act li:last-child { border-bottom: 0 }
+  #nov a, #act a { color: #8ab4f8; cursor: pointer } #nov a:hover, #act a:hover { text-decoration: underline }
+  #actv { color: #8ab4f8; font: 12px ui-monospace, monospace; margin-bottom: 6px }
+  #actsin { margin-top: 12px }
+  #st.ok { color: #81c995 }
   #modos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px }
   .mo { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid #2f2f35; border-radius: 10px; background: #17171a; cursor: pointer }
   .mo:hover { border-color: #46464e } .mo.on { border-color: #5a8dd6; box-shadow: 0 0 0 1px #5a8dd6 } .mo:focus-visible { box-shadow: 0 0 0 2px #5a8dd6 }
@@ -160,35 +166,44 @@
   <section class=paso id=nov>
     <h1>{{Novedades}}</h1>
     <div id=ver2></div>
-    <ul>
-      <li>{{<b>KeePassXC</b> como gestor de contraseñas: sus cuentas, sus códigos de verificación y sus passkeys, y lo que guardas va a tu base.}}<a data-s=contrasenas>{{Elegir el gestor}}</a></li>
-      <li>{{<b>Pestañas</b>: suelta una en la barra de otra ventana y pasa a esa, también la única de su ventana.}}</li>
-      <li>{{<b>Contraseñas de argonauta</b>: cifradas en este equipo con el llavero del sistema, sin nada que instalar. Bitwarden sigue disponible, y una contraseña maestra es opcional.}}<a data-s=contrasenas>{{Ver las contraseñas}}</a></li>
-      <li>{{<b>¿Guardar el inicio de sesión?</b> en cualquier sitio: en localhost, en Usuarios de prueba; afuera, en tus contraseñas.}}<a data-s=credenciales>{{Ver los usuarios de prueba}}</a></li>
-      <li>{{<b>Con el sync</b>, tus contraseñas viajan cifradas a tus otros equipos, y las claves del sync quedan en el llavero del sistema.}}<a data-s=sync>{{Ver el sync}}</a></li>
-      <li>{{<b>La bóveda</b> (Ctrl+Shift+Y): copia sin abrir la cuenta; en localhost, empieza por los usuarios de prueba del sitio.}}</li>
-      <li>{{<b>Entrar con Google</b> (y otros popups de login) ya ofrece tus contraseñas y passkeys.}}</li>
-    </ul>
+    <ul id=novl></ul>
+  </section>
+  <section class=paso id=act>
+    <h1 id=acth></h1>
+    <div id=actv></div>
+    <ul id=actl></ul>
+    <p id=actsin>{{Arreglos y mejoras.}} <a id=actpag>{{Ver la página de la versión}}</a></p>
   </section>
   <div id=st></div>
   <nav><span id=dots><i></i><i></i><i></i><i></i><i></i><i></i></span><button id=salir>{{Saltar}}</button><button id=atras>{{Atrás}}</button><button id=sig>{{Siguiente}}</button></nav>
 </div>
 <script>
   const ask = o => console.log('arg:bienvenida:' + JSON.stringify(o))
-  let pasos = [...document.querySelectorAll('.paso')].filter(p => p.id !== 'nov')
-  let n = 0
+  const SUELTAS = ['nov', 'act'] // las tarjetas de un solo paso
+  let pasos = [...document.querySelectorAll('.paso')].filter(p => !SUELTAS.includes(p.id))
+  let n = 0, act = null
   function go(i) {
     if (i >= pasos.length) return ask({ op: 'fin' })
     n = Math.max(0, i)
     ;[...dots.children].forEach((d, j) => d.classList.toggle('on', j === n))
     document.querySelectorAll('.paso').forEach(p => p.classList.toggle('on', p === pasos[n]))
     atras.hidden = !n; salir.hidden = n === pasos.length - 1; sig.textContent = n === pasos.length - 1 ? (pasos.length === 1 ? '{{Listo}}' : '{{Empezar}}') : '{{Siguiente}}'
-    st.textContent = ''; sig.focus()
+    salir.textContent = '{{Saltar}}'; sig.disabled = false
+    if (act) { salir.hidden = false; salir.textContent = '{{Después}}'; sig.textContent = act.solo ? '{{Actualizar y reiniciar}}' : '{{Descargar}}' }
+    st.textContent = ''; st.className = ''; sig.focus()
   }
   function load(o) {
     ver.textContent = ver2.textContent = $t('{{versión {v}}}', { v: o.version })
-    pasos = [...document.querySelectorAll('.paso')].filter(p => (p.id === 'nov') === !!o.novedades)
-    dots.style.visibility = o.novedades ? 'hidden' : ''
+    act = o.act || null
+    const sola = act ? 'act' : o.novedades ? 'nov' : ''
+    pasos = [...document.querySelectorAll('.paso')].filter(p => sola ? p.id === sola : !SUELTAS.includes(p.id))
+    dots.style.visibility = sola ? 'hidden' : ''
+    if (o.novedades) pintar(novl, o.novedades.items)
+    if (act) {
+      acth.textContent = $t('{{argonauta {v} está disponible}}', { v: act.v })
+      actv.textContent = $t('{{tienes la {a}}}', { a: act.tienes }) + (act.solo ? ' · {{al actualizar se reinicia}}' : '')
+      pintar(actl, act.items); actl.hidden = !act.items.length; actsin.hidden = !!act.items.length
+    }
     setRepos(o.repos || [])
     om.hidden = o.desk === null; setDesk(o.desk)
     for (const b of exts.children) if (o.exts.includes(b.dataset.d)) b.className = 'b ok', b.textContent = '✓ ' + b.textContent
@@ -197,6 +212,16 @@
     ias.replaceChildren(...o.ias.map(s => { const b = document.createElement('button'); b.className = 'b'; b.textContent = b.dataset.n = s.n; b.dataset.k = s.k; b.dataset.q = s.q; b.onclick = () => { ask({ op: 'ia', k: s.k }); setIa([s.k, ...[...ias.children].filter(y => y.dataset.q !== s.q && y.classList.contains('ok')).map(y => y.dataset.k)]) }; return b })); setIa(o.ia)
     go(0)
   }
+  // Las novedades, como texto: **así** va en negrita; el enlace lleva a una sección de los ajustes
+  const pintar = (ul, l) => ul.replaceChildren(...l.map(i => {
+    const li = document.createElement('li')
+    i.texto.split('**').forEach((x, j) => li.append(j % 2 ? Object.assign(document.createElement('b'), { textContent: x }) : x))
+    if (i.enlace) { const a = document.createElement('a'); a.textContent = i.enlace; a.onclick = () => ask({ op: 'ir', s: i.ir }); li.append(a) }
+    return li
+  }))
+  // Lo que pasa al actualizar (descargando, listo, el error); libre: el botón vuelve a servir
+  function estado(texto, tono, libre) { st.textContent = texto; st.className = tono === 'err' ? 'err' : tono === 'ok' ? 'ok' : ''; if (libre) sig.disabled = false }
+  actpag.onclick = () => ask({ op: 'pagina' })
   const setIa = ks => // los encendidos: uno por tipo
     { for (const b of ias.children) { const on = ks.includes(b.dataset.k); b.className = 'b' + (on ? ' ok' : ''); b.textContent = (on ? '✓ ' : '') + b.dataset.n } }
   const setDesk = on => { desk.textContent = on ? '✓ {{Agregado}}' : '{{Agregar}}'; desk.className = 'b' + (on ? ' ok' : ''); desk.disabled = !!on }
@@ -215,7 +240,6 @@
     con.disabled = true; st.textContent = '{{Conectando…}}'; st.className = ''; ask({ op: 'sync', remoto: u, frase: frase.value })
   }
   con.onclick = conectar; remoto.onkeydown = frase.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); conectar() } }
-  for (const a of nov.querySelectorAll('a')) a.onclick = () => ask({ op: 'ir', s: a.dataset.s })
   desk.onclick = () => { desk.disabled = true; st.textContent = '{{Agregando al menú…}}'; st.className = ''; ask({ op: 'escritorio' }) }
   for (const b of exts.children) b.onclick = () => {
     if (b.classList.contains('ok')) return
@@ -224,7 +248,7 @@
   }
   for (const b of url.children) b.onclick = () => { for (const x of url.children) x.classList.toggle('on', x === b); ask({ op: 'url', v: b.dataset.v }) }
   for (const b of modos.children) b.onclick = () => { for (const x of modos.children) x.classList.toggle('on', x === b); modop.hidden = true; ask({ op: 'modo', v: b.dataset.v }) }
-  sig.onclick = () => go(n + 1); atras.onclick = () => go(n - 1); salir.onclick = () => ask({ op: 'fin' })
+  sig.onclick = () => act ? (sig.disabled = true, ask({ op: 'actualizar' })) : go(n + 1); atras.onclick = () => go(n - 1); salir.onclick = () => ask({ op: 'fin' })
   addEventListener('keydown', e => {
     if (e.target.closest?.('.op, .sy')) return // en los botones de la configuración y el formulario, las teclas son suyas
     if (e.key === 'ArrowRight') go(n + 1); else if (e.key === 'ArrowLeft') go(n - 1); else return

@@ -5,7 +5,7 @@ const { app, BaseWindow, WebContentsView, session, clipboard, ClipboardItem, nat
 const { t } = require('./idioma')
 const fs = require('fs'), path = require('path'), net = require('net')
 const { persist, home, fix, local, lanIp, wins, abrir, urlDocs, wait } = require('./comun')
-const ajustes = require('./ajustes'), apariencia = require('./apariencia')
+const ajustes = require('./ajustes'), apariencia = require('./apariencia'), version = require('./version')
 const { TITLE, HELP, BAR, FIND, TOAST, AUTH, PALETTE, MARKS, errorPage, why, viva: alMostrar, PASIVAS } = require('./vistas')
 const { certDe, LOCAL, holder, PERFILES, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, abrirEn } = require('./perfiles')
 const historialM = require('./historial'), barraM = require('./barra'), inicioM = require('./inicio'), atajosM = require('./atajos'), buscador = require('./buscador')
@@ -194,6 +194,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const chips = () => {
     const c = [], z = Math.round(wc.getZoomFactor() * 100), th = nativeTheme.themeSource
     if (status >= 400) c.push([String(status), 'err', '', t('El servidor respondió {s}', { s: `${status} ${statusText}`.trim() }), 't'])
+    const nv = !popup && version.pendiente() // una versión nueva: discreto, abre la tarjeta con sus novedades
+    if (nv) c.push([`↑ ${nv.v}`, 'op', 'version', t('argonauta {v} está disponible: clic para ver las novedades y actualizar', { v: nv.v }), 't'])
     const { errors, hdrN } = dv; if (errors) c.push([`● ${errors}`, 'err', 'errs', t(errors > 1 ? '{n} errores en la consola; clic muestra la lista, con su stack' : '1 error en la consola; clic muestra la lista, con su stack', { n: errors }) + '\n' + dv.lastErr, 't'])
     if (parent && !tab) { // la abrió la página de otra ventana (target=_blank, window.open): clic vuelve a ella. Con pestañas no: queda al lado de la suya
       const p = parent.title() || t('ventana en blanco'), s = p.length > 40 ? p.slice(0, 39) + '…' : p
@@ -303,7 +305,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (wc && !wc.isDestroyed()) campos()
   }
   const me = { iso, atajos: () => alDia(), releer: () => releer(), ia, P, PG, win, compartir: com, permisos: per, dialogo: dlg, campos: () => campos(), descargas: des, tiene: w => !!w && w === wc, descargo, cerrandose: () => cerrando, n: num, nDe: x => tab ? x.win.marco === win.marco ? win.lugar : 0 : x.win.marco ? 0 : num, // el número con que se va a ella desde x
-    teclas: (e, i) => keys(e, i), pestana: () => pestana(), barraVista: () => title, tira: s => { tiraS = s; if (!title.webContents.isLoading()) title.webContents.executeJavaScript(`tabs(${JSON.stringify(s)})`).catch(() => {}) }, pastilla: x => iso ? dv.toggleInfo(x, 'iso') : panel.open('perfiles'), duplicar: () => dup(), recargar: () => reload(), reabrir: () => reopen(), used: Date.now(), thumb: null, perfil: () => iso ? apariencia.iso() : P && (a => ({ n: a.n, c: a.color, svg: a.svg }))(apariencia.de(P)), label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (s, o) => note(s, o), ajustes: (s, q) => panel.open(s, q), esAjustes: () => pag, desde: w => { desdeV = w }, irA: u => nav(u), usarSesion: n => paleta.usarSesion(n), users: s => users(s), rules: u => rules(u), focused: () => !win.isDestroyed() && win.isFocused(),
+    teclas: (e, i) => keys(e, i), pestana: () => pestana(), barraVista: () => title, tira: s => { tiraS = s; if (!title.webContents.isLoading()) title.webContents.executeJavaScript(`tabs(${JSON.stringify(s)})`).catch(() => {}) }, pastilla: x => iso ? dv.toggleInfo(x, 'iso') : panel.open('perfiles'), duplicar: () => dup(), recargar: () => reload(), reabrir: () => reopen(), used: Date.now(), thumb: null, perfil: () => iso ? apariencia.iso() : P && (a => ({ n: a.n, c: a.color, svg: a.svg }))(apariencia.de(P)), label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (s, o) => note(s, o), actualizar: () => win.visible !== false && !bien.visible() && !dlg.modal && (bien.show('act'), true), ajustes: (s, q) => panel.open(s, q), esAjustes: () => pag, desde: w => { desdeV = w }, irA: u => nav(u), usarSesion: n => paleta.usarSesion(n), users: s => users(s), rules: u => rules(u), focused: () => !win.isDestroyed() && win.isFocused(),
     state: () => { // para reabrirla: URL, perfil e historial (no las aisladas: su sesión se borra; ni las en blanco)
       if (iso || popup || !wc || wc.isDestroyed() || (blank() && !failed)) return null
       const h = wc.navigationHistory
@@ -767,12 +769,12 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const ctl = { perfil: () => panel.open('perfiles'), marcar: () => listas.marcar(), nombre: () => paleta.nombre(), back: () => hist(-1), fwd: () => hist(1), reload: () => reload(), hard, barramenu: () => barraM.menu(win, PG, () => panel.open('apariencia')), recmenu: () => (!blank() || failed) && reloadMenu(win, { reload, hard }), stop: () => wc.stop(), casa: () => casa(), casamenu: () => inicioM.menu(win, { barra: () => panel.open('apariencia'), ocultar: () => barraM.poner('ini', false) }), bar: () => showBar(), inspector: () => ins.toggle(), ajustes: () => panel.toggle(), ext: () => panel.toggle('extensiones'), bov: () => bovT(), min: () => win.minimize(),
     max: () => win.isMaximized() ? win.unmaximize() : win.maximize(), close: () => tab ? win.real.close() : win.close() } // con pestañas, la ✕ de la barra es la de la ventana
   const chip = { opener: () => wins.has(parent) && parent.focus(), cors, mocks: () => panel.open('mocks'), device: () => setDevice(''), errs: () => dv.showErrors(),
-    zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => panel.open('bloqueos'), headers: () => panel.open('encabezados'), theme: () => theme('system'), top }
+    zoom: () => zoom(0), net: () => network(0), cpu: () => cpu(0), region: () => region(0), blocks: () => panel.open('bloqueos'), headers: () => panel.open('encabezados'), theme: () => theme('system'), top, version: () => bien.show('act') }
   msg(title, m => { if (m.startsWith('arg:lugar:')) return barFija(m.slice(10)); if (m.startsWith('arg:otros:')) return barraM.otros(win, JSON.parse(m.slice(10)), CMDS, k => title.webContents.executeJavaScript(`boton(${JSON.stringify(k)}).click(), 1`).catch(() => {}), () => panel.open('apariencia')); if (m.startsWith('arg:pest:')) { if (tab) try { win.marco.op(JSON.parse(m.slice(9))) } catch {} return } if (m === 'arg:uti') return uti.toggle(); if (m.startsWith('arg:cmd:')) return CMDS.find(c => c[1] === m.slice(8))?.[2]?.(); if (m === 'arg:des') return des.toggle(); if (m === 'arg:ia') return ia.toggle()
     if (m === 'arg:iamenu') return chatMenu(win, { barra: () => panel.open('apariencia'), ajustes: () => panel.open('chatia'), ocultar: () => { chatIA.ponerBoton(false)
       note(t('Botón oculto: Ctrl+Alt+A sigue abriendo el chat; vuelve a mostrarlo en Ajustes › IA'), { id: 'ia', ms: 6000 }) } })
     const x = /^arg:(info|her|cand|iso):(\d+)$/.exec(m); if (x) return x[1] === 'her' ? her.toggle(+x[2]) : dv.toggleInfo(+x[2], x[1] === 'info' ? false : x[1])
-    const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(ajustes|ext|bov|perfil|bar|errs|mocks|blocks|headers|opener|nombre|marcar|recmenu|barramenu|casa|casamenu|inspector)$/.test(r[2]) || wc.focus() })
+    const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(ajustes|ext|bov|perfil|bar|errs|mocks|blocks|headers|opener|version|nombre|marcar|recmenu|barramenu|casa|casamenu|inspector)$/.test(r[2]) || wc.focus() })
 
   // La ventana
   win.on('resize', () => { layout(); if (!page) return; const b = page.getBounds(); note(`${b.width} × ${b.height}${device ? ` · ${device === 'móvil' ? t('móvil') : t('tablet')}` : ''}`, { id: 'tam', tipo: 'tam' }) }) // de la página

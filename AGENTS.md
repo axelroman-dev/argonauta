@@ -72,7 +72,8 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
 - Barra libre (orden, lados, comandos, tamaño); cerrar no se oculta. La URL que se edita va en texto normal: colorearla tapaba el cursor.
 - Marcadores e historial tienen su propio buscador; los marcadores no se mezclan en `Ctrl+L`. Favicons solo de lo guardado o visitado (`iconos.json`), al visitarlo; borrar del historial los quita. Tarjeta por sitio en los ajustes: `sitios.html`.
 - El buscador decide en `busqueda()`, sin sugerencias: nada sale antes de Enter.
-- Al cambiar la tarjeta de novedades, subir `NOVEDADES` en `ajustes.js`.
+- Las novedades se escriben en `src/novedades.json` (es y en, no en `en.json`): las muestra la bienvenida y, bajadas de la etiqueta, la tarjeta de la versión nueva. Al cambiarlas, subir su `version`.
+- Versión nueva: en grande al abrir argonauta (una vez por versión, sus novedades y actualizar); mientras se trabaja, solo un chip `↑ 0.30.0` en la barra (pedido del usuario).
 - **Descartado:** tema claro o colores propios, una barra por perfil, secuencias de teclas y esquemas Vim.
 
 ### Panel de IA → `notas/ia.md`
@@ -150,7 +151,7 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
 - `--perfil=nombre` falla en local con un `TMPDIR` largo (el del scratchpad): la ruta del socket pasa de 108 bytes (`listen EINVAL`).
 
 ## Sacar una versión
-Subir `version` en `package.json` (y la tarjeta de novedades, si cambió), commit, push, **esperar que pase `pruebas`** y después la etiqueta `vX.Y.Z`: el workflow
+Subir `version` en `package.json` (y las novedades de `src/novedades.json`, con su `version`), commit, push, **esperar que pase `pruebas`** y después la etiqueta `vX.Y.Z`: el workflow
 `version` publica el instalador y el AppImage. Varias el mismo día está bien. La última, 0.29.0 (23 de diciembre de 2026); lo que trajo cada una, en `notas/proyecto.md`.
 
 ## Pendiente

@@ -66,6 +66,7 @@ const routes = {
 }
 let bajadas = 0 // las veces que se bajó el AppImage nuevo
 let releases = 0 // las veces que se pidió /releases (el aviso de versión nueva)
+let notasN = 0 // las veces que se pidieron sus novedades (/novedades/v99.1.0)
 const NUEVO = Buffer.from('#!/bin/sh\necho argonauta 99.1.0\n'.repeat(4000)) // el «AppImage» del release nuevo
 const fotos = [], FOTO = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') // fotos: el Referer de cada pedido
 const reports = [] // lo que manda /perfil desde otros procesos
@@ -83,6 +84,9 @@ const handler = (q, r) => {
       { name: 'argonauta-99.1.0-setup.exe', browser_download_url: at + 'setup.exe', size: 1, digest: '' },
       { name: 'argonauta-99.1.0.AppImage', browser_download_url: at + 'argonauta.AppImage', size: NUEVO.length, digest: 'sha256:' + (q.url.includes('mal') ? '0'.repeat(64) : sha) }] }))
   }
+  if (q.url === '/novedades/v99.1.0') return notasN++, r.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ version: '99.1.0', items: [ // las de la versión nueva (version.js)
+    { es: '**Algo nuevo** de prueba', en: '**Something new**', ir: 'atajos', enlace: { es: 'Ver los atajos', en: 'See the shortcuts' } },
+    { es: '<img src=x onerror="document.title=1">', ir: 'no-existe', enlace: { es: 'Nada' } }] }))
   if (q.url === '/descarga/argonauta.AppImage') return bajadas++, r.writeHead(200, { 'Content-Length': NUEVO.length }).end(NUEVO)
   // descargas: un adjunto, uno que llega por POST, un programa, uno lento (por partes) y uno que se corta
   const adj = (n, tipo = 'application/octet-stream', mas = {}) => r.writeHead(200, { 'Content-Type': tipo, 'Content-Disposition': `attachment; filename="${n}"`, ...mas })
@@ -1653,49 +1657,57 @@ web.on('listening', () => tls.on('listening', () => {
       if (JSON.stringify(win.contentView.children[1].getBounds()) !== before) throw new Error('cambió el tamaño de la página')
       if ((await js(wc(), 'innerWidth')) !== win.contentView.children[1].getBounds().width) throw new Error('quedó el tamaño simulado')
     })
-    await check('versión nueva: «Actualizar y reiniciar» reemplaza el AppImage (si su sha256 coincide) y reinicia', async () => {
+    // La tarjeta de una versión nueva (bienvenida.html, #act) y el chip de la barra de título que la abre
+    const tarjetaV = () => view('bienvenida'), enT = c => js(tarjetaV().webContents, c)
+    const chipV = () => js(view('titulo').webContents, '!!document.querySelector("[data-a=version]")')
+    const abrirV = async () => {
+      await until(chipV, 'el chip de la versión'); await js(view('titulo').webContents, 'document.querySelector("[data-a=version]").click(), 1')
+      await until(async () => tarjetaV()?.getVisible() && await enT('document.querySelector(".paso.on")?.id') === 'act', 'la tarjeta de la versión')
+    }
+    const cerrarV = async () => { if (tarjetaV()?.getVisible()) { key(tarjetaV().webContents, 'Escape'); await until(() => !tarjetaV().getVisible(), 'tarjeta cerrada') } }
+    await check('versión nueva: «Actualizar y reiniciar» desde su tarjeta reemplaza el AppImage (si su sha256 coincide) y reinicia, con el avance en la tarjeta', async () => {
       if (process.platform !== 'linux') return console.log('  (solo con AppImage: se omite)')
-      const version = require('./src/version'), file = path.join(dir, 'argonauta.AppImage'), restarts = [], real = version.restart
+      const version = require('./src/version'), aj = require('./src/ajustes'), file = path.join(dir, 'argonauta.AppImage'), restarts = [], real = version.restart, bien0 = aj.prefs.bienvenida
       fs.writeFileSync(file, 'viejo', { mode: 0o755 })
       const { dialog } = require('electron'), caja = dialog.showMessageBox; let preg = 0, r = 0
       dialog.showMessageBox = async (w, o) => { if (!/Actualizar a argonauta 99\.1\.0/.test(o.message) || !/se va a cerrar/.test(o.detail)) throw new Error('diálogo'); preg++; return { response: r } }
       process.env.ARGONAUTA_RELEASES = `${L}/releases?mal`; process.env.APPIMAGE = file; version.restart = (t, f) => restarts.push(t.kind)
-      const act = async () => {
-        if (view('toast')) await js(view('toast').webContents, 'w.replaceChildren(), 1'); await version.check(true)
-        await until(async () => /al actualizar se reinicia/.test(await avisos()), 'aviso con Actualizar')
-        await js(view('toast').webContents, '[...document.querySelectorAll(".c button")].find(b => b.textContent === "Actualizar y reiniciar").click(), 1')
-      }
+      const pulsar = async () => { await until(async () => !await enT('sig.disabled'), 'el botón libre'); await enT('sig.click(), 1') }
       try {
-        await act(); await until(async () => /No se pudo actualizar: el archivo no coincide/.test(await avisos()), 'rechaza el sha256 distinto')
+        aj.save({ actualizacion: { grande: 'v99.1.0' } }); await version.check(); await abrirV()
+        if (await enT('sig.textContent + "|" + salir.textContent + "|" + actv.textContent') !== `Actualizar y reiniciar|Después|tienes la ${require('./package.json').version} · al actualizar se reinicia`) throw new Error(await enT('sig.textContent + "|" + actv.textContent'))
+        await pulsar(); await until(async () => /No se pudo actualizar: el archivo no coincide/.test(await enT('st.textContent')), 'rechaza el sha256 distinto')
         if (fs.readFileSync(file, 'utf8') !== 'viejo' || fs.existsSync(file + '.nuevo') || restarts.length) throw new Error('tocó el AppImage con un archivo que no coincide')
         // Con todo bajado pide confirmar, porque se cierra: «Después» no toca nada, y la próxima vez no la baja de nuevo
-        process.env.ARGONAUTA_RELEASES = `${L}/releases`; bajadas = 0; await act()
-        await until(async () => /queda para después/.test(await avisos()), 'Después'); const n = releases
+        process.env.ARGONAUTA_RELEASES = `${L}/releases`; bajadas = 0; const n = releases; await pulsar()
+        await until(async () => /queda para después/.test(await enT('st.textContent')), 'Después')
         if (preg !== 1 || restarts.length || fs.readFileSync(file, 'utf8') !== 'viejo') throw new Error('«Después» actualizó, o no preguntó')
-        r = 1; await act(); await until(() => restarts.length, 'reinicia')
-        if (preg !== 2 || bajadas !== 1 || releases !== n + 2) throw new Error(`preguntas ${preg}, bajadas ${bajadas}, consultas ${releases - n}`) // consulta al avisar y al pulsar
+        r = 1; await pulsar(); await until(() => restarts.length, 'reinicia')
+        if (preg !== 2 || bajadas !== 1 || releases !== n + 2) throw new Error(`preguntas ${preg}, bajadas ${bajadas}, consultas ${releases - n}`) // consulta al pulsar
         if (!fs.readFileSync(file).equals(NUEVO) || !(fs.statSync(file).mode & 0o111) || restarts[0] !== 'appimage') throw new Error('no reemplazó el AppImage')
-      } finally { dialog.showMessageBox = caja; version.restart = real; delete process.env.ARGONAUTA_RELEASES; delete process.env.APPIMAGE }
+        if (aj.prefs.bienvenida !== '99.1.0') throw new Error('al reiniciar, la bienvenida repetiría las novedades ya vistas')
+      } finally { await cerrarV(); dialog.showMessageBox = caja; version.restart = real; aj.save({ bienvenida: bien0 }); delete process.env.ARGONAUTA_RELEASES; delete process.env.APPIMAGE }
     })
-    await check('versión nueva: aviso con Descargar, siempre consulta la última, la misma versión como mucho una vez al día; apagado, no pregunta', async () => {
-      const version = require('./src/version'), { shell } = require('electron'), real = shell.openExternal, opened = []
+    await check('versión nueva: al abrir, la tarjeta en grande con sus novedades (como texto) una sola vez; después, el chip; Descargar; apagado, no pregunta', async () => {
+      const version = require('./src/version'), aj = require('./src/ajustes'), { shell } = require('electron'), real = shell.openExternal, opened = []
       if (!version.newer('v0.10.0', '0.9.9') || version.newer('0.4.8', '0.4.8') || version.newer('0.4.7', '0.4.8')) throw new Error('newer() compara mal')
       process.env.ARGONAUTA_RELEASES = `${L}/releases`; shell.openExternal = async u => { opened.push(u) }
       try {
-        await version.check(true); await until(async () => /Hay una versión nueva de argonauta: 99\.1\.0 \(tienes \d+\.\d+\.\d+\)/.test(await avisos()), 'aviso')
-        await js(view('toast').webContents, '[...document.querySelectorAll(".c button")].find(b => b.textContent === "Descargar").click(), 1')
-        await until(() => opened[0] === 'https://github.com/axelroman-dev/argonauta/releases/tag/v99.1.0', 'abre la página del release')
-        const n = releases; await js(view('toast').webContents, 'w.replaceChildren(), 1')
-        // siempre consulta, pero la misma versión no se avisa otra vez en el día; una más nueva, sí
-        const aj = require('./src/ajustes'), act = () => aj.prefs.actualizacion
-        await version.check(); await wait(500)
-        if (releases !== n + 1 || /versión nueva/.test(await avisos())) throw new Error('no consultó, o avisó otra vez la misma')
-        aj.save({ actualizacion: { ...act(), avisadaV: 'v99.0.0' } }); await version.check()
-        await until(async () => releases === n + 2 && /versión nueva de argonauta: 99\.1\.0/.test(await avisos()), 'avisa la versión más nueva el mismo día')
-        await js(view('toast').webContents, 'w.replaceChildren(), 1')
-        require('./src/ajustes').setAviso('version', false); await version.check(true); await wait(500)
-        if (releases !== n + 2) throw new Error('preguntó con el aviso apagado')
-      } finally { shell.openExternal = real; delete process.env.ARGONAUTA_RELEASES; require('./src/ajustes').setAviso('version', true) }
+        aj.save({ actualizacion: {} }); const n = releases, m = notasN
+        await version.check(true); await until(async () => tarjetaV()?.getVisible() && await enT('document.querySelector(".paso.on")?.id') === 'act', 'en grande al abrir')
+        const txt = await enT('acth.textContent + "|" + sig.textContent + "|" + actl.children.length + "|" + actl.querySelectorAll("b, img").length + "|" + actl.children[1].textContent + "|" + actsin.hidden')
+        if (txt !== 'argonauta 99.1.0 está disponible|Descargar|2|1|<img src=x onerror="document.title=1">|true') throw new Error(txt) // el enlace a una sección que no existe, fuera
+        await enT('sig.click(), 1'); await until(() => opened[0] === 'https://github.com/axelroman-dev/argonauta/releases/tag/v99.1.0', 'abre la página del release')
+        await cerrarV()
+        // ya se mostró: al consultar otra vez (también la de al abrir) solo queda el chip, y las novedades no se bajan de nuevo (Descargar también consultó)
+        await version.check(true); await wait(500)
+        if (tarjetaV().getVisible() || releases !== n + 3 || notasN !== m + 1) throw new Error(`otra vez en grande, o consultas ${releases - n} y novedades ${notasN - m}`)
+        await abrirV(); await enT('[...actl.querySelectorAll("a")].find(a => a.textContent === "Ver los atajos").click(), 1')
+        const at = await until(() => view('atajos')?.getVisible() && view('atajos'), 'su enlace abre Atajos')
+        if (tarjetaV().getVisible()) throw new Error('la tarjeta sigue abierta'); key(at.webContents, 'Escape'); await until(() => !at.getVisible(), 'ajustes cerrados')
+        aj.setAviso('version', false); await version.check(true); await wait(500)
+        if (releases !== n + 3) throw new Error('preguntó con el aviso apagado')
+      } finally { await cerrarV(); shell.openExternal = real; delete process.env.ARGONAUTA_RELEASES; aj.setAviso('version', true); aj.save({ actualizacion: {} }); for (const w of require('./src/comun').wins) w.soon() }
     })
     await check('Ctrl+Shift+N abre la página en una ventana aislada', async () => {
       await go(`${L}/dos`, 'Dos'); await js(wc(), 'localStorage.x = "1"'); shift('N')
@@ -3052,7 +3064,8 @@ web.on('listening', () => tls.on('listening', () => {
       const aire = () => ev('Math.round(document.querySelector("#nov h1").getBoundingClientRect().top - card.getBoundingClientRect().top)')
       if (await aire() < 24) throw new Error(`el título, a ${await aire()} px del borde`)
       await ev('card.style.height = "320px", 1'); if (await aire() < 24) throw new Error(`con poco alto, a ${await aire()} px`); await ev('card.style.height = "", 1')
-      await ev('document.querySelector("#nov a[data-s=contrasenas]").click(), 1')
+      if (!(await ev('novl.children.length > 3 && !!novl.querySelector("li b")'))) throw new Error('las novedades (novedades.json), sin pintar')
+      await ev('[...document.querySelectorAll("#nov a")].find(a => a.textContent === "Elegir el gestor").click(), 1')
       const gen = await until(() => view('contrasenas')?.getVisible() && view('contrasenas'), 'Contraseñas')
       if (w.getVisible()) throw new Error('las novedades siguen abiertas')
       key(gen.webContents, 'Escape'); await until(() => !gen.getVisible(), 'ajustes cerrados')

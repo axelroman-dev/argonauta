@@ -383,7 +383,8 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
     cuando se cierra el WebSocket del HMR (Vite, webpack, Next) sin que la página navegue, y «Volvió el servidor de
     desarrollo» cuando se reconecta. Útil cuando el proceso muere en otra terminal y no lo ves.
   - **Versión nueva de argonauta:** al abrirse y cada 6 horas (solo la versión instalada, no desde el repo) mira el último release
-    en GitHub y, si hay uno más nuevo, avisa. Cada versión se avisa como mucho una vez al día; si se apaga en los ajustes, no pregunta nada.
+    en GitHub. Si hay uno más nuevo, al abrir argonauta muestra en grande una tarjeta con las novedades de esa versión y el botón de actualizar (una vez por versión);
+    mientras trabajas, solo un chip discreto en la barra de título (`↑ 0.30.0`) que abre la misma tarjeta. Si se apaga en los ajustes, no pregunta nada.
     Con el instalador de Windows o el AppImage, **«Actualizar y reiniciar»** la baja (se ve el avance), comprueba que
     sea la del release (tamaño y sha256), pide confirmar, porque argonauta se cierra, y reinicia con ella (siempre la más nueva en ese momento): en Windows corre el instalador en silencio; en Linux pone
     el AppImage nuevo en lugar del actual (hace falta poder escribir en su carpeta). Las ventanas de localhost se

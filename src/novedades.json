@@ -1,0 +1,53 @@
+{
+  "version": "0.29.0",
+  "items": [
+    {
+      "es": "**KeePassXC** como gestor de contraseñas: sus cuentas, sus códigos de verificación y sus passkeys, y lo que guardas va a tu base.",
+      "en": "**KeePassXC** as the password manager: its logins, its verification codes and its passkeys, and what you save goes to your database.",
+      "ir": "contrasenas",
+      "enlace": {
+        "es": "Elegir el gestor",
+        "en": "Choose the manager"
+      }
+    },
+    {
+      "es": "**Pestañas**: suelta una en la barra de otra ventana y pasa a esa, también la única de su ventana.",
+      "en": "**Tabs**: drop one on the bar of another window and it moves there, even the only one of its window."
+    },
+    {
+      "es": "**Contraseñas de argonauta**: cifradas en este equipo con el llavero del sistema, sin nada que instalar. Bitwarden sigue disponible, y una contraseña maestra es opcional.",
+      "en": "**argonauta passwords**: encrypted on this computer with the system keyring, with nothing to install. Bitwarden is still available, and a master password is optional.",
+      "ir": "contrasenas",
+      "enlace": {
+        "es": "Ver las contraseñas",
+        "en": "See the passwords"
+      }
+    },
+    {
+      "es": "**¿Guardar el inicio de sesión?** en cualquier sitio: en localhost, en Usuarios de prueba; afuera, en tus contraseñas.",
+      "en": "**Save the login?** on any site: on localhost, in Test users; elsewhere, in your passwords.",
+      "ir": "credenciales",
+      "enlace": {
+        "es": "Ver los usuarios de prueba",
+        "en": "See the test users"
+      }
+    },
+    {
+      "es": "**Con el sync**, tus contraseñas viajan cifradas a tus otros equipos, y las claves del sync quedan en el llavero del sistema.",
+      "en": "**With sync**, your passwords travel encrypted to your other computers, and the sync keys stay in the system keyring.",
+      "ir": "sync",
+      "enlace": {
+        "es": "Ver el sync",
+        "en": "See the sync"
+      }
+    },
+    {
+      "es": "**La bóveda** (Ctrl+Shift+Y): copia sin abrir la cuenta; en localhost, empieza por los usuarios de prueba del sitio.",
+      "en": "**The vault** (Ctrl+Shift+Y): copy without opening the login; on localhost, it starts with the site test users."
+    },
+    {
+      "es": "**Entrar con Google** (y otros popups de login) ya ofrece tus contraseñas y passkeys.",
+      "en": "**Sign in with Google** (and other login popups) now offers your passwords and passkeys."
+    }
+  ]
+}

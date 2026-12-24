@@ -376,7 +376,8 @@ format, and the same in every language.
     WebSocket (Vite, webpack, Next) closes without the page navigating, and "The dev server is back" when it
     reconnects. Handy when the process dies in another terminal and you don't see it.
   - **New argonauta version:** when it opens and every 6 hours (installed version only, not from the repo) it checks the latest release on
-    GitHub and, if there's a newer one, says so. Each version is announced at most once a day; turned off in the settings, it asks nothing.
+    GitHub. If there's a newer one, when argonauta opens it shows a large card with what's new in that version and the button to update (once per version);
+    while you work, only a discreet chip in the title bar (`↑ 0.30.0`) that opens the same card. Turned off in the settings, it asks nothing.
     With the Windows installer or the AppImage, **"Update and restart"** downloads it (with progress), checks that it's
     the release's (size and sha256), asks you to confirm, because argonauta closes, and restarts with it (always the newest at that moment): on Windows it runs the installer silently; on Linux it puts
     the new AppImage in place of the current one (its folder must be writable). The localhost windows are offered when
