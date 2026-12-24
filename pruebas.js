@@ -858,7 +858,7 @@ web.on('listening', () => tls.on('listening', () => {
       const enInicio = () => until(async () => wc().getURL() === 'about:blank' && bar()?.getVisible() && await js(bar().webContents, 'document.body.classList.contains("inicio") && i.value === ""'), 'el inicio')
       try {
         await go(`${L}/dos`, 'Dos'); key(wc(), 'Home', ['alt']); await enInicio()
-        await until(() => tj('ti.textContent === "" && !u.hidden && u.classList.contains("vac") && u.textContent === "Busca o escribe una URL…" && !atras.classList.contains("off")'), 'barra de título del inicio: sin «argonauta» y el campo vacío')
+        await until(() => tj('ti.textContent === "" && u.hidden && !atras.classList.contains("off")'), 'barra de título del inicio: sin «argonauta» ni el campo de la URL')
         key(bar().webContents, 'Left', ['alt']); await titled('Dos'); await until(() => !bar().getVisible() && wc().getURL() === `${L}/dos`, 'atrás vuelve a la página, sin la barra')
         key(wc(), 'Right', ['alt']); await enInicio(); key(bar().webContents, 'Left', ['alt']); await titled('Dos')
         key(wc(), 'J', ['control', 'alt']); await until(() => view('utilidades')?.getVisible(), 'utilidades'); await tj('ini.click(), 1'); await enInicio(); if (view('utilidades').getVisible()) throw new Error('las utilidades siguen abiertas')
@@ -991,8 +991,8 @@ web.on('listening', () => tls.on('listening', () => {
       // fuera del buscador (un clic en el fondo) se va
       bar.webContents.sendInputEvent({ type: 'mouseDown', x: 5, y: 5, button: 'left', clickCount: 1 }); bar.webContents.sendInputEvent({ type: 'mouseUp', x: 5, y: 5, button: 'left', clickCount: 1 })
       await until(async () => await bj('l.hidden && !hist'), 'un clic fuera lo oculta')
-      // un clic en el campo de la barra de título vuelve al buscador del centro
-      await js(w2.contentView.children[0].webContents, 'u.click(), 1'); await until(async () => await bj('document.activeElement === i'), 'el campo de arriba lleva al del centro')
+      // arriba no está el campo de la URL: el foco, en el buscador del centro
+      if (!await js(w2.contentView.children[0].webContents, 'u.hidden')) throw new Error('el inicio muestra el campo de arriba')
       // Los botones: «Comandos» abre la paleta
       await bj('ay.firstChild.onmousedown(new MouseEvent("mousedown")), 1')
       const pal = await until(() => view('paleta', w2)?.getVisible() && view('paleta', w2), 'paleta desde el botón')

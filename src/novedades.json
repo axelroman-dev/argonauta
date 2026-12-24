@@ -10,8 +10,8 @@
       "en": "**Self-signed certificates** outside localhost (a Proxmox, a router or a NAS by IP): “Continue anyway” remembers it by its fingerprint, with the padlock in orange."
     },
     {
-      "es": "**El inicio**: el campo de la URL arriba, sin «argonauta», y el historial se va al salir del buscador.",
-      "en": "**The start page**: the URL field at the top, without “argonauta”, and the history goes away when you leave the search box."
+      "es": "**El inicio**: la barra de título queda despejada para el buscador del centro, y el historial se va al salir de él.",
+      "en": "**The start page**: the title bar stays clear for the central search box, and the history goes away when you leave it."
     },
     {
       "es": "**La pastilla del perfil** abre el selector de perfiles, como Ctrl+Alt+P.",

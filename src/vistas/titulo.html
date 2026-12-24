@@ -94,7 +94,6 @@
   /* Por importancia: el dominio en blanco; el subdominio y la ruta, en gris; https:// y la query, tenues. http:// en ámbar */
   #u b { all: unset; color: #e6e6ea } #u i { font-style: normal; color: #6c6c75 } #u em { font-style: normal; color: #8a8a93 } #u i.sin { color: #c99a4b }
   #u:hover i:not(.sin) { color: #8a8a93 }
-  #u.vac { color: #6b6b74 }
   #u .lh { color: #81c995 } #u .pu { color: #b4f0c3; font-weight: 600 } /* localhost: el host en verde y el puerto, lo que más importa, resaltado */
   /* descargas: la flecha, con su avance debajo; un punto si terminó algo que no se vio */
   #des { position: relative } #des.nueva { color: #fff } #des.nueva::after { content: ''; position: absolute; right: 5px; top: 5px; width: 5px; height: 5px; border-radius: 50%; background: #8ab4f8 } #des.va { color: #8ab4f8 }
@@ -212,14 +211,12 @@
     const [, antes, dom] = /^((?:.*@)?(?:(?!\d+(?:\.\d+){3}(?::|$)).*\.(?=[^.]+\.[^.]+$))?)(.*)$/.exec(h), pais = /^(com?|net|org|gob|gov|edu|ac|mil)\.[a-z]{2}(:\d+)?$/i.test(dom) && /([^.@]+\.)$/.exec(antes)?.[1] || ''
     u.innerHTML = o.local ? (p === 'https://' ? '<i>https://</i>' : '') + `<span class=lh>${esc(host)}</span>` + (port ? `<span class=pu>:${port}</span>` : '') + cola : `<i${/^http:/i.test(p) ? ' class=sin' : ''}>${esc(p)}</i><em>${esc(antes.slice(0, antes.length - pais.length))}</em><b>${esc(pais + dom)}</b>` + cola
     u.title = (o.title ? o.title + '\n' : '') + (o.local ? o.url + '\n' : '') + '{{Clic para editar (Ctrl+L) · clic derecho, inspeccionar (Ctrl+Alt+L)}}'
-    u.classList.toggle('vac', !!o.inicio) // el inicio: el campo, vacío (un clic va al buscador del centro)
-    if (o.inicio) u.textContent = '{{Busca o escribe una URL…}}', u.title = '{{Busca o escribe una URL…}} (Ctrl+L)'
     if (o.changed && o.mode === 'cambio') {
       flash = true; clearTimeout(tm)
       tm = setTimeout(() => { flash = false; state({ ...last, changed: false }) }, 3000)
     }
     if (o.mode !== 'cambio') flash = false
-    const show = !!o.inicio || (!!o.url && (o.mode === 'siempre' || flash))
+    const show = !!o.url && (o.mode === 'siempre' || flash) // el inicio, sin el campo: el foco va al buscador del centro
     s.hidden = u.hidden = !show; document.getElementById('t').classList.toggle('sint', show && no('tit'))
     ca.hidden = !o.cand // solo en los sitios externos: localhost va en verde
     if (o.cand && ca.className !== o.cand) {
