@@ -3063,7 +3063,7 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('bienvenida: seis pasos (zen o clásico; Tus máquinas conecta un repo), desde la paleta; Esc la cierra y queda anotada; las novedades', async () => {
       const ajustes = require('./src/ajustes')
-      if (!ajustes.novedades('0.7.2') || !ajustes.novedades('0.11.2') || !ajustes.novedades('0.25.0') || !ajustes.novedades('0.28.0') || ajustes.novedades('0.29.0') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.29.0' || ajustes.vista('0.29.1') !== '0.29.1') throw new Error('novedades()')
+      if (!ajustes.novedades('0.7.2') || !ajustes.novedades('0.11.2') || !ajustes.novedades('0.25.0') || !ajustes.novedades('0.28.0') || !ajustes.novedades('0.29.0') || ajustes.novedades('0.30.0') || ajustes.novedades('prueba') || ajustes.vista('0.5.0') !== '0.30.0' || ajustes.vista('0.30.1') !== '0.30.1') throw new Error('novedades()')
       if (require('./src/ajustes').firstRun) throw new Error('con ajustes.json no es la primera vez')
       shift('P'); const pal = await until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta')
       await js(pal.webContents, 'i.value = "bienvenida"; i.oninput(), 1'); key(pal.webContents, 'Return')
@@ -3091,7 +3091,7 @@ web.on('listening', () => tls.on('listening', () => {
       key(w.webContents, 'Escape'); await until(() => !w.getVisible(), 'Esc la cierra')
       const b = JSON.parse(fs.readFileSync(path.join(dir, 'argonauta', 'ajustes.json'), 'utf8')).bienvenida
       if (b !== ajustes.vista(require('./package.json').version)) throw new Error(`bienvenida: ${b}`)
-      // Las novedades: una tarjeta; su enlace abre Ajustes › Atajos
+      // Las novedades: una tarjeta; su enlace abre Ajustes › Perfiles
       shift('P'); const pal2 = await until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta')
       await js(pal2.webContents, 'i.value = "novedades"; i.oninput(), 1'); key(pal2.webContents, 'Return')
       await until(() => w.getVisible(), 'novedades visibles')
@@ -3101,8 +3101,8 @@ web.on('listening', () => tls.on('listening', () => {
       if (await aire() < 24) throw new Error(`el título, a ${await aire()} px del borde`)
       await ev('card.style.height = "320px", 1'); if (await aire() < 24) throw new Error(`con poco alto, a ${await aire()} px`); await ev('card.style.height = "", 1')
       if (!(await ev('novl.children.length > 3 && !!novl.querySelector("li b")'))) throw new Error('las novedades (novedades.json), sin pintar')
-      await ev('[...document.querySelectorAll("#nov a")].find(a => a.textContent === "Elegir el gestor").click(), 1')
-      const gen = await until(() => view('contrasenas')?.getVisible() && view('contrasenas'), 'Contraseñas')
+      await ev('[...document.querySelectorAll("#nov a")].find(a => a.textContent === "Ver los perfiles").click(), 1')
+      const gen = await until(() => view('perfiles')?.getVisible() && view('perfiles'), 'Perfiles')
       if (w.getVisible()) throw new Error('las novedades siguen abiertas')
       key(gen.webContents, 'Escape'); await until(() => !gen.getVisible(), 'ajustes cerrados')
     })
