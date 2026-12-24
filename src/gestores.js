@@ -67,7 +67,8 @@ const hacerBitwarden = cfg => ({
     if (e !== 'unlocked') return { aviso: { texto: t('No encuentro bw (la CLI de Bitwarden) ni bw serve en el puerto {p}', { p: this.puerto() }) } }
     const r = await pedir(this.puerto(), 'GET', '/list/object/items?url=' + encodeURIComponent(u))
     if (!r.success) throw new Error(r.message || t('Bitwarden no respondió'))
-    return { items: propio.resumir(r.data?.data) }
+    const def = propio.COINCIDENCIAS[cfg().coincidencia] // bw serve elige por su cuenta (por el dominio base): lo de este perfil afina
+    return { items: propio.resumir((r.data?.data || []).filter(i => !def || (i.login?.uris || []).some(x => propio.coincide(x, u, def)))) }
   },
   // La bóveda (bitwarden.html): todo por bw serve, que guarda en el servidor de Bitwarden
   async api(metodo, ruta, cuerpo) {
@@ -148,13 +149,15 @@ const traspasar = async (de, a) => {
   return { nuevas, repetidas }
 }
 
-// ajustes.json del perfil → gestores: { usar: 'argonauta' | 'bitwarden' | 'keepassxc' | 'ninguno', argonauta: { bloqueo }, bitwarden: { puerto } }.
+// ajustes.json del perfil → gestores: { usar: 'argonauta' | 'bitwarden' | 'keepassxc' | 'ninguno', argonauta: { bloqueo }, bitwarden: { puerto },
+// coincidencia: 'host' | 'inicio' | 'exacta' (sin ella, el dominio base) }.
 // Sin usar, argonauta (o Bitwarden, si estaba encendido de antes: gestores.bitwarden.on)
 const USOS = ['argonauta', 'bitwarden', 'keepassxc', 'ninguno']
 const fabrica = porPerfil((dir, perfil) => {
   const aj = ajustes.perfil(perfil), crudo = k => aj.prefs.gestores?.[k] || {}
   const usar = () => { const u = aj.prefs.gestores?.usar; return USOS.includes(u) ? u : crudo('bitwarden').on === true ? 'bitwarden' : 'argonauta' }
-  const cfg = k => ({ ...crudo(k), on: usar() === k })
+  const coincidencia = () => { const c = aj.prefs.gestores?.coincidencia; return c in propio.COINCIDENCIAS ? c : 'dominio' }
+  const cfg = k => ({ ...crudo(k), on: usar() === k, coincidencia: coincidencia() })
   const poner = (k, o) => aj.save({ gestores: { ...aj.prefs.gestores, [k]: { ...crudo(k), ...o } } })
   const ponerUso = u => { const { on: _a, ...a } = crudo('argonauta'), { on: _b, ...b } = crudo('bitwarden'); aj.save({ gestores: { ...aj.prefs.gestores, argonauta: a, bitwarden: b, usar: u } }) }
   const GESTORES = [propio(dir, () => cfg('argonauta')), hacerBitwarden(() => cfg('bitwarden')), keepassxc(dir, () => cfg('keepassxc'), propio.generar)]
@@ -167,13 +170,16 @@ const fabrica = porPerfil((dir, perfil) => {
     catch (e) { return { id: g.id, g: g.nombre, propio: !!g.propio, items: [], aviso: { texto: e.message } } }
   }))
   // Para Ajustes › Contraseñas
-  const lista = async () => ({ usar: usar(), l: await Promise.all(GESTORES.map(async g => {
+  const lista = async () => ({ usar: usar(), coincidencia: coincidencia(), l: await Promise.all(GESTORES.map(async g => {
     const o = { id: g.id, nombre: g.nombre, on: g.on(), puerto: g.puerto(), instalado: g.instalado(), propio: !!g.propio, externo: !!g.externo }
     if (g.propio) Object.assign(o, { bloqueo: g.bloqueo(), llavero: g.llavero(), minimo: g.minimo })
     if (o.on || g.propio) try { o.estado = await g.estado(); if (g.propio) Object.assign(o, { cuantas: g.cuantas(), protegida: g.protegida() }) } catch (e) { o.estado = 'error'; o.error = e.message }
     return o
   })) })
-  const op = async ({ op: k, id, on, puerto, clave, nueva, nueva2, minutos }) => { // devuelve el mensaje
+  const op = async ({ op: k, id, on, puerto, clave, nueva, nueva2, minutos, valor }) => { // devuelve el mensaje
+    if (k === 'coincidencia') { // qué cuentas se sugieren en un sitio: las de su dominio, su host, …
+      if (!(valor in propio.COINCIDENCIAS)) return ''
+      const { coincidencia: _c, ...resto } = aj.prefs.gestores || {}; aj.save({ gestores: valor === 'dominio' ? resto : { ...resto, coincidencia: valor } }); return t('Guardado') }
     if (k === 'usar') { // Ajustes › Contraseñas ya lo confirmó (con lo que pasa con las que tiene)
       if (!USOS.includes(id)) return ''
       if (usar() === 'argonauta' && id !== 'argonauta') await gestor('argonauta').bloquear().catch(() => {}) // con contraseña maestra, no queda abierta en memoria sin usarse

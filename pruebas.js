@@ -2414,6 +2414,35 @@ web.on('listening', () => tls.on('listening', () => {
         key(vc(), 'Escape')
       } finally { aj.save({ gestores: undefined }); g.cerrar(); fs.rmSync(f, { force: true }); fs.rmSync(path.join(dir, 'argonauta', 'usuarios.json'), { force: true }); await go(`${L}/`, 'Inicio') }
     })
+    await check('contraseñas: qué cuentas se sugieren (dominio base, host, empieza por, exacta), del perfil; la regla de una cuenta gana; localhost por puerto', async () => {
+      const aj = require('./src/ajustes'), G = require('./src/gestores'), g = G.gestor('argonauta'), GP = require('./src/gestor-propio'), f = path.join(require('./src/comun').datos(''), 'boveda.json')
+      const c = (uri, url, def, match = null) => GP.coincide({ uri, match }, url, GP.COINCIDENCIAS[def])
+      const casos = [['https://ejemplo.com', 'https://app.ejemplo.com/x', 'dominio', true], ['https://ejemplo.com', 'https://app.ejemplo.com/x', 'host', false],
+        ['https://app.ejemplo.com', 'https://app.ejemplo.com/x', 'host', true], ['https://app.ejemplo.com:8443', 'https://app.ejemplo.com/x', 'host', false],
+        ['https://app.ejemplo.com/a', 'https://app.ejemplo.com/a/b', 'inicio', true], ['https://app.ejemplo.com/a', 'https://app.ejemplo.com/b', 'inicio', false],
+        ['https://app.ejemplo.com/a', 'https://app.ejemplo.com/a', 'exacta', true], ['https://app.ejemplo.com/a', 'https://app.ejemplo.com/a?x', 'exacta', false],
+        ['http://localhost:1', 'http://localhost:2/', 'dominio', false]]
+      for (const [a, b, d, r] of casos) if (c(a, b, d) !== r) throw new Error(`${a} en ${b} con ${d}: ${!r}`)
+      if (c('https://ejemplo.com', 'https://app.ejemplo.com/', 'host', 0) !== true /* 0 explícito (dominio base) gana al del perfil */ || c('https://app.ejemplo.com', 'https://app.ejemplo.com/', 'dominio', 5) !== false) throw new Error('la regla de la cuenta no ganó')
+      fs.rmSync(f, { force: true }); g.cerrar()
+      try {
+        aj.save({ gestores: undefined }); await g.crearBoveda()
+        await g.crear({ type: 1, name: 'App', login: { username: 'app', password: 'x', uris: [{ uri: 'https://app.ejemplo.com' }] } })
+        await g.crear({ type: 1, name: 'Api', login: { username: 'api', password: 'x', uris: [{ uri: 'https://api.ejemplo.com' }] } })
+        const us = async () => (await G.buscar('https://app.ejemplo.com/login'))[0].items.map(i => i.u).sort().join()
+        if (await us() !== 'api,app') throw new Error('dominio base: ' + await us())
+        ;[...require('./src/comun').wins].find(w => w.win === win).ajustes('contrasenas'); await until(() => view('contrasenas')?.getVisible(), 'Ajustes › Contraseñas')
+        const vc = () => view('contrasenas').webContents
+        await until(() => js(vc(), '/Sugerencias en cada sitio/.test(suger.innerText) && suger.querySelector("select").value === "dominio"'), 'la opción, en dominio base')
+        await js(vc(), '(s => { s.value = "host"; s.dispatchEvent(new Event("change")) })(suger.querySelector("select")), 1')
+        await until(() => G.lista().then(o => o.coincidencia === 'host'), 'guardada en el perfil')
+        if (await us() !== 'app') throw new Error('host: ' + await us())
+        await until(() => js(vc(), 'suger.querySelector("select").value === "host" && /api.ejemplo.com/.test(suger.innerText)'), 'repintada, con su explicación')
+        await G.op({ op: 'coincidencia', valor: 'dominio' }); if ('coincidencia' in (aj.prefs.gestores || {})) throw new Error('dominio base no vuelve a lo de siempre')
+        if (await G.op({ op: 'coincidencia', valor: 'regex' }) !== '' || (await G.lista()).coincidencia !== 'dominio') throw new Error('aceptó una que no existe')
+        key(vc(), 'Escape')
+      } finally { aj.save({ gestores: undefined }); g.cerrar(); fs.rmSync(f, { force: true }) }
+    })
     await check('bóveda de Bitwarden (Ctrl+Shift+Y, el escudo): este sitio, ver y copiar, el código, crear con una generada, editar sin perder las passkeys, borrar, bloquear', async () => {
       const aj = require('./src/ajustes'), http = require('http'), pedidas = []
       let estado = 'unlocked', n = 2

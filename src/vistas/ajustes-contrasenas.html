@@ -2,9 +2,10 @@
   Ajustes › Contraseñas: dónde se guardan las contraseñas de este perfil (gestores.js; una opción, como el navegador predeterminado):
   argonauta (gestor-propio.js, la de siempre), Bitwarden, KeePassXC (keepassxc.js) o ninguno. Sus claves salen en el desplegable de los login junto a las de prueba
   (Usuarios de prueba, que siguen aparte). main llama a load({ usar, l: [{ id, nombre, on, puerto, instalado, propio, estado, error,
-  bloqueo, llavero, minimo, cuantas, protegida }], msg, bad }). Cambiar de gestor pide confirmación (pide()): con las flechas del teclado
+  bloqueo, llavero, minimo, cuantas, protegida }], coincidencia, msg, bad }). Cambiar de gestor pide confirmación (pide()): con las flechas del teclado
   un grupo de opciones cambia al moverse, y un clic de más dejaba las contraseñas sin ofrecerse. Avisa arg:gestores:{ op: usar | puerto | desbloquear | bloquear | estado |
-  crear | maestra | sinMaestra | bloqueo | importar | exportar | traer | llevar | asociar | abrir | olvidar, id, puerto, clave, nueva, nueva2, minutos }.
+  crear | maestra | sinMaestra | bloqueo | importar | exportar | traer | llevar | asociar | abrir | olvidar | coincidencia, id, puerto, clave, nueva, nueva2, minutos, valor }.
+  Sugerencias (#suger, con argonauta o Bitwarden): qué cuentas se ofrecen en un sitio, como la «detección de coincidencia» de Bitwarden: dominio base, host, empieza por o exacta.
 -->
 <style>
   .op { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid #2a2a2e; border-radius: 10px; cursor: pointer; margin-bottom: 8px }
@@ -28,6 +29,7 @@
   .acc { display: flex; gap: 8px; flex-wrap: wrap }
   .sub { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid #2a2a2e; border-radius: 8px; max-width: 420px }
   .sub input { width: 100% !important; box-sizing: border-box }
+  #suger { display: grid; gap: 8px; margin: 6px 0 14px } #suger:empty { display: none }
   h3 { margin: 4px 0 0; font-size: 12px; font-weight: 600; color: #999 }
 </style>
 <header>
@@ -36,6 +38,7 @@
 <div id=rows>
   <div class=nota>{{Dónde se guardan las contraseñas de este perfil. Salen en el desplegable de los login, debajo de los usuarios de prueba, y la página recibe la clave solo al elegir; después de entrar en un sitio, argonauta ofrece guardarla.}}</div>
   <div id=lista role=radiogroup aria-label="{{Dónde se guardan las contraseñas de este perfil}}"></div>
+  <div id=suger></div>
   <div class=dev>{{En localhost, «¿Guardar el inicio de sesión?» las deja en}} <a id=prueba tabindex=0>{{Usuarios de prueba}}</a>{{: no se mezclan con tus contraseñas, y Ctrl+U las ofrece en el login.}}</div>
   <div class=nota>{{KeePassXC, más adelante. Las extensiones de los gestores no funcionan en argonauta: Electron no tiene las funciones de Chrome que usan.}}</div>
 </div>
@@ -120,7 +123,25 @@
       if (!on || !det) return [x]
       const dd = el('div', { className: 'det' }); det().forEach(e => e && dd.append(e)); return [x, dd]
     }))
+    suger.replaceChildren(...sugerencias(o))
     if (fk) ([...rows.querySelectorAll('button, input, select')].find(e => clave_(e) === fk) || lista.querySelector('input[name=usar]:checked'))?.focus()
+  }
+
+  // Qué cuentas se sugieren en un sitio (gestores.coincidencia del perfil). Una cuenta con su propia regla (match) sigue con la suya
+  const COINC = [['dominio', '{{Dominio base}}', '{{app.ejemplo.com también ofrece las de ejemplo.com y las de otros subdominios}}'],
+    ['host', '{{Host}}', '{{Solo las del mismo subdominio y puerto: app.ejemplo.com no ofrece las de api.ejemplo.com}}'],
+    ['inicio', '{{Empieza por}}', '{{La dirección de la página empieza por la guardada (sirve para separar rutas)}}'],
+    ['exacta', '{{Exacta}}', '{{Solo en la misma dirección, con la ruta}}']]
+  function sugerencias(o) {
+    if (o.usar === 'keepassxc') return [el('h3', { textContent: '{{Sugerencias en cada sitio}}' }), el('div', { className: 'ayuda', textContent: '{{Con KeePassXC, las decide él: KeePassXC › Ajustes › Integración con navegadores.}}' })]
+    if (o.usar !== 'argonauta' && o.usar !== 'bitwarden') return []
+    const s = el('select', { ariaLabel: '{{Qué cuentas se sugieren en un sitio}}' }), ay = el('div', { className: 'ayuda' })
+    for (const [v, n] of COINC) s.append(el('option', { value: v, textContent: n }))
+    s.value = o.coincidencia || 'dominio'; const pon = () => { ay.textContent = COINC.find(c => c[0] === s.value)[2] }; pon()
+    s.onchange = () => { pon(); send({ op: 'coincidencia', valor: s.value }) }
+    const f = el('div', { className: 'fila' }); f.append(el('span', { className: 'ayuda', textContent: '{{Coincidencia}}' }), s)
+    return [el('h3', { textContent: '{{Sugerencias en cada sitio}}' }), f, ay,
+      el('div', { className: 'ayuda', textContent: '{{localhost y las IP, siempre por host y puerto. Una cuenta con su propia regla en Bitwarden sigue con la suya.}}' })]
   }
 
   // Las de argonauta: el estado, la contraseña maestra (opcional; obligatoria sin llavero), importar, exportar y traer las de Bitwarden

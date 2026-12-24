@@ -682,7 +682,8 @@ it's required. **With sync**, the vault travels to your other computers inside w
 passphrase or the server account): a new computer that connects gets your passwords; two vaults are joined. The master
 password belongs to each computer and doesn't travel. In the settings you can also **import** a CSV from Chrome, Edge,
 Firefox or Safari, or an unencrypted Bitwarden JSON, and **export** to an unencrypted Bitwarden JSON. Logins match like
-Bitwarden's, by base domain (`localhost` and IPs, by host and port).
+Bitwarden's, by base domain or, if you pick it in **Suggestions on each site**, by host (only the same subdomain and port),
+by the address starting with the saved one, or exactly; it applies to Bitwarden too. `localhost` and IPs, always by host and port.
 
 **Bitwarden** uses its CLI (`bw`, installed with `npm install -g @bitwarden/cli`, `bun add -g @bitwarden/cli`
 or its standalone binary; argonauta also finds it in `~/.bun/bin` and runs it with its own Node, without a `node` in the PATH): log in once in a terminal with `bw login`; argonauta starts `bw serve` on `127.0.0.1:8087` when needed (or uses

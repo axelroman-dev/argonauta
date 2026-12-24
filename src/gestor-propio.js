@@ -37,13 +37,15 @@ const llavero = require('./llavero') // el del sistema, o null
 
 // ¿La cuenta es de esta URL? Como Bitwarden: por el dominio base (mail.google.com y accounts.google.com, el mismo), salvo que la
 // dirección diga otra cosa (match: 1 el host, 2 empieza por, 3 exacta, 5 nunca; 4, una regex, no se ejecuta: viene de los datos).
-// localhost y las IP, por host y puerto: cada app en desarrollo, la suya.
+// localhost y las IP, por host y puerto: cada app en desarrollo, la suya. def: la de las que no dicen nada (gestores.coincidencia del perfil,
+// como la «detección de coincidencia predeterminada» de Bitwarden): 0 o null el dominio base, 1 el host, 2 empieza por, 3 exacta.
 const deUrl = u => { try { return new URL(/^[a-z][\w+.-]*:/i.test(u) ? u : 'https://' + u) } catch { return null } }
 const esLocal = h => /^(localhost|\[[\d:a-f]+\]|[\d.]+)$/i.test(h) || h.endsWith('.localhost')
 const base = h => { const p = h.split('.'); if (p.length <= 2) return h; return p.slice(p.at(-1).length === 2 && p.at(-2).length <= 3 ? -3 : -2).join('.') }
-const coincide = (uri, url) => {
+const COINCIDENCIAS = { dominio: 0, host: 1, inicio: 2, exacta: 3 }
+const coincide = (uri, url, def = 0) => {
   const a = deUrl(uri.uri || ''), b = deUrl(url); if (!a || !b || !/^https?:$/.test(b.protocol)) return false
-  const m = uri.match ?? null
+  const m = uri.match ?? (def || null)
   if (m === 5 || m === 4) return false
   if (m === 3) return a.href === b.href
   if (m === 2) return b.href.startsWith(a.href)
@@ -230,7 +232,7 @@ module.exports = (dir, cfg) => {
       if (e === 'nueva') return { items: [] }
       if (e === 'locked') return { aviso: { texto: t('Bloqueado: desbloquear…'), accion: 'desbloquear' } }
       if (e === 'llavero') return { aviso: { texto: t('El llavero del sistema no abre la bóveda') } }
-      return { items: resumir(abierta().items.filter(i => (i.login?.uris || []).some(x => coincide(x, u)))) }
+      return { items: resumir(abierta().items.filter(i => (i.login?.uris || []).some(x => coincide(x, u, COINCIDENCIAS[cfg().coincidencia])))) }
     },
     // La bóveda (boveda.js), como los métodos de bw serve
     async lista(q) {
@@ -313,6 +315,7 @@ module.exports = (dir, cfg) => {
   return g
 }
 module.exports.coincide = coincide
+module.exports.COINCIDENCIAS = COINCIDENCIAS
 module.exports.resumir = resumir
 module.exports.generar = generar
 module.exports.llavero = () => !!llavero()

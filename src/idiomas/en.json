@@ -2241,5 +2241,18 @@
   "Si sabes qué equipo es (un servidor de tu red, como Proxmox o un router), puedes continuar: argonauta recordará este certificado para este sitio.": "If you know which machine it is (a server on your network, like Proxmox or a router), you can continue: argonauta will remember this certificate for this site.",
   "Continuar de todos modos…": "Continue anyway…",
   "Certificado no verificado, aceptado a mano · clic: el certificado": "Unverified certificate, accepted by hand · click: the certificate",
-  "Cifrada, pero sin verificar: aceptaste este certificado a mano ({e})": "Encrypted, but unverified: you accepted this certificate by hand ({e})"
+  "Cifrada, pero sin verificar: aceptaste este certificado a mano ({e})": "Encrypted, but unverified: you accepted this certificate by hand ({e})",
+  "Dominio base": "Base domain",
+  "app.ejemplo.com también ofrece las de ejemplo.com y las de otros subdominios": "app.example.com also suggests the ones for example.com and its other subdomains",
+  "Host": "Host",
+  "Solo las del mismo subdominio y puerto: app.ejemplo.com no ofrece las de api.ejemplo.com": "Only the same subdomain and port: app.example.com does not suggest the ones for api.example.com",
+  "Empieza por": "Starts with",
+  "La dirección de la página empieza por la guardada (sirve para separar rutas)": "The page address starts with the saved one (useful to tell paths apart)",
+  "Exacta": "Exact",
+  "Solo en la misma dirección, con la ruta": "Only on the very same address, path included",
+  "Sugerencias en cada sitio": "Suggestions on each site",
+  "Con KeePassXC, las decide él: KeePassXC › Ajustes › Integración con navegadores.": "With KeePassXC, it decides: KeePassXC › Settings › Browser Integration.",
+  "Qué cuentas se sugieren en un sitio": "Which accounts are suggested on a site",
+  "Coincidencia": "Match",
+  "localhost y las IP, siempre por host y puerto. Una cuenta con su propia regla en Bitwarden sigue con la suya.": "localhost and IP addresses, always by host and port. An account with its own rule in Bitwarden keeps it."
 }

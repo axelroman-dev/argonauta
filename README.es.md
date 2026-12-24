@@ -689,7 +689,8 @@ de verdad (`basic_text`) es obligatoria. **Con el sync**, la bóveda viaja a tus
 (la frase del repo o la cuenta del servidor): un equipo nuevo que se conecta recibe tus contraseñas, y dos bóvedas se juntan.
 La contraseña maestra es de cada equipo y no viaja. En los ajustes también puedes **importar** un CSV de Chrome, Edge, Firefox
 o Safari, o un JSON de Bitwarden sin cifrar, y **exportar** a un JSON de Bitwarden sin cifrar. Las cuentas coinciden como en
-Bitwarden, por el dominio base (`localhost` y las IP, por host y puerto).
+Bitwarden, por el dominio base, o, si lo eliges en **Sugerencias en cada sitio**, por el host (solo las del mismo subdominio y
+puerto), si la dirección empieza por la guardada o si es exacta; con Bitwarden vale igual. `localhost` y las IP, siempre por host y puerto.
 
 **Bitwarden** usa su CLI (`bw`, con `npm install -g @bitwarden/cli`, `bun add -g @bitwarden/cli`
 o su ejecutable; argonauta también lo encuentra en `~/.bun/bin` y lo corre con su propio Node, sin un `node` en el PATH):

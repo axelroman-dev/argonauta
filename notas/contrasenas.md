@@ -112,6 +112,12 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
     `perfiles-y-sync.md`), así que ya no basta con leer el disco; sin llavero (Linux sin uno de verdad) sigue en base64, 600.
   - **Coincidencia de URLs** como Bitwarden: dominio base (`a.co.uk`, con tres partes) y `match` (1 host, 2 empieza por, 3 exacta, 5 nunca; 4,
     regex, nunca: no se ejecuta lo que viene en los datos). `localhost` y las IP, por host **y puerto**: cada app en desarrollo, la suya.
+    **La de las que no dicen nada, elegible** (24 de diciembre de 2026, pedido del usuario: con varios subdominios de un dominio, que salgan solo las
+    del subdominio, «como Bitwarden: host, domain, exact»): `gestores.coincidencia` del perfil (`host` | `inicio` | `exacta`; sin ella, el
+    dominio base), en Ajustes › Contraseñas, «Sugerencias en cada sitio» (`#suger`). Un `match` propio de la cuenta gana (también 0, el dominio
+    base, explícito). Con Bitwarden se aplica encima de lo que da `bw serve` (que elige por el dominio base): solo afina. KeePassXC no da la URL
+    de cada entrada: lo decide él, en sus ajustes (la sección lo dice). Las estrictas (`inicio`, `exacta`) pueden no reconocer la cuenta en
+    «¿Guardar?» (busca por el origen) ni para guardar una passkey nueva en ella: es lo que se elige.
   - **Importar** (CSV de Chrome, Edge, Firefox, Safari o Bitwarden por el nombre de las columnas, o JSON de Bitwarden sin cifrar) y **exportar**
     (JSON de Bitwarden sin cifrar, archivo 600; con contraseña maestra, la pide). Passkeys propias con AAGUID en ceros.
 - **KeePassXC en el gestor de contraseñas** (el usuario dijo que sí el 21 de diciembre de 2026; hecho el 23): un tercer gestor en `GESTORES`
