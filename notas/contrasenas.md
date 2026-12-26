@@ -5,7 +5,13 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
 - **Sin extensión de KeePassXC:** Electron no implementa *native messaging*: argonauta habla su protocolo por su cuenta (abajo, KeePassXC).
 - **Gestores de contraseñas** (21 de diciembre de 2026, pedido del usuario: Bitwarden o KeePassXC «sin que choque con las credenciales»;
   `gestores.js`, Ajustes › Contraseñas, sección `contrasenas`): integrados en argonauta, no por extensión (ver Extensiones en `desarrollo.md`). Sus claves van **en el mismo
-  desplegable de los login** (`selector.js`), en su propio grupo debajo de las de prueba («De prueba»): un solo lugar, sin mezclar los datos. Nunca se
+  desplegable de los login** (`selector.js`), en su propio grupo debajo de las de prueba («De prueba»): un solo lugar, sin mezclar los datos.
+  **En localhost (`local()`: también 127.x, 0.0.0.0 y [::1]), el desplegable no le pide nada al gestor** (26 de diciembre de 2026, pedido del usuario:
+  con una app local sin usuarios de prueba solo salía «Bitwarden · Bloqueado», y la bóveda en cambio empezaba por los de prueba). `rellenar.js` pasa
+  `G = 'otp'` al desplegable: el script se instala igual (el «Rellenar el login» del clic derecho lo necesita aunque no haya usuarios de prueba) y los
+  códigos de verificación siguen viniendo del gestor (los de prueba no tienen). Los desplegables sobre la página (`selector.js`, `campos.js`) llevan su
+  CSS en una hoja construida (`adoptedStyleSheets`), como `visor.js` y `vacia.js`: con la CSP de la página (`default-src 'self'`) un `<style>` no
+  carga y quedaba el texto suelto, sin caja (mismo día). Nunca se
   guardan en argonauta ni viajan con el sync; se piden al enfocar un login (el desplegable avisa `arg:login:buscar` una vez, `__arg.buscado`) o con
   `Ctrl+U`, y la página recibe solo nombre y usuario (las claves quedan en `ofrecidos`, en main). Lo rellenado desde un gestor no se ofrece guardar
   (`usadoGestor`, `login.js`). **Bitwarden**: su CLI con `bw serve` (rechaza las peticiones con Origin: una página no llega); si no responde y `bw`

@@ -114,6 +114,7 @@ const handler = (q, r) => {
   }
   const vacia = /^\/vacia\/(\d+)/.exec(q.url) // una API que responde sin cuerpo, con la CSP que suelen traer
   if (vacia) return r.writeHead(+vacia[1], { 'Content-Type': 'application/json', 'Content-Security-Policy': "default-src 'none'" }).end()
+  if (q.url === '/login-csp') return r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'self'" }).end(routes['/login'].replace('Login', 'LoginCSP')) // sin estilos en línea
   if (q.url === '/lenta') return setTimeout(() => r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html('Lenta')), 1500)
   if (q.url.startsWith('/reporte?')) reports.push(q.url.slice(9))
   if (q.url === '/auth' && q.headers.authorization !== 'Basic ' + Buffer.from('yo:secreto').toString('base64'))
@@ -2255,6 +2256,20 @@ web.on('listening', () => tls.on('listening', () => {
       } finally { C.olvidar() }
       fs.rmSync(path.join(dir, 'argonauta', 'usuarios.json'))
     })
+    await check('credenciales: el desplegable y el de lo escrito se ven con su estilo aunque la página tenga CSP (default-src self)', async () => {
+      fs.writeFileSync(path.join(dir, 'argonauta', 'usuarios.json'), JSON.stringify({ [`localhost:${P}`]: [{ nombre: 'Ana', usuario: 'ana', clave: 'a1' }] }), { mode: 0o600 })
+      const C = require('./src/campos'), iso = c => wc().executeJavaScriptInIsolatedWorld(1001, [{ code: c }])
+      try {
+        C.aplicar(`localhost:${P}`, [{ k: 'u', v: 'carla' }])
+        await go(`${L}/login-csp`, 'LoginCSP'); await until(() => iso('!!window.__arg?.box'), 'el desplegable listo')
+        await js(wc(), 'u.focus(), 1'); await until(() => iso('__arg.visible()'), 'abierto')
+        const fondo = await iso('getComputedStyle(__arg.raiz.getElementById("b")).backgroundColor')
+        if (fondo !== 'rgb(28, 28, 31)') throw new Error('el desplegable sin estilo: ' + fondo)
+        await wc().insertText('ca'); await until(() => iso('__argC.visible()'), 'lo escrito, abierto')
+        const fondo2 = await iso('getComputedStyle(__argC.raiz.getElementById("b")).backgroundColor')
+        if (fondo2 !== 'rgb(28, 28, 31)') throw new Error('lo escrito, sin estilo: ' + fondo2)
+      } finally { C.olvidar(); fs.rmSync(path.join(dir, 'argonauta', 'usuarios.json'), { force: true }) }
+    })
     await check('ejecutables: bw y claude, solo en carpetas absolutas del PATH; su entorno, sin lo del AppImage', async () => {
       const { ejecutable, entorno } = require('./src/ejecutables'), WIN = process.platform === 'win32', d = path.join(dir, 'ejecutables'), f = path.join(d, WIN ? 'argoprueba.exe' : 'argoprueba')
       fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(f, ''); fs.chmodSync(f, 0o755)
@@ -2269,7 +2284,7 @@ web.on('listening', () => tls.on('listening', () => {
       } finally { for (const [k, v] of Object.entries(antes)) v === undefined ? delete process.env[k] : process.env[k] = v }
     })
     await check('contraseñas: Bitwarden (bw serve) en el desplegable, debajo de las de prueba; la clave no llega a la página; desbloquear con la tarjeta', async () => {
-      const aj = require('./src/ajustes'), http = require('http'), pedidas = []
+      const aj = require('./src/ajustes'), http = require('http'), pedidas = [], E = `http://externo.test:${P}` // fuera de localhost: ahí el desplegable solo da los de prueba
       let estado = 'unlocked'
       const bw = http.createServer((q, r) => { // como bw serve: rechaza las peticiones con Origin
         let b = ''; q.on('data', c => b += c); q.on('end', () => {
@@ -2283,20 +2298,24 @@ web.on('listening', () => tls.on('listening', () => {
         })
       })
       await new Promise(r => bw.listen(0, '127.0.0.1', r))
-      fs.writeFileSync(path.join(dir, 'argonauta', 'usuarios.json'), JSON.stringify({ [`localhost:${P}`]: [{ nombre: 'Ana', usuario: 'ana', clave: 'a1' }] }), { mode: 0o600 })
+      fs.writeFileSync(path.join(dir, 'argonauta', 'usuarios.json'), JSON.stringify({ [`localhost:${P}`]: [{ nombre: 'Ana', usuario: 'ana', clave: 'a1' }], [`externo.test:${P}`]: [{ nombre: 'Ana', usuario: 'ana', clave: 'a1' }] }), { mode: 0o600 })
       const iso = c => wc().executeJavaScriptInIsolatedWorld(1001, [{ code: c }]), lista = () => iso('JSON.stringify(window.__arg?.list || [])')
-      const carga = async () => { await go(`${L}/login`, 'Login'); await until(() => iso('!!window.__arg?.box'), 'el desplegable listo'); await js(wc(), 'u.focus(), 1') }
+      const carga = async () => { await go(`${E}/login`, 'Login'); await until(() => iso('!!window.__arg?.box'), 'el desplegable listo'); await js(wc(), 'u.focus(), 1') }
       try {
         aj.save({ gestores: { bitwarden: { on: true, puerto: bw.address().port } } })
         await carga()
         await until(async () => /bwuser/.test(await lista()), 'lo de Bitwarden en la lista')
         const l = await lista(); if (/secreto/.test(l)) throw new Error('la clave llegó a la página: ' + l)
         if (JSON.stringify(JSON.parse(l).map(x => [x.u, x.g])) !== '[["ana",""],["bwuser","Bitwarden"]]') throw new Error(l)
-        if (!pedidas.some(x => x.startsWith('GET /list/object/items?url=' + encodeURIComponent(`${L}/login`)))) throw new Error(pedidas.join(', '))
+        if (!pedidas.some(x => x.startsWith('GET /list/object/items?url=' + encodeURIComponent(`${E}/login`)))) throw new Error(pedidas.join(', '))
         await until(() => iso('__arg.visible()'), 'abierto')
         if (process.env.FOTOS) { await wait(300); fs.writeFileSync(path.join(process.env.FOTOS, 'desplegable-bitwarden.png'), (await wc().capturePage()).toPNG()) }
         key(wc(), 'Down'); key(wc(), 'Enter')
         await until(async () => await js(wc(), 'u.value + ":" + p.value') === 'bwuser:secreto-bw', 'rellenado desde Bitwarden')
+        // en localhost, solo los de prueba: el gestor no se pide (sigue en el clic derecho y en la bóveda)
+        const n0 = pedidas.length; await go(`${L}/login`, 'Login'); await until(() => iso('!!window.__arg?.box'), 'el desplegable listo'); await js(wc(), 'u.focus(), 1')
+        await until(() => iso('__arg.visible()'), 'abierto en localhost'); await wait(400)
+        if (JSON.stringify(JSON.parse(await lista()).map(x => [x.u, x.g])) !== '[["ana",""]]' || pedidas.some((x, k) => k >= n0 && x.startsWith('GET /list'))) throw new Error('Bitwarden en localhost: ' + await lista())
         // bloqueado: «desbloquear…» abre la tarjeta con la contraseña maestra; después, sus claves
         estado = 'locked'; await carga()
         await until(async () => /desbloquear/.test(await lista()), 'la acción de desbloquear'); await until(() => iso('__arg.visible()'), 'abierto')
@@ -2326,7 +2345,7 @@ web.on('listening', () => tls.on('listening', () => {
         // de cada perfil: encendido en el principal, no lo está en otro (ni el escudo, ni la lista, ni las passkeys); y al revés
         const G = require('./src/gestores'), { wins, abrir } = require('./src/comun'), fp = path.join(dir, 'argonauta', 'perfiles', 'conbw', 'config', 'ajustes.json'), on = { bitwarden: { on: true, puerto: bw.address().port } }
         aj.save({ gestores: on }); const antes = new Set(wins)
-        abrir.open(`${L}/login`, false, { perfil: 'conbw' }); const w2 = await until(() => [...wins].find(w => !antes.has(w)), 'la ventana del perfil')
+        abrir.open(`${E}/login`, false, { perfil: 'conbw' }); const w2 = await until(() => [...wins].find(w => !antes.has(w)), 'la ventana del perfil')
         try {
           if (w2.P !== 'conbw') throw new Error('perfil: ' + w2.P)
           const p2 = await until(() => w2.win.contentView.children[1]?.webContents, 'su página'), t2 = w2.win.contentView.children[0].webContents, iso2 = c => p2.executeJavaScriptInIsolatedWorld(1001, [{ code: c }])
@@ -2349,11 +2368,11 @@ web.on('listening', () => tls.on('listening', () => {
       } finally { aj.save({ gestores: undefined }); bw.close(); fs.rmSync(path.join(dir, 'argonauta', 'usuarios.json'), { force: true }); await go(`${L}/`, 'Inicio') }
     })
     await check('contraseñas: las de argonauta, por defecto: sin nada no se ven; rellenar; contraseña maestra; Ajustes › Contraseñas y elegir otro', async () => {
-      const aj = require('./src/ajustes'), G = require('./src/gestores'), g = G.gestor('argonauta'), f = path.join(require('./src/comun').datos(''), 'boveda.json')
+      const aj = require('./src/ajustes'), G = require('./src/gestores'), g = G.gestor('argonauta'), f = path.join(require('./src/comun').datos(''), 'boveda.json'), E = `http://externo.test:${P}` // fuera de localhost (ahí, solo los de prueba)
       fs.rmSync(f, { force: true }); g.cerrar()
-      fs.writeFileSync(path.join(dir, 'argonauta', 'usuarios.json'), JSON.stringify({ [`localhost:${P}`]: [{ nombre: 'Ana', usuario: 'ana', clave: 'a1' }] }), { mode: 0o600 })
+      fs.writeFileSync(path.join(dir, 'argonauta', 'usuarios.json'), JSON.stringify({ [`externo.test:${P}`]: [{ nombre: 'Ana', usuario: 'ana', clave: 'a1' }] }), { mode: 0o600 })
       const iso = c => wc().executeJavaScriptInIsolatedWorld(1001, [{ code: c }]), lista = () => iso('JSON.stringify(window.__arg?.list || [])')
-      const carga = async () => { await go(`${L}/login`, 'Login'); await until(() => iso('!!window.__arg?.box'), 'el desplegable listo'); await js(wc(), 'u.focus(), 1') }
+      const carga = async () => { await go(`${E}/login`, 'Login'); await until(() => iso('!!window.__arg?.box'), 'el desplegable listo'); await js(wc(), 'u.focus(), 1') }
       const dv = () => win.contentView.children.find(v => v.webContents.getURL().endsWith('#dialogo') && v.getVisible())
       const tarjeta = async c => { await until(async () => dv() && await js(dv().webContents, 'i.type === "password" && !i.hidden && !i.value'), 'la tarjeta pide la clave'); await js(dv().webContents, `i.value = ${JSON.stringify(c)}, dar("si"), 1`); await wait(150) }
       try {
@@ -2364,7 +2383,7 @@ web.on('listening', () => tls.on('listening', () => {
         if (JSON.stringify(JSON.parse(await lista()).map(x => [x.u, x.g])) !== '[["ana",""]]') throw new Error(await lista())
         if (fs.existsSync(f)) throw new Error('se creó la bóveda sin guardar nada')
         await g.crearBoveda()
-        await g.crear({ type: 1, name: 'Local', login: { username: 'propia', password: 'secreto-propio', uris: [{ uri: L }] } })
+        await g.crear({ type: 1, name: 'Local', login: { username: 'propia', password: 'secreto-propio', uris: [{ uri: E }] } })
         await g.crear({ type: 1, name: 'Otra app', login: { username: 'otra', password: 'x', uris: [{ uri: 'http://localhost:1' }] } })
         if (fs.readFileSync(f, 'utf8').includes('secreto-propio')) throw new Error('la clave quedó en texto plano')
         if ((fs.statSync(f).mode & 0o777) !== 0o600 && process.platform !== 'win32') throw new Error('permisos de boveda.json')
@@ -2656,7 +2675,7 @@ web.on('listening', () => tls.on('listening', () => {
             return ok({ response: { authenticatorAttachment: 'platform', id: kid, type: 'public-key', response: { attestationObject: ao.toString('base64'), clientDataJSON: cd.toString('base64url') } } })
           }
           if (!(q.keys || [{ id: q.id, key: kx.asoc[q.id] }]).some(k => k.key && kx.asoc[k.id] === k.key)) return err(8, 'Association failed')
-          if (q.action === 'get-logins') { const l = new URL(q.url).hostname === 'localhost' ? kx.cuentas : []; return l.length ? ok({ count: l.length, entries: l, hash: kx.hash, id: '' }) : err(15, 'No logins found') }
+          if (q.action === 'get-logins') { const l = ['localhost', 'externo.test'].includes(new URL(q.url).hostname) ? kx.cuentas : []; return l.length ? ok({ count: l.length, entries: l, hash: kx.hash, id: '' }) : err(15, 'No logins found') }
           if (q.action === 'set-login') {
             if (q.uuid) Object.assign(kx.cuentas.find(c => c.uuid === q.uuid), { login: q.login, password: q.password })
             else kx.cuentas.push({ uuid: 'k' + (kx.cuentas.length + 1), name: new URL(q.url).host, login: q.login, password: q.password })
@@ -2669,9 +2688,10 @@ web.on('listening', () => tls.on('listening', () => {
       const sock = process.platform === 'win32' ? `\\\\.\\pipe\\argonauta-kx-${process.pid}` : path.join(os.tmpdir(), `akx-${process.pid}`)
       await new Promise(r => srv.listen(sock, r)); kxm.cerrar(); process.env.ARGONAUTA_KEEPASSXC = sock
       const G = require('./src/gestores'), g = G.gestor('keepassxc'), KJ = path.join(dir, 'argonauta', 'keepassxc.json')
-      fs.writeFileSync(path.join(dir, 'argonauta', 'usuarios.json'), JSON.stringify({ [`localhost:${P}`]: [{ nombre: 'Ana', usuario: 'ana', clave: 'a1' }] }), { mode: 0o600 })
+      fs.writeFileSync(path.join(dir, 'argonauta', 'usuarios.json'), JSON.stringify({ [`localhost:${P}`]: [{ nombre: 'Ana', usuario: 'ana', clave: 'a1' }], [`externo.test:${P}`]: [{ nombre: 'Ana', usuario: 'ana', clave: 'a1' }] }), { mode: 0o600 })
       const iso = c => wc().executeJavaScriptInIsolatedWorld(1001, [{ code: c }]), lista = () => iso('JSON.stringify(window.__arg?.list || [])')
-      const carga = async () => { await go(`${L}/login`, 'Login'); await until(() => iso('!!window.__arg?.box'), 'el desplegable listo'); await js(wc(), 'u.focus(), 1') }
+      const carga = async () => { await go(`http://externo.test:${P}/login`, 'Login') // fuera de localhost: ahí el desplegable solo da los de prueba
+     ; await until(() => iso('!!window.__arg?.box'), 'el desplegable listo'); await js(wc(), 'u.focus(), 1') }
       try {
         await G.op({ op: 'usar', id: 'keepassxc' }); if (await g.estado() !== 'locked') throw new Error('estado: ' + await g.estado())
         // bloqueado y sin conectar: el desplegable ofrece desbloquear; elegirlo pide a KeePassXC su ventana y después la conexión
@@ -2682,11 +2702,12 @@ web.on('listening', () => tls.on('listening', () => {
         if (!kx.asoc['argonauta-prueba']) throw new Error('no se asoció')
         const l = await lista(); if (/kp-secreto/.test(l)) throw new Error('la clave llegó a la página: ' + l)
         if (JSON.stringify(JSON.parse(l).map(x => [x.u, x.g])) !== '[["ana",""],["kpuser","KeePassXC"]]') throw new Error(l)
-        const gl = kx.pedidas.filter(q => q.action === 'get-logins').at(-1); if (gl.url !== `${L}/login` || gl.keys?.[0]?.id !== 'argonauta-prueba') throw new Error(JSON.stringify(gl))
+        const gl = kx.pedidas.filter(q => q.action === 'get-logins').at(-1); if (gl.url !== `http://externo.test:${P}/login` || gl.keys?.[0]?.id !== 'argonauta-prueba') throw new Error(JSON.stringify(gl))
         const kj = fs.readFileSync(KJ, 'utf8'); if (!/"llavero"/.test(kj) || /argonauta-prueba/.test(kj)) throw new Error('keepassxc.json sin el llavero: ' + kj)
         if (process.platform !== 'win32' && (fs.statSync(KJ).mode & 0o777) !== 0o600) throw new Error('keepassxc.json sin permisos 600')
         await until(() => iso('__arg.visible()'), 'abierto'); key(wc(), 'Down'); key(wc(), 'Enter')
         await until(async () => await js(wc(), 'u.value + ":" + p.value') === 'kpuser:kp-secreto', 'rellenado desde KeePassXC')
+        await go(`${L}/login`, 'Login') // lo demás, en localhost
         // guardar uno nuevo y actualizar una clave (set-login, con la dirección del sitio); borrar no se puede
         await g.crear({ type: 1, name: 'x', login: { username: 'nuevo', password: 'n1', uris: [{ uri: `${L}/login` }] } })
         if (!kx.cuentas.some(c => c.login === 'nuevo' && c.password === 'n1') || kx.pedidas.filter(q => q.action === 'set-login').at(-1).url !== L) throw new Error('set-login: ' + JSON.stringify(kx.pedidas.at(-2)))

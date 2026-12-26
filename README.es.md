@@ -675,7 +675,8 @@ con `Shift` (`Shift+clic`, `Shift+Enter`) además se envía; `Esc` cierra. `Ctrl
 
 Ajustes › Contraseñas elige dónde guarda cada perfil sus contraseñas, como elegir el navegador predeterminado: **argonauta**
 (el de siempre), **Bitwarden**, **KeePassXC** o **ninguno**. Sus claves del sitio salen en el desplegable de los login, en su propio grupo,
-debajo de los usuarios de prueba (esos siguen aparte: texto plano, por host, para desarrollar); la página recibe solo el nombre
+debajo de los usuarios de prueba (esos siguen aparte: texto plano, por host, para desarrollar); en `localhost` y sus IP (127.x,
+`[::1]`) el desplegable ofrece solo los usuarios de prueba, y el gestor queda en el clic derecho, la bóveda y los códigos. La página recibe solo el nombre
 y el usuario hasta que eliges uno. Tras un login que funciona, «¿Guardar el inicio de sesión?» ofrece un solo lugar: en `localhost`,
 los usuarios de prueba (una app en desarrollo tiene cuentas de prueba); en cualquier otro sitio, el gestor de contraseñas (nunca en
 las ventanas aisladas ni con `--temp`). Cambiar de gestor no borra nada, y puedes traer las claves de

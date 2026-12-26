@@ -2,7 +2,7 @@
 // página, en el mundo aislado 1001 (comparte el DOM, no las variables). Elegir avisa arg:login:<i>[:s]; main responde con
 // __arg.fill(usuario, clave, enviar). list: [{ n: nombre, u: usuario, g: grupo ('' = de prueba; o el gestor: gestores.js),
 // a: una acción (desbloquear), m: un aviso que no se elige }]; show: abrirlo ya (Ctrl+U), o 'foco': solo si el foco está en un login
-// (llegó lo del gestor); warn: usuarios.json legible por otros; T: los textos (pickerT()); G: hay gestores activos: al enfocar un
+// (llegó lo del gestor); warn: usuarios.json legible por otros; T: los textos (pickerT()); G: hay gestores activos ('otp' en localhost: solo sus códigos): al enfocar un
 // login, se piden una vez (arg:login:buscar) y main vuelve a llamar con la lista completa.
 // Accesibilidad: role=listbox y option (aria-selected), y #voz (role=status) dice la elegida al moverse con las flechas («ana, admin, 1 de 3»):
 // el foco sigue en el campo de la página (aria-activedescendant no cruza el shadow DOM, y no se tocan los atributos de la página).
@@ -17,14 +17,15 @@ function picker(list, show, warn, T, G) {
   if (!A.box) {
     const host = A.box = document.createElement('argonauta-usuarios'), root = host.attachShadow({ mode: 'closed' })
     host.style.cssText = 'all:initial;position:fixed;z-index:2147483647;display:none'
-    root.innerHTML = '<style>#b{min-width:260px;max-width:440px;max-height:var(--alto,360px);overflow-y:auto;overscroll-behavior:contain;background:#1c1c1f;border:1px solid #3a3a40;border-radius:10px;' +
+    const css = new CSSStyleSheet(); root.adoptedStyleSheets = [css] // construida: a un <style> lo bloquearía la CSP de la página (default-src 'self')
+    css.replaceSync('#b{min-width:260px;max-width:440px;max-height:var(--alto,360px);overflow-y:auto;overscroll-behavior:contain;background:#1c1c1f;border:1px solid #3a3a40;border-radius:10px;' +
       'box-shadow:0 12px 32px #000a;padding:4px;font:13px system-ui;color:#ddd}.i{padding:7px 10px;border-radius:6px;' +
       'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}.i b{color:#fff;font-weight:600}' +
       '.i span{color:#888;margin-left:8px}.i.s{background:#2b4f80}.i.s span{color:#cde}.m{padding:6px 10px;color:#888;font-size:12px}' +
       '.w{padding:6px 10px;color:#e8a33d;font-size:12px}.g{padding:8px 10px 3px;color:#888;font-size:11px;font-weight:600;' +
       'text-transform:uppercase;letter-spacing:.04em}.i.a b{color:#8ab4f8;font-weight:500}.n{padding:5px 10px;color:#999;font-size:12px}' +
       '#voz{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}' +
-      '@media (forced-colors:active){.i.s{outline:2px solid Highlight}}</style><div id=b role=listbox></div><div id=voz role=status></div>'
+      '@media (forced-colors:active){.i.s{outline:2px solid Highlight}}'); root.innerHTML = '<div id=b role=listbox></div><div id=voz role=status></div>'
     A.raiz = root // para las pruebas: el mundo aislado lo ve, la página no
     const b = root.getElementById('b'), voz = root.getElementById('voz'), text = e => e instanceof HTMLInputElement && /^(text|email|tel)$/.test(e.type)
     const shown = e => e.offsetParent !== null, pwOf = e => [...(e.form || document).querySelectorAll('input[type=password]')].find(shown)
@@ -124,7 +125,7 @@ function picker(list, show, warn, T, G) {
       if (e !== a) { A.filling = true; e.focus(); A.filling = false }
       open(e)
     }
-    const buscar = () => { if (A.G && !A.buscado) { A.buscado = true; console.log('arg:login:buscar') } } // lo del gestor, una vez
+    const buscar = () => { if (A.G === true && !A.buscado) { A.buscado = true; console.log('arg:login:buscar') } } // lo del gestor, una vez
     // los códigos cambian cada 30 s: se piden en cada foco (main lo confirma con otpPide)
     const otp = e => { if (A.G && !A.filling && codigo(e)) { A.target = e; A.otpPide = true; console.log('arg:otp:buscar') } }
     addEventListener('focusin', e => { if (!A.filling && login(e.target)) { buscar(); if (A.list.length) open(e.target) } else otp(e.target) }, true)

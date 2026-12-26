@@ -16,13 +16,15 @@ function autocompletar(data, on, T) {
   if (!on) { C.edit.clear(); C.cerrar?.() }
   if (C.host) return
   const host = C.host = document.createElement('argonauta-campos'), root = host.attachShadow({ mode: 'closed' })
+  C.raiz = root // para las pruebas: el mundo aislado lo ve, la página no
   host.style.cssText = 'all:initial;position:fixed;z-index:2147483647;display:none'
-  root.innerHTML = '<style>#b{box-sizing:border-box;max-height:268px;overflow:auto;background:#1c1c1f;border:1px solid #3a3a40;border-radius:10px;' +
+  const css = new CSSStyleSheet(); root.adoptedStyleSheets = [css] // construida: a un <style> lo bloquearía la CSP de la página (default-src 'self')
+  css.replaceSync('#b{box-sizing:border-box;max-height:268px;overflow:auto;background:#1c1c1f;border:1px solid #3a3a40;border-radius:10px;' +
     'box-shadow:0 12px 32px #000a;padding:4px;font:13px system-ui;color:#eee;scrollbar-width:thin;scrollbar-color:#444 transparent}' +
     '.i{display:flex;align-items:center;gap:6px;height:30px;padding:0 4px 0 10px;border-radius:6px;cursor:pointer}' +
     '.i span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:pre}.i.s{background:#2b4f80}' +
     '.x{all:unset;box-sizing:border-box;width:22px;height:22px;border-radius:5px;display:grid;place-items:center;color:#999;font-size:12px;cursor:pointer}' +
-    '.x:hover{background:#ffffff22;color:#fff}</style><div id=b></div>'
+    '.x:hover{background:#ffffff22;color:#fff}'); root.innerHTML = '<div id=b></div>'
   const b = root.getElementById('b')
   let campo = null, items = [], sel = -1, llenando = false
   const SECRETO = /passw|contrase|^(la_?)?clave$|pwd|secret|token|otp\b|cvv|cvc|captcha|card.?num|tarjeta|\bpin\b/i

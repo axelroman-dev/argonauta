@@ -1,6 +1,6 @@
 // Rellenar un login: el desplegable con los usuarios de prueba y los del gestor de contraseñas, los códigos de verificación y el submenú del
 // gestor en el clic derecho. Uno por ventana; ctx: lo de la ventana (ventana.js), con su tarjeta (dlg) y su bóveda (bov)
-const { t } = require('./idioma')
+const { t } = require('./idioma'), { local } = require('./comun')
 const { picker, pickerT } = require('./selector'), gestores = require('./gestores'), boveda = require('./boveda'), totpM = require('./totp'), usuarios = require('./usuarios')
 
 module.exports = ctx => {
@@ -10,11 +10,11 @@ module.exports = ctx => {
   let ofrecidos = [], ofrecidosEn = '', usadoGestor = null // usadoGestor: lo que se rellenó desde un gestor (login.js no ofrece guardarlo)
   const deOrigen = u => { try { return new URL(u).origin } catch { return '' } }
   const users = async (show, gestor) => {
-    const u = ctx.wc.getURL(), G = /^https?:/.test(u) && gestoresM.activos().length > 0
+    const u = ctx.wc.getURL(), hay = /^https?:/.test(u) && gestoresM.activos().length > 0, G = hay && !local(u) // en localhost, solo los de prueba (el gestor, en el clic derecho, la bóveda y los códigos)
     const prueba = usersFor(u).map(x => ({ n: String(x.nombre ?? x.usuario ?? ''), u: String(x.usuario ?? ''), p: String(x.clave ?? ''), g: '' }))
     const pinta = (l, s) => { ofrecidos = l; ofrecidosEn = deOrigen(u)
-      return world(`(${picker})(${JSON.stringify(l.map(({ n, u, g, a, m }) => ({ n, u, g, a: !!a, m })))}, ${JSON.stringify(s)}, ${loose()}, ${JSON.stringify(pickerT())}, ${G})`) }
-    if (!G || !(show || gestor)) return (prueba.length || show || G) && pinta(prueba, !!show)
+      return world(`(${picker})(${JSON.stringify(l.map(({ n, u, g, a, m }) => ({ n, u, g, a: !!a, m })))}, ${JSON.stringify(s)}, ${loose()}, ${JSON.stringify(pickerT())}, ${JSON.stringify(G || (hay && 'otp'))})`) }
+    if (!G || !(show || gestor)) return (prueba.length || show || hay) && pinta(prueba, !!show) // con un gestor, igual se instala: el clic derecho rellena con él
     const esp = gestoresM.activos().filter(g => !g.propio).map(g => ({ g: g.nombre, m: t('Buscando…') })) // mientras responde el gestor (el de argonauta es al instante)
     if (esp.length) pinta([...prueba, ...esp], show ? true : 'foco')
     const r = await gestoresM.buscar(u); if (ctx.wc.isDestroyed() || deOrigen(ctx.wc.getURL()) !== deOrigen(u)) return

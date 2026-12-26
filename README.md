@@ -670,7 +670,8 @@ can also be just `"localhost"` for any port. The file is reread on every page, s
 
 Settings › Passwords chooses where each profile keeps its passwords, like picking a default browser: **argonauta**
 (the default), **Bitwarden**, **KeePassXC** or **none**. Their logins for the site show in the login dropdown, in their own group, below
-the test users (those stay apart: plain text, per host, for development); the page gets only the name and username until
+the test users (those stay apart: plain text, per host, for development); on `localhost` and its IPs (127.x, `[::1]`) the
+dropdown offers only the test users, and the manager stays in the right-click menu, the vault and verification codes. The page gets only the name and username until
 you pick one. After a login that works, "Save the login?" offers a single place: on `localhost`, the test users (an app in
 development has test accounts); on any other site, the password manager (never in isolated windows or with `--temp`). Switching doesn't delete anything, and you can bring the logins from Bitwarden or move them there.
 
