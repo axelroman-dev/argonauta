@@ -1,6 +1,6 @@
 // Apariencia de cada perfil: un color y un ícono (de un set propio, con el estilo de la interfaz) para distinguirlos en
 // la barra de título (pastilla y línea), en el visor de Ctrl+Tab y en Ajustes › Perfiles. Se guarda en el ajustes.json
-// del perfil (apariencia: { color, icono }) y viaja con el sync. El principal no se marca: casa gris, sin pastilla.
+// del perfil (apariencia: { color, icono }) y viaja con el sync. El principal: casa gris, pastilla «Principal» sin la línea de color.
 const ajustes = require('./ajustes')
 const { t } = require('./idioma')
 

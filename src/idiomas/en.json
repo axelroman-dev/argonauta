@@ -244,6 +244,7 @@
   "Comandos": "Commands",
   "Ventana aislada": "Isolated window",
   "Perfil principal": "Main profile",
+  "Perfil principal · clic: otro perfil (Ctrl+Alt+P)": "Main profile · click: another profile (Ctrl+Alt+P)",
   "cambiar · Ctrl+Alt+P": "switch · Ctrl+Alt+P",
   "Restaurar la ventana de la última vez": "Restore the window from last time",
   "Restaurar las {n} ventanas de la última vez": "Restore the {n} windows from last time",

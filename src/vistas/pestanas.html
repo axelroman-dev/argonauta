@@ -1,6 +1,6 @@
 <!--
   La tira de pestañas (pestanas.js), arriba de la barra de título; se arrastra para mover la ventana. main llama a
-  state({ l: [{ id, t: título, u: URL, carga, av (una pregunta esperando), ic: favicon (PNG) o '', act, n: su número }], x (la ✕: siempre o hover), ancho (fijo o ajustar), pf: el perfil de la ventana ({ n, c: color, svg }), el de una aislada ({ …, iso: true }) o null (el principal no se marca), max, mm (minimizar y maximizar a la vista),
+  state({ l: [{ id, t: título, u: URL, carga, av (una pregunta esperando), ic: favicon (PNG) o '', act, n: su número }], x (la ✕: siempre o hover), ancho (fijo o ajustar), pf: el perfil de la ventana ({ n, c: color, svg }), el de una aislada ({ …, iso: true }) o el principal ({ …, principal: true }), max, mm (minimizar y maximizar a la vista),
   nueva, cerrar (sus atajos) }). Avisa arg:pest:{ op }: ir, cerrar, menu, mover ({ id, a: lugar }) y sacar ({ id, x, y }: soltada fuera, arrastre.html); nueva, min, max, salir, barramenu y perfil ({ x }: dónde está la pastilla).
 -->
 <style>
@@ -55,7 +55,7 @@
       const s = document.createElement('span'); s.textContent = o.pf.n; pf.innerHTML = o.pf.svg; pf.append(s); if (o.pf.iso) { const i = document.createElement('i'); i.textContent = 'ⓘ'; pf.append(i) }
       pf.classList.toggle('iso', !!o.pf.iso); pf.style.color = o.pf.c; pf.style.background = o.pf.c + '26'
       pf.title = o.pf.iso ? '{{Ventana aislada, como incógnito: no guarda nada y se borra al cerrarla · clic: qué es}}'
-        : $t('{{Perfil «{n}»: sus cookies, marcadores, mocks y credenciales · clic: otro perfil (Ctrl+Alt+P)}}', { n: o.pf.n })
+        : o.pf.principal ? '{{Perfil principal · clic: otro perfil (Ctrl+Alt+P)}}' : $t('{{Perfil «{n}»: sus cookies, marcadores, mocks y credenciales · clic: otro perfil (Ctrl+Alt+P)}}', { n: o.pf.n })
     }
     for (const [id, e] of hechas) if (!o.l.some(p => p.id === id)) { e.remove(); hechas.delete(id) }
     o.l.forEach((p, i) => {

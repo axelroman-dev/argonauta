@@ -573,7 +573,7 @@ cd ~/proyectos/cliente-a/web && argo localhost:5173   # en el perfil cliente-a
 
 Cada perfil tiene un **color y un ícono** (de un set propio): la barra de título lleva una pastilla con ellos y una
 línea de ese color abajo, y el visor de `Ctrl+Tab` también los muestra, así se distingue de lejos en qué perfil está
-cada ventana. El principal no lleva nada. `Ctrl+Alt+P` (o un clic en la pastilla) abre una ventana en otro perfil (escribir un nombre nuevo lo
+cada ventana. El principal lleva una pastilla gris con una casa, «Principal», sin la línea. `Ctrl+Alt+P` (o un clic en la pastilla) abre una ventana en otro perfil (escribir un nombre nuevo lo
 crea), y **Ajustes › Perfiles** los muestra como tarjetas: «Abrir», y en el menú `⋯` editar el nombre, el color y el
 ícono, con qué repo se sincroniza y borrar; la tarjeta «+ Nuevo perfil» lo crea. Como el de
 localhost, un perfil lo usa un solo proceso: un segundo `argo --perfil=staging` le pasa la URL y el primero abre la

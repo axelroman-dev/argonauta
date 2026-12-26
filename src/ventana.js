@@ -224,7 +224,9 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     return c
   }
   let tiraS = null // las pestañas, si van en la barra de título (estilo «una sola barra»)
-  const aLaTira = () => win.pinta({ t: pag ? t('Ajustes') : idle() ? '' : pageTitle || me.title(), u: me.url(), carga: wc.isLoading() && !wc.getURL().startsWith('data:'), av: !!dlg.modal, pf: me.perfil() || null }) // su pestaña
+  // La pastilla de la barra (y de la tira): el perfil con nombre, la aislada o el principal (casa gris, sin la línea de color: pedido del usuario)
+  const pastilla = () => iso ? apariencia.iso() : (a => ({ n: a.principal ? t('Principal') : a.n, c: a.color, svg: a.svg, principal: a.principal }))(apariencia.de(P))
+  const aLaTira = () => win.pinta({ t: pag ? t('Ajustes') : idle() ? '' : pageTitle || me.title(), u: me.url(), carga: wc.isLoading() && !wc.getURL().startsWith('data:'), av: !!dlg.modal, pf: pastilla() }) // su pestaña
   const topH = (c = chips()) => G() + (c.some(x => x[4] !== 't') ? G2 : 0)
   let altoV = G()
   const cmds = () => { try { return CMDS } catch { return [] } } // antes de declararse, al abrir
@@ -239,8 +241,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     const ot = `${n ? n + ' · ' : ''}${shown || u.replace(/^https?:\/\//, '') || 'argonauta'}` // en la barra de tareas y el Alt+Tab: sin título, la URL; el inicio, «argonauta»
     if (tab) aLaTira()
     if (ot !== osTitle) { osTitle = ot; win.setTitle(ot) }
-    const ap = P && apariencia.de(P)
-    const o = { pf: iso ? apariencia.iso() : ap ? { n: ap.n, c: ap.color, svg: ap.svg } : null, num: n, title: shown, url: u, local: local(u), cand: local(u) || !/^https?:/.test(u) ? '' : failed ? /^https:/.test(u) && certDe(ses, u)?.error ? 'mal' : '' : /^https:/.test(u) ? (c => !c?.error ? 'si' : c.aceptado ? 'acep' : 'mal')(certDe(ses, u)) : 'no', name: local(u) ? portName(u) : '', mode: ajustes.urlMode, changed: changed && !!u, chips: c.map(([a, b, d, tip, ...r]) => [a, b, d, atajosM.en(tip), ...r]), back: h.canGoBack(), fwd: h.canGoForward(),
+    const o = { pf: pastilla(), num: n, title: shown, url: u, local: local(u), cand: local(u) || !/^https?:/.test(u) ? '' : failed ? /^https:/.test(u) && certDe(ses, u)?.error ? 'mal' : '' : /^https:/.test(u) ? (c => !c?.error ? 'si' : c.aceptado ? 'acep' : 'mal')(certDe(ses, u)) : 'no', name: local(u) ? portName(u) : '', mode: ajustes.urlMode, changed: changed && !!u, chips: c.map(([a, b, d, tip, ...r]) => [a, b, d, atajosM.en(tip), ...r]), back: h.canGoBack(), fwd: h.canGoForward(),
       loading: wc.isLoading() && !wc.getURL().startsWith('data:'), page: !!u, des: descargas.estado(P) || { n: 0, pct: 0, nueva: false }, oculto: barraM.ocultos(PG), orden: barraM.orden(), bar: barraM.pintura(cmds()), casa: inicioM.cfg(), pest: tab && !pestanas.una(), ia: chatIA.boton() ? ia.estado() : '',
       mark: m ? m.f || t('Marcadores') : u ? '' : null }
     title.webContents.executeJavaScript(`state(${JSON.stringify(o)})`).catch(() => {})

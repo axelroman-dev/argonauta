@@ -6,7 +6,7 @@
   oculto: los botones que el usuario ocultó, y orden, dónde va cada uno, con las piezas que agregó (barra.js: separadores, espacios y comandos, que avisan arg:cmd:<id>);
   bar: cómo se ve (barra.pintura: tam, alto, vent, url, nom, et, ex); pest: es una pestaña (los botones de la ventana van en la tira, pestanas.html); clic derecho en uno avisa arg:barramenu.
   loading: la página está cargando (barra animada abajo y el botón de recargar pasa a detener); page: hay página (si no, el botón se apaga);
-  mark: null sin página, '' si no está en marcadores, o su carpeta; pf: el perfil con nombre ({ n, c: color, svg }), la ventana aislada ({ …, iso: true }: avisa arg:iso:<x>) o null (el principal no se marca); chips: [texto, clase, acción, ayuda, fila ('t': arriba)]. Los avisos van en toasts (toast.html).
+  mark: null sin página, '' si no está en marcadores, o su carpeta; pf: el perfil con nombre ({ n, c: color, svg }), la ventana aislada ({ …, iso: true }: avisa arg:iso:<x>) o el principal ({ …, principal: true }: casa gris, sin la línea); chips: [texto, clase, acción, ayuda, fila ('t': arriba)]. Los avisos van en toasts (toast.html).
 -->
 <style>
   body {
@@ -225,11 +225,11 @@
     }
     lo.hidden = !o.local || (show && !o.name); t.classList.toggle('conu', show)
     lo.textContent = show && o.name ? o.name : (p === 'https://' ? 'https · ' : '') + (o.name ? `${o.name} · ${port || h}` : h)
-    pl.hidden = !o.pf; pf.hidden = !o.pf || o.pest // con pestañas, la pastilla va en la tira
+    pl.hidden = !o.pf || o.pf.principal; pf.hidden = !o.pf || o.pest // con pestañas, la pastilla va en la tira
     pf.classList.toggle('iso', !!o.pf?.iso); pl.classList.toggle('iso', !!o.pf?.iso)
     if (o.pf) { pf.innerHTML = o.pf.svg + '<span></span>' + (o.pf.iso ? '<i>ⓘ</i>' : ''); pf.children[1].textContent = o.pf.n; pf.style.color = o.pf.c; pf.style.background = o.pf.c + '26'
       pf.title = o.pf.iso ? '{{Ventana aislada, como incógnito: no guarda nada y se borra al cerrarla · clic: qué es}}'
-        : $t('{{Perfil «{n}»: sus cookies, marcadores, mocks y credenciales · clic: otro perfil (Ctrl+Alt+P)}}', { n: o.pf.n })
+        : o.pf.principal ? '{{Perfil principal · clic: otro perfil (Ctrl+Alt+P)}}' : $t('{{Perfil «{n}»: sus cookies, marcadores, mocks y credenciales · clic: otro perfil (Ctrl+Alt+P)}}', { n: o.pf.n })
       pl.style.background = o.pf.c; pl.style.setProperty('--c', o.pf.c) }
     nu.hidden = !o.num; nu.textContent = o.num || ''; nu.title = $t('{{Ventana {n}: Ctrl+{n} vuelve a ella}}', { n: o.num })
     mk.hidden = o.mark == null || no('mk'); mk.classList.toggle('on', !!o.mark)

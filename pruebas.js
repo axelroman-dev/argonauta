@@ -3388,8 +3388,8 @@ web.on('listening', () => tls.on('listening', () => {
         key(pag(uno), 'F11'); await until(() => uno.llena && !m.tira.getVisible(), 'F11'); await until(async () => await js(pag(uno), 'innerHeight') === m.win.getContentBounds().height, 'toda la ventana'); m.activar(tres); await until(() => m.tira.getVisible() && !uno.llena && !m.win.isFullScreen(), 'de vuelta'); m.win.setContentSize(900, 600)
         // aislada: su propia ventana; y Ctrl+T en ella, en la misma sesión
         tres.me.pestana(); await until(() => m.l.length === 3, 'otra'); act().close(); abrir.open(`${L}/dos`, false, { iso: true }); const mi = await until(() => P_.marcos.find(x => x !== m), 'la aislada'); mi.act.me.pestana(); await until(() => mi.l.length === 2 && mi.l[1].me.iso === mi.l[0].me.iso, 'la misma sesión')
-        // la pastilla del perfil va en la tira, a la izquierda de todas, y no se repite en la barra; el principal no la lleva
-        if (!await tj('pf.hidden')) throw new Error('el principal con pastilla'); const mt = c => js(mi.tira.webContents, c); await until(() => mt('!pf.hidden && pf.textContent.startsWith("Aislada") && pf.getBoundingClientRect().right <= l.getBoundingClientRect().left'), 'la pastilla en la tira')
+        // la pastilla del perfil va en la tira, a la izquierda de todas, y no se repite en la barra; la del principal, «Principal» con la casa
+        await until(() => tj('!pf.hidden && pf.textContent === "Principal"'), 'la del principal en la tira'); const mt = c => js(mi.tira.webContents, c); await until(() => mt('!pf.hidden && pf.textContent.startsWith("Aislada") && pf.getBoundingClientRect().right <= l.getBoundingClientRect().left'), 'la pastilla en la tira')
         await until(() => js(v(mi.act, 'titulo').webContents, 'pf.hidden && !pl.hidden'), 'sin pastilla en la barra'); await mt('pf.click(), 1'); await until(() => v(mi.act, 'info')?.getVisible(), 'qué es una aislada')
          mi.act.close(); mi.act.close(); await until(() => P_.marcos.length === 1, 'cerrada')
         // cerrar la ventana entera: pregunta por la que tiene cambios, y si se queda sigue abierta; reabrir
@@ -3589,10 +3589,10 @@ web.on('listening', () => tls.on('listening', () => {
       // el último perfil usado (para abrir argonauta en él): lo anota la ventana que toma el foco
       w2.focus(); w2.emit('focus'); await until(() => require('./src/ajustes').prefs.ultimoPerfil === 'pruebab', 'el último perfil, anotado')
       win.focus(); win.emit('focus'); await until(() => !require('./src/ajustes').prefs.ultimoPerfil, 'y el principal')
-      // La pastilla del perfil (con su ícono) y la línea de su color; la principal no lleva
+      // La pastilla del perfil (con su ícono) y la línea de su color; la principal, casa gris sin línea
       const t2 = await until(() => w2.contentView.children.find(v => v.webContents.getURL().endsWith('#titulo')), 'barra del perfil')
       await until(async () => (await js(t2.webContents, '!pf.hidden && !pl.hidden && !!pf.querySelector("svg") && pf.textContent')) === 'pruebab', 'pastilla del perfil')
-      if (!await js(title.webContents, 'pf.hidden && pl.hidden')) throw new Error('la ventana principal lleva pastilla')
+      if (!await js(title.webContents, '!pf.hidden && pl.hidden && !!pf.querySelector("svg") && pf.textContent === "Principal"')) throw new Error('la pastilla del principal')
       // su clic abre el selector de perfiles (como Ctrl+Alt+P), no Ajustes › Perfiles
       await js(t2.webContents, 'pf.click(), 1')
       const sp = await until(() => w2.contentView.children.find(v => v.webContents.getURL().endsWith('#paleta') && v.getVisible()), 'el selector de perfiles')
