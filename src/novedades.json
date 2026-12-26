@@ -2,8 +2,8 @@
   "version": "0.32.0",
   "items": [
     {
-      "es": "**El perfil principal también tiene su pastilla** en la barra: una casa gris, «Principal»; un clic abre el selector de perfiles (Ctrl+Alt+P).",
-      "en": "**The main profile gets its pill too** in the bar: a gray house, “Main”; a click opens the profile picker (Ctrl+Alt+P)."
+      "es": "**Si tienes otros perfiles, el principal también tiene su pastilla** en la barra: una casa gris, «Principal»; un clic abre el selector de perfiles (Ctrl+Alt+P).",
+      "en": "**If you have other profiles, the main one gets its pill too** in the bar: a gray house, “Main”; a click opens the profile picker (Ctrl+Alt+P)."
     },
     {
       "es": "**En localhost**, el desplegable de los login da solo los usuarios de prueba; las claves del gestor siguen en el clic derecho, la bóveda y los códigos.",

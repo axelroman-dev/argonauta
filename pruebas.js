@@ -3389,8 +3389,9 @@ web.on('listening', () => tls.on('listening', () => {
         key(pag(uno), 'F11'); await until(() => uno.llena && !m.tira.getVisible(), 'F11'); await until(async () => await js(pag(uno), 'innerHeight') === m.win.getContentBounds().height, 'toda la ventana'); m.activar(tres); await until(() => m.tira.getVisible() && !uno.llena && !m.win.isFullScreen(), 'de vuelta'); m.win.setContentSize(900, 600)
         // aislada: su propia ventana; y Ctrl+T en ella, en la misma sesión
         tres.me.pestana(); await until(() => m.l.length === 3, 'otra'); act().close(); abrir.open(`${L}/dos`, false, { iso: true }); const mi = await until(() => P_.marcos.find(x => x !== m), 'la aislada'); mi.act.me.pestana(); await until(() => mi.l.length === 2 && mi.l[1].me.iso === mi.l[0].me.iso, 'la misma sesión')
-        // la pastilla del perfil va en la tira, a la izquierda de todas, y no se repite en la barra; la del principal, «Principal» con la casa
-        await until(() => tj('!pf.hidden && pf.textContent === "Principal"'), 'la del principal en la tira'); const mt = c => js(mi.tira.webContents, c); await until(() => mt('!pf.hidden && pf.textContent.startsWith("Aislada") && pf.getBoundingClientRect().right <= l.getBoundingClientRect().left'), 'la pastilla en la tira')
+        // la pastilla del perfil va en la tira, a la izquierda de todas, y no se repite en la barra; la del principal, «Principal» con la casa, solo si hay otros perfiles
+        { const PM = require('./src/perfiles'), otro = !PM.hayOtros() && 'tirapf'; if (otro) { await until(() => tj('pf.hidden'), 'sin otros perfiles, sin pastilla'); PM.crear(otro) }
+          await until(() => tj('!pf.hidden && pf.textContent === "Principal"'), 'la del principal en la tira'); if (otro) { PM.borrar(otro); await until(() => tj('pf.hidden'), 'borrado el otro, se va') } } const mt = c => js(mi.tira.webContents, c); await until(() => mt('!pf.hidden && pf.textContent.startsWith("Aislada") && pf.getBoundingClientRect().right <= l.getBoundingClientRect().left'), 'la pastilla en la tira')
         await until(() => js(v(mi.act, 'titulo').webContents, 'pf.hidden && !pl.hidden'), 'sin pastilla en la barra'); await mt('pf.click(), 1'); await until(() => v(mi.act, 'info')?.getVisible(), 'qué es una aislada')
          mi.act.close(); mi.act.close(); await until(() => P_.marcos.length === 1, 'cerrada')
         // cerrar la ventana entera: pregunta por la que tiene cambios, y si se queda sigue abierta; reabrir
@@ -3577,6 +3578,7 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('perfiles: Ctrl+Alt+P crea uno y abre una ventana con sus propios datos; Ajustes › Perfiles renombra y borra', async () => {
       const A = path.join(dir, 'argonauta'), PF = path.join(A, 'perfiles'), others = () => BaseWindow.getAllWindows().filter(w => w !== win && !(w instanceof BrowserWindow) && !w.isDestroyed())
+      if (!require('./src/perfiles').hayOtros() && !await js(title.webContents, 'pf.hidden && pl.hidden')) throw new Error('la pastilla del principal sin otros perfiles')
       const pal = await (async () => { key(wc(), 'P', ['control', 'alt']); return until(() => view('paleta')?.getVisible() && view('paleta'), 'paleta de perfiles') })()
       await wait(200)
       const items = await js(pal.webContents, 'shown.map(x => x.n).join("|")'); if (!items.startsWith('Principal')) throw new Error(items)

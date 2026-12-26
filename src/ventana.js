@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path'), net = require('net')
 const { persist, home, fix, local, lanIp, wins, abrir, urlDocs, wait } = require('./comun')
 const ajustes = require('./ajustes'), apariencia = require('./apariencia'), version = require('./version')
 const { TITLE, HELP, BAR, FIND, TOAST, AUTH, PALETTE, MARKS, errorPage, why, viva: alMostrar, PASIVAS } = require('./vistas')
-const { certDe, certRechazado, confiarCert, LOCAL, holder, PERFILES, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, abrirEn } = require('./perfiles')
+const { certDe, certRechazado, confiarCert, LOCAL, holder, PERFILES, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, abrirEn, hayOtros } = require('./perfiles')
 const historialM = require('./historial'), barraM = require('./barra'), inicioM = require('./inicio'), atajosM = require('./atajos'), buscador = require('./buscador')
 const { ready } = require('./extensiones')
 const camposM = require('./campos')
@@ -224,8 +224,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     return c
   }
   let tiraS = null // las pestañas, si van en la barra de título (estilo «una sola barra»)
-  // La pastilla de la barra (y de la tira): el perfil con nombre, la aislada o el principal (casa gris, sin la línea de color: pedido del usuario)
-  const pastilla = () => iso ? apariencia.iso() : (a => ({ n: a.principal ? t('Principal') : a.n, c: a.color, svg: a.svg, principal: a.principal }))(apariencia.de(P))
+  // La pastilla de la barra (y de la tira): el perfil con nombre, la aislada o el principal (casa gris, sin la línea de color, y solo si hay otros perfiles: pedido del usuario)
+  const pastilla = () => iso ? apariencia.iso() : !P && !hayOtros() ? null : (a => ({ n: a.principal ? t('Principal') : a.n, c: a.color, svg: a.svg, principal: a.principal }))(apariencia.de(P))
   const aLaTira = () => win.pinta({ t: pag ? t('Ajustes') : idle() ? '' : pageTitle || me.title(), u: me.url(), carga: wc.isLoading() && !wc.getURL().startsWith('data:'), av: !!dlg.modal, pf: pastilla() }) // su pestaña
   const topH = (c = chips()) => G() + (c.some(x => x[4] !== 't') ? G2 : 0)
   let altoV = G()

@@ -194,12 +194,15 @@ const lista = () => {
   const o = require('./ajustes').prefs.ordenPerfiles, orden = Array.isArray(o) ? o : [''], pos = n => { const i = orden.indexOf(n); return i < 0 ? Infinity : i }
   return ['', ...l.sort((a, b) => a.localeCompare(b))].sort((a, b) => pos(a) === pos(b) ? 0 : pos(a) - pos(b)).map(n => ({ n, uso: n ? enUso(n) : 'aqui' }))
 }
+// ¿Hay algún perfil con nombre? Sin ninguno, la ventana del principal no lleva pastilla (pedido del usuario)
+const hayOtros = () => { try { return fs.readdirSync(PERFILES, { withFileTypes: true }).some(e => e.isDirectory() && NOMBRE.test(e.name) && e.name !== PRINCIPAL) } catch { return false } }
+const repintar = () => { for (const w of wins) w.paint?.() } // la pastilla del principal aparece o se va
 const ordenar = l => { const hay = lista().map(p => p.n); require('./ajustes').save({ ordenPerfiles: [...new Set(l)].filter(n => hay.includes(n)) }) }
 const libre = n => { const u = enUso(n); if (u) throw new Error(t(u === 'aqui' ? '«{n}» se abrió en esta sesión de argonauta: ciérralo y vuelve a abrirlo para cambiarlo' : '«{n}» está abierto en otro argonauta', { n })) }
 const crear = n => {
   valido(n); const d = path.join(PERFILES, n)
   if (fs.existsSync(d)) throw new Error(t('ya hay un perfil «{n}»', { n }))
-  fs.mkdirSync(path.join(d, 'config'), { recursive: true })
+  fs.mkdirSync(path.join(d, 'config'), { recursive: true }); repintar()
 }
 const renombrar = (a, b) => {
   valido(b); libre(a)
@@ -207,7 +210,7 @@ const renombrar = (a, b) => {
   fs.renameSync(path.join(PERFILES, a), path.join(PERFILES, b))
   const o = require('./ajustes').prefs.ordenPerfiles; if (Array.isArray(o)) require('./ajustes').save({ ordenPerfiles: o.map(n => n === a ? b : n) })
 }
-const borrar = n => { valido(n); libre(n); fs.rmSync(path.join(PERFILES, n), { recursive: true, force: true }) }
+const borrar = n => { valido(n); libre(n); fs.rmSync(path.join(PERFILES, n), { recursive: true, force: true }); repintar() }
 // Una ventana en ese perfil ('' el principal), en blanco o con esa URL: aquí, o en el proceso que lo tiene (por su socket)
 const abrirEn = (n, u = 'about:blank') => {
   const d = n ? path.join(PERFILES, n) : LOCAL
@@ -215,4 +218,4 @@ const abrirEn = (n, u = 'about:blank') => {
   const c = net.connect(sockPath(d), () => c.write(u.replace(/[\r\n]/g, '') + '\n')); c.on('error', () => {})
 }
 
-module.exports = { recordarExternos, certDe, certRechazado, confiarCert, iaSes, LOCAL, PERFILES, lista, ordenar, crear, renombrar, borrar, abrirEn, holder, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, keepSessionCookies }
+module.exports = { recordarExternos, certDe, certRechazado, confiarCert, iaSes, LOCAL, PERFILES, lista, hayOtros, ordenar, crear, renombrar, borrar, abrirEn, holder, guard, temp, sessionFor, isLocalSes, ownsLocal, profileSes, keepSessionCookies }
