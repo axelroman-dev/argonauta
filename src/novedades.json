@@ -1,13 +1,17 @@
 {
-  "version": "0.31.0",
+  "version": "0.32.0",
   "items": [
     {
-      "es": "**Qué cuentas se sugieren en un sitio**, como en Bitwarden: por dominio base, host, empieza por o exacta; con varios subdominios, «host» ofrece solo las del mismo.",
-      "en": "**Which accounts are suggested on a site**, as in Bitwarden: by base domain, host, starts with or exact; with several subdomains, “host” offers only that one’s.",
-      "ir": "contrasenas",
+      "es": "**El perfil principal también tiene su pastilla** en la barra: una casa gris, «Principal»; un clic abre el selector de perfiles (Ctrl+Alt+P).",
+      "en": "**The main profile gets its pill too** in the bar: a gray house, “Main”; a click opens the profile picker (Ctrl+Alt+P)."
+    },
+    {
+      "es": "**En localhost**, el desplegable de los login da solo los usuarios de prueba; las claves del gestor siguen en el clic derecho, la bóveda y los códigos.",
+      "en": "**On localhost**, the login dropdown offers only the test users; the manager’s passwords stay in the right-click menu, the vault and the codes.",
+      "ir": "credenciales",
       "enlace": {
-        "es": "Elegir en Contraseñas",
-        "en": "Choose in Passwords"
+        "es": "Ver Usuarios de prueba",
+        "en": "See Test users"
       }
     }
   ]

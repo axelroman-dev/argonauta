@@ -154,7 +154,7 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
 
 ## Sacar una versión
 Subir `version` en `package.json` (y las novedades de `src/novedades.json`, con su `version`), commit, push, **esperar que pase `pruebas`** y después la etiqueta `vX.Y.Z`: el workflow
-`version` publica el instalador y el AppImage. Varias el mismo día está bien. La última, 0.31.0 (24 de diciembre de 2026); lo que trajo cada una, en `notas/proyecto.md`.
+`version` publica el instalador y el AppImage. Varias el mismo día está bien. La última, 0.32.0 (26 de diciembre de 2026); lo que trajo cada una, en `notas/proyecto.md`.
 
 ## Pendiente
 - **argonauta-server, modo empresa**: planeado, sin empezar (`notas/perfiles-y-sync.md`).
