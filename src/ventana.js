@@ -676,6 +676,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       return true
     }
     wc.setWindowOpenHandler(({ url, disposition, features, postBody }) => {
+      if (permisos.esquema(url)) { // target=_blank o window.open a una aplicación (claude://…): se pregunta aquí, sin una ventana vacía
+        permisos.abrirApp(wc, url, wc.getURL()).then(si => si && shell.openExternal(url).catch(() => {})); return { action: 'deny' } }
       if (bloquear(url, postBody)) return { action: 'deny' }
       // con tamaño: un popup (login con Google, OAuth), también de argonauta para que tenga el gestor de contraseñas y las passkeys
       const popup = disposition === 'new-window' && features ? medida(features) : null

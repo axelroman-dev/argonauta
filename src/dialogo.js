@@ -33,6 +33,7 @@ module.exports = x => {
       const h = quien(f.u), no = { k: 'no', n: t('Cancelar') }, si = { k: 'si', n: t('Aceptar'), pri: true }
       return { modal: true, titulo: h ? t('{h} dice', { h }) : t('Esta página dice'), texto: f.texto, entrada: f.tipo === 'prompt' ? f.valor : null, botones: f.tipo === 'alert' ? [si] : [no, si], callar: f.vez > 1 }
     }
+    if (f === x.per.pregunta && f.app) return { icono: 'app', titulo: f.titulo, texto: f.texto, botones: [{ k: 'no', n: t('Cancelar') }, { k: 'si', n: t('Abrir'), pri: true }] }
     if (f === x.per.pregunta) return { icono: f.que[0], titulo: f.texto, texto: f.queda ? t('Se recuerda en este perfil; lo cambias en ⓘ') : t('Vale hasta cerrar argonauta; lo cambias en ⓘ'),
       botones: [{ k: 'no', n: t('Bloquear') }, { k: 'si', n: t('Permitir'), pri: true }] }
     if (f.bw) return { icono: 'clave', titulo: f.act ? t('¿Actualizar la clave de «{u}» en {g}?', { u: f.u, g: f.g }) : f.u ? t('¿Guardar el usuario y la clave de «{u}»?', { u: f.u }) : t('¿Guardar la clave?'),

@@ -1,6 +1,6 @@
 <!--
   La tarjeta con la que argonauta pregunta (dialogo.js). main llama a open({ id, ancho, modal, icono (camara, microfono, ubicacion,
-  notificaciones, portapapeles o clave), titulo, texto, entrada (el valor de un prompt, o null), callar (ofrecer no mostrar más),
+  notificaciones, portapapeles, app o clave), titulo, texto, entrada (el valor de un prompt, o null), callar (ofrecer no mostrar más),
   botones: [{ k, n, pri }] }) y a medir(ancho) si cambia el de la ventana. modal: alert, confirm o prompt, sobre la página oscurecida;
   si no, una pregunta: la vista mide lo que la tarjeta y avisa su alto, arg:dlg-alto:<id>:<px>.
   Avisa arg:dlg:{ id, k: el botón o null (✕; Esc lo maneja main), texto, callar }.
@@ -44,6 +44,7 @@
     ubicacion: '<path d="M8 14.2s4.6-4.2 4.6-7.6a4.6 4.6 0 0 0-9.2 0c0 3.4 4.6 7.6 4.6 7.6z"/><circle cx=8 cy=6.6 r=1.6 />',
     notificaciones: '<path d="M3.2 11.4h9.6c-1-1-1.4-2-1.4-4.6a3.4 3.4 0 0 0-6.8 0c0 2.6-.4 3.6-1.4 4.6zM6.7 13.6h2.6"/>',
     portapapeles: '<rect x=3.4 y=3 width=9.2 height=11 rx=1.4 /><path d="M6 3V1.8h4V3M6 7h4M6 10h4"/>',
+    app: '<path d="M9.4 2.2h4.4v4.4M13.8 2.2L7.6 8.4M11.8 9.4v3a1.4 1.4 0 0 1-1.4 1.4H3.6a1.4 1.4 0 0 1-1.4-1.4V5.6a1.4 1.4 0 0 1 1.4-1.4h3"/>',
     clave: '<circle cx=5.2 cy=10.8 r=2.8 /><path d="M7.2 8.8l6-6M11 5l1.8 1.8"/>',
   }
   let o = {}, desde = 0

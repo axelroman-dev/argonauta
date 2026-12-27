@@ -523,6 +523,20 @@ web.on('listening', () => tls.on('listening', () => {
         if (per.poner(s3, U, 'https://otro.test', 'camara', true)) throw new Error('cambió el de otro sitio'); per.poner(s3, U, mio.k, 'microfono', null); if (gu() !== '{}') throw new Error('quedó: ' + gu())
       } finally { me.used = antesUsed; fs.rmSync(path.join(dir, 'argonauta', 'perfiles', 'permisos'), { recursive: true, force: true }) }
     })
+    await check('enlaces a una aplicación (claude://, x-github-desktop-auth://): fuera de localhost se preguntan cada vez; nunca file: ni ms-msdt:', async () => {
+      const per = require('./src/permisos'), s = { setPermissionCheckHandler() {}, setPermissionRequestHandler(h) { this.pedir = h }, registerPreloadScript() {} }; per.conectar(s)
+      const me = [...require('./src/comun').wins].find(x => x.win === win), antesUsed = me.used; me.used = Infinity
+      const pide = (e, u = 'https://github.com/login') => new Promise(r => s.pedir({ getURL: () => u }, 'openExternal', r, { requestingUrl: u, externalURL: e }))
+      try {
+        let r = pide('x-github-desktop-auth://oauth?code=1'); await pregunta('github.com quiere abrir esta aplicación')
+        if (!/^¿Abrir /.test(me.permisos.pregunta.titulo) || me.permisos.pregunta.texto !== 'github.com quiere abrir esta aplicación') throw new Error(JSON.stringify(me.permisos.pregunta))
+        await toca('Abrir'); if (await r !== true) throw new Error('abrir'); await sinTarjeta()
+        r = pide('claude://login'); await until(() => me.permisos.pregunta?.app, 'otra vez: no se recuerda'); await pregunta('¿Abrir'); await toca('Cancelar'); if (await r !== false) throw new Error('cancelar')
+        for (const [e, u] of [['ms-msdt:/id', undefined], ['search-ms:query=x', undefined], ['file:///etc/passwd', `${L}/`], ['javascript:alert(1)', `${L}/`]]) if (await pide(e, u) !== false) throw new Error('abrió ' + e)
+        if (await pide('claude://login', `${L}/`) !== true) throw new Error('localhost también pregunta')
+        if (me.permisos.pregunta) throw new Error('quedó una pregunta')
+      } finally { me.used = antesUsed; while (me.permisos.pregunta) me.permisos.contestar(null) }
+    })
     await check('certificado propio: se acepta en localhost y no en otro host', async () => {
       await go(`https://localhost:${S}/seguro`, 'Seguro')
       await go(`https://externo.test:${S}/seguro`, 'No se pudo abrir la página')

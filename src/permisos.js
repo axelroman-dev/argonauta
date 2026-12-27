@@ -3,7 +3,7 @@
 // La respuesta vale para esa sesión hasta cerrar argonauta; en un perfil con nombre, lo permitido se guarda (permisos en su
 // ajustes.json, sin sync; «!camara», lo bloqueado desde ⓘ). ⓘ los muestra y los cambia de a uno. perfiles.js conecta cada sesión; ventana.js crea las preguntas
 // de cada ventana con su contexto x (wc, paintTitle).
-const { ipcMain, webContents } = require('electron'), path = require('path')
+const { app, ipcMain, webContents } = require('electron'), path = require('path')
 const { t } = require('./idioma'), { local, wins } = require('./comun'), ajustes = require('./ajustes')
 
 // display-capture: qué pantalla se comparte lo elige el usuario cada vez (compartir.js)
@@ -15,6 +15,22 @@ const media = m => m === 'video' ? 'camara' : m === 'audio' ? 'microfono' : null
 const pregunta = (h, q) => q.length > 1 ? t('¿Permitir que {h} use la cámara y el micrófono?', { h }) : q[0] === 'camara' ? t('¿Permitir que {h} use la cámara?', { h })
   : q[0] === 'microfono' ? t('¿Permitir que {h} use el micrófono?', { h }) : q[0] === 'ubicacion' ? t('¿Permitir que {h} sepa tu ubicación?', { h })
   : q[0] === 'notificaciones' ? t('¿Permitir que {h} muestre notificaciones?', { h }) : t('¿Permitir que {h} lea el portapapeles?', { h })
+
+// Los enlaces a una aplicación (claude://, x-github-desktop-auth://, vscode://, mailto:…): Electron pide el permiso openExternal y, si
+// se da, se lo pasa al sistema. Fuera de localhost se pregunta cada vez, sin recordarlo, como en Chrome. Nunca los de la web ni los
+// que el sistema usa para ejecutar cosas (ms-msdt: fue Follina; search-ms: abre carpetas remotas)
+const NUNCA = /^(https?|file|ftp|data|blob|javascript|about|chrome|devtools|ms-msdt|search-ms|search|ms-officecmd|ms-cxh|ms-cxh-full):$/i
+const esquema = u => { try { const p = new URL(u).protocol; return /^[a-z][a-z0-9+.-]*:$/i.test(p) && !NUNCA.test(p) ? p.slice(0, -1) : '' } catch { return '' } }
+const aplicacion = u => { try { return String(app.getApplicationNameForProtocol(u) || '').replace(/\.(exe|desktop)$/i, '').trim() } catch { return '' } }
+// La pregunta en la tarjeta de la ventana de w (o la última usada); da true si el usuario eligió abrirla
+const abrirApp = (w, u, desde) => {
+  const e = esquema(u); if (!e) return Promise.resolve(false)
+  if (local(desde) && local(w?.getURL?.() || desde)) return Promise.resolve(true) // localhost recibe todos
+  const v = [...wins].find(x => x.tiene(w)) || [...wins].sort((a, b) => b.used - a.used)[0]; if (!v) return Promise.resolve(false)
+  const n = aplicacion(u), h = origen(desde) && new URL(desde).host
+  return v.permisos.abrir(n ? t('¿Abrir {a}?', { a: n }) : t('¿Abrir el enlace {e}:?', { e }),
+    h ? t('{h} quiere abrir esta aplicación', { h }) : t('La página quiere abrir esta aplicación'))
+}
 
 const origen = u => { try { const o = new URL(u).origin; return o === 'null' ? '' : o } catch { return '' } }
 // De quién es el permiso: el origen; un marco de otro sitio, solo dentro de esa página
@@ -59,6 +75,7 @@ const conectar = (s, pf = '') => { // en cada sesión, una vez; pf: el perfil co
   })
   s.setPermissionRequestHandler((w, p, cb, d) => {
     const u = d.requestingUrl || '', si = r => { try { cb(r) } catch {} } // la página pudo irse mientras se preguntaba
+    if (p === 'openExternal') return abrirApp(w, d.externalURL || '', u).then(si) // antes que localhost: tampoco ahí se abre un file: ni un ms-msdt:
     if (SAFE.has(p) || (local(u) && local(w?.getURL() || u))) return si(true) // ídem
     const que = p === 'media' ? (d.mediaTypes || []).map(media).filter(Boolean).sort() : Object.hasOwn(OTROS, p) ? [OTROS[p]] : []
     if (!que.length || !/^https:/.test(u)) return si(false)
@@ -100,8 +117,12 @@ const deVentana = x => {
     const id = k + ' ' + que, ya = cola.find(c => c.id === id); if (ya) return ya.p // la página lo pidió dos veces
     const c = { id, texto, queda, que }; c.p = new Promise(r => { c.dar = r }); cola.push(c); x.paintTitle(); return c.p
   }
+  const abrir = (titulo, texto) => { // una aplicación (abrirApp): no es un permiso, no se recuerda ni sale en ⓘ
+    const id = 'app ' + titulo, ya = cola.find(c => c.id === id); if (ya) return ya.p
+    const c = { id, titulo, texto, app: true, que: [] }; c.p = new Promise(r => { c.dar = v => r(v === true) }); cola.push(c); x.paintTitle(); return c.p
+  }
   const contestar = r => { const c = cola.shift(); if (c) c.dar(r), x.paintTitle() }
   const fuera = () => { const l = cola; cola = []; for (const c of l) c.dar(null) } // navegó o se cerró
-  return { preguntar, contestar, fuera, get pregunta() { return cola[0] } }
+  return { preguntar, abrir, contestar, fuera, get pregunta() { return cola[0] } }
 }
-module.exports = { conectar, estado, poner, deVentana }
+module.exports = { conectar, estado, poner, deVentana, abrirApp, esquema }

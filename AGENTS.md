@@ -51,6 +51,7 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
 
 ### Lo que pasa en una página → `notas/paginas.md`
 - localhost recibe todos los permisos; los demás preguntan (`permisos-pagina.js`, excepción a «sin preload»). Bloqueador de ventanas fuera de localhost.
+- Enlaces a una aplicación (`claude://`, `x-github-desktop-auth://`): fuera de localhost, «¿Abrir…?» en la tarjeta cada vez (`abrirApp()`); nunca `file:` ni `ms-msdt:`.
 - Certificado inválido fuera de localhost: «Continuar de todos modos» en la página de error, confirmado en la tarjeta de argonauta y recordado por host:puerto y huella (`certificados.json` del perfil, sin sync).
 - Tarjeta propia para permisos, `alert`, `confirm` y `prompt`; «¿salir sin guardar?» sigue siendo del sistema (Electron decide de forma síncrona).
 - Vigilante propio de página colgada (el evento `unresponsive` no llega). Página de error propia, sin reintento automático.
