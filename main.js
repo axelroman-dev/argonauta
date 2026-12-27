@@ -19,7 +19,12 @@ else if (argv.some(a => /^--sync(-estado|-desconectar)?$/.test(a))) {
   // El llavero del sistema (las claves del sync, llavero.js) solo se abre en Electron ya listo: sin ventanas, y sin escritorio (SSH), sin él
   if (process.versions.electron && !process.env.ELECTRON_RUN_AS_NODE && cmd.escritorioHay()) {
     const { app } = require('electron'); app.disableHardwareAcceleration(); app.dock?.hide(); app.on('window-all-closed', () => {})
-    app.whenReady().then(() => { cmd.listo(); cmd.sync(cli, has) })
+    // userData temporal, como el navegador, con la misma clave de safeStorage (Windows: llavero.js); si no, la de ~/.config/argonauta era otra
+    const fs = require('fs'), tmp = require('path').join(require('os').tmpdir(), `argonauta-${process.pid}`); fs.mkdirSync(tmp, { recursive: true }); app.setPath('userData', tmp)
+    process.on('exit', () => { try { fs.rmSync(tmp, { recursive: true, force: true }) } catch {} })
+    const clave = require('./src/llavero').fijar(tmp, require('./src/rutas').CFG())
+    // la primera vez Chromium tarda unos segundos en escribir su clave: se espera a tenerla guardada antes de cifrar nada con ella
+    app.whenReady().then(() => Promise.race([clave, new Promise(r => setTimeout(r, 20000))])).then(() => { cmd.listo(); cmd.sync(cli, has) })
   } else if (!process.versions.electron && cmd.escritorioHay() && !process.env.ARGONAUTA_SYNC_SIN_LLAVERO) cmd.enElectron() // argo de bun link: en Electron
   else cmd.sync(cli, has)
 }

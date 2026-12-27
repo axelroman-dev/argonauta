@@ -2953,6 +2953,22 @@ web.on('listening', () => tls.on('listening', () => {
         if (pedidas.slice(n).some(x => x.m === 'POST')) throw new Error('guardó en Bitwarden')
       } finally { aj.save({ gestores: undefined, noGuardar: [] }); bw.close(); await go(`${L}/`, 'Inicio') }
     })
+    if (process.platform === 'win32') await check('llavero en Windows: lo cifrado en un arranque se abre en el siguiente (la clave de safeStorage no se pierde con la carpeta temporal)', async () => {
+      // Dos Electron de verdad, cada uno con su userData temporal, como argonauta: sin llavero.fijar el segundo no abría lo del primero
+      const d = fs.mkdtempSync(path.join(os.tmpdir(), 'llav-')), hijo = path.join(d, 'hijo.js'), cfg = path.join(d, 'cfg'), dato = path.join(d, 'dato')
+      fs.writeFileSync(hijo, `const { app } = require('electron'), fs = require('fs'), [tmp, cfg, modo, f] = process.argv.slice(2), llavero = require(${JSON.stringify(path.join(__dirname, 'src', 'llavero.js'))})
+        fs.mkdirSync(tmp, { recursive: true }); app.setPath('userData', tmp); const listo = llavero.fijar(tmp, cfg)
+        app.whenReady().then(async () => { try {
+          if (modo === 'cifrar') { fs.writeFileSync(f, await llavero().cifrar(Buffer.from('hola'))); await listo; console.log('ok') }
+          else console.log((await llavero().descifrar(fs.readFileSync(f, 'utf8'))).toString())
+        } catch (e) { console.log('error: ' + e.message) } app.exit(0) })`)
+      const corre = (...a) => new Promise((r, x) => require('child_process').execFile(process.execPath, [hijo, ...a], { env: { ...process.env, ARGONAUTA_LLAVERO: '' }, timeout: 90000 }, (e, out) => e ? x(e) : r(out.trim().split('\n').pop())))
+      try {
+        if (await corre(path.join(d, 't1'), cfg, 'cifrar', dato) !== 'ok') throw new Error('no cifró')
+        if (!fs.existsSync(path.join(cfg, 'llavero-windows.json'))) throw new Error('no guardó la clave')
+        const r = await corre(path.join(d, 't2'), cfg, 'abrir', dato); if (r !== 'hola') throw new Error('el segundo arranque: ' + r)
+      } finally { fs.rmSync(d, { recursive: true, force: true }) }
+    })
     await check('con las de argonauta: tras un login ofrece guardarlo en cualquier sitio; con el llavero, sin preguntar nada más; sin él, pide una contraseña maestra', async () => {
       const aj = require('./src/ajustes'), G = require('./src/gestores'), g = G.gestor('argonauta'), f = path.join(require('./src/comun').datos(''), 'boveda.json')
       const dv = () => win.contentView.children.find(v => v.webContents.getURL().endsWith('#dialogo') && v.getVisible())
@@ -3150,7 +3166,7 @@ web.on('listening', () => tls.on('listening', () => {
         await ev(`remoto.value = ${JSON.stringify(bare)}; con.click(), 1`)
         await until(async () => /Conectado/.test(await ev('st.textContent')) && !(await ev('syok.hidden')), 'conectado desde la bienvenida', 20000)
         if (!sx.S.repos().includes('personal')) throw new Error('sin el repo')
-      } finally { try { sx.S.desconectar('personal') } catch {} }
+      } finally { await sx.S.desconectar('personal').catch(() => {}) }
       key(w.webContents, 'Right'); await until(async () => await ev('document.querySelector(".paso.on").id + sig.textContent') === 'p4Empezar', 'último paso: Empezar')
       await ev('document.querySelector("#url [data-v=cambio]").click(), 1'); await until(() => require('./src/ajustes').urlMode === 'cambio', 'modo de la URL')
       await ev('document.querySelector("#url [data-v=siempre]").click(), 1'); await until(() => require('./src/ajustes').urlMode === 'siempre', 'de vuelta a siempre')
@@ -3800,7 +3816,7 @@ web.on('listening', () => tls.on('listening', () => {
       // una terminal sin llavero: los secretos cuentan como que falta la frase, y no se borra nada (ni la clave ni las credenciales)
       const sin = execFileSync(process.execPath, [path.join(__dirname, 'main.js'), '--sync'], { env: { ...env, ARGONAUTA_FRASE: '', ARGONAUTA_LLAVERO: 'no' } }).toString()
       if (!/argo --sync --frase/.test(sin) || !JSON.parse(CL(t)).llavero || r(B, 'usuarios.json')['localhost:5173'][0].clave !== 'secreta123') throw new Error('sin llavero: ' + sin)
-      const CA = path.join(A, 'repos', 'personal.clave'), k = require('./src/llavero')().descifrar(JSON.parse(fs.readFileSync(CA, 'utf8')).llavero)
+      const CA = path.join(A, 'repos', 'personal.clave'), k = await require('./src/llavero')().descifrar(JSON.parse(fs.readFileSync(CA, 'utf8')).llavero)
       fs.writeFileSync(CA, k.toString('base64')); await a.sincronizar('personal')
       if (!JSON.parse(fs.readFileSync(CA, 'utf8')).llavero || r(A, 'usuarios.json')['localhost:5173'][0].clave !== 'secreta123') throw new Error('la de antes no se envolvió')
       await a.sincronizar('personal'); if (r(A, 'usuarios.json')['localhost:5173'].length !== 1) throw new Error('A perdió sus credenciales')
@@ -3862,7 +3878,7 @@ web.on('listening', () => tls.on('listening', () => {
         if (Object.keys(sx.S.estado('pruebas').pendientes || {}).length) throw new Error('quedó pendiente')
         key(sec.webContents, 'Escape'); await until(() => !sec.getVisible(), 'ajustes cerrados')
       } finally {
-        try { sx.S.desconectar('pruebas') } catch {}
+        await sx.S.desconectar('pruebas').catch(() => {})
         if (antes) fs.writeFileSync(MK, antes); else fs.rmSync(MK, { force: true })
       }
     })

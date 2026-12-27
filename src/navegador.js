@@ -14,6 +14,7 @@ app.on('web-contents-created', (e, w) => w.setMaxListeners(200))
 // Perfil temporal en /tmp/argonauta-<pid>: se borra al salir, y al arrancar se limpian los restos de cierres bruscos
 for (const d of fs.readdirSync(os.tmpdir())) if (/^argonauta-\d+$/.test(d) && !vivo(+d.slice(10))) rm(path.join(os.tmpdir(), d))
 fs.mkdirSync(TMP, { recursive: true }); app.setPath('userData', TMP)
+require('./llavero').fijar(TMP, require('./comun').DIR) // Windows: la clave de safeStorage, la misma en cada arranque (llavero.js)
 process.on('exit', () => rm(TMP))
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => app.quit())
 Menu.setApplicationMenu(null)

@@ -79,6 +79,19 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
   arrancar, la sync corre en bun sin llavero (lo de Chromium al arrancar no se muestra). Sin llavero: la clave del repo envuelta cuenta como
   que falta (los secretos no viajan ni se borran; `argo --sync --frase` la vuelve a poner, en base64); la cuenta del servidor da un error
   que dice qué hacer. Desconectar funciona igual. `ELECTRON_RUN_AS_NODE` (las pruebas) no pasa por Electron: `ARGONAUTA_LLAVERO=prueba` vale ahí.
+- **El llavero en Windows no duraba un arranque** (27 de diciembre de 2026; «el llavero del sistema no abre servidor.cuenta»). En Windows
+  `safeStorage` no usa un llavero aparte: Chromium crea una clave al azar, la protege con DPAPI y la guarda en el `Local State` de `userData`,
+  que es la carpeta temporal del proceso (`argonauta-<pid>`, se borra al salir). Cada arranque traía otra clave: no se abrían la cuenta del
+  servidor, la `.clave` de los repos ni la clave de la bóveda. Y `argo --sync` en Electron usaba otra más (su `userData` era `%APPDATA%\argonauta`).
+  `llavero.fijar()` guarda el `os_crypt` de `Local State` en `llavero-windows.json` (en la carpeta de configuración, 600, sin sync: sigue
+  protegido por DPAPI) y lo escribe en el `Local State` nuevo antes de que arranque Chromium; el navegador y `argo --sync` (ahora también con
+  `userData` temporal) lo llaman. Chromium escribe `Local State` unos segundos después de arrancar: la primera vez `argo --sync` espera a tenerla
+  guardada (hasta 20 s). Lo cifrado antes con una clave perdida no se recupera: se vuelve a entrar una vez. Linux y macOS no lo necesitan (la
+  clave está en el llavero del sistema). La prueba lanza dos Electron con carpetas temporales distintas, solo en Windows.
+  El mismo día, `llavero.js` pasó a `encryptStringAsync`/`decryptStringAsync`: las síncronas (y `isEncryptionAvailable`) están obsoletas
+  desde Electron 45 y avisaban en la consola. Las asíncronas abren lo cifrado con las de antes y usan la misma clave de `Local State`
+  (probado en Windows). `llavero()` sigue siendo síncrono (¿hay llavero?: la app lista y, en Linux, un backend de verdad); cifrar y descifrar
+  dan promesas, así que en `sync.js` son asíncronas `clave`, `cuenta`, `ponerClave`, `ponerCuenta`, el transporte del servidor y `desconectar`.
 - **Las contraseñas de argonauta en el sync** (23 de diciembre de 2026): `boveda.json` es un archivo `externo` (lo leen y escriben los ganchos del
   gestor, solo con la bóveda abierta) con su propia base en el estado (`bovedas`). El detalle, en `contrasenas.md`.
 - **Sync con argonauta-server** (21 de diciembre de 2026, pedido del usuario: un sync sin repo, self-hosted): `server/` en este repo y no en uno aparte (comparten el

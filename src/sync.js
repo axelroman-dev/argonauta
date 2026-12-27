@@ -221,18 +221,18 @@ module.exports = (cfg = CFG()) => {
   // sistema (llavero.js), si hay: quien lea el disco no abre con ellas lo que el sync guarda aquí (el clon, la base) ni la bóveda que
   // viaja. Sin llavero (Linux sin uno de verdad, o la CLI fuera de Electron) van como antes, en base64; al haberlo, se envuelven solas.
   // Envuelta y sin llavero ahora: la del repo cuenta como que falta (argo --sync --frase la vuelve a poner); la del servidor, error claro.
-  const envolver = b => { const ll = llavero(); return ll ? { llavero: ll.cifrar(b) } : null }
-  const desenvolver = (x, f) => {
+  const envolver = async b => { const ll = llavero(); return ll ? { llavero: await ll.cifrar(b) } : null }
+  const desenvolver = async (x, f) => {
     const ll = llavero(); if (!ll) throw new Error(t('la clave está en el llavero del sistema, que aquí no se puede abrir'))
-    try { return ll.descifrar(x) } catch { throw new Error(t('el llavero del sistema no abre {f}', { f: path.basename(f) })) }
+    try { return await ll.descifrar(x) } catch { throw new Error(t('el llavero del sistema no abre {f}', { f: path.basename(f) })) }
   }
   const claveF = n => path.join(REPOS, n + '.clave') // la clave del repo (sacada de su frase), 600: no la frase
-  const ponerClave = (n, k) => { const e = envolver(k); fs.mkdirSync(REPOS, { recursive: true }); fs.writeFileSync(claveF(n) + '.tmp', e ? JSON.stringify(e) : k.toString('base64'), { mode: 0o600 }); fs.chmodSync(claveF(n) + '.tmp', 0o600); fs.renameSync(claveF(n) + '.tmp', claveF(n)) }
-  const clave = n => {
+  const ponerClave = async (n, k) => { const e = await envolver(k); fs.mkdirSync(REPOS, { recursive: true }); fs.writeFileSync(claveF(n) + '.tmp', e ? JSON.stringify(e) : k.toString('base64'), { mode: 0o600 }); fs.chmodSync(claveF(n) + '.tmp', 0o600); fs.renameSync(claveF(n) + '.tmp', claveF(n)) }
+  const clave = async n => {
     let s; try { s = fs.readFileSync(claveF(n), 'utf8').trim() } catch { return null }
-    let k; try { k = s.startsWith('{') ? desenvolver(JSON.parse(s).llavero, claveF(n)) : Buffer.from(s, 'base64') } catch { return null }
+    let k; try { k = s.startsWith('{') ? await desenvolver(JSON.parse(s).llavero, claveF(n)) : Buffer.from(s, 'base64') } catch { return null }
     if (k.length !== 32) return null
-    if (!s.startsWith('{') && llavero()) ponerClave(n, k) // de antes, o de la CLI: ahora que hay llavero, envuelta
+    if (!s.startsWith('{') && llavero()) await ponerClave(n, k) // de antes, o de la CLI: ahora que hay llavero, envuelta
     return k
   }
   const guardar = (n, st) => write(estadoF(n), st, 0o600)
@@ -292,13 +292,13 @@ module.exports = (cfg = CFG()) => {
   // cifrado con la clave de la cuenta (antes iba en claro: todos los archivos, también los secretos y la clave de la bóveda)
   const cuentaF = n => path.join(REPOS, n + '.cuenta'), baseF = n => path.join(REPOS, n + '.base')
   const json = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')) } catch { return null } }
-  const ponerCuenta = (n, c) => { const sec = { token: c.token, clave: c.clave.toString('base64') }, e = envolver(Buffer.from(JSON.stringify(sec))); write(cuentaF(n), e ? { url: c.url, ...e } : { url: c.url, ...sec }, 0o600) }
-  const cuenta = n => {
+  const ponerCuenta = async (n, c) => { const sec = { token: c.token, clave: c.clave.toString('base64') }, e = await envolver(Buffer.from(JSON.stringify(sec))); write(cuentaF(n), e ? { url: c.url, ...e } : { url: c.url, ...sec }, 0o600) }
+  const cuenta = async n => {
     const c = json(cuentaF(n)); if (!c) return null
     let sec = c
-    if (c.llavero) try { sec = JSON.parse(desenvolver(c.llavero, cuentaF(n)).toString('utf8')) } catch (e) { throw new Error(e.message + ': ' + t('abre argonauta en el escritorio para sincronizar «{n}», o vuelve a entrar con argo --sync <url> --cuenta=correo', { n })) }
+    if (c.llavero) try { sec = JSON.parse((await desenvolver(c.llavero, cuentaF(n))).toString('utf8')) } catch (e) { throw new Error(e.message + ': ' + t('abre argonauta en el escritorio para sincronizar «{n}», o vuelve a entrar con argo --sync <url> --cuenta=correo', { n })) }
     const r = { url: c.url, token: sec.token, clave: Buffer.from(sec.clave, 'base64') }
-    if (!c.llavero && llavero()) ponerCuenta(n, r) // de antes: ahora, envuelta
+    if (!c.llavero && llavero()) await ponerCuenta(n, r) // de antes: ahora, envuelta
     return r
   }
   const leerBase = (n, c) => {
@@ -306,8 +306,8 @@ module.exports = (cfg = CFG()) => {
     if (!b.cifrado) { write(baseF(n), cifrar(c.clave, b), 0o600); return b } // de antes, en claro: se cifra
     try { return descifrar(c.clave, b) } catch { return null } // de otra cuenta: sin base (se fusiona desde cero)
   }
-  const porServidor = n => {
-    const c = cuenta(n); if (!c) throw new Error(t('falta la cuenta de «{n}»: desconéctalo y vuelve a entrar', { n }))
+  const porServidor = async n => {
+    const c = await cuenta(n); if (!c) throw new Error(t('falta la cuenta de «{n}»: desconéctalo y vuelve a entrar', { n }))
     const base = leerBase(n, c), vistos = new Map(base ? [[base.rev, base.archivos]] : []) // rev → archivos
     return {
       todo: true,
@@ -346,14 +346,14 @@ module.exports = (cfg = CFG()) => {
     const st = leer(n); if (!st) throw new Error(t('no hay un repo «{n}» conectado', { n }))
     try {
       for (let intento = 1; ; intento++) {
-        const tr = transporte(n), theirs = await tr.traer(), base = await tr.base(st)
+        const tr = await transporte(n), theirs = await tr.traer(), base = await tr.base(st)
         const res = { traidos: [], subidos: [], conflictos: [], sacados: [] }, sube = {}, escribe = [], pendientes = {}
         // La base de la bóveda, aparte (sin la clave): solo avanza cuando se sincronizó. Si avanzara con el resto mientras está bloqueada,
         // lo que llegó entretanto parecería borrado aquí la vez siguiente
         const bovedas = { ...st.bovedas }
         // ¿Viajan los secretos? Si el repo tiene frase y esta máquina tiene su clave (o la acaba de poner: st.marca)
         const marca = (!tr.todo && await show(tr, theirs, MARCA)) || {}, nueva = !marca.salt && st.marca
-        let key = clave(n)
+        let key = await clave(n)
         if (marca.salt && st.marca && marca.salt !== st.marca.salt) { delete st.marca; key = null; fs.rmSync(claveF(n), { force: true }) } // otra máquina puso otra antes
         if (key && marca.salt && !valida(key, marca)) { key = null; fs.rmSync(claveF(n), { force: true }) } // cambió la frase del repo
         if (key && !marca.salt && !nueva) key = null
@@ -454,7 +454,7 @@ module.exports = (cfg = CFG()) => {
       }
     } catch (e) { borrarDir(clon(n)); throw e }
     guardar(n, { remoto, perfiles: mapa, base: null, pendientes: {} })
-    if (frase) try { await ponerFrase(n, frase) } catch (e) { desconectar(n); throw e }
+    if (frase) try { await ponerFrase(n, frase) } catch (e) { await desconectar(n); throw e }
     if (!desde) return sincronizar(n)
     try { const r = await sincronizar(n); await desconectar(desde); return r } catch (e) { if (leer(n)) await desconectar(n); throw e }
   }
@@ -467,9 +467,9 @@ module.exports = (cfg = CFG()) => {
     const c = await servidor.entrar(d), codigo = c.codigo
     try {
       fs.mkdirSync(REPOS, { recursive: true })
-      ponerCuenta(n, c); fs.rmSync(baseF(n), { force: true })
+      await ponerCuenta(n, c); fs.rmSync(baseF(n), { force: true })
       guardar(n, { tipo: 'servidor', remoto: c.url, correo: c.correo, perfiles: {}, pendientes: {} })
-      const tr = transporte(n), theirs = await tr.traer(); guardar(n, { ...leer(n), perfiles: repartir(await tr.carpetas(theirs), theirs, perfiles, desde) })
+      const tr = await transporte(n), theirs = await tr.traer(); guardar(n, { ...leer(n), perfiles: repartir(await tr.carpetas(theirs), theirs, perfiles, desde) })
       const r = await sincronizar(n); if (desde) await desconectar(desde)
       return { ...r, codigo }
     } catch (e) {
@@ -482,14 +482,14 @@ module.exports = (cfg = CFG()) => {
 
   // La cuenta de un argonauta-server conectado: sus equipos, cerrar uno, la contraseña, y volver a entrar si el servidor cerró la
   // sesión (sin perder la base: lo de aquí se fusiona como siempre)
-  const suCuenta = n => { const c = leer(n)?.tipo === 'servidor' && cuenta(n); if (!c) throw new Error(t('falta la cuenta de «{n}»: desconéctalo y vuelve a entrar', { n })); return c }
-  const equipos = async n => servidor.equipos(suCuenta(n)), cerrarEquipo = async (n, id) => servidor.cerrarEquipo(suCuenta(n), id)
-  const cambiarContrasena = async (n, actual, nueva) => servidor.cambiarContrasena(suCuenta(n), leer(n).correo, actual, nueva)
+  const suCuenta = async n => { const c = leer(n)?.tipo === 'servidor' && await cuenta(n); if (!c) throw new Error(t('falta la cuenta de «{n}»: desconéctalo y vuelve a entrar', { n })); return c }
+  const equipos = async n => servidor.equipos(await suCuenta(n)), cerrarEquipo = async (n, id) => servidor.cerrarEquipo(await suCuenta(n), id)
+  const cambiarContrasena = async (n, actual, nueva) => servidor.cambiarContrasena(await suCuenta(n), leer(n).correo, actual, nueva)
   const reentrar = async (n, contrasena) => {
-    const antes = suCuenta(n), c = await servidor.entrar({ url: antes.url, correo: leer(n).correo, contrasena })
+    const antes = await suCuenta(n), c = await servidor.entrar({ url: antes.url, correo: leer(n).correo, contrasena })
     await conCandado(n, async () => {
       if (!c.clave.equals(antes.clave)) fs.rmSync(baseF(n), { force: true }) // es otra cuenta con el mismo correo
-      ponerCuenta(n, c)
+      await ponerCuenta(n, c)
     })
     return sincronizar(n)
   }
@@ -504,7 +504,7 @@ module.exports = (cfg = CFG()) => {
     let k
     if (marca.salt) { k = derivar(frase, marca.salt); if (!valida(k, marca)) throw new Error(t('esa no es la frase de este repo')); delete st.marca }
     else { const salt = crypto.randomBytes(16).toString('base64'); k = derivar(frase, salt); st.marca = { version: 1, ...marca, salt, check: cifrar(k, CHECK) } }
-    ponerClave(n, k)
+    await ponerClave(n, k)
     st.cifrado = marca.salt ? 'si' : st.cifrado; st.conSecretos = false; guardar(n, st)
     return { nueva: !marca.salt }
   })
@@ -544,9 +544,10 @@ module.exports = (cfg = CFG()) => {
     guardar(n, st); return sincronizar(n)
   }
 
-  const desconectar = n => { // deja los datos locales como están; de un servidor, además cierra su sesión (la promesa, si responde)
+  const desconectar = async n => { // deja los datos locales como están; de un servidor, además cierra su sesión (si responde)
     if (!leer(n)) throw new Error(t('no hay un repo «{n}» conectado', { n }))
-    let c = null; try { c = leer(n).tipo === 'servidor' && cuenta(n) } catch {} // sin el llavero: se desconecta igual (la sesión vence sola)
+    let c = null; try { c = leer(n).tipo === 'servidor' && await cuenta(n) } catch {} // sin el llavero: se desconecta igual (la sesión vence sola)
+    if (!leer(n)) return // otro lo desconectó mientras se abría la cuenta
     for (const f of [estadoF(n), claveF(n), cuentaF(n), baseF(n), path.join(REPOS, n + '.lock')]) fs.rmSync(f, { force: true })
     borrarDir(clon(n))
     return c ? servidor.salir(c).then(() => {}, () => {}) : Promise.resolve()

@@ -162,15 +162,17 @@ module.exports = (dir, cfg) => {
   const envolver = async (clave, kdf) => {
     if (kdf) { const kk = await derivar(clave, kdf); return { e: { maestra: { kdf, ...sellar(kk, k.toString('base64'), AAD.clave) } }, kk } }
     const ll = llavero(); if (!ll) throw new Error(t('Sin el llavero del sistema hace falta una contraseña maestra'))
-    return { e: { sistema: ll.cifrar(k) }, kk: null }
+    return { e: { sistema: await ll.cifrar(k) }, kk: null }
   }
   const largo = c => { if (String(c ?? '').length < MINIMO) throw new Error(t('La contraseña maestra necesita al menos {n} caracteres', { n: MINIMO })) }
   const nuevoKdf = () => ({ ...KDF, sal: crypto.randomBytes(16).toString('base64') })
-  const conLlavero = () => { // abrirla sola con el llavero; si no hay llavero o no la abre, sigue bloqueada
+  const conLlavero = async () => { // abrirla sola con el llavero; si no hay llavero o no la abre, sigue bloqueada
     let f; try { f = leer() } catch { return false }
     if (!f || typeof f.clave.sistema !== 'string' || f.clave.maestra) return false
     const ll = llavero(); if (!ll) return false
-    try { const c = ll.descifrar(f.clave.sistema); if (c.length !== 32) return false; envuelta = f.clave; cargar(f, c); return true } catch { return false }
+    let c; try { c = await ll.descifrar(f.clave.sistema) } catch { return false }
+    if (datos) return true // otra llamada la abrió mientras se esperaba al llavero
+    try { if (c.length !== 32) return false; envuelta = f.clave; cargar(f, c); return true } catch { return false }
   }
 
   const g = {
@@ -185,7 +187,7 @@ module.exports = (dir, cfg) => {
       if (datos) return 'unlocked'
       const f = leer(); if (!f) return 'nueva'
       if (f.clave.maestra) return 'locked'
-      return conLlavero() ? 'unlocked' : 'llavero'
+      return await conLlavero() ? 'unlocked' : 'llavero'
     },
     cuantas: () => datos?.items.length ?? null,
     // Crearla: sin clave, con el llavero (sin preguntar nada); con clave, protegida por la contraseña maestra
@@ -199,7 +201,7 @@ module.exports = (dir, cfg) => {
     },
     async desbloquear(clave) {
       const f = leer(); if (!f) return { error: t('Todavía no creaste la bóveda') }
-      if (!f.clave.maestra) return conLlavero() ? { ok: true } : { error: t('El llavero del sistema no abre la bóveda') }
+      if (!f.clave.maestra) return await conLlavero() ? { ok: true } : { error: t('El llavero del sistema no abre la bóveda') }
       const kk = await derivar(clave, f.clave.maestra.kdf)
       let c; try { c = Buffer.from(abrirSello(kk, f.clave.maestra, AAD.clave), 'base64') } catch { kk.fill(0); return { error: t('Contraseña incorrecta') } }
       bloquear(); kek = kk; envuelta = f.clave; cargar(f, c)

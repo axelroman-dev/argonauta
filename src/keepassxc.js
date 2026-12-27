@@ -100,20 +100,20 @@ const origen = u => { try { const x = new URL(u); return /^https?:$/.test(x.prot
 module.exports = (dir, cfg, generar) => {
   const F = path.join(dir, 'keepassxc.json')
   // { [hash de la base]: { id, key } }: con llavero, { llavero: cifrado }; sin él, { asoc } (600)
-  const leer = () => {
+  const leer = async () => {
     let d; try { d = JSON.parse(fs.readFileSync(F, 'utf8')) } catch { return {} }
-    if (d.llavero) { const l = llavero(); if (!l) return {}; try { return JSON.parse(l.descifrar(d.llavero).toString('utf8')) } catch { return {} } }
+    if (d.llavero) { const l = llavero(); if (!l) return {}; try { return JSON.parse((await l.descifrar(d.llavero)).toString('utf8')) } catch { return {} } }
     return d.asoc && typeof d.asoc === 'object' ? d.asoc : {}
   }
-  const escribir = a => {
-    const l = llavero(), txt = JSON.stringify(l ? { llavero: l.cifrar(Buffer.from(JSON.stringify(a))) } : { asoc: a })
+  const escribir = async a => {
+    const l = llavero(), txt = JSON.stringify(l ? { llavero: await l.cifrar(Buffer.from(JSON.stringify(a))) } : { asoc: a })
     fs.mkdirSync(dir, { recursive: true }); const tmp = F + '.' + process.pid; fs.writeFileSync(tmp, txt, { mode: 0o600 }); fs.renameSync(tmp, F)
   }
   let cache = new Map(), probada = '' // las cuentas vistas (item y editar las buscan aquí: el protocolo no da una por su id); la asociación ya probada, en qué conexión
   const hash = async () => (await pedir({ action: 'get-databasehash' })).hash
   const asociacion = async () => { // { hash, a } de la base abierta, o un error con el estado
     let h; try { h = await hash() } catch (e) { throw Object.assign(e, { estado: e.codigo === E.CERRADA ? 'locked' : e.codigo === -1 ? 'falta' : 'error' }) }
-    const a = leer()[h]; if (!a) throw Object.assign(error(0, t('Sin conectar con KeePassXC')), { estado: 'sinAsociar' })
+    const a = (await leer())[h]; if (!a) throw Object.assign(error(0, t('Sin conectar con KeePassXC')), { estado: 'sinAsociar' })
     const k = `${con?.n}:${h}:${a.id}`
     if (probada !== k) {
       try { await pedir({ action: 'test-associate', id: a.id, key: a.key }) } catch (e) { throw Object.assign(e, { estado: e.codigo === E.CERRADA ? 'locked' : 'sinAsociar' }) }
@@ -157,7 +157,7 @@ module.exports = (dir, cfg, generar) => {
       const h = await hash().catch(e => { throw e.codigo === E.CERRADA ? error(E.CERRADA, t('Desbloquea KeePassXC primero')) : e })
       let r; try { r = await pedir({ action: 'associate', key: b64(c.par.publica), idKey: b64(idk.publica) }, {}, 300000) }
       catch (e) { throw e.codigo === E.CANCELADO || e.codigo === E.ASOCIACION ? error(e.codigo, t('No se conectó: KeePassXC no lo aceptó')) : e }
-      escribir({ ...leer(), [r.hash || h]: { id: String(r.id), key: b64(idk.publica) } }); probada = ''
+      await escribir({ ...await leer(), [r.hash || h]: { id: String(r.id), key: b64(idk.publica) } }); probada = ''
       return String(r.id)
     },
     async buscar(u) {
