@@ -1,9 +1,9 @@
 {
-  "version": "0.32.1",
+  "version": "0.32.2",
   "items": [
     {
-      "es": "**Los enlaces a una aplicación vuelven a abrirla**: al iniciar sesión en Claude Desktop o GitHub Desktop, argonauta pregunta «¿Abrir…?» en lugar de quedarse en la página.",
-      "en": "**Links to an app open it again**: when you sign in to Claude Desktop or GitHub Desktop, argonauta asks “Open…?” instead of staying on the page."
+      "es": "**En Windows, el llavero del sistema ya no se olvida al cerrar argonauta**: la cuenta del sync y la bóveda de contraseñas se abren en el siguiente arranque. Si veías «el llavero del sistema no abre…», vuelve a entrar una vez.",
+      "en": "**On Windows, the system keyring no longer forgets everything when argonauta closes**: the sync account and the password vault open on the next start. If you saw “the system keyring does not open…”, sign in again once."
     }
   ]
 }
