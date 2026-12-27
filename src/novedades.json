@@ -1,18 +1,9 @@
 {
-  "version": "0.32.0",
+  "version": "0.32.1",
   "items": [
     {
-      "es": "**Si tienes otros perfiles, el principal también tiene su pastilla** en la barra: una casa gris, «Principal»; un clic abre el selector de perfiles (Ctrl+Alt+P).",
-      "en": "**If you have other profiles, the main one gets its pill too** in the bar: a gray house, “Main”; a click opens the profile picker (Ctrl+Alt+P)."
-    },
-    {
-      "es": "**En localhost**, el desplegable de los login da solo los usuarios de prueba; las claves del gestor siguen en el clic derecho, la bóveda y los códigos.",
-      "en": "**On localhost**, the login dropdown offers only the test users; the manager’s passwords stay in the right-click menu, the vault and the codes.",
-      "ir": "credenciales",
-      "enlace": {
-        "es": "Ver Usuarios de prueba",
-        "en": "See Test users"
-      }
+      "es": "**Los enlaces a una aplicación vuelven a abrirla**: al iniciar sesión en Claude Desktop o GitHub Desktop, argonauta pregunta «¿Abrir…?» en lugar de quedarse en la página.",
+      "en": "**Links to an app open it again**: when you sign in to Claude Desktop or GitHub Desktop, argonauta asks “Open…?” instead of staying on the page."
     }
   ]
 }
