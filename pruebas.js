@@ -3167,11 +3167,13 @@ web.on('listening', () => tls.on('listening', () => {
       if (await aire() < 24) throw new Error(`el título, a ${await aire()} px del borde`)
       await ev('card.style.height = "320px", 1'); if (await aire() < 24) throw new Error(`con poco alto, a ${await aire()} px`); await ev('card.style.height = "", 1')
       if (!(await ev(`novl.querySelectorAll("li").length === ${require("./src/novedades.json").items.length} && !!novl.querySelector("li b")`))) throw new Error('las novedades (novedades.json), sin pintar')
-      const conEnlace = require('./src/novedades.json').items.find(n => n.ir)
-      await ev(`[...document.querySelectorAll("#nov a")].find(a => a.textContent === ${JSON.stringify(conEnlace.enlace.es)}).click(), 1`)
-      const gen = await until(() => view(conEnlace.ir)?.getVisible() && view(conEnlace.ir), conEnlace.ir)
-      if (w.getVisible()) throw new Error('las novedades siguen abiertas')
-      key(gen.webContents, 'Escape'); await until(() => !gen.getVisible(), 'ajustes cerrados')
+      const conEnlace = require('./src/novedades.json').items.find(n => n.ir) // no todas las versiones traen una con enlace
+      if (conEnlace) {
+        await ev(`[...document.querySelectorAll("#nov a")].find(a => a.textContent === ${JSON.stringify(conEnlace.enlace.es)}).click(), 1`)
+        const gen = await until(() => view(conEnlace.ir)?.getVisible() && view(conEnlace.ir), conEnlace.ir)
+        if (w.getVisible()) throw new Error('las novedades siguen abiertas')
+        key(gen.webContents, 'Escape'); await until(() => !gen.getVisible(), 'ajustes cerrados')
+      } else { key(w.webContents, 'Escape'); await until(() => !w.getVisible(), 'novedades cerradas') }
     })
     await check('documentación: las dos páginas iguales y al día (atajos y utilidades), su buscador, y se abre desde el inicio, la paleta y Acerca de', async () => {
       const lee = f => fs.readFileSync(path.join(__dirname, 'docs', f), 'utf8'), en = lee('docs/index.html'), es = lee('es/docs/index.html')
