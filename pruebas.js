@@ -582,6 +582,9 @@ web.on('listening', () => tls.on('listening', () => {
       const toca = n => js(wc(), `[...document.querySelector("argonauta-vacia").shadowRoot.querySelectorAll("button")].find(b => b.textContent === ${JSON.stringify(n)}).click(), 1`)
       await toca('Información de la página'); await until(() => view('info')?.getVisible(), 'ⓘ'); key(view('info').webContents, 'Escape'); await until(() => !view('info').getVisible(), 'ⓘ cerrada')
       let n = 0; wc().once('did-navigate', () => n++); await toca('Reintentar'); await until(() => n && !wc().isLoading(), 'recarga'); await until(async () => /401/.test(await lee()), 'otra vez')
+      // un PDF tampoco: el visor de Chromium deja el <body> sin nada
+      wc().loadURL(`${L}/reporte.pdf`).catch(() => {}); await until(async () => await wc().executeJavaScript('document.contentType').catch(() => '') === 'application/pdf' && !wc().isLoading(), 'PDF en el visor')
+      await wait(500); if (await lee()) throw new Error('tapó el visor de PDF')
       await go(`${L}/500`, 'Falla'); await wait(200); if (await lee()) throw new Error('tapó una página con contenido')
       wc().loadURL(`${L}/vacia/204`).catch(() => {}); await until(async () => /respondió 204/.test(await avisos()), 'aviso del 204')
       if (wc().getURL() !== `${L}/500`) throw new Error('el 204 cambió la página')

@@ -7,8 +7,9 @@ const { t } = require('./idioma')
 
 function pintar(T) {
   const b = document.body, solo = (e, re) => [...e?.children || []].every(x => re.test(x.localName))
-  // Vacía de verdad: ni un elemento ni un script que la llene después (el visor de texto de Chromium pone un <pre> y un <meta>)
-  if (!b || document.querySelector('argonauta-vacia') || b.textContent.trim() || !solo(b, /^pre$/) || !solo(document.head, /^meta$/)
+  // Vacía de verdad: ni un elemento ni un script que la llene después (el visor de texto de Chromium pone un <pre> y un <meta>).
+  // Un PDF no: el visor de Chromium lo pone en una raíz oculta y el <body> queda sin nada
+  if (!b || document.contentType === 'application/pdf' || document.querySelector('argonauta-vacia') || b.textContent.trim() || !solo(b, /^pre$/) || !solo(document.head, /^meta$/)
     || document.querySelector('meta[http-equiv]') || (T.bien && opener)) return false // con opener, quien la abrió puede escribir en ella
   const host = document.createElement('argonauta-vacia'), root = host.attachShadow({ mode: 'open' }), css = new CSSStyleSheet()
   // Una hoja construida: a un <style> lo bloquearía la CSP de la respuesta (las API suelen traer default-src 'none')
