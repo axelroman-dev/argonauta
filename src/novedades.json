@@ -1,9 +1,9 @@
 {
-  "version": "0.32.2",
+  "version": "0.32.3",
   "items": [
     {
-      "es": "**En Windows, el llavero del sistema ya no se olvida al cerrar argonauta**: la cuenta del sync y la bóveda de contraseñas se abren en el siguiente arranque. Si veías «el llavero del sistema no abre…», vuelve a entrar una vez.",
-      "en": "**On Windows, the system keyring no longer forgets everything when argonauta closes**: the sync account and the password vault open on the next start. If you saw “the system keyring does not open…”, sign in again once."
+      "es": "**Los PDF se ven otra vez**: un PDF que llegaba desde una página (como un `.php` que lo genera) ya no se tapa con «La respuesta llegó vacía».",
+      "en": "**PDFs show up again**: a PDF served by a page (such as a `.php` that generates it) is no longer covered by “The response was empty”."
     }
   ]
 }
