@@ -25,6 +25,10 @@ json(path.join(A, 'mocks.json'), { [H]: [
   { ruta: `/api/${PAG}/*`, metodo: 'POST', estado: 500, texto: x('Error interno', 'Internal error'), retraso: 1500 },
   { ruta: `/api/${NOT}`, activo: false, json: [] }] })
 json(path.join(A, 'bloqueos.json'), { '*': ['*google-analytics.com*', '*googletagmanager.com*'] })
+json(path.join(A, 'marcadores.json'), [{ nombre: x('Panel', 'Dashboard'), url: `${L}/${PED}` }, { nombre: x('API de pedidos', 'Orders API'), url: 'http://localhost:3000/docs' },
+  { nombre: 'Storybook', url: 'http://localhost:6006/' }, { carpeta: x('Cliente A', 'Client A'), marcadores: [{ nombre: 'Staging', url: 'https://staging.example.com/' }, { nombre: 'Grafana', url: 'https://grafana.example.com/' }] },
+  { carpeta: x('Documentación', 'Docs'), marcadores: [{ nombre: 'MDN', url: 'https://developer.mozilla.org/' }, { nombre: 'React', url: 'https://react.dev/' }, { nombre: 'Vite', url: 'https://vite.dev/' }] },
+  { nombre: 'GitHub', url: 'https://github.com/' }])
 json(path.join(A, 'usuarios.json'), { [H]: [{ nombre: 'Admin', usuario: 'admin@test.com', clave: 'admin' }] }, 0o600)
 json(path.join(A, 'localhost', 'historial.json'), [
   { u: `${L}/${PED}`, t: x('Pedidos · Panel', 'Orders · Dashboard') }, { u: `${L}/${CLI}`, t: x('Clientes · Panel', 'Customers · Dashboard') },
@@ -138,6 +142,11 @@ srv.listen(P, () => {
     await shot('ventanas', sw)
     key(sw.webContents, 'Escape'); for (const w of BaseWindow.getAllWindows()) if (w !== win) w.close()
     await until(() => BaseWindow.getAllWindows().length === 1, 'una ventana'); await wait(500)
+
+    // El inicio (Alt+Inicio): la pastilla del perfil, el buscador, los cuatro botones y los marcadores
+    key(wc(), 'Home', ['alt']); const ini = await until(() => wc().getURL() === 'about:blank' && view('barra')?.getVisible() && view('barra'), 'inicio'); await wait(800)
+    await shot('inicio', ini)
+    await wc().loadURL(`${L}/${PED}`); await until(() => wc().executeJavaScript('t.children.length'), 'de vuelta a la página'); await wait(300)
 
     key(wc(), 'M', ['control', 'shift']); await until(() => win.getContentSize()[0] === 375, 'móvil')
     await wc().reload(); await until(() => wc().executeJavaScript('t.children.length'), 'datos en móvil'); await wait(3500)

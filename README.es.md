@@ -40,6 +40,8 @@ proyecto, vuelve a correrlo. `argo --escritorio quitar` los quita.
 `argo` se separa de la terminal: el prompt vuelve al instante y cerrar la terminal no cierra el navegador.
 Con `argo --fg` se queda en primer plano y muestra los mensajes (útil para depurar).
 
+![La página de inicio (argo sin URL, o Alt+Inicio): la pastilla del perfil, el buscador, los botones de comandos, marcadores, historial y ajustes, y los marcadores por carpeta](docs/capturas/es/inicio.png)
+
 Si una URL no carga (host inexistente, servidor caído), se muestra una página de error con el motivo;
 `Ctrl+R` reintenta y `Ctrl+L` permite corregirla.
 Si el servidor responde sin cuerpo (el 404 o el 500 pelado de una API), en lugar de una ventana en blanco se ven el

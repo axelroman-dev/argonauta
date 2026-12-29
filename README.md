@@ -40,6 +40,8 @@ project, run it again. `argo --escritorio quitar` removes them.
 `argo` detaches from the terminal: the prompt comes back right away and closing the terminal doesn't close the browser.
 With `argo --fg` it stays in the foreground and prints its messages (useful for debugging).
 
+![The start page (argo with no URL, or Alt+Home): the profile pill, the search box, the buttons for commands, bookmarks, history and settings, and the bookmarks by folder](docs/capturas/inicio.png)
+
 If a URL doesn't load (unknown host, server down), an error page shows the reason; `Ctrl+R` retries and `Ctrl+L`
 lets you fix it. If the server answers with an empty body (an API's bare 404 or 500), instead of a blank window you
 see the status, what it usually means and buttons to try again or inspect it; a 204 shows a notice.

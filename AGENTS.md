@@ -139,7 +139,7 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
 - Método: un script que hace `require('./main.js')`, simula teclas con `sendInputEvent`, captura con `capturePage`
   y redirige `appData` a un directorio temporal para no tocar `~/.config`.
 - «Caída del proceso»: Electron avisa (`render-process-gone`) cuando el sistema terminó de guardar el volcado (systemd-coredump), y con carga son segundos: la prueba espera el evento, no un tiempo.
-- Con la sesión del escritorio bloqueada no hay foco ni `requestAnimationFrame`: fallan los toasts, `Ctrl+Tab`, las descargas y la versión nueva. Correrlas con `env -u WAYLAND_DISPLAY xvfb-run -n <número> -s "-screen 0 1920x1080x24" …` (la pantalla de siempre de Xvfb es de 640×480 y hace fallar tres) y `--ozone-platform=x11` al final (cada corrida en paralelo, con su número).
+- Con la sesión del escritorio bloqueada no hay foco ni `requestAnimationFrame`: fallan los toasts, `Ctrl+Tab`, las descargas y la versión nueva. Correrlas con `env -u WAYLAND_DISPLAY xvfb-run -n <número> -s "-screen 0 1920x1080x24" …` (la pantalla de siempre de Xvfb es de 640×480 y hace fallar tres) y `--ozone-platform=x11` al final (cada corrida en paralelo, con su número). Si el entorno trae `ELECTRON_OZONE_PLATFORM_HINT` o `XDG_SESSION_TYPE=wayland`, quitarlos también (`env -u …`): si no, Electron intenta Wayland igual y sale sin decir nada en stdout (así se corre también `capturas.js`).
 - Para buscar procesos no usar `pgrep -f` con la ruta del proyecto: también encuentra al propio shell.
 - `go()` en `pruebas.js` espera el evento de navegación, además del título y la URL: navegar a la misma URL que ya
   está abierta no cambia ninguno de los dos, y la prueba seguía con la página vieja.
