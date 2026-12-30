@@ -85,5 +85,12 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
   que toma el foco (no las aisladas ni `--temp`); `navegador.js` lo usa solo sin URL, sin `--perfil`, sin `--temp` y sin `.argonauta-perfil`, y si
   el perfil todavía existe (con una URL, lo de siempre: localhost no cambia de sesión por haber usado otro perfil). Se apaga en General › Al abrir
   argonauta (`perfilUltimo: false`).
+- **Elegir el perfil al abrir** (30 de diciembre de 2026, pedido del usuario): con perfiles con nombre (`hayOtros()`), en esas mismas condiciones
+  (sin URL, `--perfil`, `--temp` ni `.argonauta-perfil`), `navegador.js` primero muestra una ventana propia (`elegir-perfil.js`, vista
+  `elegir-perfil.html`; una `BrowserWindow` sin marco, de su alto, antes que cualquier otra), con el último usado marcado y en el orden de
+  `ordenPerfiles`. Esc o ✕: sale sin abrir nada (como el gestor de perfiles de Firefox). Al elegir se esconde y se destruye después de abrir la
+  ventana del perfil: si no, `window-all-closed` cerraría argonauta. Un perfil que tiene otro proceso dice «abierto» y se le pasa por su socket,
+  como siempre. «No volver a preguntar» guarda `elegirPerfil: false` (de la máquina, no viaja); se vuelve a encender en General › Al abrir argonauta,
+  y apagado vale «Abrir en el último perfil usado». El puntero quieto sobre la ventana (sale centrada) da `mousemove` al aparecer: solo marca al moverse.
 - **Archivos locales:** `fix()` convierte en `file://` una ruta que existe: absoluta o con `~` (también en la barra) y
   relativa solo en la línea de comandos (`fix(arg, true)`, contra `OWD` o `cwd`). Se abren en el perfil temporal.

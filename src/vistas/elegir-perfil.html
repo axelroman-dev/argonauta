@@ -1,0 +1,60 @@
+<!--
+  Elegir el perfil al abrir argonauta (sin URL ni --perfil, con perfiles con nombre): una ventana propia, antes que cualquier otra
+  (elegir-perfil.js). main la llena con load({ l: [{ n: '' el principal, nombre, c: color, svg, abierto }], sel: el último usado }), que devuelve el alto que necesita.
+  Avisa arg:elegir:{ n, no } al elegir (clic, Enter o 1…9; no: «No volver a preguntar»), arg:elegir:null al cerrarla (Esc o ✕).
+  Sin marco del sistema: la cabecera la arrastra.
+-->
+<style>
+  html, body { height: 100% }
+  body { margin: 0; display: flex; flex-direction: column; background: #1c1c1f; color: #ddd; font: 13px system-ui; user-select: none; overflow: hidden }
+  header { display: flex; align-items: center; height: 38px; padding: 0 6px 0 16px; -webkit-app-region: drag }
+  header h1 { flex: 1; margin: 0; font-size: 13px; font-weight: 600; color: #fff }
+  #x { -webkit-app-region: no-drag; all: unset; width: 30px; height: 26px; display: grid; place-items: center; border-radius: 6px; color: #999; cursor: pointer }
+  #x:hover { background: #c42b1c; color: #fff }
+  #l { flex: 1; overflow: auto; padding: 4px 8px }
+  .p { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 8px; cursor: pointer }
+  .p span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .p .av { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent) }
+  .p small { flex: none; color: #6f6f78; font-size: 11.5px }
+  .p kbd { flex: none; font: 11px ui-monospace, monospace; color: #888; background: #26262a; border: 1px solid #333; border-radius: 4px; padding: 1px 6px }
+  .p:hover { background: #26262b }
+  .p.s { background: #2b4f80; color: #fff } .p.s .av { background: #15151899 } .p.s small { color: #9fb6d6 } .p.s kbd { color: #cde; background: #23405f; border-color: #36598a }
+  footer { display: flex; flex-direction: column; align-items: start; gap: 3px; padding: 10px 16px 12px; border-top: 1px solid #2a2a2e; color: #999; font-size: 12px }
+  footer label { display: flex; align-items: center; gap: 7px; cursor: pointer; color: #bbb }
+  footer input { margin: 0; accent-color: #8ab4f8 }
+  footer em { font-style: normal; color: #66666e; font-size: 11.5px; padding-left: 20px }
+</style>
+<header><h1>{{¿Qué perfil abrir?}}</h1><button id=x title="{{Cerrar}}"><svg width=12 height=12 viewBox="0 0 12 12" stroke=currentColor stroke-width=1.4><path d="M2 2l8 8M10 2l-8 8"/></svg></button></header>
+<div id=l></div>
+<footer><label><input type=checkbox id=no>{{No volver a preguntar}}</label><em>{{Se vuelve a encender en Ajustes › General}}</em></footer>
+<script>
+  const ask = o => console.log('arg:elegir:' + JSON.stringify(o))
+  let all = [], sel = 0
+  const pintar = () => { [...l.children].forEach((e, j) => e.classList.toggle('s', j === sel)); l.children[sel]?.scrollIntoView({ block: 'nearest' }) }
+  const elegir = j => all[j] && ask({ n: all[j].n, no: no.checked })
+  function load(o) {
+    all = o.l; sel = Math.max(0, all.findIndex(p => p.n === o.sel)); l.textContent = ''
+    all.forEach((p, j) => {
+      const e = document.createElement('div'); e.className = 'p'; e.style.setProperty('--c', p.c)
+      const av = document.createElement('i'); av.className = 'av'; av.innerHTML = p.svg // el ícono: un SVG de apariencia.js, no algo que escriba el usuario
+      const s = document.createElement('span'); s.textContent = p.nombre
+      e.append(av, s)
+      if (p.abierto) { const m = document.createElement('small'); m.textContent = '{{abierto}}'; e.append(m) }
+      if (j < 9) { const k = document.createElement('kbd'); k.textContent = j + 1; e.append(k) }
+      e.onclick = () => elegir(j); e.onmousemove = () => { if (movio && sel !== j) { sel = j; pintar() } }
+      l.append(e)
+    })
+    pintar(); document.body.focus()
+    return document.querySelector('header').offsetHeight + [...l.children].reduce((a, e) => a + e.offsetHeight, 8) + document.querySelector('footer').offsetHeight // el alto que necesita, sin desplazarse
+  }
+  // El puntero quieto sobre la ventana (sale centrada) también da mousemove al aparecer: solo marca al moverlo de verdad
+  let movio = false, px
+  addEventListener('mousemove', e => { const q = e.screenX + ',' + e.screenY; if (px !== undefined && q !== px) movio = true; px = q }, true)
+  x.onclick = () => ask(null)
+  addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length; pintar(); e.preventDefault() }
+    else if (e.key === 'Enter') elegir(sel)
+    else if (e.key === 'Escape') ask(null)
+    else if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.altKey) elegir(+e.key - 1)
+  })
+</script>

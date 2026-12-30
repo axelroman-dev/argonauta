@@ -3686,6 +3686,34 @@ web.on('listening', () => tls.on('listening', () => {
       key(sy.webContents, 'Escape'); await until(() => !sy.getVisible(), 'sincronización cerrada')
       w2.close(); await until(() => !others().length, 'ventana del perfil cerrada')
     })
+    await check('perfiles: la ventana para elegir el perfil al abrir, «No volver a preguntar» y Ajustes › General la vuelve a encender', async () => {
+      const PF = path.join(dir, 'argonauta', 'perfiles'), aj = require('./src/ajustes'), E = require('./src/elegir-perfil')
+      for (const n of ['elegia', 'elegib']) fs.mkdirSync(path.join(PF, n, 'config'), { recursive: true })
+      try {
+        if (!E.pedir()) throw new Error('apagada por defecto')
+        const sel = () => BrowserWindow.getAllWindows().find(w => w.webContents.getURL().endsWith('#elegir-perfil'))
+        // Esc: null (navegador.js sale sin abrir nada)
+        let p = E.elegir('elegib'), w = await until(() => sel()?.isVisible() && sel(), 'la ventana')
+        const filas = await js(w.webContents, '[...l.children].map(e => e.querySelector("span").textContent + (e.classList.contains("s") ? "*" : "")).join()')
+        if (!/^Principal,/.test(filas) || !/elegia,/.test(filas) || !/elegib\*/.test(filas)) throw new Error(filas)
+        key(w.webContents, 'Escape'); if (await p !== null) throw new Error('Esc eligió'); await until(() => !sel(), 'cerrada')
+        // Enter elige el marcado (el último usado); la ventana queda escondida hasta cerrar()
+        p = E.elegir('elegib'); w = await until(() => sel()?.isVisible() && sel(), 'otra vez')
+        key(w.webContents, 'Return'); let r = await p
+        if (r?.n !== 'elegib' || w.isVisible() || w.isDestroyed()) throw new Error(JSON.stringify(r)); r.cerrar(); if (!w.isDestroyed()) throw new Error('cerrar()')
+        if (!E.pedir()) throw new Error('se apagó sin marcar')
+        // Con «No volver a preguntar» y el número: el principal (1), y elegirPerfil: false
+        p = E.elegir('nada'); w = await until(() => sel()?.isVisible() && sel(), 'la tercera')
+        await js(w.webContents, 'no.checked = true, 1'); key(w.webContents, '1'); r = await p; r.cerrar()
+        if (r.n !== '' || aj.prefs.elegirPerfil !== false || E.pedir()) throw new Error(JSON.stringify([r, aj.prefs.elegirPerfil]))
+        // Ajustes › General: el interruptor la vuelve a encender
+        const [yo] = require('./src/comun').wins; yo.ajustes('general')
+        const g = await until(() => view('general')?.getVisible() && view('general'), 'General'), sw = 'alabrir.querySelector("[data-k=elegir]")'
+        await until(async () => await js(g.webContents, `${sw} && !${sw}.classList.contains("on")`), 'apagada en General')
+        await js(g.webContents, `${sw}.click(), 1`); await until(() => E.pedir(), 'encendida otra vez')
+        key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'cerrado')
+      } finally { aj.save({ elegirPerfil: undefined }); for (const n of ['elegia', 'elegib']) fs.rmSync(path.join(PF, n), { recursive: true, force: true }) }
+    })
     await check('sync: dos máquinas con un repo git (fusión, conflictos, carrera, CLI)', async () => {
       const { execFileSync } = require('child_process'), S = require('./src/sync'), t = path.join(dir, 'sync')
       const bare = path.join(t, 'r.git'), A = path.join(t, 'A'), B = path.join(t, 'B')

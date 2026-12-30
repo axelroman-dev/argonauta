@@ -24,7 +24,7 @@ const API = data(conVisor(read('api')), 'api')
 const IA = data(read('ia'), 'ia'), AGENTE = data(read('agente'), 'agente')
 const TOAST = data(read('toast'), 'toast'), DETAILS = data(conVisor(conDecodificar(read('detalle'))), 'detalle'), INFO = data(read('info'), 'info'), HERRAMIENTAS = data(read('herramientas'), 'herramientas'), DESCARGAS = data(read('descargas'), 'lista-descargas'), COMPARTIR = data(read('compartir'), 'compartir'), IMPRIMIR = data(read('imprimir'), 'imprimir'), UTILIDADES = data(conDecodificar(read('utilidades')), 'utilidades'), BOVEDA = data(read('boveda'), 'boveda')
 const ALMACEN = data(conDecodificar(read('almacen')), 'almacen'), INSPECTOR = data(conDecodificar(read('inspector')), 'inspector'), SWITCHER = data(read('cambiar'), 'cambiar')
-const DIALOGO = data(read('dialogo'), 'dialogo')
+const DIALOGO = data(read('dialogo'), 'dialogo'), ELEGIR = data(read('elegir-perfil'), 'elegir-perfil')
 const ICON = fs.readFileSync(path.join(__dirname, '..', 'build', 'icon.svg'), 'utf8') // la vela, en Acerca de y en la bienvenida
 const WELCOME = data(read('bienvenida').replace('<!--icono-->', () => ICON), 'bienvenida')
 const PESTANAS = data(conArrastre(read('pestanas')), 'pestanas')
@@ -69,4 +69,4 @@ const WHY = {
 }
 const why = code => WHY[code] || (code <= -200 && code > -300 ? t('El certificado del sitio no es válido.') : t('Falló la carga.'))
 
-module.exports = { iconosBarra: () => ICONOS_BARRA, textos, PESTANAS, API, IA, AGENTE, TITLE, HELP, BAR, FIND, TOAST, DETAILS, INFO, HERRAMIENTAS, DESCARGAS, COMPARTIR, IMPRIMIR, DIALOGO, UTILIDADES, BOVEDA, ALMACEN, INSPECTOR, SWITCHER, AUTH, PALETTE, MARKS, MARCAR, WELCOME, SECTIONS, SECTION, errorPage, why, viva, PASIVAS }
+module.exports = { iconosBarra: () => ICONOS_BARRA, textos, PESTANAS, API, IA, AGENTE, TITLE, HELP, BAR, FIND, TOAST, DETAILS, INFO, HERRAMIENTAS, DESCARGAS, COMPARTIR, IMPRIMIR, DIALOGO, UTILIDADES, BOVEDA, ALMACEN, INSPECTOR, SWITCHER, ELEGIR, AUTH, PALETTE, MARKS, MARCAR, WELCOME, SECTIONS, SECTION, errorPage, why, viva, PASIVAS }

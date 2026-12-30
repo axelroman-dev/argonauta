@@ -25,21 +25,28 @@ if (cdp) { app.commandLine.appendSwitch('remote-debugging-port', cdp[1] || '9222
 process.removeAllListeners('warning') // se calla solo "Failed to load URL" (ya se ve la página de error); el resto se muestra
 process.on('warning', w => /Failed to load URL/.test(w.message) || w.name === 'ExtensionLoadWarning' || console.warn(`${w.name}: ${w.message}`))
 
-const { LOCAL, PERFILES, holder } = require('./perfiles'), { open } = require('./ventana')
+const { LOCAL, PERFILES, holder, hayOtros } = require('./perfiles'), { open } = require('./ventana')
 const arg = process.argv.slice(app.isPackaged ? 1 : 2).find(a => !a.startsWith('-'))
 
 app.on('window-all-closed', () => app.quit())
 
 require('./sincronizar').iniciar() // sync con git (argo --sync <remoto>): al arrancar y al salir
-app.whenReady().then(() => { // sin URL: ventana en blanco con la barra lista (y el historial de localhost)
+app.whenReady().then(async () => { // sin URL: ventana en blanco con la barra lista (y el historial de localhost)
   require('./ajustes').vigilar() // lo que cambia otro argonauta
   require('./version').vigilar() // ¿hay una versión nueva? (cada 6 horas, solo la instalada)
   let { perfil, error, archivo } = perfilDeArgs(process.argv) // --perfil=, o el .argonauta-perfil del proyecto
-  // Sin nada de eso ni URL: el último perfil usado (Ajustes › General), si todavía existe
-  const aj = require('./ajustes').prefs, ult = aj.ultimoPerfil
-  if (!perfil && !error && !archivo && !arg && aj.perfilUltimo !== false && !process.argv.some(a => a.startsWith('--perfil=') || a === '--temp') && typeof ult === 'string' && /^[\w-][\w.-]*$/.test(ult) && fs.existsSync(path.join(PERFILES, ult))) perfil = ult
   if (error) { console.error(`argonauta: ${error}`); return app.exit(2) }
-  const u = arg ? fix(arg, true) : 'about:blank', mine = () => open(u, !arg, perfil ? { perfil } : {}), d = perfil ? path.join(PERFILES, perfil) : LOCAL
+  // Sin nada de eso ni URL: elegir el perfil en una ventana (si hay perfiles con nombre) o el último usado (Ajustes › General), si todavía existe
+  const aj = require('./ajustes').prefs, ult = aj.ultimoPerfil, sinNada = !perfil && !archivo && !arg && !process.argv.some(a => a.startsWith('--perfil=') || a === '--temp')
+  const ultOk = typeof ult === 'string' && /^[\w-][\w.-]*$/.test(ult) && fs.existsSync(path.join(PERFILES, ult))
+  const elegir = require('./elegir-perfil'); let elegido = null
+  if (sinNada && elegir.pedir() && hayOtros()) {
+    elegido = await elegir.elegir(ultOk ? ult : '')
+    if (!elegido) return app.quit() // se cerró sin elegir
+    perfil = elegido.n || undefined
+  } else if (sinNada && aj.perfilUltimo !== false && ultOk) perfil = ult
+  const u = arg ? fix(arg, true) : 'about:blank', d = perfil ? path.join(PERFILES, perfil) : LOCAL
+  const mine = () => { open(u, !arg, perfil ? { perfil } : {}); elegido?.cerrar() }
   // Al dueño del perfil: las del perfil con nombre, y las URLs de localhost y las ventanas en blanco (para que, al navegar, usen ese perfil)
   if (!(perfil || (arg ? persist(u) : !process.argv.includes('--temp'))) || !holder(d)) return mine()
   const c = net.connect(sockPath(d), () => c.write(u + '\n')) // si el dueño no responde, se abre aquí

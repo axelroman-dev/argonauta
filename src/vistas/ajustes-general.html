@@ -1,8 +1,8 @@
 <!--
   Ajustes › General: idioma, al abrir, sesiones, carpeta y menú de aplicaciones. Va dentro de marco.html. Comparte con Apariencia y
-  Avisos y preguntas los datos y lo que avisa (panel.js, general()): load({ idioma: { eleccion, destino, actual, repo }, restaurar ('blanco', 'ofrecer' o 'seguir'), ultimo,
+  Avisos y preguntas los datos y lo que avisa (panel.js, general()): load({ idioma: { eleccion, destino, actual, repo }, restaurar ('blanco', 'ofrecer' o 'seguir'), ultimo, elegir,
   externos, dir, desk, msg, bad, … }); arg:general:{ op, … }: { op: 'idioma', v } (auto, es o en; destino es el que tendría al
-  reiniciar), { op: 'reiniciar' }, { op: 'link', u } (los del repo, en el navegador del sistema), { op: 'alabrir', v } (restaurar), { op: 'restaurar' (k: 'ultimo') o 'externos', on },
+  reiniciar), { op: 'reiniciar' }, { op: 'link', u } (los del repo, en el navegador del sistema), { op: 'alabrir', v } (restaurar), { op: 'restaurar' (k: 'elegir' o 'ultimo') o 'externos', on },
   { op: 'carpeta' }, { op: 'escritorio', on }.
 -->
 <!--opciones-->
@@ -57,7 +57,7 @@
     pend.hidden = reini.hidden = i.destino === i.actual // otro idioma al reiniciar
     repo = i.repo
     for (const b of alab.children) b.className = b.dataset.v === o.restaurar ? 'on' : ''
-    ops(alabrir, [{ k: 'ultimo', n: '{{Abrir en el último perfil usado}}', d: '{{Sin --perfil ni .argonauta-perfil; con una URL, el de siempre}}', on: o.ultimo }], 'restaurar'); ops(sesiones, [{ k: 'externos', n: '{{Recordar las sesiones de otros sitios}}', d: '{{Sigues dentro al volver a abrir argonauta}}', on: o.externos }], 'externos');
+    ops(alabrir, [{ k: 'elegir', n: '{{Preguntar qué perfil abrir}}', d: '{{Si hay perfiles con nombre, sin URL ni --perfil ni .argonauta-perfil}}', on: o.elegir }, { k: 'ultimo', n: '{{Abrir en el último perfil usado}}', d: '{{Sin preguntar, --perfil ni .argonauta-perfil; con una URL, el de siempre}}', on: o.ultimo }], 'restaurar'); ops(sesiones, [{ k: 'externos', n: '{{Recordar las sesiones de otros sitios}}', d: '{{Sigues dentro al volver a abrir argonauta}}', on: o.externos }], 'externos');
     dir.textContent = o.dir; desk = o.desk; menu.hidden = desk === null // null: Windows (el acceso directo es del instalador)
     document.getElementById('desk').textContent = desk ? '{{Instalado}}' : '{{No instalado}}'
     deskb.textContent = desk ? '{{Quitar}}' : '{{Instalar}}'

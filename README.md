@@ -222,7 +222,7 @@ Development, More). The search box above them looks inside every section: pickin
   like any browser). Changing anything by hand makes it **Custom**. The tour can be seen again from the palette or Settings › About.
 - Settings opens in its own tab, full size, with tabs on, or in its own window without them (only one: `Ctrl+,` or the gear go to it). When an option
   needs a restart to show (the language, turning tabs on or off), it asks whether to restart now; afterwards the windows reopen where they were.
-- **General:** the language, what opening argonauta offers (also opening in the last profile used, on: without a URL, `--perfil` or
+- **General:** the language, what opening argonauta offers (also asking which profile to open and opening in the last profile used, on: without a URL, `--perfil` or
   `.argonauta-perfil`), the sessions of other sites, the configuration folder and the
   applications menu (like `argo --escritorio`).
 - **Search**: the URL bar's search engine. DuckDuckGo by default, Google, Bing, Brave Search, Ecosia or your own, with `%s` in its URL
@@ -574,6 +574,11 @@ is in. If there are other profiles, the main one gets a gray pill with a house, 
 syncs with, and delete; the "+ New profile" card creates one. Like the localhost one, a profile is used by a single
 process: a second `argo --perfil=staging` passes it the URL and the first one opens the window. "principal" is the name
 of the usual profile (localhost and every other site), with its data in `~/.config/argonauta`.
+
+If there are named profiles, `argo` without a URL (or from the applications menu) first asks **which profile to open**: a small window
+with all of them, in the order of Settings › Profiles and with the last one used selected (arrows and Enter, or `1`…`9`; Esc opens nothing).
+"Don’t ask again" turns it off, and Settings › General › When argonauta opens turns it back on; off, it opens in the last profile used.
+With a URL, `--perfil`, `--temp` or an `.argonauta-perfil` it doesn’t ask.
 
 ### Sync between machines (git)
 

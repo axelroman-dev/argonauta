@@ -226,7 +226,7 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
 - Los ajustes se abren en su propia pestaña, a todo el tamaño, con las pestañas encendidas, o en su propia ventana sin ellas (una sola: `Ctrl+,` o el
   engranaje van a ella). Si una opción necesita reiniciar para verse (el idioma, encender o apagar las pestañas), pregunta si reiniciar ya; al volver, las
   ventanas se abren donde estaban.
-- **General:** el idioma, lo que se ofrece al abrir argonauta (también abrir en el último perfil usado, encendido: sin URL ni `--perfil` ni
+- **General:** el idioma, lo que se ofrece al abrir argonauta (también preguntar qué perfil abrir y abrir en el último perfil usado, encendidos: sin URL ni `--perfil` ni
   `.argonauta-perfil`), las sesiones de otros sitios, la carpeta de configuración y el menú de
   aplicaciones (como `argo --escritorio`).
 - **Búsqueda**: el buscador de la barra de URL. DuckDuckGo por defecto, Google, Bing, Brave Search, Ecosia o uno tuyo, con `%s` en su URL
@@ -580,6 +580,11 @@ crea), y **Ajustes › Perfiles** los muestra como tarjetas: «Abrir», y en el 
 ícono, con qué repo se sincroniza y borrar; la tarjeta «+ Nuevo perfil» lo crea. Como el de
 localhost, un perfil lo usa un solo proceso: un segundo `argo --perfil=staging` le pasa la URL y el primero abre la
 ventana. «principal» es el nombre del perfil de siempre (localhost y los demás sitios), con sus datos en `~/.config/argonauta`.
+
+Si hay perfiles con nombre, `argo` sin URL (o desde el menú de aplicaciones) primero pregunta **qué perfil abrir**: una ventana chica
+con todos, en el orden de Ajustes › Perfiles y con el último usado marcado (flechas y Enter, o `1`…`9`; Esc no abre nada). «No volver a
+preguntar» la apaga, y Ajustes › General › Al abrir argonauta la vuelve a encender; apagada, abre en el último perfil usado. Con una URL,
+`--perfil`, `--temp` o un `.argonauta-perfil` no pregunta.
 
 ### Sync entre máquinas (git)
 
