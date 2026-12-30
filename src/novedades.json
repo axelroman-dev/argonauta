@@ -1,9 +1,9 @@
 {
-  "version": "0.32.3",
+  "version": "0.33.0",
   "items": [
     {
-      "es": "**Los PDF se ven otra vez**: un PDF que llegaba desde una página (como un `.php` que lo genera) ya no se tapa con «La respuesta llegó vacía».",
-      "en": "**PDFs show up again**: a PDF served by a page (such as a `.php` that generates it) is no longer covered by “The response was empty”."
+      "es": "**Elegir el perfil al abrir**: si tienes perfiles, `argo` sin URL pregunta primero cuál abrir, con el último usado marcado. «No volver a preguntar» lo apaga, y Ajustes › General lo vuelve a encender.",
+      "en": "**Pick the profile when opening**: if you have profiles, `argo` without a URL first asks which one to open, with the last one used selected. “Don’t ask again” turns it off, and Settings › General turns it back on."
     }
   ]
 }
