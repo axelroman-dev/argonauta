@@ -57,6 +57,7 @@
   #mk { display: none; box-sizing: border-box; width: var(--a); margin: 8px auto 40px;
     grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; align-items: start; font: 13px system-ui }
   body.inicio #mk.si { display: grid }
+  #mk.tarjetas { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr) } #mk .col { display: grid; gap: 10px; align-content: start }
   #vm { display: none; width: var(--a); margin: 26px auto 0; justify-content: flex-end; gap: 2px }
   body.inicio #vm.si { display: flex }
   #vm button { all: unset; display: grid; place-items: center; width: 26px; height: 22px; border-radius: 6px; cursor: pointer; color: #66666e }
@@ -210,11 +211,21 @@
   }))
   function vistaMk(v) {
     vista = VISTAS.some(x => x[0] === v) ? v : 'tarjetas'; mk.className = vista + (mk.classList.contains('si') ? ' si' : '')
-    for (const b of vm.children) b.classList.toggle('on', b.dataset.v === vista)
+    for (const b of vm.children) b.classList.toggle('on', b.dataset.v === vista); acomodar()
   }
+  // Las tarjetas, en columnas (mampostería): cada una a la más corta, en el orden del árbol, así una carpeta larga no deja un hueco
+  // debajo de las cortas de su fila (con una grilla, la fila mide lo que la más alta). Las otras formas van una debajo de la otra
+  let tarjetas = []
+  function acomodar() {
+    if (vista !== 'tarjetas') return mk.replaceChildren(...tarjetas)
+    const n = Math.max(1, Math.floor((Math.min(720, innerWidth - 48) + 10) / 240)), cols = Array.from({ length: n }, () => el('div', 'col')), alto = cols.map(() => 0)
+    for (const c of tarjetas) { const j = alto.indexOf(Math.min(...alto)); cols[j].append(c); alto[j] += c.children.length + 1 } // el título cuenta como dos filas
+    mk.replaceChildren(...cols)
+  }
+  addEventListener('resize', () => { if (vista === 'tarjetas' && tarjetas.length) acomodar() })
   function cards() { // una tarjeta por carpeta («Cliente A › API»), en el orden del árbol; los sueltos, en «Marcadores»
     const by = new Map(); for (const x of marks) by.has(x.f) ? by.get(x.f).push(x) : by.set(x.f, [x])
-    mk.replaceChildren(...[...by].map(([f, l]) => {
+    tarjetas = [...by].map(([f, l]) => {
       const c = el('div', 'cd'); c.append(el('h3', '', (f ? '▸ ' + f : '★ {{Marcadores}}')))
       for (const x of l) {
         const a = el('a', ''), url = x.u.replace(/^https?:\/\//, ''); a.title = x.u + '\n{{Ctrl+clic o la rueda: en otra ventana}}'
@@ -223,7 +234,7 @@
         c.append(a)
       }
       return c
-    }))
+    }); acomodar()
   }
 
   // Completar en línea: la URL más reciente que empieza por lo escrito (sin http://). Hasta que se escribe una «/»,
