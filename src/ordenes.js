@@ -2,7 +2,7 @@
 // y las herramientas de desarrollo de la llave. Solo las listas: las acciones llegan de ventana.js y de sus módulos
 const { t } = require('./idioma'), ajustes = require('./ajustes'), { MODES } = ajustes
 
-module.exports = ({ bovT, showBar, inicio, hist, reload, hard, showFind, paleta, des, imp, listas, fresh, pestana, tab, win, panel, isoWin, dup, sw, reopen, top, users, wipe, dt, dv, her, uti, ia, api, ins, alm, lan, nextSize, theme, network, cpu, region, cors, shot, shots, zoom, toggleHelp, verDocs, bien, restaurar, pantalla, borde }) => {
+module.exports = ({ bovT, blq, showBar, inicio, hist, reload, hard, showFind, paleta, des, imp, listas, fresh, pestana, tab, win, panel, isoWin, dup, sw, reopen, top, users, wipe, dt, dv, her, uti, ia, api, ins, alm, lan, nextSize, theme, network, cpu, region, cors, shot, shots, zoom, toggleHelp, verDocs, bien, restaurar, pantalla, borde }) => {
   // Paleta de comandos: [nombre, su clave en atajos.js, acción, otras palabras, categoría]. Sin buscar se ven por categoría, en este orden
   const CMDS = Object.entries({
     [t('Navegar')]: [
@@ -95,6 +95,7 @@ module.exports = ({ bovT, showBar, inicio, hist, reload, hard, showFind, paleta,
       [t('Ajustes › Marcadores: organizar en carpetas'), 'aj-marcadores', () => panel.open('marcadores'), 'favoritos bookmarks carpetas renombrar'],
       [t('Ajustes › Usuarios de prueba'), 'credenciales', () => panel.open('credenciales'), 'credenciales claves login'],
       [t('Bóveda de contraseñas: ver, copiar, crear y editar cuentas'), 'boveda', () => bovT(), 'bitwarden argonauta contraseñas claves passwords vault 2fa totp otp passkeys generar'],
+      [t('Bloqueador de anuncios: lo bloqueado en esta página, permitirlo en el sitio o apagarlo'), 'bloqueador', () => blq.toggle(), 'ads anuncios rastreadores trackers ublock adblock privacidad publicidad'],
       [t('Ajustes › Contraseñas: el gestor de argonauta o Bitwarden'), 'aj-contrasenas', () => panel.open('contrasenas'), 'bitwarden keepassxc importar exportar contraseña maestra gestor de contraseñas claves passwords vault'],
       [t('Ajustes › Autocompletado: ver y borrar lo guardado en los campos'), 'aj-campos', () => panel.open('campos'), 'formularios sugerencias olvidar valores autocompletar'],
       [t('Ajustes › Sesiones guardadas: renombrar o borrar'), 'aj-sesiones', () => panel.open('sesiones'), 'usuarios cookies login administrar'],

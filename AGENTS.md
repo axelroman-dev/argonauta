@@ -66,6 +66,7 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
 - La llave es de la página; `{ }` son utilidades sueltas, sin red. Una herramienta a la vez (`front()`).
 - Probar una API usa los formatos de Bruno (YAML y `.bru`) y solo reescribe el bloque que cambió. Las cinco herramientas de URL están hechas.
 - Extensiones: catálogo propio de las probadas; antes de sumar una, cargarla y ver que su service worker arranca.
+- Bloqueador de anuncios propio (`anuncios.js`; uBlock Origin y uBO Lite no funcionan en Electron 45): EasyList y EasyPrivacy por dominio, en `onBeforeRequest`; encendido, nunca en localhost ni IP privadas; su botón (`blq`, a la derecha) y tarjeta (`bloqueador.js`) con lo cortado y el interruptor del sitio; también ⓘ.
 - **Descartado:** detectar puertos en escucha, redirigir peticiones a otro host, scripts de colecciones, OAuth 2, firma de AWS, gRPC y WebSocket en la API.
 
 ### Ajustes, barra, marcadores e historial → `notas/ajustes-y-barra.md`

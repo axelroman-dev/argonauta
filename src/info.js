@@ -84,6 +84,7 @@ const secciones = d => {
     ...(doc?.ip ? [[t('Servidor'), `${doc.ip.includes(':') && !doc.ip.startsWith('[') ? `[${doc.ip}]` : doc.ip}:${doc.port}`]] : []),
     ...(n ? [[t('Navegación'), { navigate: t('normal'), reload: t('recarga'), back_forward: t('atrás/adelante'), prerender: 'prerender' }[n.type] || n.type]] : []),
     ...(d.cert?.error ? [conexion(d)[0]] : []), // el certificado no sirve (o es propio, en localhost); lo demás, en el candado
+    ...(d.ads ? [[t('Anuncios y rastreadores'), !d.ads.on ? t('el bloqueador está apagado') : d.ads.permitido ? t('permitidos en este sitio') : d.ads.n === 1 ? t('1 bloqueado') : t('{n} bloqueados', { n: d.ads.n }), d.ads.on && !d.ads.permitido && d.ads.n ? 'ok' : '', t('EasyList y EasyPrivacy; nunca en localhost')]] : []),
     ...(/^https?:/.test(u) ? [[t('Permisos'), local(u) ? t('todos (es localhost)') : /^http:/.test(u) ? t('sin cámara, micrófono, ubicación ni notificaciones') : '']].filter(f => f[1]) : []),
   ] })
   // Los del sitio, de a uno: la vista los muestra con sus botones (perm); las filas son para copiarlos como texto
@@ -132,7 +133,8 @@ const secciones = d => {
     ...(d.mocks ? [['Mocks', t(d.mocks === 1 ? '1 regla' : '{n} reglas', { n: d.mocks }) + ' · ' + t(d.mockN === 1 ? '1 respuesta' : '{n} respuestas', { n: d.mockN }), 'warn']] : []),
     ...(d.hdrN ? [[t('Encabezados extra'), t(d.hdrN === 1 ? '1 petición' : '{n} peticiones', { n: d.hdrN }) + ' · ' + d.hdrHosts.join(', '), 'warn']] : []),
     ...(d.noCors ? [['CORS', t('desactivado'), 'err']] : [])] })
-  return { url: u, secs, acc: [['copiar', t('Copiar como texto')]] } // las herramientas van en la llave (herramientas.js)
+  const ads = d.ads?.on ? [d.ads.permitido ? ['anuncios', t('Bloquear anuncios en este sitio')] : ['anuncios', t('Permitir anuncios en este sitio')]] : []
+  return { url: u, secs, acc: [['copiar', t('Copiar como texto')], ...ads] } // las herramientas van en la llave (herramientas.js)
 }
 const texto = o => `${o.url}\n` + o.secs.map(s => `\n${s.t}\n` + s.filas.map(([k, v]) => `  ${k}: ${v}`).join('\n')).join('\n') // «Copiar como texto»
 

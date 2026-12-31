@@ -262,6 +262,11 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
 - **Avisos y preguntas:** los avisos que llegan solos, por tipo, y las preguntas antes de cerrar.
 - **Acerca de** (la última): la versión, el autor, el repositorio y las versiones de Electron y Chromium.
 - **Usuarios de prueba** (`Ctrl+Shift+U`): todos, en una tarjeta por sitio, el de la página primero; se buscan por usuario o sitio.
+- **Anuncios y rastreadores** (General): los bloquea argonauta mismo, porque uBlock Origin y uBO Lite no funcionan en Electron. Usa EasyList y
+  EasyPrivacy (sus reglas por dominio, renovadas cada día), viene encendido y nunca toca `localhost` ni las IP privadas. ⓘ muestra cuántos cortó en
+  la página y los permite en un sitio que se rompa; aquí se ven los sitios permitidos, con un botón para actualizar las listas.
+  Tiene su botón a la derecha de la barra (🚫, con el número de la página), que abre una tarjeta con los dominios cortados, un interruptor para el
+  sitio y otro para todo el bloqueador; también está en la paleta.
 - **Extensiones** (`Ctrl+Shift+K`), **Mocks de API** y **URLs bloqueadas**: editores
   por host (viene puesto el de la página; «También en» lleva a los otros que tienen datos).
 

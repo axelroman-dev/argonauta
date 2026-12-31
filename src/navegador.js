@@ -32,6 +32,7 @@ app.on('window-all-closed', () => app.quit())
 
 require('./sincronizar').iniciar() // sync con git (argo --sync <remoto>): al arrancar y al salir
 app.whenReady().then(async () => { // sin URL: ventana en blanco con la barra lista (y el historial de localhost)
+  require('./anuncios').empezar() // las listas del bloqueador, si tienen más de un día
   require('./ajustes').vigilar() // lo que cambia otro argonauta
   require('./version').vigilar() // ¿hay una versión nueva? (cada 6 horas, solo la instalada)
   let { perfil, error, archivo } = perfilDeArgs(process.argv) // --perfil=, o el .argonauta-perfil del proyecto

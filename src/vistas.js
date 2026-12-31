@@ -22,7 +22,7 @@ const conDecodificar = html => html.replace('<!--decodificar-->', () => DECODIFI
 const VISOR = require('./visor').pieza(), conVisor = html => html.replace('<!--visor-->', () => VISOR) // el árbol de JSON y XML ($visor)
 const API = data(conVisor(read('api')), 'api')
 const IA = data(read('ia'), 'ia'), AGENTE = data(read('agente'), 'agente')
-const TOAST = data(read('toast'), 'toast'), DETAILS = data(conVisor(conDecodificar(read('detalle'))), 'detalle'), INFO = data(read('info'), 'info'), HERRAMIENTAS = data(read('herramientas'), 'herramientas'), DESCARGAS = data(read('descargas'), 'lista-descargas'), COMPARTIR = data(read('compartir'), 'compartir'), IMPRIMIR = data(read('imprimir'), 'imprimir'), UTILIDADES = data(conDecodificar(read('utilidades')), 'utilidades'), BOVEDA = data(read('boveda'), 'boveda')
+const TOAST = data(read('toast'), 'toast'), DETAILS = data(conVisor(conDecodificar(read('detalle'))), 'detalle'), INFO = data(read('info'), 'info'), HERRAMIENTAS = data(read('herramientas'), 'herramientas'), DESCARGAS = data(read('descargas'), 'lista-descargas'), COMPARTIR = data(read('compartir'), 'compartir'), IMPRIMIR = data(read('imprimir'), 'imprimir'), UTILIDADES = data(conDecodificar(read('utilidades')), 'utilidades'), BOVEDA = data(read('boveda'), 'boveda'), BLOQUEADOR = data(read('bloqueador'), 'bloqueador')
 const ALMACEN = data(conDecodificar(read('almacen')), 'almacen'), INSPECTOR = data(conDecodificar(read('inspector')), 'inspector'), SWITCHER = data(read('cambiar'), 'cambiar')
 const DIALOGO = data(read('dialogo'), 'dialogo'), ELEGIR = data(read('elegir-perfil'), 'elegir-perfil')
 const ICON = fs.readFileSync(path.join(__dirname, '..', 'build', 'icon.svg'), 'utf8') // la vela, en Acerca de y en la bienvenida
@@ -35,7 +35,7 @@ const HELP = data(read('ayuda').replace('<!--teclas-->', KEYS.map(([k, d]) => `<
 let ICONOS_BARRA = {}
 const ICB = (() => {
   const h = read('titulo'), de = id => new RegExp(`id=${id}\\b[^>]*>\\s*(<svg[\\s\\S]*?</svg>)`).exec(h)?.[1] || ''
-  const o = { nav: [de('atras'), de('adelante')] }; for (const k of ['rec', 'ini', 'inf', 'her', 'uti', 'ia', 'mk', 'bov', 'ext', 'des', 'ajus']) o[k] = de(k)
+  const o = { nav: [de('atras'), de('adelante')] }; for (const k of ['rec', 'ini', 'inf', 'her', 'uti', 'ia', 'mk', 'bov', 'blq', 'ext', 'des', 'ajus']) o[k] = de(k)
   ICONOS_BARRA = o; return `<script>const ICB = ${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`
 })()
 // Los textos de cada sección, para el buscador de los ajustes (panel.js agrega los que llegan de main)
@@ -69,4 +69,4 @@ const WHY = {
 }
 const why = code => WHY[code] || (code <= -200 && code > -300 ? t('El certificado del sitio no es válido.') : t('Falló la carga.'))
 
-module.exports = { iconosBarra: () => ICONOS_BARRA, textos, PESTANAS, API, IA, AGENTE, TITLE, HELP, BAR, FIND, TOAST, DETAILS, INFO, HERRAMIENTAS, DESCARGAS, COMPARTIR, IMPRIMIR, DIALOGO, UTILIDADES, BOVEDA, ALMACEN, INSPECTOR, SWITCHER, ELEGIR, AUTH, PALETTE, MARKS, MARCAR, WELCOME, SECTIONS, SECTION, errorPage, why, viva, PASIVAS }
+module.exports = { iconosBarra: () => ICONOS_BARRA, textos, PESTANAS, API, IA, AGENTE, TITLE, HELP, BAR, FIND, TOAST, DETAILS, INFO, HERRAMIENTAS, DESCARGAS, COMPARTIR, IMPRIMIR, DIALOGO, UTILIDADES, BOVEDA, BLOQUEADOR, ALMACEN, INSPECTOR, SWITCHER, ELEGIR, AUTH, PALETTE, MARKS, MARCAR, WELCOME, SECTIONS, SECTION, errorPage, why, viva, PASIVAS }

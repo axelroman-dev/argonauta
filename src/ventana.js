@@ -22,7 +22,7 @@ const red = require('./red'), qr = require('./qr')
 const chatIA = require('./ia'), descargas = require('./descargas'), salirDe = require('./salir')
 const pestanas = require('./pestanas'), ordenes = require('./ordenes'), rellenar = require('./rellenar')
 const paletaDe = require('./paleta'), listasDe = require('./listas'), bienvenida = require('./bienvenida'), login = require('./login')
-const dialogo = require('./dialogo'), permisos = require('./permisos'), colgada = require('./colgada'), compartir = require('./compartir')
+const dialogo = require('./dialogo'), permisos = require('./permisos'), colgada = require('./colgada'), compartir = require('./compartir'), bloqueadorM = require('./bloqueador'), anuncios = require('./anuncios')
 const problemas = require('./problemas'), devtools = require('./devtools'), ajustesPanel = require('./panel'), almacen = require('./almacen'), cambiar = require('./cambiar'), inspector = require('./inspector'), probarApi = require('./api'), marcar = require('./marcar'), herramientas = require('./herramientas'), utilidades = require('./utilidades'), imprimir = require('./imprimir')
 
 const G = () => barraM.alto(), G2 = 28 // alto de la barra de título (Ajustes › Apariencia: compacta, normal o grande) y de su segunda fila (los estados, si hay)
@@ -99,7 +99,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   // Al mostrar una de las vistas de herramientas (el menú de la llave, ⓘ, Problemas, inspector, almacenamiento, marcar, una
   // sección de los ajustes) se cierran las otras, para que no se acumulen una encima de otra, y la nueva sube encima de
   // las de su nivel (si no, la que se creó después tapaba a la que se abría). Las secciones de los ajustes se cambian solas
-  const deHerramienta = () => [dv, alm, ins, api, mk, her, uti, bov, des, imp, com].flatMap(m => m.views()) // un módulo nuevo con una vista va aquí
+  const deHerramienta = () => [dv, alm, ins, api, mk, her, uti, bov, des, imp, com, blq].flatMap(m => m.views()) // un módulo nuevo con una vista va aquí
   const front = v => {
     const mine = panel.views().includes(v)
     if (!mine) panel.hide()
@@ -147,7 +147,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     get htmlFull() { return htmlFull }, keys: (e, i) => keys(e, i), contexto: () => dv.contexto(), verChat: () => ia.ver('agente'),
     get me() { return me }, snap: () => snap(), setups, sesiones, prefsP, visits, vistas, olvidar, world: c => world(c), portName: u => portName(u),
     get CMDS() { return CMDS }, get panel() { return panel }, get dv() { return dv }, get uti() { return uti }, get ia() { return ia }, get mk() { return mk } }
-  const dv = problemas(ctx), dt = devtools(ctx), panel = ajustesPanel(ctx), alm = almacen(ctx), sw = cambiar(ctx), ins = inspector(ctx), api = probarApi(ctx), mk = marcar(ctx), her = herramientas(ctx), uti = utilidades(ctx), ia = chatIA(ctx), des = descargas({ win, mem, P, bar, pal, mkv, front: ctx.front, over: ctx.over, note: ctx.note, layout: ctx.layout, rest: ctx.rest, onEsc: ctx.onEsc, msg: ctx.msg, ajustes: () => panel.open('descargas'), get ses() { return ses }, get me() { return me } }), imp = imprimir(Object.assign(Object.create(ctx), { des })), com = compartir(ctx), bov = boveda(Object.assign(Object.create(ctx), { url: () => wc.getURL(), ajustes: s => panel.open(s === 'credenciales' ? 'credenciales' : 'contrasenas') })), bovT = () => bov.visible() ? bov.hide() : bov.show(local(wc.getURL()) ? 'prueba' : ''), col = colgada(Object.assign(Object.create(ctx), { ours: () => dv.ours(), quitar: id => quitarToast(id) }))
+  const dv = problemas(ctx), dt = devtools(ctx), panel = ajustesPanel(ctx), alm = almacen(ctx), sw = cambiar(ctx), ins = inspector(ctx), api = probarApi(ctx), mk = marcar(ctx), her = herramientas(ctx), uti = utilidades(ctx), ia = chatIA(ctx), des = descargas({ win, mem, P, bar, pal, mkv, front: ctx.front, over: ctx.over, note: ctx.note, layout: ctx.layout, rest: ctx.rest, onEsc: ctx.onEsc, msg: ctx.msg, ajustes: () => panel.open('descargas'), get ses() { return ses }, get me() { return me } }), imp = imprimir(Object.assign(Object.create(ctx), { des })), com = compartir(ctx), blq = bloqueadorM(ctx), bov = boveda(Object.assign(Object.create(ctx), { url: () => wc.getURL(), ajustes: s => panel.open(s === 'credenciales' ? 'credenciales' : 'contrasenas') })), bovT = () => bov.visible() ? bov.hide() : bov.show(local(wc.getURL()) ? 'prueba' : ''), col = colgada(Object.assign(Object.create(ctx), { ours: () => dv.ours(), quitar: id => quitarToast(id) }))
   const fav = iconosM.deVentana({ iconos, privada: () => !!iso || process.argv.includes('--temp'), get ses() { return wc.session }, ...(tab && { pestana: png => win.ponerIcono(png) }), reducir: c => title.webContents.executeJavaScript(c), leer: async c => wc.executeJavaScriptInIsolatedWorld(1001, [{ code: c }]) })
   const paleta = paletaDe(ctx), listas = listasDe(ctx), bien = bienvenida(ctx), log = login(ctx), per = permisos.deVentana(ctx), dlg = dialogo({ win, mem, per, log, get wc() { return wc }, over: () => over(null), encima: () => over(OVER.at(-1)), layout: () => layout(), rest: () => rest(), onEsc: (v, f) => onEsc(v, f), msg: (v, f) => msg(v, f), pausa: () => col.imprimiendo() })
   ctx.dlg = dlg // login.js abre la bóveda propia con ella, al guardar
@@ -242,7 +242,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (tab) aLaTira()
     if (ot !== osTitle) { osTitle = ot; win.setTitle(ot) }
     const o = { pf: pastilla(), num: n, title: shown, url: u, local: local(u), cand: local(u) || !/^https?:/.test(u) ? '' : failed ? /^https:/.test(u) && certDe(ses, u)?.error ? 'mal' : '' : /^https:/.test(u) ? (c => !c?.error ? 'si' : c.aceptado ? 'acep' : 'mal')(certDe(ses, u)) : 'no', name: local(u) ? portName(u) : '', mode: ajustes.urlMode, changed: changed && !!u, chips: c.map(([a, b, d, tip, ...r]) => [a, b, d, atajosM.en(tip), ...r]), back: h.canGoBack(), fwd: h.canGoForward(),
-      loading: wc.isLoading() && !wc.getURL().startsWith('data:'), page: !!u, des: descargas.estado(P) || { n: 0, pct: 0, nueva: false }, oculto: barraM.ocultos(PG), orden: barraM.orden(), bar: barraM.pintura(cmds()), casa: inicioM.cfg(), pest: tab && !pestanas.una(), ia: chatIA.boton() ? ia.estado() : '',
+      loading: wc.isLoading() && !wc.getURL().startsWith('data:'), page: !!u, des: descargas.estado(P) || { n: 0, pct: 0, nueva: false }, blq: (({ aplica, on, permitido, n }) => ({ aplica, on, permitido, n }))(anuncios.estado(wc.id, failed || wc.getURL())), oculto: barraM.ocultos(PG), orden: barraM.orden(), bar: barraM.pintura(cmds()), casa: inicioM.cfg(), pest: tab && !pestanas.una(), ia: chatIA.boton() ? ia.estado() : '',
       mark: m ? m.f || t('Marcadores') : u ? '' : null }
     title.webContents.executeJavaScript(`state(${JSON.stringify(o)})`).catch(() => {})
     for (const w of wins) if (w.parent === me) w.soon() // su chip lleva este título
@@ -596,7 +596,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (adopted) { ses = adoptSes; page = new WebContentsView({ webContents: adopted }) }
     else { ses = iso || own || sessionFor(u); page = new WebContentsView({ webPreferences: { session: ses, webSecurity: !noCors } }) }
     const w = wc = page.webContents, wid = w.id
-    descargas.vigilar(ses, P); red.watch(ses, wid, (k, d) => w === wc && (k === 'nada' ? sinNada(d) : dv.netEvent(k, d)), P); w.once('destroyed', () => red.unwatch(wid))
+    descargas.vigilar(ses, P); require('./anuncios').vigilar(ses); red.watch(ses, wid, (k, d) => w === wc && (k === 'nada' ? sinNada(d) : dv.netEvent(k, d)), P); w.once('destroyed', () => red.unwatch(wid))
     w.on('destroyed', () => { if (w !== wc || win.isDestroyed()) return; muerta = true; if (saliendo) salir = true; win.close() }) // window.close() desde la página
     win.contentView.addChildView(page, 1); page.setBackgroundColor(u === 'about:blank' ? '#161618' : '#fff')
     per.fuera(); dlg.vigilar(w); col.vigilar(w); wc.on('before-input-event', (e, i) => keys(e, i, true)); if (active(sim())) emulate()
@@ -758,7 +758,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const jump = n => { const w = [...wins].find(x => x.nDe(me) === n); if (!w) return note(tab ? t('No hay pestaña {n}', { n }) : t('No hay ventana {n}', { n })); if (w !== me) w.focus() }
   const isoWin = () => blank() && !failed ? open('about:blank', true, { iso: true, gestorDe: PG, de: me }) : open(failed || wc.getURL(), false, { iso: true, gestorDe: PG, de: me })
   // La paleta de comandos y las herramientas de la llave (ordenes.js)
-  const { CMDS, TOOLS } = ordenes({ bovT, showBar, inicio, hist, reload, hard, showFind, paleta, des, imp, listas, fresh, pestana, tab, win, panel, isoWin, dup, sw, top, users, wipe, dt, dv, her, uti, ia, api, ins, alm, lan, nextSize, theme, network, cpu, region, cors, shot, shots, zoom, toggleHelp, verDocs, bien, reopen: (...a) => reopen(...a),
+  const { CMDS, TOOLS } = ordenes({ bovT, blq, showBar, inicio, hist, reload, hard, showFind, paleta, des, imp, listas, fresh, pestana, tab, win, panel, isoWin, dup, sw, top, users, wipe, dt, dv, her, uti, ia, api, ins, alm, lan, nextSize, theme, network, cpu, region, cors, shot, shots, zoom, toggleHelp, verDocs, bien, reopen: (...a) => reopen(...a),
     restaurar: () => { restored = false; restoreLast() }, pantalla: () => { f11 = !f11; fullscreen() }, borde: () => { border = !border; layout() } })
 
   // Una ventana guardada vuelve a su perfil: si lo tiene otro argonauta, la abre él (sin su historial de atrás y adelante);
@@ -794,7 +794,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   msg(title, m => { if (m.startsWith('arg:lugar:')) return barFija(m.slice(10)); if (m.startsWith('arg:otros:')) return barraM.otros(win, JSON.parse(m.slice(10)), CMDS, k => title.webContents.executeJavaScript(`boton(${JSON.stringify(k)}).click(), 1`).catch(() => {}), () => panel.open('apariencia')); if (m.startsWith('arg:pest:')) { if (tab) try { win.marco.op(JSON.parse(m.slice(9))) } catch {} return } if (m === 'arg:uti') return uti.toggle(); if (m.startsWith('arg:cmd:')) return CMDS.find(c => c[1] === m.slice(8))?.[2]?.(); if (m === 'arg:des') return des.toggle(); if (m === 'arg:ia') return ia.toggle()
     if (m === 'arg:iamenu') return chatMenu(win, { barra: () => panel.open('apariencia'), ajustes: () => panel.open('chatia'), ocultar: () => { chatIA.ponerBoton(false)
       note(t('Botón oculto: Ctrl+Alt+A sigue abriendo el chat; vuelve a mostrarlo en Ajustes › IA'), { id: 'ia', ms: 6000 }) } })
-    const x = /^arg:(info|her|cand|iso):(\d+)$/.exec(m); if (x) return x[1] === 'her' ? her.toggle(+x[2]) : dv.toggleInfo(+x[2], x[1] === 'info' ? false : x[1])
+    const x = /^arg:(info|her|cand|iso|blq):(\d+)$/.exec(m); if (x) return x[1] === 'blq' ? blq.toggle(+x[2]) : x[1] === 'her' ? her.toggle(+x[2]) : dv.toggleInfo(+x[2], x[1] === 'info' ? false : x[1])
     const r = /^arg:(chip:)?(\w+)$/.exec(m); if (r) (r[1] ? chip : ctl)[r[2]]?.(), /^(ajustes|ext|bov|perfil|bar|errs|mocks|blocks|headers|opener|version|nombre|marcar|recmenu|barramenu|casa|casamenu|inspector)$/.test(r[2]) || wc.focus() })
 
   // La ventana
@@ -835,8 +835,11 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   if (tab) win.on('medida', () => layout()) // cambió de tamaño mientras no se veía
   win.on('leave-full-screen', () => { if (full) { f11 = htmlFull = full = false; layout() } }) // salió por el gestor de ventanas
   win.on('app-command', (e, cmd) => cmd === 'browser-backward' ? hist(-1) : cmd === 'browser-forward' && hist(1)) // botones del ratón
+  // El bloqueador cortó algo de esta página: el número del botón y la tarjeta, al día
+  const alCortar = id => { if (wc && !wc.isDestroyed() && id === wc.id) { paintSoon(); blq.cambio() } }
+  anuncios.alCortar.add(alCortar)
   win.on('closed', () => { // BaseWindow no cierra sus vistas solo
-    per.fuera(); wins.delete(me); authCb?.(); authCb = null
+    anuncios.alCortar.delete(alCortar); per.fuera(); wins.delete(me); authCb?.(); authCb = null
     if (iso && ![...wins].some(w => w.iso === iso)) iso.clearStorageData().then(() => iso.clearCache()).catch(() => {}) // la última de esa sesión aislada: se olvida ya, no al salir
     for (const w of wins) w.paint() // su chip «↖» pasa a «cerrada»; con una sola ventana, sin número
     for (const v of [title, page, ...OVER.map(o => o.made), bien.view, tst, ...deHerramienta(), ...ia.views(), dt.view, ...panel.views(), ...sw.views()])

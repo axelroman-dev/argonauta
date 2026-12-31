@@ -365,6 +365,7 @@ argo dist/index.html       # a file on your computer</code></pre>
     <p>The puzzle button in the bar (or <kbd>Ctrl+Shift+K</kbd>) opens Settings › Extensions, with a catalog of the ones tested in argonauta: React, Vue, Redux, Svelte, Solid, Preact, MobX, Apollo and axe DevTools. Also from the terminal:</p>
 <pre><code>argo --instalar react vue redux svelte solid preact mobx apollo axe</code></pre>
     <p>They show as panels in the DevTools. Others from the Chrome Web Store install by their id, but Electron supports only part of the extensions API: the ones that live in their popup (Dark Reader, Wappalyzer) and password manager extensions don’t work.</p>
+    <p><strong>Ads and trackers</strong> are blocked by argonauta itself, without an extension (uBlock Origin doesn’t work in Electron): with EasyList and EasyPrivacy, by domain, on by default and never on localhost or your network. Its button on the right of the bar shows how many were blocked on the page and opens a card with the domains and a switch for the site (also in ⓘ); Settings › General turns it off and updates the lists.</p>
   </section>
 
   <section id="ajustes">

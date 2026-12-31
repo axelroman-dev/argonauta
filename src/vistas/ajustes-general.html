@@ -9,6 +9,10 @@
 <style>
   #pend { color: #e5c07b; font-size: 12px }
   .dos { display: grid; gap: 14px; grid-row: span 2; align-content: start } .dos .seg { flex-wrap: wrap }
+  .ads { grid-row: span 2; display: grid; gap: 8px; align-content: start } /* como .ops: a la derecha del título y su explicación */
+  .adsl { display: flex; align-items: center; gap: 10px; color: #777; font-size: 12px } .adsl button { height: 24px; padding: 0 10px }
+  .adsp { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; color: #777; font-size: 12px } .adsp .chip { height: 22px; padding: 0 8px; font-size: 12px }
+  #adsp:empty { display: none }
 </style>
 <header><h1>General</h1></header>
 <div id=rows>
@@ -33,6 +37,15 @@
     <b>{{Sesiones}}</b>
     <div id=sesiones class=ops></div>
     <p>{{En el perfil principal. Al apagarlo se borran sus sesiones y datos, y esos sitios pasan a ser temporales; lo de localhost no se toca. Las ventanas aisladas nunca guardan nada.}}</p>
+  </div>
+  <div class='f av'>
+    <b>{{Anuncios y rastreadores}}</b>
+    <div class=ads>
+      <div id=ads class=ops></div>
+      <div id=adsl class=adsl><span id=adse></span><button id=adsb>{{Actualizar las listas}}</button></div>
+      <div id=adsp class=adsp></div>
+    </div>
+    <p>{{Con EasyList y EasyPrivacy, por dominio. Nunca en localhost ni en tu red. Si un sitio se rompe, permítelo desde ⓘ.}}</p>
   </div>
   <div class=f>
     <b>{{Carpeta de configuración}}</b>
@@ -61,8 +74,15 @@
     dir.textContent = o.dir; desk = o.desk; menu.hidden = desk === null // null: Windows (el acceso directo es del instalador)
     document.getElementById('desk').textContent = desk ? '{{Instalado}}' : '{{No instalado}}'
     deskb.textContent = desk ? '{{Quitar}}' : '{{Instalar}}'
+    const a = o.anuncios
+    ops(ads, [{ k: 'on', n: '{{Bloquearlos fuera de localhost}}', d: '{{Las peticiones a sus dominios no salen; la página principal siempre carga}}', on: a.on }], 'anuncios')
+    adsl.hidden = adsp.hidden = !a.on
+    adse.textContent = (a.n ? $t('{{{n} dominios · actualizadas el {f}}}', { n: a.n.toLocaleString($lang), f: new Date(a.fecha).toLocaleDateString($lang) }) : '{{Todavía sin las listas: se bajan al arrancar}}') + (a.error ? ' · ' + $t('{{no se pudieron bajar: {e}}}', { e: a.error }) : '')
+    adsp.replaceChildren(...(a.permitidos.length ? [el('span', { textContent: '{{Permitidos:}}' })] : []), ...a.permitidos.map(s => {
+      const c = el('button', { className: 'chip', title: '{{Volver a bloquear en este sitio}}', textContent: s + ' ✕' }); c.onclick = () => ask({ op: 'anuncios', quitar: s }); return c }))
     status(o.msg || '', o.bad)
   }
+  adsb.onclick = () => { adsb.disabled = true; adse.textContent = '{{Bajando…}}'; ask({ op: 'anuncios', actualizar: true }) }
 
   for (const b of idioma.children) b.onclick = () => ask({ op: 'idioma', v: b.dataset.v })
   reini.onclick = () => ask({ op: 'reiniciar' })

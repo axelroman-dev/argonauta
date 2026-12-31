@@ -1,0 +1,69 @@
+<!--
+  El bloqueador de anuncios y rastreadores (bloqueador.js): una tarjeta debajo de su botón de la barra, como la de ⓘ. Arriba, el sitio y
+  cuántos cortó en esta página; un interruptor para este sitio (permitirlos: la página se recarga) y la lista de dominios cortados, los que
+  más primero. Abajo, el interruptor general y el estado de las listas, con «Ajustes…». En localhost, una IP privada o una página interna, dice
+  que ahí no se bloquea nada. main llama a open({ x, aplica, on, permitido, sitio, n, hosts: [[host, n]], listas: { n, fecha, error } }) y,
+  mientras está abierta, a open() otra vez con lo nuevo. Avisa arg:blq:{ op: 'sitio' | 'on' (on) | 'ajustes' } y arg:blq-close (clic fuera;
+  Esc lo maneja main).
+-->
+<style>
+  :root { color-scheme: dark }
+  [hidden] { display: none !important }
+  body { margin: 0; height: 100vh; overflow: hidden; background: #0000; font: 13px system-ui; color: #ccc }
+  #c { position: absolute; top: 4px; box-sizing: border-box; width: 340px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px);
+    display: flex; flex-direction: column; background: #1c1c1f; border: 1px solid #3a3a40; border-radius: 10px; box-shadow: 0 14px 36px #000b; overflow: hidden }
+  #h { display: flex; align-items: center; gap: 12px; padding: 14px 16px 12px }
+  #ic { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: #1f3326; color: #81c995 }
+  #c.no #ic { background: #2a2a2f; color: #77777f }
+  #h div { min-width: 0 } #h b { display: block; color: #eee; font-weight: 600; font-size: 14px } #s { color: #8a8a92; font: 12px ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  #n { margin-left: auto; text-align: right; color: #81c995; font: 600 22px/1 system-ui; font-variant-numeric: tabular-nums } #n small { display: block; margin-top: 3px; color: #77777f; font: 11px system-ui }
+  #c.no #n { color: #77777f }
+  .fila { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-top: 1px solid #2a2a2e; cursor: pointer }
+  .fila span { flex: 1 } .fila small { display: block; color: #77777f; font-size: 11.5px }
+  .sw { all: unset; flex: none; position: relative; width: 34px; height: 20px; border-radius: 10px; background: #3a3a40; cursor: pointer }
+  .sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #bbb; transition: left .12s }
+  .sw.on { background: #2f6b45 } .sw.on::after { left: 17px; background: #fff } .sw:focus-visible { outline: 2px solid #4a7db8; outline-offset: 2px }
+  #l { overflow: auto; padding: 0 16px 8px; border-top: 1px solid #2a2a2e }
+  h3 { margin: 10px 0 4px; font: 600 11px system-ui; color: #77777d; text-transform: uppercase; letter-spacing: .05em }
+  .d { display: flex; gap: 10px; padding: 3px 0; font: 12px ui-monospace, monospace } .d span { flex: 1; color: #ddd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .d i { font-style: normal; color: #77777f }
+  .e { padding: 12px 16px; color: #8a8a92; line-height: 1.45; border-top: 1px solid #2a2a2e }
+  footer { display: flex; align-items: center; gap: 10px; padding: 9px 16px; border-top: 1px solid #2a2a2e; color: #66666e; font-size: 11.5px }
+  footer span { flex: 1 } footer button { all: unset; color: #8ab4f8; cursor: pointer } footer button:hover { text-decoration: underline }
+</style>
+<div id=c role=dialog aria-labelledby=t>
+  <div id=h>
+    <span id=ic><svg width=20 height=20 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.3 stroke-linecap=round><circle cx=8 cy=8 r=5.8 /><path d="M3.9 3.9l8.2 8.2"/></svg></span>
+    <div><b id=t>{{Bloqueador}}</b><div id=s></div></div>
+    <div id=n></div>
+  </div>
+  <div class=fila id=fs><span>{{Bloquear en este sitio}}<small id=fsd></small></span><button class=sw id=sitio role=switch></button></div>
+  <div id=l></div>
+  <div class=e id=e hidden></div>
+  <div class=fila id=fg><span>{{Bloqueador encendido}}<small>{{En todos los sitios, menos localhost y tu red}}</small></span><button class=sw id=gen role=switch></button></div>
+  <footer><span id=li></span><button id=aj>{{Ajustes…}}</button></footer>
+</div>
+<script>
+  const el = (t, p = {}, ...h) => { const e = Object.assign(document.createElement(t), p); e.append(...h); return e }
+  const send = o => console.log('arg:blq:' + JSON.stringify(o))
+  const sw = (b, on) => { b.classList.toggle('on', on); b.setAttribute('aria-checked', on) }
+  function open(o) {
+    if (o.x != null) c.style.left = Math.max(8, Math.min(o.x - 8, innerWidth - c.offsetWidth - 8)) + 'px'
+    const corta = o.aplica && o.on && !o.permitido
+    c.classList.toggle('no', !corta)
+    s.textContent = o.aplica ? o.sitio : '{{Esta página}}'
+    n.replaceChildren(String(corta ? o.n : 0), el('small', { textContent: corta ? (o.n === 1 ? '{{bloqueado}}' : '{{bloqueados}}') : !o.on ? '{{apagado}}' : o.permitido ? '{{permitido}}' : '{{sin bloquear}}' }))
+    fs.hidden = !o.aplica || !o.on; sw(sitio, !o.permitido)
+    fsd.textContent = o.permitido ? '{{Permitidos: los anuncios de este sitio cargan}}' : '{{Al cambiarlo, la página se recarga}}'
+    e.hidden = o.aplica && o.on && (o.permitido || o.hosts.length > 0)
+    e.textContent = !o.aplica ? '{{En localhost, tu red y las páginas internas no se bloquea nada: son tus apps.}}' : !o.on ? '{{El bloqueador está apagado: todo carga.}}'
+      : !o.listas.n ? '{{Todavía sin las listas: se bajan al arrancar.}}' : '{{Nada que bloquear en esta página por ahora.}}'
+    l.hidden = !corta || !o.hosts.length
+    l.replaceChildren(el('h3', { textContent: '{{Dominios bloqueados}}' }), ...o.hosts.map(([h, k]) => el('div', { className: 'd', title: h }, el('span', { textContent: h }), el('i', { textContent: '×' + k }))))
+    sw(gen, o.on)
+    li.textContent = o.listas.n ? $t('{{EasyList y EasyPrivacy · {n} dominios}}', { n: o.listas.n.toLocaleString($lang) }) + (o.listas.error ? ' · {{sin actualizar}}' : '') : '{{Sin las listas todavía}}'
+  }
+  fs.onclick = () => send({ op: 'sitio' })
+  fg.onclick = () => send({ op: 'on', on: !gen.classList.contains('on') })
+  aj.onclick = () => send({ op: 'ajustes' })
+  onmousedown = e => { if (!c.contains(e.target)) console.log('arg:blq-close') }
+</script>

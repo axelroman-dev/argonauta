@@ -96,6 +96,8 @@
   #u:hover i:not(.sin) { color: #8a8a93 }
   #u .lh { color: #81c995 } #u .pu { color: #b4f0c3; font-weight: 600 } /* localhost: el host en verde y el puerto, lo que más importa, resaltado */
   /* descargas: la flecha, con su avance debajo; un punto si terminó algo que no se vio */
+  #blq { position: relative } #blq.apag { opacity: .45 } /* el bloqueador: apagado o permitido en este sitio, tenue; el número, lo cortado en esta página */
+  #blq b { display: block; width: auto; height: auto; box-sizing: border-box; position: absolute; right: 0; top: 3px; min-width: 9px; padding: 0 3px; border-radius: 6px; background: #2f6b45; color: #fff; font: 600 8.5px/12px system-ui; text-align: center; pointer-events: none }
   #des { position: relative } #des.nueva { color: #fff } #des.nueva::after { content: ''; position: absolute; right: 5px; top: 5px; width: 5px; height: 5px; border-radius: 50%; background: #8ab4f8 } #des.va { color: #8ab4f8 }
   #des i { position: absolute; left: 6px; right: 6px; bottom: 2px; height: 2px; border-radius: 1px; background: #34343a; overflow: hidden }
   #des i::after { content: ''; display: block; height: 100%; width: var(--p, 0%); background: #8ab4f8; transition: width .3s }
@@ -150,7 +152,7 @@
 </span>
 <span id=pf hidden onclick="console.log(pf.classList.contains('iso') ? 'arg:iso:' + Math.round(pf.getBoundingClientRect().left) : 'arg:perfil')"></span><span class=pi id=pi></span><div id=t><img id=fi alt=''><span id=nu hidden></span><span id=lo hidden onclick="console.log('arg:nombre')"></span><span id=ti>argonauta</span><span id=s hidden>|</span><span id=ca hidden onclick="console.log('arg:cand:' + Math.round(ca.getBoundingClientRect().left))"></span><span id=u hidden title="{{Clic para editar (Ctrl+L) · clic derecho, inspeccionar (Ctrl+Alt+L)}}"></span><button id=tx title="{{Cerrar la pestaña}}"><svg width=9 height=9 fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round><path d="M1.5 1.5l6 6M7.5 1.5l-6 6"/></svg></button></div><span class=pd id=pd></span><span class=nv id=mas hidden title="{{Pestaña nueva}}"><svg width=12 height=12 fill=none stroke=currentColor stroke-width=1.5 stroke-linecap=round><path d="M6 1.5v9M1.5 6h9"/></svg></span><span id=hueco></span>
 <span id=k></span>
-<span id=der><span class=nv id=mk hidden onclick="console.log('arg:marcar')"><svg width=13 height=13 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.3 stroke-linejoin=round><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg></span>
+<span id=der><span class=nv id=blq title="{{Bloqueador de anuncios}}" onclick="console.log('arg:blq:' + izq(this))"><svg width=14 height=14 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.3 stroke-linecap=round><circle cx=8 cy=8 r=5.8 /><path d="M3.9 3.9l8.2 8.2"/></svg><b hidden></b></span><span class=nv id=mk hidden onclick="console.log('arg:marcar')"><svg width=13 height=13 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.3 stroke-linejoin=round><path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"/></svg></span>
 <span class=nv id=bov title="{{Bóveda de contraseñas (Ctrl+Shift+Y)}}" onclick="console.log('arg:bov')"><svg width=14 height=14 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.3 stroke-linejoin=round><path d="M8 1.5l5.5 2v4.2c0 3.3-2.3 5.8-5.5 6.8-3.2-1-5.5-3.5-5.5-6.8V3.5z"/></svg></span>
 <span class=nv id=ext title="{{Extensiones (Ctrl+Shift+K)}}" onclick="console.log('arg:ext')"><svg width=14 height=14 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.3 stroke-linejoin=round><path d="M2.5 4.5h3a1.5 1.5 0 1 1 3 0h3v3a1.5 1.5 0 1 1 0 3v3h-3a1.5 1.5 0 1 0-3 0h-3v-3a1.5 1.5 0 1 0 0-3z"/></svg></span>
 <span class=nv id=des onclick="console.log('arg:des')"><svg width=13 height=13 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round stroke-linejoin=round><path d="M8 1.5v8M4.5 6.5L8 10l3.5-3.5M2.5 13h11"/></svg><i hidden></i></span>
@@ -166,7 +168,7 @@
 <!--arrastre-->
 <script>
   let flash = false, tm, last, orden = '', PIEZAS = {}
-  const FIJOS = { rec, ini, inf, her, uti, ia, mk, bov, ext, des, ajus, pf }, FLECHAS = [atras, adelante] // fuera de la página un rato, su id no los nombra
+  const FIJOS = { rec, ini, inf, her, uti, ia, mk, bov, blq, ext, des, ajus, pf }, FLECHAS = [atras, adelante] // fuera de la página un rato, su id no los nombra
   // Una pieza que agregó el usuario: 'sep:1', 'esp:1' o 'cmd:<id>' (un comando de la paleta: arg:cmd:<id>; null si ya no existe)
   const pieza = (k, c) => {
     if (k.startsWith('sep:') || k.startsWith('esp:')) { const e = document.createElement('i'); e.className = k.slice(0, 3); return [e] }
@@ -185,7 +187,7 @@
     rec.title = o.loading ? '{{Detener la carga}}' : '{{Recargar (Ctrl+R). Sin caché: Shift+clic, clic derecho o Ctrl+Shift+R}}'
     pb.classList.toggle('on', !!o.loading); inf.classList.toggle('off', !o.page); her.classList.toggle('off', !o.page)
     atras.hidden = adelante.hidden = no('nav'); rec.hidden = no('rec'); ini.hidden = no('ini'); inf.hidden = no('inf'); her.hidden = no('her'); uti.hidden = no('uti')
-    ajus.hidden = no('ajus'); mini.hidden = maxi.hidden = o.pest || no('mm'); cerr.hidden = !!o.pest; des.hidden = no('des'); ext.hidden = no('ext'); bov.hidden = no('bov')
+    ajus.hidden = no('ajus'); mini.hidden = maxi.hidden = o.pest || no('mm'); cerr.hidden = !!o.pest; des.hidden = no('des'); ext.hidden = no('ext'); bov.hidden = no('bov'); blq.hidden = no('blq')
     const b = o.bar, cl = document.body.classList
     cl.toggle('compacta', b.tam === 'compacta'); cl.toggle('grande', b.tam === 'grande'); cl.toggle('uaj', b.url === 'ajustada'); cl.toggle('umed', b.url === 'medida'); r1.style.setProperty('--ancho', b.ancho + '%'); cl.toggle('vizq', b.vent === 'izq')
     r1.style.setProperty('--alto', b.alto + 'px')
@@ -235,6 +237,10 @@
     nu.hidden = !o.num; nu.textContent = o.num || ''; nu.title = $t('{{Ventana {n}: Ctrl+{n} vuelve a ella}}', { n: o.num })
     mk.hidden = o.mark == null || no('mk'); mk.classList.toggle('on', !!o.mark)
     mk.title = o.mark ? $t('{{En marcadores ({c}): clic para moverla o quitarla (Ctrl+D)}}', { c: o.mark }) : '{{Guardar en marcadores (Ctrl+D)}}'
+    if (o.blq) { const b = o.blq, corta = b.aplica && b.on && !b.permitido; blq.classList.toggle('apag', !b.on || (b.aplica && b.permitido))
+      blq.lastElementChild.hidden = !(corta && b.n); blq.lastElementChild.textContent = b.n > 99 ? '99+' : b.n
+      blq.title = (!b.on ? '{{Bloqueador de anuncios: apagado}}' : !b.aplica ? '{{Bloqueador de anuncios: en localhost no bloquea}}' : b.permitido ? '{{Bloqueador de anuncios: permitidos en este sitio}}'
+        : $t(b.n === 1 ? '{{Bloqueador de anuncios: 1 bloqueado en esta página}}' : '{{Bloqueador de anuncios: {n} bloqueados en esta página}}', { n: b.n })) }
     { const d = o.des; des.classList.toggle('va', !!d.n); des.classList.toggle('nueva', !d.n && !!d.nueva); des.classList.toggle('ns', d.pct < 0)
       des.lastElementChild.hidden = !d.n; des.style.setProperty('--p', d.pct + '%')
       des.title = (d.n ? $t(d.n === 1 ? '{{Descargando 1 archivo}}' : '{{Descargando {n} archivos}}', { n: d.n }) + (d.pct >= 0 ? ` · ${d.pct} %` : '') : '{{Descargas}}') + ' (Ctrl+J)' }
@@ -249,7 +255,7 @@
   }
   // Con poco lugar (ventana angosta, móvil), los botones pasan de a uno al menú ⋯, primero los menos usados, hasta que la URL tenga el suyo. Atrás, recargar y
   // los de la ventana se quedan siempre; las descargas, mientras haya algo que mostrar
-  const GUARDA = ['uti', 'ini', 'ia', 'cmd', 'ext', 'bov', 'inf', 'des', 'mk', 'her', 'ajus', 'adelante']
+  const GUARDA = ['uti', 'ini', 'ia', 'cmd', 'blq', 'ext', 'bov', 'inf', 'des', 'mk', 'her', 'ajus', 'adelante']
   const boton = k => k === 'adelante' ? adelante : FIJOS[k] || PIEZAS[k], izq = e => Math.round((e.classList.contains('gu') ? otros : e).getBoundingClientRect().left)
   let guardados = []
   function cabe() {

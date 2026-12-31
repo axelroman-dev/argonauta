@@ -13,6 +13,24 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
   Reader, Wappalyzer y ColorZilla viven en su ventanita, que Electron no tiene). Por id queda como avanzado, con el aviso. **Antes de sumar una al
   catálogo, cargarla en Electron y ver que su service worker arranca.** El botón de la pieza (`ext` en `barra.js`, visible por default, a la derecha
   junto a descargas) abre Ajustes › Extensiones.
+- **Bloqueador de anuncios y rastreadores** (30 de diciembre de 2026, pedido del usuario: «uBlock Origin instalado por defecto»). **Probado y
+  descartado:** uBlock Origin 1.78.2 (MV2, de su GitHub; ya no está en la Web Store) carga pero no bloquea nada (le faltan `webNavigation`,
+  `contextMenus` y `privacy`), y uBO Lite (MV3) se cae al arrancar sin `chrome.commands` (y `declarativeNetRequest` no existe en Electron). Las
+  demás (AdGuard, Ghostery, Privacy Badger) usan lo mismo. **Hecho propio, como Brave** (`anuncios.js`): de EasyList y EasyPrivacy solo las reglas
+  `||dominio^` (sin opciones, o con tipos de recurso y `third-party`: entonces solo desde otro sitio); las de ruta, `$domain=` y `$~third-party`,
+  no. Un dominio con una excepción `@@` vale 0 y no se bloquea, ni sus subdominios aunque un padre esté en la lista (mejor dejar pasar que romper):
+  ~102 000 dominios, ~80 ms de compilar, `bloqueador.json` de 2,4 MB en la máquina (sin sync). Se renueva cada 24 h, 8 s después de arrancar
+  (`ARGONAUTA_SIN_LISTAS` lo apaga en las pruebas; `ARGONAUTA_LISTAS`, otras URLs). Corta en `onBeforeRequest` de cada sesión (nadie más lo usaba);
+  nunca la página principal ni nada desde o hacia localhost, `127.x` o una IP privada. Encendido por defecto; `ajustes.json` → `bloqueador: { on,
+  permitidos: [sitio] }`, de la máquina; el sitio, `historial.sitio()`. ⓘ cuenta lo cortado en la página (se reinicia al navegar) y tiene
+  «Permitir/Bloquear anuncios en este sitio», que recarga. Sin filtros cosméticos (puede quedar el hueco del anuncio). Con las listas reales:
+  CNN, 40 cortadas y la página bien; The Guardian, 10.
+  **Su botón y su tarjeta** (mismo día, pedido del usuario: «una pantalla propia y un ícono a la derecha, visible por defecto»): `blq` en
+  `barra.js` (el primero del lado derecho, antes de la estrella: pedido del usuario; un orden guardado de antes lo recibe al final de la derecha), un círculo tachado (el escudo ya es de
+  la bóveda), con el número de la página (`#blq b`: los `b` de la barra son los botones de la ventana, hay que anular su ancho) y tenue si está
+  apagado o permitido. La tarjeta (`bloqueador.js` + `bloqueador.html`, en `deHerramienta()`), debajo del botón como la de ⓘ: el sitio y el número,
+  «Bloquear en este sitio» (recarga), los dominios cortados con su cuenta (`anuncios.dominios()`), el interruptor general y «Ajustes…». Se pone al
+  día mientras está abierta: `anuncios.alCortar` avisa a la ventana (repinta el botón y la tarjeta, agrupado). Comando `bloqueador` en la paleta, sin atajo.
 - **Mocks y CORS:** `mocks.json` por host (como `usuarios.json`), respondido por CDP (`Fetch`) solo en las URLs que
   coinciden. `Ctrl+Shift+X` vuelve a crear la vista con `webSecurity: false`, solo en localhost, y se reactiva al salir.
   **Ruta lenta** (18 de diciembre de 2026): una regla de mocks con `real: true`, no un archivo ni una sección aparte: la petición va

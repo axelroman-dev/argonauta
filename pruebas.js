@@ -12,11 +12,12 @@ for (const d of fs.readdirSync(os.tmpdir())) if (d.startsWith('argonauta-prueba-
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), `argonauta-prueba-${process.pid}-`))
 app.setPath('appData', dir); app.setPath('pictures', dir); app.setPath('downloads', path.join(dir, 'Descargas'))
 process.env.ARGONAUTA_IDIOMA = 'es' // las pruebas miran los textos en español, sea cual sea el idioma del sistema
+process.env.ARGONAUTA_SIN_LISTAS = '1' // el bloqueador no baja las listas de verdad: la prueba le da las suyas
 process.env.ARGONAUTA_SYNC_MS = '300' // el sync tras guardar, enseguida
 process.env.ARGONAUTA_KEEPASSXC = path.join(os.tmpdir(), `argonauta-sin-keepassxc-${process.pid}`) // nunca el KeePassXC de verdad del que corre las pruebas (su prueba pone uno falso)
 process.env.ARGONAUTA_LLAVERO ||= 'prueba' // las contraseñas de argonauta: un llavero del sistema falso, igual en Linux (Xvfb no tiene), Windows y macOS // las capturas también van al directorio temporal
 fs.mkdirSync(path.join(dir, 'argonauta')); fs.writeFileSync(path.join(dir, 'argonauta', 'ajustes.json'), '{ "bienvenida": "prueba" }') // sin la bienvenida
-app.commandLine.appendSwitch('host-resolver-rules', 'MAP externo.test 127.0.0.1, MAP proxmox.test 127.0.0.1')
+app.commandLine.appendSwitch('host-resolver-rules', 'MAP externo.test 127.0.0.1, MAP proxmox.test 127.0.0.1, MAP anuncio.test 127.0.0.1, MAP *.anuncio.test 127.0.0.1, MAP rastreo.test 127.0.0.1')
 app.commandLine.appendSwitch('use-fake-device-for-media-stream') // una cámara y un micrófono de mentira
 // Extensión de prueba: un script estático y otro que registra su service worker (como React DevTools)
 const ext = path.join(dir, 'argonauta', 'extensiones', 'prueba'); fs.mkdirSync(ext, { recursive: true })
@@ -625,6 +626,44 @@ web.on('listening', () => tls.on('listening', () => {
       const aj = require('./src/ajustes'); aj.save({ visor: false }); try { await abrir('json'); await wait(200); if (await js(wc(), `!!${S}`)) throw new Error('apagado, siguió') } finally { aj.save({ visor: undefined }) }
       await go(`${L}/dos`, 'Dos')
     })
+    await check('bloqueador de anuncios: las listas (por dominio, con excepciones), corta fuera de localhost, nunca en localhost, permitir por sitio, ⓘ y apagarlo', async () => {
+      const an = require('./src/anuncios'), aj = require('./src/ajustes'), E = `http://externo.test:${P}`
+      // las listas: solo ||dominio^ (con tipos o third-party); las excepciones valen también para los subdominios
+      const lista = ['||anuncio.test^', '||rastreo.test^$third-party,script', '@@||bueno.anuncio.test^$domain=x.com', '||ruta.test/ads/', '||solo-aqui.test^$domain=a.com', '||propio.test^$~third-party',
+        ...Array.from({ length: 10 }, (_, i) => `||relleno${i}.test^`)].join('\n')
+      process.env.ARGONAUTA_LISTAS = 'data:text/plain,' + encodeURIComponent(lista)
+      try { await an.actualizar(true) } finally { delete process.env.ARGONAUTA_LISTAS }
+      const r = JSON.parse(fs.readFileSync(an.F(), 'utf8')).reglas
+      if (r['anuncio.test'] !== 1 || r['rastreo.test'] !== 3 || r['bueno.anuncio.test'] !== 0 || 'ruta.test' in r || 'solo-aqui.test' in r || 'propio.test' in r) throw new Error('reglas: ' + JSON.stringify(r))
+      if (!an.info().n || an.info().error) throw new Error('info: ' + JSON.stringify(an.info()))
+      const pide = (u, w = wc()) => js(w, `fetch(${JSON.stringify(u)}, { mode: 'no-cors' }).then(() => 'llega', () => 'cortada')`)
+      await go(`${E}/dos`, 'Dos')
+      if (await pide(`http://x.anuncio.test:${P}/a.js`) !== 'cortada') throw new Error('un anuncio desde un sitio externo llegó')
+      if (await pide(`http://bueno.anuncio.test:${P}/a.js`) !== 'llega') throw new Error('la excepción no vale')
+      if (await pide(`http://rastreo.test:${P}/a.js`) !== 'cortada') throw new Error('third-party desde otro sitio llegó')
+      if (await pide(`${E}/dos`) !== 'llega') throw new Error('cortó al propio sitio')
+      if (an.contadas(wc().id) !== 2) throw new Error('cuenta: ' + an.contadas(wc().id))
+      // el botón de la barra (a la derecha, visible por defecto) con el número, y su tarjeta: lo cortado, de qué dominios, permitir en el sitio
+      const tj = c => js(view('titulo').webContents, c)
+      await until(async () => await tj('!blq.hidden && der.contains(blq) && blq.lastElementChild.textContent') === '2', 'el número en el botón')
+      await tj('blq.click(), 1'); const bq = await until(() => view('bloqueador')?.getVisible() && view('bloqueador'), 'la tarjeta'), bj = c => js(bq.webContents, c)
+      await until(async () => await bj('n.firstChild.textContent + "|" + s.textContent + "|" + [...l.querySelectorAll(".d span")].map(e => e.textContent).sort().join()') === '2|externo.test|rastreo.test,x.anuncio.test', 'lo cortado en la tarjeta')
+      if (process.env.FOTOS) { await wait(400); fs.writeFileSync(path.join(process.env.FOTOS, 'bloqueador.png'), (await bq.webContents.capturePage()).toPNG()); fs.writeFileSync(path.join(process.env.FOTOS, 'bloqueador-barra.png'), (await view('titulo').webContents.capturePage()).toPNG()) }
+      await bj('fs.click(), 1'); await until(() => an.permitido(`${E}/dos`), 'permitido desde la tarjeta'); await titled('Dos')
+      await until(async () => await bj('n.lastChild.textContent') === 'permitido' && await tj('blq.classList.contains("apag") && blq.lastElementChild.hidden'), 'permitido: la tarjeta y el botón tenue')
+      await bj('fs.click(), 1'); await until(() => !an.permitido(`${E}/dos`), 'bloquear otra vez'); await titled('Dos')
+      key(bq.webContents, 'Escape'); await until(() => !bq.getVisible(), 'Esc la cierra')
+      await go(`${L}/dos`, 'Dos'); if (await pide(`http://x.anuncio.test:${P}/a.js`) !== 'llega') throw new Error('cortó desde localhost')
+      // permitirlo en el sitio (lo que hace el botón de ⓘ) y apagarlo
+      await go(`${E}/dos`, 'Dos'); an.permitir(`${E}/dos`, true); if (!an.permitido(`${E}/otra`)) throw new Error('permitido por sitio')
+      if (await pide(`http://x.anuncio.test:${P}/a.js`) !== 'llega') throw new Error('permitido, igual cortó')
+      an.permitir(`${E}/dos`, false); if (await pide(`http://x.anuncio.test:${P}/a.js`) !== 'cortada') throw new Error('volver a bloquear')
+      an.encender(false); try { if (await pide(`http://x.anuncio.test:${P}/a.js`) !== 'llega') throw new Error('apagado, igual cortó') } finally { an.encender(true) }
+      if (aj.prefs.bloqueador?.on !== undefined) throw new Error('encendido de vuelta: sin la clave')
+      const o = require('./src/info').secciones({ u: `${E}/dos`, ads: { on: true, permitido: false, n: 2 } }), fila = o.secs[0].filas.find(f => f[0] === 'Anuncios y rastreadores')
+      if (fila?.[1] !== '2 bloqueados' || !o.acc.some(([k, n]) => k === 'anuncios' && n === 'Permitir anuncios en este sitio')) throw new Error('ⓘ: ' + JSON.stringify([fila, o.acc]))
+      fs.rmSync(an.F(), { force: true }); an.cargar(); aj.save({ bloqueador: undefined })
+    })
     await check('caída del proceso de la página', async () => {
       await go(`${L}/dos`, 'Dos'); const caida = new Promise(r => wc().once('render-process-gone', r)); wc().forcefullyCrashRenderer()
       await Promise.race([caida, wait(20000)]); await titled('La página se cayó') // Electron avisa cuando el sistema termina de guardar el volcado (systemd-coredump): segundos, con carga
@@ -1110,13 +1149,13 @@ web.on('listening', () => tls.on('listening', () => {
       await go(`${L}/dos`, 'Dos')
       try {
         shown = null; await T('inf.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })), 1'); const m = await until(() => shown, 'menú')
-        if (m.items.filter(i => i.type === 'checkbox').length !== 14 || !m.items.every(i => i.type !== 'checkbox' || i.checked === (i.label !== 'Título de la página'))) throw new Error('casillas')
+        if (m.items.filter(i => i.type === 'checkbox').length !== 15 || !m.items.every(i => i.type !== 'checkbox' || i.checked === (i.label !== 'Título de la página'))) throw new Error('casillas')
         m.items.find(i => i.label === 'Herramientas de desarrollo').click(); await until(() => T('her.hidden && !inf.hidden && !des.hidden'), 'la llave, oculta')
         m.items.find(i => i.label === 'Chat con IA').click(); await until(() => T('ia.hidden'), 'el chat, oculto')
         if (aj.prefs.barra?.her !== false || aj.prefs.ia?.boton !== false) throw new Error('sin guardar')
         shown.items.at(-1).click(); const g = await until(() => view('apariencia')?.getVisible() && view('apariencia'), 'Ajustes › Apariencia'), ev = c => js(g.webContents, c)
         const hay = () => ev('[...document.querySelectorAll("#bar .it")].map(e => e.dataset.k).join() + " / " + [...document.querySelectorAll("#bandeja .it")].map(e => e.dataset.k).join()')
-        await until(async () => await hay() === 'nav,rec,ini,inf,uti,pf,mk,bov,ext,des,ajus / her,ia' && await ev('!ordn.hidden && document.querySelectorAll("#fijos .sw").length === 2'), 'la barra y la bandeja')
+        await until(async () => await hay() === 'nav,rec,ini,inf,uti,pf,blq,mk,bov,ext,des,ajus / her,ia' && await ev('!ordn.hidden && document.querySelectorAll("#fijos .sw").length === 2'), 'la barra y la bandeja')
         if (!await ev('/Herramientas/.test(document.querySelector("#bandeja [data-k=her]").textContent) && !!document.querySelector("#bar [data-k=nav] svg + svg")')) throw new Error('íconos o nombres')
         // que se puedan arrastrar de verdad: Chromium no arrastra un <button>, ni nada con all: unset sin -webkit-user-drag (las pruebas mandan los eventos a mano)
         if (!await ev('[...document.querySelectorAll(".it")].every(e => e.tagName !== "BUTTON" && e.draggable && getComputedStyle(e).webkitUserDrag === "element")')) throw new Error('los botones no se pueden arrastrar')
@@ -1136,14 +1175,14 @@ web.on('listening', () => tls.on('listening', () => {
     })
     await check('barra de título: ordenar los botones y pasarlos al otro lado, arrastrando o con el teclado', async () => {
       const aj = require('./src/ajustes'), T = c => js(title.webContents, c), ids = d => T(`[...${d}.children].map(e => e.id).join()`)
-      await go(`${L}/dos`, 'Dos'); if (await ids('nav') !== 'atras,adelante,rec,ini,inf,her,uti,ia,pf' || await ids('der') !== 'mk,bov,ext,des,ajus') throw new Error(await ids('nav') + ' ' + await ids('der'))
+      await go(`${L}/dos`, 'Dos'); if (await ids('nav') !== 'atras,adelante,rec,ini,inf,her,uti,ia,pf' || await ids('der') !== 'blq,mk,bov,ext,des,ajus') throw new Error(await ids('nav') + ' ' + await ids('der'))
       try {
         ;[...require('./src/comun').wins].find(w => w.win === win).ajustes('apariencia'); const g = await until(() => view('apariencia')?.getVisible() && view('apariencia'), 'Apariencia'), ev = c => js(g.webContents, c)
         // suelta a sobre b, a su izquierda (o a su derecha); de la bandeja también
         const suelta = (a, b, der) => ev(`(() => { const f = k => document.querySelector('#bar [data-k=' + k + '], #bandeja [data-k=' + k + ']'), dt = new DataTransfer(), a = f('${a}'), b = f('${b}'), r = b.getBoundingClientRect(), o = { bubbles: true, cancelable: true, dataTransfer: dt, clientX: ${der} ? r.right - 2 : r.left + 2, clientY: r.top + 5 }
           a.dispatchEvent(new DragEvent('dragstart', o)); b.dispatchEvent(new DragEvent('dragover', o)); b.dispatchEvent(new DragEvent('drop', o)); a.dispatchEvent(new DragEvent('dragend', o)); return 1 })()`)
         await until(() => ev('ordn.hidden && document.querySelectorAll("#bar .it").length === 13'), 'los que se mueven')
-        await suelta('uti', 'mk', false); await until(async () => await ids('der') === 'uti,mk,bov,ext,des,ajus', 'a la derecha')
+        await suelta('uti', 'mk', false); await until(async () => await ids('der') === 'blq,uti,mk,bov,ext,des,ajus', 'a la derecha')
         await until(() => ev('der.firstChild?.dataset.k === "uti"'), 'el editor, al día'); await suelta('ajus', 'nav', false); await until(async () => /^ajus,atras,adelante/.test(await ids('nav')), 'al principio')
         await until(() => ev('izq.firstChild?.dataset.k === "ajus"'), 'el editor, al día')
         const fl = (k, t) => ev(`document.querySelector('#bar [data-k=${k}]').dispatchEvent(new KeyboardEvent('keydown', { key: '${t}', shiftKey: true, bubbles: true, cancelable: true })), 1`)
@@ -1155,7 +1194,7 @@ web.on('listening', () => tls.on('listening', () => {
         const b0 = title.getBounds(); try { title.setBounds({ ...b0, width: 377 }); await until(() => T('innerWidth <= 377'), 'angosta'); const mal = () => T('[...document.querySelectorAll("#r1 .nv, #r1 b")].filter(e => !e.hidden && !e.classList.contains("gu") && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().width < 20)).length') // cabe() los pasa al ⋯ con el resize: se espera
           await until(async () => !await mal(), 'botones afuera o aplastados en una ventana angosta') } finally { title.setBounds(b0) }
         if (process.env.FOTOS) fs.writeFileSync(path.join(process.env.FOTOS, 'apariencia.png'), (await g.webContents.capturePage()).toPNG())
-        aj.save({ barraOrden: ['uti', '|', 'nav', 'inventado'] }); for (const w of require('./src/comun').wins) w.paint(); await until(async () => await ids('der') === 'atras,adelante,mk,bov,ext,des,ajus' && await ids('nav') === 'uti,rec,ini,inf,her,ia,pf', 'un orden viejo, sin botones nuevos')
+        aj.save({ barraOrden: ['uti', '|', 'nav', 'inventado'] }); for (const w of require('./src/comun').wins) w.paint(); await until(async () => await ids('der') === 'atras,adelante,mk,bov,blq,ext,des,ajus' && await ids('nav') === 'uti,rec,ini,inf,her,ia,pf', 'un orden viejo, sin botones nuevos')
         await ev('ordn.click(), 1'); await until(async () => await ids('nav') === 'atras,adelante,rec,ini,inf,her,uti,ia,pf', 'el de siempre'); if ('barraOrden' in aj.prefs && aj.prefs.barraOrden) throw new Error('guardado'); key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'cerrado')
       } finally { aj.save({ barraOrden: undefined, barra: undefined }); for (const w of require('./src/comun').wins) w.paint() }
     })

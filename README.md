@@ -259,6 +259,11 @@ Development, More). The search box above them looks inside every section: pickin
 - **Notifications and prompts:** the notifications that arrive by themselves, by type, and the questions before closing.
 - **About** (the last one): the version, the author, the repository and the Electron and Chromium versions.
 - **Test users** (`Ctrl+Shift+U`): all of them, in one card per site, the page's first; search by user or site.
+- **Ads and trackers** (General): argonauta blocks them itself, since uBlock Origin and uBO Lite don't work in Electron. It uses EasyList and
+  EasyPrivacy (their per-domain rules, refreshed daily), it's on by default and it never touches `localhost` or private IPs. ⓘ shows how many were
+  blocked on the page and allows them on a site that breaks; the allowed sites are listed here, with a button to update the lists.
+  Its own button, on the right of the bar (🚫, with the count for the page), opens a card with the blocked domains, a switch for the site and
+  another for the whole blocker; it's also in the palette.
 - **Extensions** (`Ctrl+Shift+K`), **API mocks**, **Blocked URLs** and **Headers**:
   editors per host (the page's comes preselected; "Also in" leads to the others that have data).
 

@@ -11,7 +11,7 @@ const fs = require('fs'), path = require('path')
 const { local, home } = require('./comun')
 const { DETAILS, INFO } = require('./vistas'), tarjeta = require('./tarjeta')
 const { certDe } = require('./perfiles'), permisos = require('./permisos')
-const ajustes = require('./ajustes'), red = require('./red'), info = require('./info'), reporte = require('./reporte'), mocks = require('./mocks')
+const ajustes = require('./ajustes'), red = require('./red'), info = require('./info'), reporte = require('./reporte'), mocks = require('./mocks'), anuncios = require('./anuncios')
 
 const isHmr = (u, proto = '') => /vite-hmr|webpack|hmr/i.test(proto) || /[?&]token=|\/ws\/?(\?|$)|hmr|sockjs|_next\/|__vite/i.test(u)
 const frameAt = f => `${f.functionName || t('(anónima)')} (${f.url || '?'}:${f.lineNumber + 1}:${f.columnNumber + 1})`
@@ -207,7 +207,8 @@ module.exports = x => {
     const prof = x.iso ? t('Ventana aislada (sesión propia, se borra al cerrar)') : x.own ? t('Perfil «{p}» (persistente)', { p: x.perfil }) : x.isLocal() ? t('Perfil principal (persistente)') : t('Temporal (se borra al salir)')
     return info.secciones({ u, failed: x.failed, cert: certDe(x.ses, u), perm: permisos.estado(x.ses, u), permPie: x.own ? t('Se recuerdan en este perfil') : t('Valen hasta cerrar argonauta'), p, fw, ck, doc: docs.get(u) || docs.get(u.replace(/#.*/, '')), status: x.status, statusText: x.statusText,
       nFail: failList.filter(r => r.page === u).length, errors, lastErr, zoom: Math.round(w.getZoomFactor() * 100), device: x.device, prof,
-      mocks: x.mocks.length, mockN: x.mockN, hdrN, hdrHosts: [...hdrHosts], noCors: x.noCors })
+      mocks: x.mocks.length, mockN: x.mockN, hdrN, hdrHosts: [...hdrHosts], noCors: x.noCors,
+      ads: live && !local(u) ? { on: anuncios.activo(), permitido: anuncios.permitido(u), n: anuncios.contadas(w.id) } : null }) // el bloqueador: no en localhost
   }
   let solo = false // la tarjeta abierta: false (ⓘ), 'cand' (el candado) o 'iso' (qué es una ventana aislada)
   const inf = tarjeta(x, INFO, 'info', m => {
@@ -219,6 +220,9 @@ module.exports = x => {
     }
     const a = /^act:(\w+)$/.exec(m)?.[1]; if (!a) return
     if (a === 'pem') { const c = certDe(x.ses, x.failed || x.wc.getURL()); return c && clipboard.writeText(c.pem).then(() => note(t('Certificado copiado'), 'ok')).catch(() => {}) }
+    if (a === 'anuncios') { // permitir o volver a bloquear en este sitio, y recargar para que se note
+      const w = x.wc, u = x.failed || w.getURL(); anuncios.permitir(u, !anuncios.permitido(u)); mine = true; w.reload(); return setTimeout(() => showInfo(infX), 1200)
+    }
     if (a === 'copiar') return pageInfo().then(o => clipboard.writeText(info.texto(o)).then(() => note(t('Información copiada'), 'ok'))).catch(() => {})
   }, { crudo: true }), hideInfo = inf.ocultar
   const showInfo = async (pos, cand = false) => {
