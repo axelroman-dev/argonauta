@@ -671,10 +671,15 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     // página ya creada, así conserva el POST (reportes de Jasper y similares), window.opener y el nombre de la ventana
     // Bloqueador de ventanas, como el de Chrome (Electron no lo trae: una página abría todas las que quisiera, sin un clic): fuera de
     // localhost, cada ventana que abre la página necesita un clic o una tecla del usuario en los últimos 5 s, y lo gasta
-    let activo = 0
+    // Un clic vale para las que la página abre en ese mismo momento (1 s desde la primera, hasta 5): un botón que abre dos servlets (un XML
+    // y un PDF) abría solo el primero. En la red privada (10.x, 192.168.x, 172.16-31.x), como en localhost: sin bloqueo
+    let activo = 0, rafaga = 0, enRafaga = 0
     wc.on('input-event', (e, i) => { if (/^(mouseDown|rawKeyDown|keyDown|touchStart|gestureTap)$/.test(i.type)) activo = Date.now() })
+    const deRed = u => { try { return /^https?:$/.test(new URL(u).protocol) && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)\d/.test(new URL(u).hostname) } catch { return false } }
     const bloquear = (url, postBody) => {
-      if (local(wc.getURL()) || Date.now() - activo < 5000) { activo = 0; return false }
+      if (local(wc.getURL()) || deRed(wc.getURL())) return false
+      if (Date.now() - activo < 5000) { activo = 0; rafaga = Date.now(); enRafaga = 1; return false }
+      if (Date.now() - rafaga < 1000 && enRafaga < 5) { enRafaga++; return false }
       const u = /^https?:/i.test(url) && !postBody ? url : ''
       note(t('Se bloqueó una ventana que la página abrió sola'), { id: 'popup', tono: 'warn', ...(u && { boton: t('Abrirla'), accion: () => twin(u) }) })
       return true

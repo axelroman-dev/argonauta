@@ -750,11 +750,13 @@ web.on('listening', () => tls.on('listening', () => {
       await go(`http://externo.test:${P}/dos`, 'Dos'); await wait(5200)
       await js(wc(), 'for (let i = 0; i < 3; i++) window.open("/sintitulo"); 1'); await until(async () => /Se bloqueó una ventana/.test(await avisos()), 'el aviso')
       await wait(500); if (other()) throw new Error('abrió una ventana sin un clic')
-      await js(wc(), 'document.body.onclick = () => { window.open("/sintitulo"); window.open("/sintitulo") }, 1')
+      // un clic vale para las que abre en ese momento (un botón que abre dos servlets: el XML y el PDF), no para las que vienen después
+      const hijas = () => BaseWindow.getAllWindows().filter(w => w !== win && !(w instanceof BrowserWindow) && !w.isDestroyed())
+      await js(wc(), 'document.body.onclick = () => { window.open("/sintitulo"); window.open("/reporte.pdf"); setTimeout(() => window.open("/sintitulo"), 2500) }, 1')
       for (const type of ['mouseDown', 'mouseUp']) wc().sendInputEvent({ type, x: 20, y: 20, button: 'left', clickCount: 1 })
-      ;[w2] = await page2('la ventana del clic'); await wait(800)
-      if (BaseWindow.getAllWindows().filter(w => w !== win && !(w instanceof BrowserWindow) && !w.isDestroyed()).length !== 1) throw new Error('un clic abrió más de una')
-      w2.close(); await until(() => w2.isDestroyed(), 'cerrada')
+      await until(() => hijas().length === 2, 'las dos del clic'); await wait(3000)
+      if (hijas().length !== 2) throw new Error('abrió la que vino después: ' + hijas().length)
+      for (const w of hijas()) w.close(); await until(() => !hijas().length, 'cerradas')
     })
     await check('DevTools dentro de la ventana: F12, su propio cambio de lado (Ctrl+Shift+D) y Alt+F12', async () => {
       await go(`${L}/dos`, 'Dos')

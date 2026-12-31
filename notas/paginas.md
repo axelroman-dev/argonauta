@@ -24,6 +24,7 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
   dispositivos sin nombre, decía que no había y no pedía nada): `permisos-pagina.js`, un preload de las páginas https, contesta
   `prompt`/`default` sin decidir y avisa el cambio. Es la excepción a «sin preload ni IPC», que sigue para las vistas internas.
   **Bloqueador de ventanas** (21 de diciembre de 2026, revisión de seguridad: Electron no trae el de Chrome y una página abría todas las que quisiera): fuera de localhost, cada ventana que abre la página necesita un clic o una tecla en los últimos 5 s (`input-event`) y lo gasta; si no, toast con «Abrirla» (solo GET).
+  **Un clic, varias ventanas** (30 de diciembre de 2026, lo vio el usuario: un botón de un sistema del trabajo abre dos servlets con `window.open`, un XML y un PDF, y solo salía el XML): el clic vale para las que la página abre en ese momento, 1 s desde la primera y hasta 5; las que vienen después, no. En la red privada (10.x, 192.168.x, 172.16-31.x), como en localhost: sin bloqueo. Chrome deja una por clic, pero ahí se permite el sitio para siempre; aquí no hay esa lista.
   `window.open` con tamaño (`disposition: 'new-window'` con `features`) es un popup, para OAuth; lo demás, una ventana de argonauta (ver «Sin pestañas»).
   **El popup también es una ventana de argonauta** (23 de diciembre de 2026, lo vio el usuario: el login con Google de claude.ai no
   ofrecía Bitwarden ni la passkey): antes era una `BrowserWindow` de Electron, sin nada de lo que argonauta engancha a una ventana
