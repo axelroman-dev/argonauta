@@ -1218,20 +1218,20 @@ web.on('listening', () => tls.on('listening', () => {
         // suelta a sobre b, a su izquierda (o a su derecha); de la bandeja también
         const suelta = (a, b, der) => ev(`(() => { const f = k => document.querySelector('#bar [data-k=' + k + '], #bandeja [data-k=' + k + ']'), dt = new DataTransfer(), a = f('${a}'), b = f('${b}'), r = b.getBoundingClientRect(), o = { bubbles: true, cancelable: true, dataTransfer: dt, clientX: ${der} ? r.right - 2 : r.left + 2, clientY: r.top + 5 }
           a.dispatchEvent(new DragEvent('dragstart', o)); b.dispatchEvent(new DragEvent('dragover', o)); b.dispatchEvent(new DragEvent('drop', o)); a.dispatchEvent(new DragEvent('dragend', o)); return 1 })()`)
-        await until(() => ev('ordn.hidden && document.querySelectorAll("#bar .it").length === 13'), 'los que se mueven')
+        await until(() => ev('ordn.hidden && document.querySelectorAll("#bar .it").length === 14'), 'los que se mueven')
         await suelta('uti', 'mk', false); await until(async () => await ids('der') === 'blq,uti,mk,bov,ext,des,ajus', 'a la derecha')
-        await until(() => ev('der.firstChild?.dataset.k === "uti"'), 'el editor, al día'); await suelta('ajus', 'nav', false); await until(async () => /^ajus,atras,adelante/.test(await ids('nav')), 'al principio')
+        await until(() => ev('der.children[1]?.dataset.k === "uti"'), 'el editor, al día'); await suelta('ajus', 'nav', false); await until(async () => /^ajus,atras,adelante/.test(await ids('nav')), 'al principio')
         await until(() => ev('izq.firstChild?.dataset.k === "ajus"'), 'el editor, al día')
         const fl = (k, t) => ev(`document.querySelector('#bar [data-k=${k}]').dispatchEvent(new KeyboardEvent('keydown', { key: '${t}', shiftKey: true, bubbles: true, cancelable: true })), 1`)
-        await fl('uti', 'ArrowLeft'); await until(async () => /pf,uti$/.test(await ids('nav')), 'con el teclado, al otro lado'); await until(() => ev('document.activeElement.dataset.k === "uti"'), 'el foco lo sigue')
+        await fl('uti', 'ArrowLeft'); await until(async () => /^uti,blq/.test(await ids('der')), 'con el teclado, antes del bloqueador'); await fl('uti', 'ArrowLeft'); await until(async () => /pf,uti$/.test(await ids('nav')), 'con el teclado, al otro lado'); await until(() => ev('document.activeElement.dataset.k === "uti"'), 'el foco lo sigue')
         // de la bandeja a un lugar de la barra
         await ev(`document.querySelector('#bar [data-k=her]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true })), 1`); await until(() => T('her.hidden'), 'oculto')
-        await until(() => ev('!!document.querySelector("#bandeja [data-k=her]")'), 'en la bandeja'); await suelta('her', 'des', true); await until(async () => await ids('der') === 'mk,bov,ext,des,her' && await T('!her.hidden'), 'de la bandeja a la derecha')
+        await until(() => ev('!!document.querySelector("#bandeja [data-k=her]")'), 'en la bandeja'); await suelta('her', 'des', true); await until(async () => await ids('der') === 'blq,mk,bov,ext,des,her' && await T('!her.hidden'), 'de la bandeja a la derecha')
         const c = await T('(() => { const c = [...document.querySelectorAll("#r1 b")].at(-1).getBoundingClientRect(); return c.right <= innerWidth + 1 })()'); if (!c) throw new Error('cerrar quedó afuera')
         const b0 = title.getBounds(); try { title.setBounds({ ...b0, width: 377 }); await until(() => T('innerWidth <= 377'), 'angosta'); const mal = () => T('[...document.querySelectorAll("#r1 .nv, #r1 b")].filter(e => !e.hidden && !e.classList.contains("gu") && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().width < 20)).length') // cabe() los pasa al ⋯ con el resize: se espera
           await until(async () => !await mal(), 'botones afuera o aplastados en una ventana angosta') } finally { title.setBounds(b0) }
         if (process.env.FOTOS) fs.writeFileSync(path.join(process.env.FOTOS, 'apariencia.png'), (await g.webContents.capturePage()).toPNG())
-        aj.save({ barraOrden: ['uti', '|', 'nav', 'inventado'] }); for (const w of require('./src/comun').wins) w.paint(); await until(async () => await ids('der') === 'atras,adelante,mk,bov,blq,ext,des,ajus' && await ids('nav') === 'uti,rec,ini,inf,her,ia,pf', 'un orden viejo, sin botones nuevos')
+        aj.save({ barraOrden: ['uti', '|', 'nav', 'inventado'] }); for (const w of require('./src/comun').wins) w.paint(); await until(async () => await ids('der') === 'atras,adelante,blq,mk,bov,ext,des,ajus' && await ids('nav') === 'uti,rec,ini,inf,her,ia,pf', 'un orden viejo, sin botones nuevos')
         await ev('ordn.click(), 1'); await until(async () => await ids('nav') === 'atras,adelante,rec,ini,inf,her,uti,ia,pf', 'el de siempre'); if ('barraOrden' in aj.prefs && aj.prefs.barraOrden) throw new Error('guardado'); key(g.webContents, 'Escape'); await until(() => !g.getVisible(), 'cerrado')
       } finally { aj.save({ barraOrden: undefined, barra: undefined }); for (const w of require('./src/comun').wins) w.paint() }
     })
