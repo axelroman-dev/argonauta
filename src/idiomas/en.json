@@ -2275,5 +2275,12 @@
   "Más visitados": "Most visited",
   "Se cuenta una visita al llegar a un sitio desde otro; las de hace semanas pesan menos. Ordena también las sugerencias de la barra.": "A visit counts when you arrive at a site from another one; visits from weeks ago weigh less. It also orders the address bar suggestions.",
   "Mostrarlos en el inicio": "Show them on the start page",
-  "Una fila con los sitios que más visitas en este perfil, encima de los marcadores": "A row with the sites you visit most in this profile, above the bookmarks"
+  "Una fila con los sitios que más visitas en este perfil, encima de los marcadores": "A row with the sites you visit most in this profile, above the bookmarks",
+  "Borrar estas": "Delete these",
+  "¿Borrar las {n} entradas que se ven?": "Delete the {n} entries shown?",
+  "Todo": "All",
+  "Últimos 7 días": "Last 7 days",
+  "Últimos 30 días": "Last 30 days",
+  "Elegir…": "Choose…",
+  "Nada del historial en esas fechas": "Nothing in the history on those dates"
 }

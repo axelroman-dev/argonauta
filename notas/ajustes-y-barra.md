@@ -98,7 +98,11 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
   las páginas del mismo sitio, ni las rutas de una SPA); el puntaje pesa la mitad cada 14 días (como la frecencia de Firefox), y quedan los
   300 que más pesan. Ordena las sugerencias de `Ctrl+L` y lo completado en línea (`w`, en escalones de log2: dentro de uno manda lo
   reciente) y, si el perfil lo enciende (`masVisitados` en su `ajustes.json`, apagado por defecto; Ajustes › Apariencia), da la fila
-  «Más visitados» del inicio (hasta 8, de al menos 1,5 de puntaje). El calendario de calor en Ajustes › Historial quedó para después. Tienen su buscador (`Ctrl+Shift+B`, `marcadores-buscar.html`, vista propia `mkv`: agrupados por carpeta,
+  «Más visitados» del inicio (hasta 8, de al menos 1,5 de puntaje). El calendario de calor en Ajustes › Historial quedó para después.
+  **Filtro por fechas** (mismo día, pedido del usuario): chips en el buscador de `Ctrl+H` y en Ajustes › Historial (Todo, Hoy, Ayer, 7 y 30 días,
+  Elegir…: dos fechas), la pieza `rangos()`/`enRango()` de `dias.html`. Es por la **última visita**: el historial guarda una entrada por URL, y
+  guardar cada visita se descartó por ahora (el archivo crece). Las sin fecha, solo en «Todo». `Ctrl+H` vuelve a «Todo» al abrirse. En los
+  ajustes, «Borrar estas» borra lo que muestra el filtro (lo buscado y las fechas), confirmando, en un solo cambio (`olvidarVarias`). Tienen su buscador (`Ctrl+Shift+B`, `marcadores-buscar.html`, vista propia `mkv`: agrupados por carpeta,
   nombre y URL debajo). **Historial aparte** (diciembre de 2026, pedido del usuario): `Ctrl+H` abre esa misma vista en
   modo `historial` (`showList`, `mkMode`; lo último primero, Shift+Supr borra) en lugar de Ajustes › Historial, que
   queda para administrarlo («Administrar el historial…»); el botón «Ajustes» del inicio abre en General. Los

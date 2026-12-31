@@ -75,7 +75,11 @@ module.exports = porPerfil((dir, p) => {
   // Lo que pesa cada sitio ahora: { sitio: puntaje }, y los que más se visitan, [{ n: sitio, u }], de al menos dos visitas
   const pesos = () => { const o = visitas(), ahora = Date.now(), r = {}; for (const k in o) r[k] = peso(o[k], ahora); return r }
   const masVisitados = (n = 8) => { const o = visitas(), ahora = Date.now(); return Object.keys(o).filter(k => peso(o[k], ahora) >= 1.5).sort((a, b) => peso(o[b], ahora) - peso(o[a], ahora)).slice(0, n).map(k => ({ n: k, u: o[k].u })) }
+  const olvidarVarias = us => { // «Borrar estas» de Ajustes › Historial: lo que muestra el filtro, en un solo cambio
+    const v = visits(), iguales = require('./buscador').iguales, fuera = new Set(us.flatMap(u => iguales(v, u)))
+    cambiar(l => { for (let j = l.length; j--;) if (fuera.has(l[j].u)) l.splice(j, 1) }); iconos()
+  }
   const clear = () => { cambiar(l => { l.length = 0 }); save(); cuentas.push(o => { for (const k in o) delete o[k] }); saveV(); iconos() }
-  return { HIST, visits, vistas: () => require('./buscador').leidas(visits()), remember, forget, olvidar, clear, contar, pesos, masVisitados }
+  return { HIST, visits, vistas: () => require('./buscador').leidas(visits()), remember, forget, olvidar, olvidarVarias, clear, contar, pesos, masVisitados }
 })
 module.exports.MAX = MAX; module.exports.sitio = sitio

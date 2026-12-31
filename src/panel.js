@@ -32,7 +32,7 @@ const ALIAS = { pestanas: 'apariencia' } // secciones que pasaron a otra
 
 module.exports = x => {
   // Los datos del perfil de la ventana (x.P: '' el principal)
-  const { HIST, vistas, olvidar, clear } = historialM.de(x.P)
+  const { HIST, vistas, olvidar, olvidarVarias, clear } = historialM.de(x.P)
   const { MOCKS, saveMocks } = mocksM.de(x.P), { USERS, readUsers, saveUsers } = usuariosM.de(x.P), { BLOCKS, saveBlocks } = bloqueosM.de(x.P)
   const sesiones = sesionesM.de(x.P), marcadores = marcadoresM.de(x.P), HEADERS = red.HEADERS(x.P), gestoresM = gestoresTodos.de(x.PG)
   const secs = {} // sección -> { v, ready }
@@ -384,6 +384,7 @@ module.exports = x => {
     else if (name === 'historial' && j[1] === 'historial') { // abrir una entrada, borrarla o vaciarlo
       if (o.op === 'go' && typeof o.u === 'string') return close(), ir(o.u)
       if (o.op === 'del' && typeof o.u === 'string') olvidar(o.u)
+      else if (o.op === 'delVarias' && Array.isArray(o.l)) olvidarVarias(o.l.filter(u => typeof u === 'string'))
       else if (o.op === 'clear') clear()
       fill('historial')
     }

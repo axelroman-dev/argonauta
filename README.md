@@ -247,8 +247,9 @@ Development, More). The search box above them looks inside every section: pickin
 - **Bookmarks on the start page** (in Appearance, or with the three buttons above them): cards by folder (the default), a compact list with
   the address on the right, or big icons with the name below. Each profile keeps its own.
 - **History**: the window's profile's, by day, with the time and each site's icon (to search and open quickly, `Ctrl+H` shows it in its own view, like the
-  bookmark search). Search by URL or title, a click opens the page in the window, and each entry or everything can be
-  deleted.
+  bookmark search). Search by URL or title, and filter by date (all, today, yesterday, the last 7 or 30 days, or two dates you choose; by the last
+  visit, since each page is kept once). A click opens the page in the window; each entry, what the filter shows («Delete these») or
+  everything can be deleted.
 - **Profiles:** a card per profile with its color and icon: open a window in it, edit it, choose which repo it syncs
   with and delete it; "+ New profile" (see [Named profiles](#named-profiles)).
 - **Sync:** the connected git repo or server (one at a time), with its profiles and status; connect it, sync now or disconnect it (see

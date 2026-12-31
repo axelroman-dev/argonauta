@@ -1030,6 +1030,11 @@ web.on('listening', () => tls.on('listening', () => {
       await until(async () => (await hu()).startsWith([`${L}/dos`, `${L}/editor`, `${L}/larga`].join()) && await hj('i.placeholder') === 'Buscar en el historial: título o URL', 'historial, lo último primero')
       if (!/^Hoy · /.test(await hj('l.firstChild.textContent')) || !/^\d\d:\d\d/.test(await hj('l.querySelector(".m time").textContent')) || !await hj('l.querySelectorAll(".m").length === l.querySelectorAll(".m .fv").length && !!l.querySelector(".fv").style.backgroundImage')) throw new Error('por día, con hora e ícono: ' + await hj('l.innerText.slice(0, 200)'))
       if (process.env.FOTOS) { await wait(500); fs.writeFileSync(path.join(process.env.FOTOS, 'ctrl-h.png'), (await hv.webContents.capturePage()).toPNG()) }
+      if (!await hj('getComputedStyle(rg).display !== "none" && rg.querySelector(".on").dataset.r === "todo"')) throw new Error('sin los chips de fechas')
+      await hj('rg.querySelector("[data-r=ayer]").click(), 1'); if (await hu()) throw new Error('ayer, sin visitas: ' + await hu())
+      if (await hj('l.textContent') !== 'Nada del historial en esas fechas') throw new Error(await hj('l.textContent'))
+      await hj('rg.querySelector("[data-r=hoy]").click(), 1'); if (!(await hu()).startsWith(`${L}/dos`)) throw new Error('hoy')
+      await hj('rg.querySelector("[data-r=todo]").click(), 1')
       await hj('i.value = "larga"; i.oninput(), 1'); if (await hu() !== `${L}/larga`) throw new Error(`no filtra: ${await hu()}`)
       key(hv.webContents, 'Delete', ['shift']); await until(async () => !await hu(), 'Shift+Supr la quita de la lista') // el archivo no alcanza: se escribe 1 s después y quizá nunca la tuvo
       await until(() => !file().includes(`${L}/larga`), 'Shift+Supr la borra de historial.json')
@@ -1055,6 +1060,16 @@ web.on('listening', () => tls.on('listening', () => {
       await until(async () => /^Hoy · .+\|Ayer · .+\|Antes \(sin fecha\)$/.test(await ev('[...document.querySelectorAll(".dia")].map(d => d.textContent).join("|")')), 'los días')
       const fila = JSON.parse(await ev(`(r => JSON.stringify([r.querySelector('b').textContent, r.querySelector('small').textContent, r.querySelector('time').textContent, !!r.querySelector('.fv').style.backgroundImage]))(document.querySelector('.v[title="https://ayer.test/a"]'))`))
       if (fila[0] !== 'De ayer' || fila[1] !== 'ayer.test/a' || !/0?3:04|15:04/.test(fila[2]) || !fila[3]) throw new Error(JSON.stringify(fila))
+      // las fechas: los chips filtran por la última visita; las sin fecha, solo en «Todo»; «Elegir…» con dos fechas; «Borrar estas» solo con un filtro
+      const chip = r => ev(`document.querySelector('#rg [data-r="${r}"]').click(), 1`)
+      if (!await ev('estas.hidden && getComputedStyle(estas).display === "none"')) throw new Error('«Borrar estas» sin filtro')
+      await chip('ayer'); if ((await urls()).join() !== 'https://ayer.test/a' || await ev('estas.hidden')) throw new Error('ayer: ' + await urls())
+      await chip('hoy'); if ((await urls()).some(u => /ayer|viejo/.test(u)) || !(await urls()).length) throw new Error('hoy: ' + await urls())
+      await chip('7'); if (!(await urls()).includes('https://ayer.test/a') || (await urls()).includes('https://viejo.test/')) throw new Error('7 días: ' + await urls())
+      const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, ayD = ymd(new Date(ay))
+      await chip('elegir'); await ev(`{ const [a, b] = document.querySelectorAll('#rg input'); a.value = b.value = '${ayD}'; a.oninput(); b.oninput() } 1`)
+      if ((await urls()).join() !== 'https://ayer.test/a') throw new Error('elegir: ' + await urls())
+      await chip('todo'); if (!(await urls()).includes('https://viejo.test/')) throw new Error('todo: ' + await urls())
       if (process.env.FOTOS) { await wait(500); fs.writeFileSync(path.join(process.env.FOTOS, 'historial.png'), (await view('historial').webContents.capturePage()).toPNG()) }
       await ev(`document.querySelector('.v[title="https://ayer.test/a"]').parentNode.querySelector('button').click(), 1`); await until(() => !ics()['ayer.test'], 'sin el ícono del sitio borrado')
       await ev('q.value = "edit"; q.oninput()'); if ((await urls()).join() !== `${L}/editor`) throw new Error('la búsqueda no filtra')
@@ -1064,6 +1079,9 @@ web.on('listening', () => tls.on('listening', () => {
       await ev(`q.value = ""; q.oninput(); document.querySelector('.v[title="${L}/"]').click()`)
       await titled('Inicio'); await until(() => !view('historial').getVisible(), 'el panel se cierra al abrir una')
       key(wc(), ',', ['control']); await until(() => view('historial').getVisible(), 'historial visible otra vez (Ctrl+, abre la última)')
+      await chip('todo'); await ev('q.value = "viejo"; q.oninput(); estas.click(); document.querySelector(".rm").click()') // «Borrar estas»: solo lo que se ve
+      await until(() => !file().includes('https://viejo.test/') && file().length > 0, '«Borrar estas» borra solo lo filtrado')
+      await ev('q.value = ""; q.oninput(), 1')
       await ev('vaciar.click(); document.querySelector(".rm").click()')
       await until(async () => !(await urls()).length && !file().length, 'historial vacío')
       await ev('document.querySelector("nav [data-s=general]").click()'); await until(() => view('general')?.getVisible(), 'general') // Ctrl+, abre la última

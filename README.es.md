@@ -250,8 +250,9 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
 - **Marcadores en el inicio** (en Apariencia, o con los tres botones de encima de ellos): tarjetas por carpeta (por defecto), una lista compacta con
   la dirección a la derecha o íconos grandes con el nombre debajo. Cada perfil guarda la suya.
 - **Historial**: el del perfil de la ventana, por día, con la hora y el ícono de cada sitio (para buscar y abrir rápido, `Ctrl+H` lo muestra en su propia
-  vista, como el buscador de marcadores). Se busca por URL o título, un clic abre la página en
-  la ventana y se puede borrar cada entrada o todo.
+  vista, como el buscador de marcadores). Se busca por URL o título y se filtra por fechas (todo, hoy, ayer, los últimos 7 o 30 días, o dos fechas
+  elegidas; por la última visita, porque cada página se guarda una vez). Un clic abre la página en la ventana; se puede borrar cada entrada, lo que
+  muestra el filtro («Borrar estas») o todo.
 - **Perfiles:** una tarjeta por perfil con su color e ícono (se arrastran para ordenarlas, y `Ctrl+Alt+P` sigue ese orden): abrir una ventana en él, editarlo, elegir con qué repo se
   sincroniza y borrarlo; «+ Nuevo perfil» (ver [Perfiles con nombre](#perfiles-con-nombre)).
 - **Sincronización:** el repo git o el servidor conectado (uno a la vez), con sus perfiles y su estado; conectarlo, sincronizar ahora o

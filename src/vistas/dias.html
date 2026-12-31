@@ -1,7 +1,16 @@
 <!--
   El día y la hora de una visita (f: en ms, o nada si es de antes de que se guardara): la pieza que comparten el buscador del historial
   (Ctrl+H) y Ajustes › Historial. vistas.js la pone donde dice dias.
+  También el filtro por fechas: rangos(contenedor, alCambiar) pone los chips (Todo, Hoy, Ayer, 7 y 30 días, Elegir…: dos fechas) y enRango(f)
+  dice si una visita entra. Es por la última visita (el historial guarda una entrada por URL); las que no tienen fecha, solo en «Todo».
 -->
+<style>
+  .rg { display: flex; flex-wrap: wrap; align-items: center; gap: 4px }
+  .rg button { all: unset; height: 22px; padding: 0 9px; border-radius: 11px; cursor: pointer; color: #9a9aa3; font: 12px system-ui; border: 1px solid #2f2f35 }
+  .rg button:hover { color: #ddd; background: #26262b } .rg button.on { color: #fff; background: #2b4f80; border-color: #2b4f80 }
+  .rg input { height: 22px; box-sizing: border-box; padding: 0 6px; color-scheme: dark; color: #ddd; background: #141416; border: 1px solid #2f2f35; border-radius: 6px; font: 12px system-ui }
+  .rg span { color: #66666e; font-size: 12px }
+</style>
 <script>
   const dia = f => { // el título del grupo: hoy, ayer o la fecha (con el año, si es otro)
     if (!f) return '{{Antes (sin fecha)}}'
@@ -11,4 +20,30 @@
   }
   const hora = f => f ? new Date(f).toLocaleTimeString($lang, { hour: '2-digit', minute: '2-digit' }) : ''
   const cuando = f => f ? new Date(f).toLocaleString($lang) : ''
+
+  let rango = 'todo', desde = '', hasta = '' // desde y hasta: 'AAAA-MM-DD' de los campos de fecha
+  const RANGOS = [['todo', '{{Todo}}'], ['hoy', '{{Hoy}}'], ['ayer', '{{Ayer}}'], ['7', '{{Últimos 7 días}}'], ['30', '{{Últimos 30 días}}'], ['elegir', '{{Elegir…}}']]
+  const limites = () => { // [desde, hasta) en ms, o null si es todo; con días del calendario local (sin restar 24 h: el cambio de hora)
+    const n = new Date(), dia0 = k => new Date(n.getFullYear(), n.getMonth(), n.getDate() - k).getTime()
+    const fecha = (s, mas = 0) => { const [a, m, d] = s.split('-').map(Number); return new Date(a, m - 1, d + mas).getTime() }
+    return { hoy: [dia0(0), Infinity], ayer: [dia0(1), dia0(0)], 7: [dia0(6), Infinity], 30: [dia0(29), Infinity],
+      elegir: [desde ? fecha(desde) : -Infinity, hasta ? fecha(hasta, 1) : Infinity] }[rango] || null
+  }
+  const enRango = f => { const r = limites(); return !r || (f > 0 && f >= r[0] && f < r[1]) }
+  const filtrando = () => !!limites()
+  function rangos(en, cambio) {
+    en.classList.add('rg')
+    const pintar = () => {
+      const bs = RANGOS.map(([k, n]) => { const b = document.createElement('button'); b.textContent = n; b.dataset.r = k; b.className = k === rango ? 'on' : ''
+        b.onmousedown = e => e.preventDefault() // sin robar el foco del buscador
+        b.onclick = () => { rango = k; pintar(); cambio() }; return b })
+      if (rango === 'elegir') {
+        const campo = (v, f) => { const c = document.createElement('input'); c.type = 'date'; c.value = v; c.oninput = () => { f(c.value); cambio() }; return c }
+        const a = document.createElement('span'); a.textContent = '–'
+        bs.push(campo(desde, v => desde = v), a, campo(hasta, v => hasta = v))
+      }
+      en.replaceChildren(...bs)
+    }
+    pintar(); return pintar
+  }
 </script>

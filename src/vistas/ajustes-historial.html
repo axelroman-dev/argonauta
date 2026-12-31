@@ -1,7 +1,8 @@
 <!--
   Ajustes › Historial (Ctrl+H): el historial del perfil de la ventana (historial.json, lo último primero), por día. Va dentro de marco.html.
   main llama a load({ list: [{ u, t, f (la última visita, en ms; las viejas no la tienen), q y m si fue una búsqueda }], iconos, file, max }).
-  Avisa arg:historial:{"op":"go"|"del","u":…} o {"op":"clear"}. Clic en una entrada: la abre en esta ventana.
+  Avisa arg:historial:{"op":"go"|"del","u":…}, {"op":"delVarias","l":[urls]} («Borrar estas»: lo que muestra el filtro, lo buscado y las fechas
+  de dias.html) o {"op":"clear"}. Clic en una entrada: la abre en esta ventana.
 -->
 <!--favicon-->
 <!--dias-->
@@ -17,17 +18,20 @@
   .v small { flex: 1 1 0; min-width: 25%; color: #777; font-size: 12px; overflow: hidden; text-overflow: ellipsis }
   .r button { visibility: hidden }
   .r:hover button, .r button:focus { visibility: visible }
-  #vaciar { color: #e88; padding: 0 10px; height: 26px }
+  #rg { padding: 12px 18px 4px }
+  #estas[hidden] { display: none } /* el estilo de los botones le gana a hidden */
+  #vaciar, #estas { color: #e88; padding: 0 10px; height: 26px } #estas:hover { background: #3a2222 }
   #vaciar:hover { background: #3a2222 }
 </style>
 <header>
   <h1>{{Historial}}</h1>
   <input id=q placeholder="{{Buscar en URL o título}}" spellcheck=false>
 </header>
+<div id=rg></div>
 <div id=rows></div>
-<footer><span id=st></span><button id=vaciar>{{Borrar todo}}</button></footer>
+<footer><span id=st></span><button id=estas hidden>{{Borrar estas}}</button><button id=vaciar>{{Borrar todo}}</button></footer>
 <script>
-  let list = []
+  let list = [], shown = []
   const send = o => console.log('arg:historial:' + JSON.stringify(o))
 
   function load({ list: l, iconos: i, file, max }) {
@@ -39,9 +43,10 @@
 
   function render() {
     const s = q.value.trim().toLowerCase()
-    const shown = s ? list.filter(x => `${x.u} ${x.t} ${x.q || ''} ${x.m || ''}`.toLowerCase().includes(s)) : list
+    shown = list.filter(x => (!s || `${x.u} ${x.t} ${x.q || ''} ${x.m || ''}`.toLowerCase().includes(s)) && enRango(x.f))
+    estas.hidden = !(s || filtrando()) || !shown.length // borrar lo que muestra el filtro (lo buscado y las fechas)
     rows.replaceChildren(...(shown.length ? porDia(shown) : [el('div', { className: 'e',
-      textContent: s ? '{{Nada coincide}}' : '{{Vacío. Se guardan las páginas que abres en este perfil, menos las de ventanas aisladas}}' })]))
+      textContent: s || filtrando() ? '{{Nada coincide}}' : '{{Vacío. Se guardan las páginas que abres en este perfil, menos las de ventanas aisladas}}' })]))
   }
 
   const porDia = l => { let antes = null; return l.flatMap(x => { const d = dia(x.f), r = row(x); return d === antes ? [r] : (antes = d, [el('div', { className: 'dia', textContent: d }), r]) }) }
@@ -60,5 +65,11 @@
     rows.replaceChildren(el('div', { className: 'r' }))
     confirmDel(rows.firstChild, $t('{{¿Borrar las {n} entradas del historial?}}', { n: list.length }), () => send({ op: 'clear' }), back, '{{Borrar todo}}')
   }
+  estas.onclick = () => {
+    const us = shown.map(x => x.u), back = () => render()
+    rows.replaceChildren(el('div', { className: 'r' }))
+    confirmDel(rows.firstChild, $t('{{¿Borrar las {n} entradas que se ven?}}', { n: us.length }), () => send({ op: 'delVarias', l: us }), back, '{{Borrar estas}}')
+  }
+  rangos(rg, render)
   q.oninput = render
 </script>
