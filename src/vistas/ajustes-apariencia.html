@@ -2,9 +2,9 @@
   Ajustes › Apariencia: la barra de título (un editor: arrastrar para ordenar, a la bandeja para ocultar), la URL junto al título,
   el botón de inicio, JSON y XML, y las pestañas. Va dentro de marco.html. Comparte con General y Avisos y preguntas los datos y lo
   que avisa (panel.js, general()): load({ modo ('zen', 'clasico' o 'custom'), botones: [{ k, n, d, on }], orden (con '|' entre los lados), estilo (barra.estilo), et (nombres cortos),
-  cat (los comandos que pueden ir: [{ k: 'cmd:<id>', n, largo, g, d, svg }]), propio, url, casa, visor,
+  cat (los comandos que pueden ir: [{ k: 'cmd:<id>', n, largo, g, d, svg }]), propio, url, casa, vistaMk (los marcadores del inicio, del perfil), visor,
   pest: { on, estilo, nueva, cerrar, x, ancho, avisar }, msg, bad }). Avisa arg:apariencia:{ op }: modo ({ v }), boton ({ k, on }), orden ({ l }),
-  restablecer, estilo ({ k, v }), nombre ({ k }), url ({ v }), casa ({ v, u }), visor ({ k, on }); y las de las pestañas, arg:pestanas:{ op } (on, estilo, nueva, cerrar, x,
+  restablecer, estilo ({ k, v }), nombre ({ k }), url ({ v }), casa ({ v, u }), vistaMk ({ v }), visor ({ k, on }); y las de las pestañas, arg:pestanas:{ op } (on, estilo, nueva, cerrar, x,
   ancho, avisar). ICB: los íconos de la barra, sacados de titulo.html (vistas.js).
 -->
 <!--opciones-->
@@ -94,6 +94,11 @@
       <form id=casaf hidden><input id=casau spellcheck=false placeholder="localhost:5173"><button class=pri>{{Guardar}}</button></form>
     </div>
     <p>{{Qué hace la casa de la barra. Alt+Inicio va siempre al inicio, en esta misma ventana.}}</p>
+  </div>
+  <div class=f>
+    <b>{{Marcadores en el inicio}}</b>
+    <div class=seg id=vmk><button data-v=tarjetas>{{Tarjetas}}</button><button data-v=lista>{{Lista}}</button><button data-v=iconos>{{Íconos}}</button></div>
+    <p>{{Cómo se acomodan en la página de inicio. Es de este perfil; también se cambia ahí, arriba a la derecha de los marcadores.}}</p>
   </div>
   <div class='f av'>
     <b>{{JSON y XML}}</b>
@@ -251,6 +256,7 @@
     if (b.dataset.v === 'url' && !casau.value) { casaVe('url'); return casau.focus() }
     ask({ op: 'casa', v: b.dataset.v, u: b.dataset.v === 'url' ? casau.value : undefined })
   }
+  for (const b of vmk.children) b.onclick = () => ask({ op: 'vistaMk', v: b.dataset.v })
   casaf.onsubmit = e => { e.preventDefault(); ask({ op: 'casa', v: 'url', u: casau.value }) }
   const pask = o => console.log('arg:pestanas:' + JSON.stringify(o))
   // Un dibujo de cada estilo: la tira (gris claro), la barra con la URL (azul) y la página (blanco)
@@ -297,6 +303,7 @@
   function load(o) {
     barra(o); modoVe(o.modo)
     for (const b of url.children) b.className = b.dataset.v === o.url ? 'on' : ''
+    for (const b of vmk.children) b.className = b.dataset.v === o.vistaMk ? 'on' : ''
     casaVe(o.casa.accion); if (!o.bad) casau.value = o.casa.url // con un error, conserva lo escrito
     else if (casau.value !== o.casa.url) casaVe('url')
     ops(visor, [{ k: 'visor', n: '{{Mostrarlos con formato}}', d: '{{Un árbol con colores y búsqueda; «Original» sigue a un clic}}', on: o.visor }], 'visor')

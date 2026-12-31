@@ -305,7 +305,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     if (['general', 'apariencia', 'avisos', 'atajos', 'busqueda', 'chatia', 'descargas'].includes(panel.shown) && !atajosM.captura) panel.fill(panel.shown)
     if (wc && !wc.isDestroyed()) campos()
   }
-  const me = { iso, atajos: () => alDia(), releer: () => releer(), ia, P, PG, win, compartir: com, permisos: per, dialogo: dlg, campos: () => campos(), descargas: des, tiene: w => !!w && w === wc, descargo, cerrandose: () => cerrando, n: num, nDe: x => tab ? x.win.marco === win.marco ? win.lugar : 0 : x.win.marco ? 0 : num, // el número con que se va a ella desde x
+  const me = { iso, atajos: () => alDia(), releer: () => releer(), vistaInicio: v => bar.getVisible() && bar.webContents.executeJavaScript(`vistaMk(${JSON.stringify(v)})`).catch(() => {}), ia, P, PG, win, compartir: com, permisos: per, dialogo: dlg, campos: () => campos(), descargas: des, tiene: w => !!w && w === wc, descargo, cerrandose: () => cerrando, n: num, nDe: x => tab ? x.win.marco === win.marco ? win.lugar : 0 : x.win.marco ? 0 : num, // el número con que se va a ella desde x
     teclas: (e, i) => keys(e, i), pestana: () => pestana(), barraVista: () => title, tira: s => { tiraS = s; if (!title.webContents.isLoading()) title.webContents.executeJavaScript(`tabs(${JSON.stringify(s)})`).catch(() => {}) }, pastilla: x => iso ? dv.toggleInfo(x, 'iso') : paleta.perfiles(), duplicar: () => dup(), recargar: () => reload(), reabrir: () => reopen(), used: Date.now(), thumb: null, perfil: () => iso ? apariencia.iso() : P && (a => ({ n: a.n, c: a.color, svg: a.svg }))(apariencia.de(P)), label: () => label(), paint: paintTitle, soon: () => paintSoon(), parent, title: () => pageTitle || me.url().replace(/^https?:\/\//, ''), note: (s, o) => note(s, o), actualizar: () => win.visible !== false && !bien.visible() && !dlg.modal && (bien.show('act'), true), ajustes: (s, q) => panel.open(s, q), esAjustes: () => pag, desde: w => { desdeV = w }, irA: u => nav(u), usarSesion: n => paleta.usarSesion(n), users: s => users(s), rules: u => rules(u), focused: () => !win.isDestroyed() && win.isFocused(),
     state: () => { // para reabrirla: URL, perfil e historial (no las aisladas: su sesión se borra; ni las en blanco)
       if (iso || popup || !wc || wc.isDestroyed() || (blank() && !failed)) return null
@@ -391,7 +391,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     barEn = idle() || full ? null : lugarU; barLugar(); mkv.setVisible(false); bar.setVisible(true); bar.webContents.focus()
     const a = iso ? { ...apariencia.iso(), color: apariencia.iso().c } : apariencia.de(P), pf = { n: a.n, c: a.color, svg: a.svg, principal: a.principal, iso: !!iso } // en el inicio, arriba de la barra
     bar.webContents.executeJavaScript(`busqueda = ${buscador.busqueda}; i.value=${JSON.stringify(failed || (blank() ? '' : wc.getURL()))};ancla(${JSON.stringify(barEn)});i.focus();i.select();i.scrollLeft=0;` +
-      `recent(${JSON.stringify(vistas())}, ${idle()}, ${idle()}, ${JSON.stringify(lastOffer())}, ${JSON.stringify(marcadores.flat())}, ${JSON.stringify(pf)}, ${JSON.stringify({ n: buscador.actual().n, hosts: cortos() })}, ${JSON.stringify(iconos.mapa())})`).catch(() => {})
+      `recent(${JSON.stringify(vistas())}, ${idle()}, ${idle()}, ${JSON.stringify(lastOffer())}, ${JSON.stringify(marcadores.flat())}, ${JSON.stringify(pf)}, ${JSON.stringify({ n: buscador.actual().n, hosts: cortos() })}, ${JSON.stringify(iconos.mapa())}, ${JSON.stringify(inicioM.vista(P))})`).catch(() => {})
   }
   // Los hosts de una palabra que ya se visitaron o están en marcadores (http://backend/): se abren, no se buscan
   const cortos = () => [...new Set([...visits(), ...marcadores.flat()].map(x => { try { return new URL(x.u).hostname } catch { return '' } }).filter(h => h && !/[.:]/.test(h)))]
@@ -734,6 +734,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     }
     msg(v, m => m === 'arg:bar' ? idle() || hideBar() : m.startsWith('arg:bar:') ? fuera(m) : m === 'arg:go' ? go() : m === 'arg:restaurar' ? restoreLast()
       : m.startsWith('arg:cmd:') ? cmd[m.slice(8)]?.()
+      : m.startsWith('arg:vista:') ? inicioM.ponerVista(P, m.slice(10))
       : m.startsWith('arg:nueva:') ? twin(fix(JSON.parse(m.slice(10))))
       : m.startsWith('arg:forget:') && olvidar(JSON.parse(m.slice(11))))
   })

@@ -2264,5 +2264,11 @@
   "Con KeePassXC, las decide él: KeePassXC › Ajustes › Integración con navegadores.": "With KeePassXC, it decides: KeePassXC › Settings › Browser Integration.",
   "Qué cuentas se sugieren en un sitio": "Which accounts are suggested on a site",
   "Coincidencia": "Match",
-  "localhost y las IP, siempre por host y puerto. Una cuenta con su propia regla en Bitwarden sigue con la suya.": "localhost and IP addresses, always by host and port. An account with its own rule in Bitwarden keeps it."
+  "localhost y las IP, siempre por host y puerto. Una cuenta con su propia regla en Bitwarden sigue con la suya.": "localhost and IP addresses, always by host and port. An account with its own rule in Bitwarden keeps it.",
+  "Tarjetas por carpeta": "Cards by folder",
+  "Lista": "List",
+  "Íconos": "Icons",
+  "Marcadores en el inicio": "Bookmarks on the start page",
+  "Tarjetas": "Cards",
+  "Cómo se acomodan en la página de inicio. Es de este perfil; también se cambia ahí, arriba a la derecha de los marcadores.": "How they are laid out on the start page. It belongs to this profile; you can also change it there, above the bookmarks on the right."
 }

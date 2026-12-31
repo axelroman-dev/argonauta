@@ -244,6 +244,8 @@ Development, More). The search box above them looks inside every section: pickin
   when no URL is visible; turn it on here. Also the URL next to the title, JSON and XML, and the tabs (on or off, style and options).
 - **Home button** (in Appearance, or by right-clicking the house): what it does: go to the start page in that window (the default), open a page of
   yours or a new window. It can also be hidden; `Alt+Home` always goes to the start page.
+- **Bookmarks on the start page** (in Appearance, or with the three buttons above them): cards by folder (the default), a compact list with
+  the address on the right, or big icons with the name below. Each profile keeps its own.
 - **History**: the window's profile's, by day, with the time and each site's icon (to search and open quickly, `Ctrl+H` shows it in its own view, like the
   bookmark search). Search by URL or title, a click opens the page in the window, and each entry or everything can be
   deleted.

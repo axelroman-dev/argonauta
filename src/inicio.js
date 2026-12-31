@@ -29,4 +29,15 @@ const menu = (win, { barra, ocultar }) => {
   ]).popup({ window: real(win) })
 }
 
-module.exports = { cfg, poner, menu }
+// Cómo se acomodan los marcadores en el inicio: tarjetas por carpeta, lista compacta o íconos (speed dial). De cada perfil
+// (ajustes.json del perfil → marcadoresInicio), no viaja con el sync: se elige en el mismo inicio o en Ajustes › Apariencia
+const VISTAS = ['tarjetas', 'lista', 'iconos']
+const clave = p => !p || p === 'principal' ? '' : p
+const vista = p => { const v = ajustes.perfil(clave(p)).prefs.marcadoresInicio; return VISTAS.includes(v) ? v : 'tarjetas' }
+const ponerVista = (p, v) => {
+  if (!VISTAS.includes(v) || v === vista(p)) return
+  ajustes.perfil(clave(p)).save({ marcadoresInicio: v === 'tarjetas' ? undefined : v })
+  for (const w of wins) if (clave(w.P) === clave(p)) w.vistaInicio?.(v) // los inicios abiertos de ese perfil
+}
+
+module.exports = { cfg, poner, menu, VISTAS, vista, ponerVista }

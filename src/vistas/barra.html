@@ -10,7 +10,8 @@
   primera fila lo dice («Buscar en DuckDuckGo»). Enter y Esc los maneja main.
   inicio: la ventana no tiene página, así que la barra va más abajo, sin oscurecer el fondo, y no se cierra (Esc solo la
   vacía). Arriba, el perfil de la ventana (clic: otro perfil); debajo, los comandos más usados con su atajo y, mientras
-  no se escribe, los marcadores en tarjetas, una por carpeta (no se mezclan con el historial). El historial no sale al
+  no se escribe, los marcadores (no se mezclan con el historial) en tarjetas por carpeta, en lista o en íconos: la forma es del perfil
+  (recent(…, vista); los botones de encima avisan arg:vista:<v> y main llama vistaMk(v) en los inicios abiertos del perfil). El historial no sale al
   abrirla (el usuario prefirió ver comandos y marcadores): aparece al hacer clic en la barra, con ↓ o al escribir.
   Avisa arg:bar (clic fuera: cerrar; sobre la barra de título, arg:bar:<x>:<y>, para que el clic le llegue), arg:go (clic en una sugerencia o un marcador), arg:nueva:<url JSON> (un marcador con
   Ctrl+clic o la rueda: en otra ventana), arg:forget:<url JSON> (Shift+Supr) y arg:cmd:<comando> (los botones).
@@ -51,10 +52,31 @@
   .p.s { background: #2c4668 } .p.s span, .p.s b em { color: #b9cce6 }
   #l { max-height: calc(100vh - 80px); overflow: auto }
   body.inicio { overflow: auto; box-sizing: border-box; padding-top: 18vh } /* con muchos marcadores, se desplaza */
-  /* Marcadores de la ventana en blanco: tarjetas por carpeta, con el nombre y la URL debajo */
-  #mk { display: none; box-sizing: border-box; width: var(--a); margin: 30px auto 40px;
+  /* Marcadores de la ventana en blanco, en tres formas (vista, del perfil): tarjetas por carpeta, con el nombre y la URL debajo;
+     lista compacta, una fila por marcador con el host a la derecha; e íconos grandes con el nombre debajo (speed dial) */
+  #mk { display: none; box-sizing: border-box; width: var(--a); margin: 8px auto 40px;
     grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; align-items: start; font: 13px system-ui }
   body.inicio #mk.si { display: grid }
+  #vm { display: none; width: var(--a); margin: 26px auto 0; justify-content: flex-end; gap: 2px }
+  body.inicio #vm.si { display: flex }
+  #vm button { all: unset; display: grid; place-items: center; width: 26px; height: 22px; border-radius: 6px; cursor: pointer; color: #66666e }
+  #vm button:hover { color: #ccc; background: #24242a } #vm button.on { color: #8ab4f8; background: #1f2a3a }
+  /* Lista: una columna, cada carpeta con su título y sin caja propia */
+  #mk.lista { grid-template-columns: minmax(0, 1fr); gap: 14px; width: min(560px, calc(100% - 48px)) }
+  #mk.lista .cd { background: none; border: 0; padding: 0 }
+  #mk.lista .cd h3 { margin: 0 8px 2px }
+  #mk.lista .cd a { grid-template-columns: 18px minmax(0, auto) minmax(0, 1fr); padding: 4px 8px }
+  #mk.lista .cd .fv { grid-row: auto }
+  #mk.lista .cd a small { text-align: right; padding-left: 12px }
+  /* Íconos: por carpeta, una fila de cuadros con el favicon grande y el nombre en dos líneas */
+  #mk.iconos { grid-template-columns: minmax(0, 1fr); gap: 16px }
+  #mk.iconos .cd { background: none; border: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px }
+  #mk.iconos .cd h3 { flex-basis: 100%; margin: 0 8px 4px }
+  #mk.iconos .cd a { width: 92px; box-sizing: border-box; grid-template-columns: 1fr; justify-items: center; align-content: start; row-gap: 7px; padding: 10px 4px 8px; border-radius: 10px }
+  #mk.iconos .cd .fv { grid-row: auto; width: 44px; height: 44px; border-radius: 12px; background-color: #1c1c1f; background-size: 26px; border: 1px solid #2a2a2f }
+  #mk.iconos .cd .fv[data-l] { background-color: #26262c } #mk.iconos .cd .fv[data-l]::before { font-size: 18px }
+  #mk.iconos .cd a b { width: 100%; text-align: center; white-space: normal; font-size: 12px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical }
+  #mk.iconos .cd a small { display: none }
   .cd { background: #1c1c1f; border: 1px solid #2a2a2f; border-radius: 12px; padding: 8px 6px 6px }
   .cd h3 { margin: 0 8px 4px; height: 18px; display: flex; gap: 6px; align-items: center; color: #a08a52; font-size: 11.5px; font-weight: 600 }
   .cd a { display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 10px; align-items: center; padding: 5px 8px; border-radius: 6px; cursor: pointer; text-decoration: none }
@@ -102,6 +124,7 @@
 <div id=l hidden></div></div>
 <div id=rs onmousedown="event.preventDefault(); console.log('arg:restaurar')"></div>
 <div id=ay></div>
+<div id=vm></div>
 <div id=mk></div>
 <script>
   const el = (t, c, x = '') => Object.assign(document.createElement(t), { className: c, textContent: x })
@@ -136,8 +159,8 @@
     const w = Math.min(Math.max(r.w, 460), innerWidth - 12) // con la URL ajustada al texto, el lugar para escribir otra
     k.style.cssText = `left:${Math.max(6, Math.min(r.x, innerWidth - w - 6))}px;top:${r.y}px;width:${w}px;--h:${r.h}px`
   }
-  function recent(list, blank, inicio, last, m = [], p = null, b = motor, ics = {}) {
-    motor = b; iconos = ics
+  function recent(list, blank, inicio, last, m = [], p = null, b = motor, ics = {}, v = vista) {
+    motor = b; iconos = ics; vistaMk(v)
     rs.classList.toggle('si', !!last)
     if (last) { // «↺ Restaurar las 3 ventanas de la última vez (ayer 18:20)  Ctrl+Shift+T»
       const d = new Date(last.fecha), days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5)
@@ -156,7 +179,7 @@
     // al recorrerla con las flechas no se vuelve a filtrar (en la barra ya no está lo escrito)
     if (sel < 0) shown = typed && q ? all.filter(x => `${x.u} ${x.t} ${x.q || ''} ${x.m || ''}`.toLowerCase().includes(q) && !(x.q && x.m === motor.n && x.q === busqueda(i.value, motor.hosts)) /* ya es la primera fila */).slice(0, 8) : start && !q && (!home || hist) ? all.slice(0, marks.length ? 5 : 8) : []
     if (sel < 0) texto = i.value, busca = typed ? busqueda(texto, motor.hosts) : '' // con las flechas no cambia
-    l.hidden = !shown.length && !busca; mk.classList.toggle('si', !q && marks.length > 0) // las tarjetas, mientras no se escribe
+    l.hidden = !shown.length && !busca; mk.classList.toggle('si', !q && marks.length > 0); vm.classList.toggle('si', mk.classList.contains('si')) // los marcadores, mientras no se escribe
     document.body.classList.toggle('ab', !l.hidden)
     const v = i.value.trim(), k = !v || (sel < 0 ? busca : shown[sel]?.q) ? 'bu' : clase(v); ic.className = v ? k : ''; ic.innerHTML = ico(k, home ? 18 : 16)
     qh.hidden = !v || (!typed && sel < 0); if (!qh.hidden) qh.replaceChildren(busca && sel < 0 ? '{{Buscar}}' : '{{Abrir}}', el('kbd', '', '↵')) // lo que hace Enter
@@ -173,6 +196,21 @@
     d.innerHTML = ico('bu')
     d.append(el('b', '', busca), el('span', '', $t('{{Buscar en {n}}}', { n: motor.n }))); d.onmousedown = e => { e.preventDefault(); sel = -1; i.value = v; console.log('arg:go') }
     return d
+  }
+  // La forma de los marcadores: los botones de arriba a la derecha la cambian (arg:vista:<v>; main la guarda en el perfil y llama vistaMk)
+  const VISTAS = [['tarjetas', '{{Tarjetas por carpeta}}', '<rect x=2 y=2.5 width=5 height=5 rx=1 /><rect x=9 y=2.5 width=5 height=5 rx=1 /><rect x=2 y=9.5 width=5 height=4 rx=1 /><rect x=9 y=9.5 width=5 height=4 rx=1 />'],
+    ['lista', '{{Lista}}', '<path d="M2.5 4h1M6 4h7.5M2.5 8h1M6 8h7.5M2.5 12h1M6 12h7.5"/>'],
+    ['iconos', '{{Íconos}}', '<circle cx=3.5 cy=3.5 r=1.3 /><circle cx=8 cy=3.5 r=1.3 /><circle cx=12.5 cy=3.5 r=1.3 /><circle cx=3.5 cy=8 r=1.3 /><circle cx=8 cy=8 r=1.3 /><circle cx=12.5 cy=8 r=1.3 /><circle cx=3.5 cy=12.5 r=1.3 /><circle cx=8 cy=12.5 r=1.3 /><circle cx=12.5 cy=12.5 r=1.3 />']]
+  let vista = 'tarjetas'
+  vm.replaceChildren(...VISTAS.map(([v, n, d]) => {
+    const b = el('button', ''); b.dataset.v = v; b.title = n
+    b.innerHTML = `<svg width=14 height=14 viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.3 stroke-linecap=round stroke-linejoin=round>${d}</svg>`
+    b.onmousedown = e => { e.preventDefault(); if (v !== vista) vistaMk(v), console.log('arg:vista:' + v) }
+    return b
+  }))
+  function vistaMk(v) {
+    vista = VISTAS.some(x => x[0] === v) ? v : 'tarjetas'; mk.className = vista + (mk.classList.contains('si') ? ' si' : '')
+    for (const b of vm.children) b.classList.toggle('on', b.dataset.v === vista)
   }
   function cards() { // una tarjeta por carpeta («Cliente A › API»), en el orden del árbol; los sueltos, en «Marcadores»
     const by = new Map(); for (const x of marks) by.has(x.f) ? by.get(x.f).push(x) : by.set(x.f, [x])
@@ -222,5 +260,5 @@
   i.onblur = () => { if (!home) return; hist = false; sel = -1; l.hidden = true; document.body.classList.remove('ab') }
   i.onfocus = () => { if (home && i.value) show() } // lo escrito vuelve a filtrar
   c.onmousedown = e => { if (e.target !== i) e.preventDefault(), i.focus() } // el ícono y los bordes también son la caja
-  onmousedown = e => { if (!c.contains(e.target) && !l.contains(e.target) && !mk.contains(e.target)) console.log('arg:bar' + (document.body.classList.contains('en') && !e.button ? `:${e.clientX}:${e.clientY}` : '')) }
+  onmousedown = e => { if (!c.contains(e.target) && !l.contains(e.target) && !mk.contains(e.target) && !vm.contains(e.target)) console.log('arg:bar' + (document.body.classList.contains('en') && !e.button ? `:${e.clientX}:${e.clientY}` : '')) }
 </script>

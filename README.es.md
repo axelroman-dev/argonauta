@@ -247,6 +247,8 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
   sale solo si no hay URL a la vista; aquí se enciende. Además, la URL junto al título, JSON y XML, y las pestañas (encenderlas, estilo y opciones).
 - **Botón de inicio** (en Apariencia, o con clic derecho en la casa): qué hace: ir al inicio en esa ventana (por defecto), abrir una página tuya o una
   ventana nueva. También se puede ocultar; `Alt+Inicio` va siempre al inicio.
+- **Marcadores en el inicio** (en Apariencia, o con los tres botones de encima de ellos): tarjetas por carpeta (por defecto), una lista compacta con
+  la dirección a la derecha o íconos grandes con el nombre debajo. Cada perfil guarda la suya.
 - **Historial**: el del perfil de la ventana, por día, con la hora y el ícono de cada sitio (para buscar y abrir rápido, `Ctrl+H` lo muestra en su propia
   vista, como el buscador de marcadores). Se busca por URL o título, un clic abre la página en
   la ventana y se puede borrar cada entrada o todo.
