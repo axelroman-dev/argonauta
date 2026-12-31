@@ -5,7 +5,7 @@
 Navegador minimalista para Linux y Windows hecho con Electron. Como el argón: inerte, sin extras.
 Una ventana sin marco con una barra de título mínima (título de la web, minimizar, maximizar, cerrar) y la página. Una página por ventana (Ctrl+N abre otra; las pestañas son opcionales). Nada de menús (salvo uno contextual mínimo) ni telemetría; extensiones, solo las que instales.
 
-**Documentación:** [argonauta.axelroman.dev/es/docs](https://argonauta.axelroman.dev/es/docs/), también desde el inicio, la paleta y Ajustes › Acerca de.
+**Documentación:** [argonauta.axelroman.dev/es/docs](https://argonauta.axelroman.dev/es/docs/), también desde la paleta y Ajustes › Acerca de.
 
 La interfaz está en inglés y en español: Ajustes › General › Idioma (Automático sigue al del sistema; se aplica al
 reiniciar). ¿Otro idioma? Copia `src/idiomas/en.json`, tradúcelo y abre un PR.
@@ -281,6 +281,10 @@ atajos y sus chips. Esc, `Ctrl+,` o la ✕ cierran el panel.
   `/`, la ruta. Lo completado queda seleccionado: Enter lo acepta, `Supr` o `Retroceso` lo quitan y `Tab` o `→` lo
   dejan para seguir escribiendo. Al abrirla, el host se resalta y el cursor queda al final (`Ctrl+A` para reemplazarla entera); al editar, el texto pasa a blanco para leerlo bien.
   Las ventanas aisladas (`Ctrl+Shift+N`) y `--temp` no dejan historial.
+  Primero salen los marcadores que coinciden por nombre, URL o carpeta (hasta 3), en su propio grupo: uno que apunta a una IP se encuentra por su nombre.
+  Las sugerencias se ordenan por los sitios que más visitas (una visita cuenta al llegar desde otro sitio; las viejas pesan menos; en
+  `localhost` y las IP cada puerto es un sitio), y en Ajustes › Apariencia se puede encender la fila «Más visitados» del inicio.
+  Los conteos quedan en el equipo (`visitas.json`, junto al historial) y se borran con él.
 
   ![Barra de URL (Ctrl+L) con el historial filtrado por lo escrito](docs/capturas/es/barra.png)
 

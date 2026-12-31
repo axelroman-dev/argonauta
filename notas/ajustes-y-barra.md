@@ -87,8 +87,18 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
   y «+ Carpeta nueva…», «A/B» la crea anidada); si ya está guardada, lo mismo edita o quita (`marcadores.save`: en la
   misma carpeta queda en su lugar). En el buscador, ✎ o `F2` lo abre para cualquier marcador. Ojo: `all: unset` en un
   botón le gana a `hidden`: `[hidden] { display: none !important }`.
-  **No van en la lista de `Ctrl+L`**: se probó mezclarlos con el historial (también con otro formato) y al usuario no
-  le gustó. Tienen su buscador (`Ctrl+Shift+B`, `marcadores-buscar.html`, vista propia `mkv`: agrupados por carpeta,
+  **En `Ctrl+L`, en su propio grupo** (30 de diciembre de 2026, pedido del usuario: un marcador a una IP, como Arcane, solo salía por la IP):
+  antes no iban, porque se probó mezclarlos con el historial (también con otro formato) y al usuario no le gustó. Ahora, solo al escribir,
+  hasta 3 que coinciden por nombre, URL o carpeta, en el grupo «Marcadores» encima de «Historial» (nombre, y en gris la URL y la carpeta);
+  `Shift+Supr` no los borra.
+  **Visitas por sitio** (mismo día, pedido del usuario: «un mapa de calor» para sugerir lo más visitado): `visitas.json` junto al historial
+  (600, sin sync, se borra con «borrar todo»), `{ sitio: { s, f, u } }`. El sitio es el dominio general (`sitio()` en `historial.js`, sin la
+  lista de sufijos públicos: las dos últimas partes, o tres con `.com.mx`/`.co.uk` y parecidos), salvo localhost, las IP y los hosts de una
+  palabra: host y puerto (cada app es otra). Una visita cuenta en `did-navigate` cuando el sitio cambia en esa vista (no las recargas, ni
+  las páginas del mismo sitio, ni las rutas de una SPA); el puntaje pesa la mitad cada 14 días (como la frecencia de Firefox), y quedan los
+  300 que más pesan. Ordena las sugerencias de `Ctrl+L` y lo completado en línea (`w`, en escalones de log2: dentro de uno manda lo
+  reciente) y, si el perfil lo enciende (`masVisitados` en su `ajustes.json`, apagado por defecto; Ajustes › Apariencia), da la fila
+  «Más visitados» del inicio (hasta 8, de al menos 1,5 de puntaje). El calendario de calor en Ajustes › Historial quedó para después. Tienen su buscador (`Ctrl+Shift+B`, `marcadores-buscar.html`, vista propia `mkv`: agrupados por carpeta,
   nombre y URL debajo). **Historial aparte** (diciembre de 2026, pedido del usuario): `Ctrl+H` abre esa misma vista en
   modo `historial` (`showList`, `mkMode`; lo último primero, Shift+Supr borra) en lugar de Ajustes › Historial, que
   queda para administrarlo («Administrar el historial…»); el botón «Ajustes» del inicio abre en General. Los

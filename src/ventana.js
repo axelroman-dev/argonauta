@@ -58,7 +58,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
   const P = own ? perfil : ''
   const PG = iso ? gestorDe : P // el del gestor de contraseñas: una aislada, el del perfil desde el que se abrió
   const { mocksFor } = mocksM.de(P), { blocksFor } = bloqueosM.de(P)
-  const sesiones = sesionesM.de(P), marcadores = marcadoresM.de(P), iconos = iconosM.de(P), prefsP = ajustes.perfil(P), params = paramsM.de(P), { visits, vistas, remember, olvidar } = historialM.de(P)
+  const sesiones = sesionesM.de(P), marcadores = marcadoresM.de(P), iconos = iconosM.de(P), prefsP = ajustes.perfil(P), params = paramsM.de(P), { visits, vistas, remember, olvidar, contar, pesos, masVisitados } = historialM.de(P)
   // Tamaño (y posición, en la primera ventana) de la última que se cerró
   const v = ajustes.prefs.ventana, ok = n => Number.isFinite(n) && n >= 200
   const at = v && !wins.size && screen.getAllDisplays().some(({ workArea: a }) => v.x >= a.x && v.y >= a.y && v.x < a.x + a.width - 50 && v.y < a.y + a.height - 50)
@@ -391,8 +391,10 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     barEn = idle() || full ? null : lugarU; barLugar(); mkv.setVisible(false); bar.setVisible(true); bar.webContents.focus()
     const a = iso ? { ...apariencia.iso(), color: apariencia.iso().c } : apariencia.de(P), pf = { n: a.n, c: a.color, svg: a.svg, principal: a.principal, iso: !!iso } // en el inicio, arriba de la barra
     bar.webContents.executeJavaScript(`busqueda = ${buscador.busqueda}; i.value=${JSON.stringify(failed || (blank() ? '' : wc.getURL()))};ancla(${JSON.stringify(barEn)});i.focus();i.select();i.scrollLeft=0;` +
-      `recent(${JSON.stringify(vistas())}, ${idle()}, ${idle()}, ${JSON.stringify(lastOffer())}, ${JSON.stringify(marcadores.flat())}, ${JSON.stringify(pf)}, ${JSON.stringify({ n: buscador.actual().n, hosts: cortos() })}, ${JSON.stringify(iconos.mapa())}, ${JSON.stringify(inicioM.vista(P))})`).catch(() => {})
+      `recent(${JSON.stringify(conPeso())}, ${idle()}, ${idle()}, ${JSON.stringify(lastOffer())}, ${JSON.stringify(marcadores.flat())}, ${JSON.stringify(pf)}, ${JSON.stringify({ n: buscador.actual().n, hosts: cortos() })}, ${JSON.stringify(iconos.mapa())}, ${JSON.stringify(inicioM.vista(P))}, ${JSON.stringify(idle() && !iso && inicioM.masVisitados(P) ? masVisitados() : [])})`).catch(() => {})
   }
+  // El historial con lo que pesa el sitio de cada página (w, en escalones: dentro de uno manda lo reciente), para ordenar las sugerencias
+  const conPeso = () => { const p = pesos(); return vistas().map(x => { const v = !x.q && p[historialM.sitio(x.u)]; return v ? { ...x, w: Math.round(Math.log2(1 + v)) } : x }) }
   // Los hosts de una palabra que ya se visitaron o están en marcadores (http://backend/): se abren, no se buscan
   const cortos = () => [...new Set([...visits(), ...marcadores.flat()].map(x => { try { return new URL(x.u).hostname } catch { return '' } }).filter(h => h && !/[.:]/.test(h)))]
   const go = () => bar.webContents.executeJavaScript('ir()').then(u => { if (u) nav(buscador.destino(u, cortos())), hideBar(true) })
@@ -614,6 +616,8 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
     }
     wc.on('will-navigate', (e, ...a) => leave(e, e.url ?? a[0]))
     wc.on('will-redirect', (e, ...a) => leave(e, e.url ?? a[0], e.isMainFrame ?? a[2]))
+    let sitioAhora = '' // el sitio de la última página: una visita cuenta al llegar desde otro (no las recargas ni las páginas del mismo sitio)
+    const visita = u => { const s = historialM.sitio(u); if (s && s !== sitioAhora && !iso && !process.argv.includes('--temp')) contar(u); sitioAhora = s }
     const corta = s => s.replace(/^\w+:\/\/(www\.)?|^www\.|\/$/gi, '')
     const keep = u => { // historial del perfil (no las aisladas ni con --temp); sin <title>, Chromium da la URL como título
       if (iso || process.argv.includes('--temp')) return
@@ -623,7 +627,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       if (pag && u !== 'about:blank') { pag = false; panel.dejar() } // la pestaña de los ajustes fue a otra página: una pestaña común
       const data = u.startsWith('data:'); if (u !== 'about:blank') cargo = true; failed = data ? errs.get(u) ?? failed : null; dv.navigated(u, data)
       conVisor = false; pageTitle = '' // si la página nueva tiene <title>, llega después (page-title-updated)
-      status = data ? 0 : code; statusText = text || ''; keep(u); ia.navego()
+      status = data ? 0 : code; statusText = text || ''; keep(u); if (!data) visita(u); ia.navego()
       per.fuera(); dlg.fuera(); fav.navega(data ? '' : u); if (!data) log.fuera(u)
       if (u === 'about:blank' && cargo) { page.setBackgroundColor('#161618'); showBar() } // volvió al inicio (inicio(), o atrás hasta la ventana en blanco)
       paintTitle()

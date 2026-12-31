@@ -5,7 +5,7 @@
 A minimal browser for Linux and Windows, built with Electron. Like argon: inert, no extras.
 A frameless window with a minimal title bar (the page title, minimize, maximize, close) and the page. One page per window (Ctrl+N opens another; tabs are optional), no menus (except a minimal context menu) and no telemetry; extensions, only the ones you install.
 
-**Documentation:** [argonauta.axelroman.dev/docs](https://argonauta.axelroman.dev/docs/), also from the home page, the palette and Settings › About.
+**Documentation:** [argonauta.axelroman.dev/docs](https://argonauta.axelroman.dev/docs/), also from the palette and Settings › About.
 
 The interface is in English and Spanish: Settings › General › Language (Automatic follows the system; it applies after
 a restart). Another language? Copy `src/idiomas/en.json`, translate it and open a PR.
@@ -281,6 +281,10 @@ format, and the same in every language.
   The completion stays selected: Enter accepts it, `Del` or `Backspace` remove it and `Tab` or `→` keep it to go on
   typing. When it opens, the host is highlighted and the cursor is at the end (`Ctrl+A` to replace it all); while
   editing, the text turns white to read it well. Isolated windows (`Ctrl+Shift+N`) and `--temp` leave no history.
+  Bookmarks that match by name, URL or folder (up to 3) show first, in their own group: one pointing to an IP is found by its name.
+  Suggestions are ordered by the sites you visit most (a visit counts when you arrive from another site; old ones weigh less; on
+  `localhost` and IP addresses each port is a site), and a «Most visited» row can be turned on for the start page in Settings › Appearance.
+  The counts stay on the machine (`visitas.json`, next to the history) and are deleted with it.
 
   ![URL bar (Ctrl+L) with the history filtered by what was typed](docs/capturas/barra.png)
 

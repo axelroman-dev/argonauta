@@ -47,6 +47,7 @@
   .p b { font-weight: 400; flex: 0 1 auto; min-width: 0; max-width: 70%; color: #ececf0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   .p b em { font-style: normal; color: #9a9aa4 }
   .p span { flex: 1 1 0; min-width: 0; color: #70707a; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .p .fv { flex: none } /* el favicon de un marcador también es un span: sin ocupar lo del título */
   .p:hover { background: #29292f }
   .bq svg { color: #8ab4f8 }
   .p.s { background: #2c4668 } .p.s span, .p.s b em { color: #b9cce6 }
@@ -58,6 +59,16 @@
     grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; align-items: start; font: 13px system-ui }
   body.inicio #mk.si { display: grid }
   #mk.tarjetas { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr) } #mk .col { display: grid; gap: 10px; align-content: start }
+  /* Más visitados (si el perfil los muestra): una fila de íconos con el sitio debajo, encima de los marcadores */
+  #mv { display: none; width: var(--a); margin: 30px auto 0; font: 13px system-ui }
+  body.inicio #mv.si { display: block }
+  #mv h3 { margin: 0 8px 6px; color: #a08a52; font-size: 11.5px; font-weight: 600 }
+  #mv div { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 4px }
+  #mv a { display: grid; justify-items: center; row-gap: 7px; padding: 10px 4px 8px; border-radius: 10px; cursor: pointer; text-decoration: none; min-width: 0 }
+  #mv a:hover { background: #26262b }
+  #mv .fv { width: 40px; height: 40px; border-radius: 12px; background-color: #1c1c1f; background-size: 24px; border: 1px solid #2a2a2f }
+  #mv .fv[data-l] { background-color: #26262c } #mv .fv[data-l]::before { font-size: 17px }
+  #mv b { max-width: 100%; font-weight: 500; font-size: 12px; color: #ccc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   #vm { display: none; width: var(--a); margin: 26px auto 0; justify-content: flex-end; gap: 2px }
   body.inicio #vm.si { display: flex }
   #vm button { all: unset; display: grid; place-items: center; width: 26px; height: 22px; border-radius: 6px; cursor: pointer; color: #66666e }
@@ -125,6 +136,7 @@
 <div id=l hidden></div></div>
 <div id=rs onmousedown="event.preventDefault(); console.log('arg:restaurar')"></div>
 <div id=ay></div>
+<div id=mv></div>
 <div id=vm></div>
 <div id=mk></div>
 <script>
@@ -141,7 +153,7 @@
   // Historial: aparece al escribir; en una ventana en blanco, también antes (lo último)
   // Los comandos de la ventana en blanco: [comando de main, nombre, atajo]
   const CMDS = [['paleta', '{{Comandos}}', 'Ctrl+Shift+P'], ['marcadores', '{{Marcadores}}', 'Ctrl+Shift+B'], ['historial', '{{Historial}}', 'Ctrl+H'],
-    ['ajustes', '{{Ajustes}}', 'Ctrl+,'], ['docs', '{{Documentación}}', '']] // otro perfil: la pastilla del perfil (#pf)
+    ['ajustes', '{{Ajustes}}', 'Ctrl+,']] // otro perfil: la pastilla del perfil (#pf); la documentación, en la paleta y Acerca de (se quitó del inicio, pedido del usuario)
   ay.replaceChildren(...CMDS.map(([c, n, k]) => {
     const b = el('button', ''); b.append(n, ...(k ? [el('kbd', '', k)] : [])); b.onmousedown = e => { e.preventDefault(); console.log('arg:cmd:' + c) }
     return b
@@ -160,8 +172,8 @@
     const w = Math.min(Math.max(r.w, 460), innerWidth - 12) // con la URL ajustada al texto, el lugar para escribir otra
     k.style.cssText = `left:${Math.max(6, Math.min(r.x, innerWidth - w - 6))}px;top:${r.y}px;width:${w}px;--h:${r.h}px`
   }
-  function recent(list, blank, inicio, last, m = [], p = null, b = motor, ics = {}, v = vista) {
-    motor = b; iconos = ics; vistaMk(v)
+  function recent(list, blank, inicio, last, m = [], p = null, b = motor, ics = {}, v = vista, top = []) {
+    motor = b; iconos = ics; vistaMk(v); masVisitados(top)
     rs.classList.toggle('si', !!last)
     if (last) { // «↺ Restaurar las 3 ventanas de la última vez (ayer 18:20)  Ctrl+Shift+T»
       const d = new Date(last.fecha), days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5)
@@ -178,19 +190,27 @@
     const q = own().trim().toLowerCase()
     // en blanco y sin escribir, lo último; en el inicio, solo después de un clic en la barra o ↓ (hist)
     // al recorrerla con las flechas no se vuelve a filtrar (en la barra ya no está lo escrito)
-    if (sel < 0) shown = typed && q ? all.filter(x => `${x.u} ${x.t} ${x.q || ''} ${x.m || ''}`.toLowerCase().includes(q) && !(x.q && x.m === motor.n && x.q === busqueda(i.value, motor.hosts)) /* ya es la primera fila */).slice(0, 8) : start && !q && (!home || hist) ? all.slice(0, marks.length ? 5 : 8) : []
+    // al escribir, primero hasta 3 marcadores (por nombre, URL o carpeta: el de una IP se encuentra por su nombre) y después el historial
+    const bm = sel < 0 && typed && q ? marks.filter(x => `${x.n} ${x.u} ${x.f || ''}`.toLowerCase().includes(q)).slice(0, 3).map(x => ({ u: x.u, t: x.n, f: x.f, mk: true })) : []
+    if (sel < 0) shown = typed && q ? [...bm, ...all.filter(x => `${x.u} ${x.t} ${x.q || ''} ${x.m || ''}`.toLowerCase().includes(q) && !bm.some(b => b.u === x.u) && !(x.q && x.m === motor.n && x.q === busqueda(i.value, motor.hosts)) /* ya es la primera fila */).sort((a, b) => (b.w || 0) - (a.w || 0)).slice(0, 8 - bm.length)] : start && !q && (!home || hist) ? all.slice(0, marks.length ? 5 : 8) : []
     if (sel < 0) texto = i.value, busca = typed ? busqueda(texto, motor.hosts) : '' // con las flechas no cambia
-    l.hidden = !shown.length && !busca; mk.classList.toggle('si', !q && marks.length > 0); vm.classList.toggle('si', mk.classList.contains('si')) // los marcadores, mientras no se escribe
+    l.hidden = !shown.length && !busca; mk.classList.toggle('si', !q && marks.length > 0); vm.classList.toggle('si', mk.classList.contains('si')); mv.classList.toggle('si', !q && tops.length > 0) // los marcadores, mientras no se escribe
     document.body.classList.toggle('ab', !l.hidden)
     const v = i.value.trim(), k = !v || (sel < 0 ? busca : shown[sel]?.q) ? 'bu' : clase(v); ic.className = v ? k : ''; ic.innerHTML = ico(k, home ? 18 : 16)
     qh.hidden = !v || (!typed && sel < 0); if (!qh.hidden) qh.replaceChildren(busca && sel < 0 ? '{{Buscar}}' : '{{Abrir}}', el('kbd', '', '↵')) // lo que hace Enter
-    l.replaceChildren(...(busca ? [buscar()] : []), ...(shown.length ? [titulo()] : []), ...shown.map((x, j) => {
-      const d = el('div', 'p' + (j === sel ? ' s' : ''))
+    l.replaceChildren(...(busca ? [buscar()] : []), ...shown.flatMap((x, j) => {
+      const d = el('div', 'p' + (j === sel ? ' s' : '')), antes = j === shown.findIndex(y => !!y.mk === !!x.mk) ? [x.mk ? grupo() : titulo()] : [] // el título de cada grupo
+      if (x.mk) { // el nombre del marcador y, en gris, su URL y su carpeta
+        const b = el('b', '', x.t || x.u); d.append(favicon(x.u), b, el('span', '', x.u.replace(/^https?:\/\//, '') + (x.f ? ' · ' + x.f : ''))); d.title = x.u
+        d.onmousedown = e => { e.preventDefault(); i.value = x.u; console.log('arg:go') }
+        return [...antes, d]
+      }
       const [h, r] = partes(x.u), b = el('b', '', h); b.append(el('em', '', r)); d.innerHTML = ico(clase(x.u)); if (x.q) d.innerHTML = ico('bu'), b.textContent = x.q; d.append(b, el('span', '', x.m || x.t)); d.title = x.u + (x.t ? '\n' + x.t : '')
       d.onmousedown = e => { e.preventDefault(); i.value = x.u; console.log('arg:go') }
-      return d
+      return [...antes, d]
     }))
   }
+  const grupo = () => { const d = el('div', 'h'); d.append(el('b', '', '{{Marcadores}}'), el('span', '', '{{Ctrl+Shift+B, todos}}')); return d }
   const titulo = () => { const d = el('div', 'h'); d.append(el('b', '', '{{Historial}}'), el('span', '', '{{Shift+Supr borra · Ctrl+H, todo}}')); return d }
   function buscar() {
     const d = el('div', 'p bq'), v = texto
@@ -212,6 +232,17 @@
   function vistaMk(v) {
     vista = VISTAS.some(x => x[0] === v) ? v : 'tarjetas'; mk.className = vista + (mk.classList.contains('si') ? ' si' : '')
     for (const b of vm.children) b.classList.toggle('on', b.dataset.v === vista); acomodar()
+  }
+  // Más visitados: [{ n: sitio, u: su origen }] (main los manda solo si el perfil los muestra); un clic abre, Ctrl+clic o la rueda, en otra ventana
+  let tops = []
+  function masVisitados(l) {
+    tops = l; const g = el('div', '')
+    for (const x of l) {
+      const a = el('a', ''); a.title = x.u + '\n{{Ctrl+clic o la rueda: en otra ventana}}'; a.append(favicon(x.u), el('b', '', x.n))
+      a.onmousedown = e => { e.preventDefault(); if (e.button === 1 || e.ctrlKey || e.shiftKey) console.log('arg:nueva:' + JSON.stringify(x.u)); else if (!e.button) { i.value = x.u; console.log('arg:go') } }
+      g.append(a)
+    }
+    mv.replaceChildren(el('h3', '', '{{Más visitados}}'), g)
   }
   // Las tarjetas, en columnas (mampostería): cada una a la más corta, en el orden del árbol, así una carpeta larga no deja un hueco
   // debajo de las cortas de su fila (con una grilla, la fila mide lo que la más alta). Las otras formas van una debajo de la otra
@@ -237,13 +268,13 @@
     }); acomodar()
   }
 
-  // Completar en línea: la URL más reciente que empieza por lo escrito (sin http://). Hasta que se escribe una «/»,
+  // Completar en línea: la URL del sitio más visitado (w) y, entre esas, la más reciente que empieza por lo escrito (sin http://). Hasta que se escribe una «/»,
   // solo el host (loc → localhost:5173); después, la ruta entera. Solo al escribir al final, no al borrar ni al pegar
   const bare = u => u.replace(/^https?:\/\//i, '')
   function complete(e) {
     const v = i.value, q = bare(v)
     if (e.inputType !== 'insertText' || i.selectionStart !== v.length || !q.trim()) return
-    const hit = all.map(x => bare(x.u)).find(u => u.toLowerCase().startsWith(q.toLowerCase()))
+    const hit = [...all].sort((a, b) => (b.w || 0) - (a.w || 0)).map(x => bare(x.u)).find(u => u.toLowerCase().startsWith(q.toLowerCase()))
     const full = hit && (q.includes('/') ? hit : hit.replace(/[\/?#].*$/, ''))
     if (full && full.length > q.length) { i.value = v + full.slice(q.length); i.setSelectionRange(v.length, i.value.length) }
   }
@@ -257,7 +288,7 @@
     }
     if (!n && e.key === 'ArrowDown' && home && !hist && all.length) { hist = true; show(); return e.preventDefault() }
     if (!n) return
-    if (e.key === 'Delete' && e.shiftKey && sel >= 0) {
+    if (e.key === 'Delete' && e.shiftKey && sel >= 0 && !shown[sel].mk) { // un marcador no se borra desde aquí
       const x = shown[sel]; all = all.filter(y => y !== x); shown = shown.filter(y => y !== x)
       console.log('arg:forget:' + JSON.stringify(x.u)); show(); sel = Math.min(sel, shown.length - 1); show()
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -271,5 +302,5 @@
   i.onblur = () => { if (!home) return; hist = false; sel = -1; l.hidden = true; document.body.classList.remove('ab') }
   i.onfocus = () => { if (home && i.value) show() } // lo escrito vuelve a filtrar
   c.onmousedown = e => { if (e.target !== i) e.preventDefault(), i.focus() } // el ícono y los bordes también son la caja
-  onmousedown = e => { if (!c.contains(e.target) && !l.contains(e.target) && !mk.contains(e.target) && !vm.contains(e.target)) console.log('arg:bar' + (document.body.classList.contains('en') && !e.button ? `:${e.clientX}:${e.clientY}` : '')) }
+  onmousedown = e => { if (!c.contains(e.target) && !l.contains(e.target) && !mk.contains(e.target) && !vm.contains(e.target) && !mv.contains(e.target)) console.log('arg:bar' + (document.body.classList.contains('en') && !e.button ? `:${e.clientX}:${e.clientY}` : '')) }
 </script>

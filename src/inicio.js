@@ -40,4 +40,8 @@ const ponerVista = (p, v) => {
   for (const w of wins) if (clave(w.P) === clave(p)) w.vistaInicio?.(v) // los inicios abiertos de ese perfil
 }
 
-module.exports = { cfg, poner, menu, VISTAS, vista, ponerVista }
+// «Más visitados» en el inicio: una fila con los sitios que más se visitan (historial.js, masVisitados). De cada perfil, apagada por defecto
+const masVisitados = p => ajustes.perfil(clave(p)).prefs.masVisitados === true
+const ponerMasVisitados = (p, on) => ajustes.perfil(clave(p)).save({ masVisitados: on ? true : undefined })
+
+module.exports = { cfg, poner, menu, VISTAS, vista, ponerVista, masVisitados, ponerMasVisitados }

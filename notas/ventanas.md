@@ -5,7 +5,7 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
 - **Inicio sin URL:** `argo` abre una ventana en blanco con la barra de URL (antes abría `localhost:3000`). Desde
   diciembre de 2026 (pedido del usuario: ver comandos y marcadores, lo esencial), el **inicio** (`barra.html` con
   `inicio`) lleva arriba la pastilla del perfil de la ventana (también el principal, con la casa, o «Ventana aislada»;
-  clic: `Ctrl+Alt+P`), debajo cuatro botones con su atajo (comandos, marcadores, historial, ajustes; «Otro perfil» se
+  clic: `Ctrl+Alt+P`), debajo cuatro botones con su atajo (comandos, marcadores, historial, ajustes; «Documentación» se quitó el 30 de diciembre de 2026, pedido del usuario: queda en la paleta y Acerca de; «Otro perfil» se
   quitó: lo hace la pastilla) y las tarjetas de marcadores. **El historial ya no sale al abrirla**: con un clic en la
   barra, ↓ o al escribir, y por encima de lo demás (no lo mueve); desde el 23 de diciembre de 2026 (pedido del usuario) se va al salir del buscador (`onblur`: un clic en el fondo, en la barra de título u otra ventana; lo escrito queda y vuelve a filtrar al volver). Ese día también: la barra de título del inicio ya no dice «argonauta» (sí el título del sistema, para la barra de tareas) ni el campo de la URL: se probó vacío, llevando al buscador del centro, pero el clic dejaba la vista sin ningún campo con el foco; el usuario prefirió ocultarlo para que el foco quede en el del centro. Si hay un dueño del perfil de localhost, la ventana se abre en ese proceso, para
   que al navegar a localhost use el perfil persistente.

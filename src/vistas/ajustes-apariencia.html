@@ -2,9 +2,9 @@
   Ajustes › Apariencia: la barra de título (un editor: arrastrar para ordenar, a la bandeja para ocultar), la URL junto al título,
   el botón de inicio, JSON y XML, y las pestañas. Va dentro de marco.html. Comparte con General y Avisos y preguntas los datos y lo
   que avisa (panel.js, general()): load({ modo ('zen', 'clasico' o 'custom'), botones: [{ k, n, d, on }], orden (con '|' entre los lados), estilo (barra.estilo), et (nombres cortos),
-  cat (los comandos que pueden ir: [{ k: 'cmd:<id>', n, largo, g, d, svg }]), propio, url, casa, vistaMk (los marcadores del inicio, del perfil), visor,
+  cat (los comandos que pueden ir: [{ k: 'cmd:<id>', n, largo, g, d, svg }]), propio, url, casa, vistaMk (los marcadores del inicio, del perfil), masVisitados, visor,
   pest: { on, estilo, nueva, cerrar, x, ancho, avisar }, msg, bad }). Avisa arg:apariencia:{ op }: modo ({ v }), boton ({ k, on }), orden ({ l }),
-  restablecer, estilo ({ k, v }), nombre ({ k }), url ({ v }), casa ({ v, u }), vistaMk ({ v }), visor ({ k, on }); y las de las pestañas, arg:pestanas:{ op } (on, estilo, nueva, cerrar, x,
+  restablecer, estilo ({ k, v }), nombre ({ k }), url ({ v }), casa ({ v, u }), vistaMk ({ v }), masVisitados ({ on }), visor ({ k, on }); y las de las pestañas, arg:pestanas:{ op } (on, estilo, nueva, cerrar, x,
   ancho, avisar). ICB: los íconos de la barra, sacados de titulo.html (vistas.js).
 -->
 <!--opciones-->
@@ -99,6 +99,11 @@
     <b>{{Marcadores en el inicio}}</b>
     <div class=seg id=vmk><button data-v=tarjetas>{{Tarjetas}}</button><button data-v=lista>{{Lista}}</button><button data-v=iconos>{{Íconos}}</button></div>
     <p>{{Cómo se acomodan en la página de inicio. Es de este perfil; también se cambia ahí, arriba a la derecha de los marcadores.}}</p>
+  </div>
+  <div class='f av'>
+    <b>{{Más visitados}}</b>
+    <div id=masv class=ops></div>
+    <p>{{Se cuenta una visita al llegar a un sitio desde otro; las de hace semanas pesan menos. Ordena también las sugerencias de la barra.}}</p>
   </div>
   <div class='f av'>
     <b>{{JSON y XML}}</b>
@@ -306,6 +311,7 @@
     for (const b of vmk.children) b.className = b.dataset.v === o.vistaMk ? 'on' : ''
     casaVe(o.casa.accion); if (!o.bad) casau.value = o.casa.url // con un error, conserva lo escrito
     else if (casau.value !== o.casa.url) casaVe('url')
+    ops(masv, [{ k: 'masVisitados', n: '{{Mostrarlos en el inicio}}', d: '{{Una fila con los sitios que más visitas en este perfil, encima de los marcadores}}', on: o.masVisitados }], 'masVisitados')
     ops(visor, [{ k: 'visor', n: '{{Mostrarlos con formato}}', d: '{{Un árbol con colores y búsqueda; «Original» sigue a un clic}}', on: o.visor }], 'visor')
     pload(o.pest)
     status(o.msg || '', o.bad)

@@ -1000,7 +1000,7 @@ web.on('listening', () => tls.on('listening', () => {
       const bj = c => bar.webContents.executeJavaScript(c)
       // Al abrirla: el perfil arriba y los comandos, sin el historial; sale con un clic en la barra (o ↓)
       await until(async () => await bj('pf.classList.contains("si") && pf.textContent') === 'Perfil principalcambiar · Ctrl+Alt+P', 'el perfil arriba')
-      if (await bj('ay.textContent') !== 'ComandosCtrl+Shift+PMarcadoresCtrl+Shift+BHistorialCtrl+HAjustesCtrl+,Documentación') throw new Error(await bj('ay.textContent'))
+      if (await bj('ay.textContent') !== 'ComandosCtrl+Shift+PMarcadoresCtrl+Shift+BHistorialCtrl+HAjustesCtrl+,') throw new Error(await bj('ay.textContent'))
       await wait(200); if ((await bj('shown.length')) !== 0) throw new Error('el historial sale al abrirla')
       await bj('i.onmousedown(), 1')
       await until(async () => (await bj('shown.map(x => x.u)'))[0] === `${L}/dos`, 'historial con un clic en la barra')
@@ -2004,11 +2004,11 @@ web.on('listening', () => tls.on('listening', () => {
       await until(() => saved()[1].marcadores[1]?.url === `${L}/editor?v=2`, 'URL editada'); if (JSON.stringify(saved()).includes(`${L}/editor"`)) throw new Error('quedó la URL vieja')
       const m = saved(); m[1].marcadores[1].url = `${L}/editor`; fs.writeFileSync(F, JSON.stringify(m)) // como estaba
       await go(`${L}/dos`, 'Dos'); await go(`${L}/editor`, 'Editor') // la estrella se pinta de nuevo
-      // el buscador (Ctrl+Shift+B): solo marcadores, por carpeta, sin tildes; Ctrl+L ya no los mezcla con el historial
+      // el buscador (Ctrl+Shift+B): solo marcadores, por carpeta, sin tildes; Ctrl+L los muestra en su grupo, encima del historial (hasta 3)
       await go(`http://externo.test:${P}/`, 'Inicio'); await until(async () => (await star())[1] === 'nv', 'estrella vacía fuera')
       key(wc(), 'L', ['control']); const bar = await until(() => view('barra')?.getVisible() && view('barra'), 'barra visible')
       await js(bar.webContents, 'i.select(), 1'); bar.webContents.insertText('trabajo'); await wait(200)
-      if ((await js(bar.webContents, 'shown.length')) !== 0) throw new Error('Ctrl+L muestra marcadores')
+      if (!await js(bar.webContents, 'shown.length > 0 && shown.length <= 3 && shown.every(x => x.mk)')) throw new Error('Ctrl+L: los de la carpeta Trabajo, en su grupo')
       key(bar.webContents, 'Escape'); await until(() => !bar.getVisible(), 'barra oculta')
       shift('B'); const mkv = await until(() => view('marcadores-buscar')?.getVisible() && view('marcadores-buscar'), 'buscador visible')
       const mb = c => js(mkv.webContents, c)
@@ -2061,6 +2061,28 @@ web.on('listening', () => tls.on('listening', () => {
       await bj('i.value = ""; i.oninput({}); mk.querySelector("a").dispatchEvent(new MouseEvent("mousedown", { button: 0 })), 1')
       await until(() => w2.contentView.children[1].webContents.getTitle() === 'Editor', 'abre el marcador (la vista se vuelve a crear con el perfil de localhost)')
       w2.close(); await until(() => w2.isDestroyed(), 'cerrada')
+    })
+    await check('visitas por sitio (las recargas y las páginas del mismo sitio no cuentan), los marcadores por nombre en la barra y «Más visitados» en el inicio', async () => {
+      const hm = require('./src/historial'), E = `http://externo.test:${P}`, peso = k => hm.pesos()[k] || 0, LK = `localhost:${P}`
+      await go(`${E}/dos`, 'Dos'); await wait(1100); const p0 = peso(LK) // al volver a localhost, una visita
+      await go(`${L}/editor`, 'Editor'); await until(() => peso(LK) > p0 + 0.9, 'una visita a localhost'); const p1 = peso(LK)
+      await go(`${L}/dos`, 'Dos'); wc().reload(); await titled('Dos'); await wait(1200)
+      if (peso(LK) > p1 + 0.01) throw new Error('contó otra página del mismo sitio o la recarga')
+      if (hm.sitio('https://mail.google.com/x') !== 'google.com' || hm.sitio('https://a.b.com.mx/') !== 'b.com.mx' || hm.sitio('http://192.168.1.5:3552/') !== '192.168.1.5:3552') throw new Error('el sitio de una URL')
+      // un marcador a una IP se encuentra por su nombre, en su grupo y encima del historial
+      const mk = require('./src/marcadores'); mk.add('http://127.0.0.1:9/login', 'Arcane', ['Homelab'])
+      key(wc(), 'L', ['control']); const bar = await until(() => view('barra')?.getVisible() && view('barra'), 'barra'), bj = c => js(bar.webContents, c)
+      await bj('i.select(), 1'); bar.webContents.insertText('arca')
+      await until(async () => await bj('shown[0]?.mk && shown[0].u') === 'http://127.0.0.1:9/login', 'el marcador por su nombre')
+      if (await bj('l.querySelector(".h b").textContent') !== 'Marcadores') throw new Error('sin el título del grupo')
+      key(bar.webContents, 'Escape'); key(bar.webContents, 'Escape'); mk.remove('http://127.0.0.1:9/login')
+      // «Más visitados» (apagado por defecto): encendido, en el inicio
+      const ini = require('./src/inicio'); if (ini.masVisitados()) throw new Error('encendido por defecto'); ini.ponerMasVisitados(undefined, true)
+      key(wc(), 'N', ['control'])
+      const w2 = await until(() => BaseWindow.getAllWindows().find(w => w !== win && !(w instanceof BrowserWindow) && view('barra', w)?.getVisible()), 'ventana en blanco')
+      const b2 = c => js(view('barra', w2).webContents, c)
+      await until(async () => await b2('mv.classList.contains("si") && [...mv.querySelectorAll("b")].map(b => b.textContent).join()').then(t => String(t).includes(LK)), 'localhost entre los más visitados')
+      ini.ponerMasVisitados(undefined, false); w2.close(); await until(() => w2.isDestroyed(), 'cerrada')
     })
     await check('Ctrl+Shift+T reabre la última ventana cerrada, con su historial', async () => {
       const t0 = wc().getTitle(); key(wc(), 'N', ['control', 'alt']) // otra ventana con esta página; navega dos veces y se cierra
@@ -3202,7 +3224,7 @@ web.on('listening', () => tls.on('listening', () => {
         key(gen.webContents, 'Escape'); await until(() => !gen.getVisible(), 'ajustes cerrados')
       } else { key(w.webContents, 'Escape'); await until(() => !w.getVisible(), 'novedades cerradas') }
     })
-    await check('documentación: las dos páginas iguales y al día (atajos y utilidades), su buscador, y se abre desde el inicio, la paleta y Acerca de', async () => {
+    await check('documentación: las dos páginas iguales y al día (atajos y utilidades), su buscador, y se abre desde la paleta y Acerca de', async () => {
       const lee = f => fs.readFileSync(path.join(__dirname, 'docs', f), 'utf8'), en = lee('docs/index.html'), es = lee('es/docs/index.html')
       const igual = re => [en, es].map(h => [...h.matchAll(re)].map(m => m[1]).join()); for (const re of [/<section id="(\w+)"/g, /<li><a href="#(\w+)"/g]) { const [a, b] = igual(re); if (!a || a !== b) throw new Error(`secciones distintas: ${a} | ${b}`) }
       if (igual(/(<tr>)/g)[0] !== igual(/(<tr>)/g)[1]) throw new Error('tablas distintas')
@@ -3224,10 +3246,6 @@ web.on('listening', () => tls.on('listening', () => {
         await ev('q.value = "SCRYPT contrasenas", q.oninput(), 1'); if (await ev('secs.filter(s => !s.hidden).map(s => s.id).join()') !== 'utilidades') throw new Error('buscador')
         await ev('q.value = "", q.oninput(), document.getElementById("utilidades").scrollIntoView(), 1'); await until(() => ev('document.querySelector("[aria-current]")?.hash === "#utilidades"'), 'marca la sección'); await foto('docs2.png')
         w.setSize(420, 800); await until(() => ev('innerWidth < 500'), 'angosta'); if (await ev('document.documentElement.scrollWidth > innerWidth')) throw new Error('se sale de lado en una ventana angosta'); await foto('docs3.png'); w.close(); await until(() => w.isDestroyed(), 'cerrada')
-        // desde el inicio, en esa misma ventana
-        const antes = new Set(BaseWindow.getAllWindows()); key(wc(), 'N', ['control']); const w2 = await until(() => BaseWindow.getAllWindows().find(x => !antes.has(x)), 'en blanco')
-        const b2 = await until(() => view('barra', w2)?.getVisible() && view('barra', w2), 'inicio'); await until(() => js(b2.webContents, '!!ay.lastElementChild'), 'los botones'); if (process.env.FOTOS) { await wait(300); fs.writeFileSync(path.join(process.env.FOTOS, 'inicio.png'), (await b2.webContents.capturePage()).toPNG()) }
-        await js(b2.webContents, 'ay.lastElementChild.onmousedown(new MouseEvent("mousedown")), 1'); await until(() => w2.contentView.children.some(v => v.webContents.getURL() === url), 'en la misma ventana'); w2.close(); await until(() => w2.isDestroyed(), 'cerrada')
       } finally { delete process.env.ARGONAUTA_DOCS }
     })
     await check('Ajustes › Acerca de: versión, autor y repositorio (el enlace se abre fuera)', async () => {
