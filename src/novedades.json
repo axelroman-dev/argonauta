@@ -1,9 +1,21 @@
 {
-  "version": "0.33.0",
+  "version": "0.34.0",
   "items": [
     {
-      "es": "**Elegir el perfil al abrir**: si tienes perfiles, `argo` sin URL pregunta primero cuál abrir, con el último usado marcado. «No volver a preguntar» lo apaga, y Ajustes › General lo vuelve a encender.",
-      "en": "**Pick the profile when opening**: if you have profiles, `argo` without a URL first asks which one to open, with the last one used selected. “Don’t ask again” turns it off, and Settings › General turns it back on."
+      "es": "**Bloqueador de anuncios y rastreadores**: encendido por defecto, con EasyList y EasyPrivacy. Su botón 🚫, el primero de la derecha, muestra cuántos cortó y abre una tarjeta para permitirlos en un sitio que se rompa. Nunca en localhost ni en tu red.",
+      "en": "**Ad and tracker blocker**: on by default, with EasyList and EasyPrivacy. Its 🚫 button, first on the right, shows how many it blocked and opens a card to allow them on a site that breaks. Never on localhost or your network."
+    },
+    {
+      "es": "**Sin ventanas de anuncios**: las que se abren al hacer clic en cualquier parte de la página, también desde capas invisibles, se bloquean. Un botón que abre varias ventanas a la vez (un XML y un PDF) ya las abre todas.",
+      "en": "**No ad windows**: the ones that open when you click anywhere on a page, even from invisible layers, are blocked. A button that opens several windows at once (an XML and a PDF) now opens them all."
+    },
+    {
+      "es": "**Marcadores del inicio** en tarjetas, lista o íconos, por perfil, y **«Más visitados»** opcional. En `Ctrl+L`, los marcadores también por su nombre.",
+      "en": "**Start page bookmarks** as cards, a list or icons, per profile, and an optional **“Most visited”** row. In `Ctrl+L`, bookmarks also by name."
+    },
+    {
+      "es": "**Historial por fechas** (hoy, ayer, 7 o 30 días, o dos fechas) con «Borrar estas», y las confirmaciones de borrar en un diálogo.",
+      "en": "**History by date** (today, yesterday, 7 or 30 days, or two dates) with “Delete these”, and delete confirmations in a dialog."
     }
   ]
 }
