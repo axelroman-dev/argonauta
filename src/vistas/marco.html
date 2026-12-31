@@ -74,12 +74,14 @@
   .sw.on:hover { background: #355f99 }
   .e { color: #777; padding: 10px 0 }
   .err { color: #e8a33d }
-  .cf { /* confirmación de borrado, en el lugar de la fila */
-    grid-column: 1/-1; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 4px 0 12px;
-    background: #2a1b1b; border: 1px solid #5a2c2c; border-radius: 6px;
-  }
-  .cf span { flex: 1; color: #eee }
-  .cf button { padding: 0 12px; height: 26px }
+  /* Confirmación de borrado: un diálogo propio, encima de la sección (la lista sigue a la vista detrás); antes iba en el lugar de la fila */
+  #cfd { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: #0009 }
+  @media (prefers-reduced-motion: no-preference) { #cfd .cf { animation: cfin .12s ease-out } @keyframes cfin { from { opacity: 0; transform: scale(.97) } } }
+  .cf { box-sizing: border-box; width: min(420px, calc(100% - 48px)); padding: 18px 18px 14px; background: #1f1f23; border: 1px solid #3a3a42;
+    border-radius: 12px; box-shadow: 0 18px 48px #000c }
+  .cf p { margin: 0 0 16px; color: #eee; font-size: 13.5px; line-height: 1.45; overflow-wrap: anywhere }
+  .cf div { display: flex; justify-content: flex-end; gap: 8px }
+  .cf button { padding: 0 14px; height: 28px }
   .rm { background: #c42b1c; color: #fff }
   .rm:hover { background: #d8402f }
 </style>
@@ -102,11 +104,17 @@
     return [d]
   }
   // Reemplaza la fila r por «¿texto?  [Borrar] [Cancelar]»; Cancelar llama a back (que la vuelve a pintar)
+  // ¿Borrar? en un diálogo: Cancelar tiene el foco (un Enter distraído no borra), Esc o un clic fuera cancelan. r (la fila) ya no se toca:
+  // queda el parámetro para no cambiar a quien la llama. yes() borra; back(), al cancelar (vuelve a pintar, como antes)
   const confirmDel = (r, text, yes, back, label = '{{Borrar}}') => {
-    const no = el('button', { textContent: '{{Cancelar}}', onclick: back })
-    r.replaceChildren(el('div', { className: 'cf' }))
-    r.firstChild.append(el('span', { textContent: text }), el('button', { className: 'rm', textContent: label, onclick: yes }), no)
-    no.focus()
+    document.getElementById('cfd')?.remove()
+    const fondo = el('div', { id: 'cfd' }), caja = el('div', { className: 'cf', role: 'alertdialog' }), botones = el('div'), antes = document.activeElement
+    const cerrar = f => { fondo.remove(); console.log('arg:cfd:0'); removeEventListener('keydown', tecla, true); if (f) f(); else antes?.focus?.() }
+    const tecla = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrar(back) } else if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === no ? si : no).focus() } }
+    const no = el('button', { textContent: '{{Cancelar}}', onclick: () => cerrar(back) }), si = el('button', { className: 'rm', textContent: label, onclick: () => cerrar(yes) })
+    botones.append(no, si); caja.append(el('p', { textContent: text }), botones); fondo.append(caja)
+    fondo.onmousedown = e => { if (e.target === fondo) cerrar(back) }
+    addEventListener('keydown', tecla, true); document.body.append(fondo); no.focus(); console.log('arg:cfd:1') // main: Esc no cierra los ajustes
   }
 </script>
 <div id=marco>

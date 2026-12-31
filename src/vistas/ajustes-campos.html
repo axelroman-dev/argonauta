@@ -69,8 +69,7 @@
   }
   q.oninput = render
   sw.onclick = () => send({ op: 'activar', on: !sw.classList.contains('on') })
-  todo.onclick = () => { // la confirmación, arriba de la lista
-    const r = el('div'); lista.prepend(r); lista.parentNode.scrollTop = 0
-    confirmDel(r, $t('{{¿Olvidar todo lo escrito ({n})?}}', { n: valores(total()) }), () => send({ op: 'todo' }), render, '{{Olvidar todo}}')
+  todo.onclick = () => {
+    confirmDel(lista, $t('{{¿Olvidar todo lo escrito ({n})?}}', { n: valores(total()) }), () => send({ op: 'todo' }), render, '{{Olvidar todo}}')
   }
 </script>

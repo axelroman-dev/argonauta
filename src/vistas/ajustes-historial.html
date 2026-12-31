@@ -62,13 +62,11 @@
 
   vaciar.onclick = () => {
     const back = () => render()
-    rows.replaceChildren(el('div', { className: 'r' }))
-    confirmDel(rows.firstChild, $t('{{¿Borrar las {n} entradas del historial?}}', { n: list.length }), () => send({ op: 'clear' }), back, '{{Borrar todo}}')
+    confirmDel(rows, $t('{{¿Borrar las {n} entradas del historial?}}', { n: list.length }), () => send({ op: 'clear' }), back, '{{Borrar todo}}')
   }
   estas.onclick = () => {
     const us = shown.map(x => x.u), back = () => render()
-    rows.replaceChildren(el('div', { className: 'r' }))
-    confirmDel(rows.firstChild, $t('{{¿Borrar las {n} entradas que se ven?}}', { n: us.length }), () => send({ op: 'delVarias', l: us }), back, '{{Borrar estas}}')
+    confirmDel(rows, $t('{{¿Borrar las {n} entradas que se ven?}}', { n: us.length }), () => send({ op: 'delVarias', l: us }), back, '{{Borrar estas}}')
   }
   rangos(rg, render)
   q.oninput = render

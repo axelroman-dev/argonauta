@@ -102,7 +102,12 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
   **Filtro por fechas** (mismo día, pedido del usuario): chips en el buscador de `Ctrl+H` y en Ajustes › Historial (Todo, Hoy, Ayer, 7 y 30 días,
   Elegir…: dos fechas), la pieza `rangos()`/`enRango()` de `dias.html`. Es por la **última visita**: el historial guarda una entrada por URL, y
   guardar cada visita se descartó por ahora (el archivo crece). Las sin fecha, solo en «Todo». `Ctrl+H` vuelve a «Todo» al abrirse. En los
-  ajustes, «Borrar estas» borra lo que muestra el filtro (lo buscado y las fechas), confirmando, en un solo cambio (`olvidarVarias`). Tienen su buscador (`Ctrl+Shift+B`, `marcadores-buscar.html`, vista propia `mkv`: agrupados por carpeta,
+  ajustes, «Borrar estas» borra lo que muestra el filtro (lo buscado y las fechas), confirmando, en un solo cambio (`olvidarVarias`).
+  **«¿Borrar?» en un diálogo** (30 de diciembre de 2026, pedido del usuario: en la fila molestaba, y en «Borrar todo» la lista desaparecía): `confirmDel`
+  de `marco.html` (las 14 secciones) abre una tarjeta centrada con el fondo oscurecido y la lista a la vista; Cancelar tiene el foco, Tab alterna,
+  Esc o un clic fuera cancelan. No el `confirm()` del sistema: ventana nativa, bloquea y en Wayland sale en cualquier lado. Esc lo maneja main
+  (`onEsc` cierra los ajustes): la vista avisa `arg:cfd:1`/`arg:cfd:0` y `panel.js` (`conDialogo`) no cierra mientras está abierto. Queda para
+  después «Borrado · Deshacer» para lo que se recupera fácil (una entrada del historial, un mock). Tienen su buscador (`Ctrl+Shift+B`, `marcadores-buscar.html`, vista propia `mkv`: agrupados por carpeta,
   nombre y URL debajo). **Historial aparte** (diciembre de 2026, pedido del usuario): `Ctrl+H` abre esa misma vista en
   modo `historial` (`showList`, `mkMode`; lo último primero, Shift+Supr borra) en lugar de Ajustes › Historial, que
   queda para administrarlo («Administrar el historial…»); el botón «Ajustes» del inicio abre en General. Los

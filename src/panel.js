@@ -34,6 +34,7 @@ module.exports = x => {
   // Los datos del perfil de la ventana (x.P: '' el principal)
   const { HIST, vistas, olvidar, olvidarVarias, clear } = historialM.de(x.P)
   const { MOCKS, saveMocks } = mocksM.de(x.P), { USERS, readUsers, saveUsers } = usuariosM.de(x.P), { BLOCKS, saveBlocks } = bloqueosM.de(x.P)
+  const conDialogo = new WeakSet() // las secciones con la confirmación de borrado abierta (marco.html, confirmDel)
   const sesiones = sesionesM.de(x.P), marcadores = marcadoresM.de(x.P), HEADERS = red.HEADERS(x.P), gestoresM = gestoresTodos.de(x.PG)
   const secs = {} // sección -> { v, ready }
   let shown = '', last = 'general'
@@ -41,7 +42,7 @@ module.exports = x => {
     const v = new WebContentsView({ webPreferences: x.mem }); v.setBackgroundColor('#0000'); v.setVisible(false)
     x.win.contentView.addChildView(v, x.over()) // sobre la página; debajo de la ayuda, buscar, auth y la barra (las que existan)
     const ready = new Promise(r => v.webContents.once('did-finish-load', r)).then(() => x.pagina && v.webContents.executeJavaScript("document.body.classList.add('pagina')").catch(() => {}))
-    v.webContents.loadURL(viva(SECTION[name])); x.onEsc(v, close); x.msg(v, m => onSection(name, m))
+    v.webContents.loadURL(viva(SECTION[name])); x.onEsc(v, () => conDialogo.has(v) || close()); x.msg(v, m => m === 'arg:cfd:1' ? conDialogo.add(v) : m === 'arg:cfd:0' ? conDialogo.delete(v) : onSection(name, m)) // con «¿Borrar?» abierto, Esc es de él
     secs[name] = { v, ready }; x.layout()
     return secs[name]
   })()
