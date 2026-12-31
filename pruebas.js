@@ -17,7 +17,7 @@ process.env.ARGONAUTA_SYNC_MS = '300' // el sync tras guardar, enseguida
 process.env.ARGONAUTA_KEEPASSXC = path.join(os.tmpdir(), `argonauta-sin-keepassxc-${process.pid}`) // nunca el KeePassXC de verdad del que corre las pruebas (su prueba pone uno falso)
 process.env.ARGONAUTA_LLAVERO ||= 'prueba' // las contraseñas de argonauta: un llavero del sistema falso, igual en Linux (Xvfb no tiene), Windows y macOS // las capturas también van al directorio temporal
 fs.mkdirSync(path.join(dir, 'argonauta')); fs.writeFileSync(path.join(dir, 'argonauta', 'ajustes.json'), '{ "bienvenida": "prueba" }') // sin la bienvenida
-app.commandLine.appendSwitch('host-resolver-rules', 'MAP externo.test 127.0.0.1, MAP proxmox.test 127.0.0.1, MAP anuncio.test 127.0.0.1, MAP *.anuncio.test 127.0.0.1, MAP rastreo.test 127.0.0.1')
+app.commandLine.appendSwitch('host-resolver-rules', 'MAP externo.test 127.0.0.1, MAP proxmox.test 127.0.0.1, MAP anuncio.test 127.0.0.1, MAP *.anuncio.test 127.0.0.1, MAP rastreo.test 127.0.0.1, MAP popad.test 127.0.0.1, MAP otrositio.test 127.0.0.1')
 app.commandLine.appendSwitch('use-fake-device-for-media-stream') // una cámara y un micrófono de mentira
 // Extensión de prueba: un script estático y otro que registra su service worker (como React DevTools)
 const ext = path.join(dir, 'argonauta', 'extensiones', 'prueba'); fs.mkdirSync(ext, { recursive: true })
@@ -629,12 +629,12 @@ web.on('listening', () => tls.on('listening', () => {
     await check('bloqueador de anuncios: las listas (por dominio, con excepciones), corta fuera de localhost, nunca en localhost, permitir por sitio, ⓘ y apagarlo', async () => {
       const an = require('./src/anuncios'), aj = require('./src/ajustes'), E = `http://externo.test:${P}`
       // las listas: solo ||dominio^ (con tipos o third-party); las excepciones valen también para los subdominios
-      const lista = ['||anuncio.test^', '||rastreo.test^$third-party,script', '@@||bueno.anuncio.test^$domain=x.com', '||ruta.test/ads/', '||solo-aqui.test^$domain=a.com', '||propio.test^$~third-party',
+      const lista = ['||anuncio.test^', '||rastreo.test^$third-party,script', '||popad.test^$popup', '@@||bueno.anuncio.test^$domain=x.com', '||ruta.test/ads/', '||solo-aqui.test^$domain=a.com', '||propio.test^$~third-party',
         ...Array.from({ length: 10 }, (_, i) => `||relleno${i}.test^`)].join('\n')
       process.env.ARGONAUTA_LISTAS = 'data:text/plain,' + encodeURIComponent(lista)
       try { await an.actualizar(true) } finally { delete process.env.ARGONAUTA_LISTAS }
       const r = JSON.parse(fs.readFileSync(an.F(), 'utf8')).reglas
-      if (r['anuncio.test'] !== 1 || r['rastreo.test'] !== 3 || r['bueno.anuncio.test'] !== 0 || 'ruta.test' in r || 'solo-aqui.test' in r || 'propio.test' in r) throw new Error('reglas: ' + JSON.stringify(r))
+      if (r['anuncio.test'] !== 1 || r['rastreo.test'] !== 3 || r['bueno.anuncio.test'] !== 0 || r['popad.test'] !== 2 || 'ruta.test' in r || 'solo-aqui.test' in r || 'propio.test' in r) throw new Error('reglas: ' + JSON.stringify(r))
       if (!an.info().n || an.info().error) throw new Error('info: ' + JSON.stringify(an.info()))
       const pide = (u, w = wc()) => js(w, `fetch(${JSON.stringify(u)}, { mode: 'no-cors' }).then(() => 'llega', () => 'cortada')`)
       await go(`${E}/dos`, 'Dos')
@@ -653,6 +653,41 @@ web.on('listening', () => tls.on('listening', () => {
       await until(async () => await bj('n.lastChild.textContent') === 'permitido' && await tj('blq.classList.contains("apag") && blq.lastElementChild.hidden'), 'permitido: la tarjeta y el botón tenue')
       await bj('fs.click(), 1'); await until(() => !an.permitido(`${E}/dos`), 'bloquear otra vez'); await titled('Dos')
       key(bq.webContents, 'Escape'); await until(() => !bq.getVisible(), 'Esc la cierra')
+      // ventanas de anuncios: las que se abren con un clic en cualquier parte, directo al anuncio o en blanco y mandadas después; una normal sí abre
+      if (await pide(`http://popad.test:${P}/a.js`) !== 'llega') throw new Error('una regla de ventanas cortó una petición')
+      const ventanas = () => BaseWindow.getAllWindows().filter(w => !w.isDestroyed()).length, antes = ventanas()
+      const conClic = async (codigo, n0 = an.contadas(wc().id)) => {
+        await js(wc(), `document.body.replaceChildren(); window.hecho = 0; document.onmousedown = () => { if (hecho++) return; ${codigo} }; 1`)
+        await until(async () => { if (await js(wc(), 'window.hecho')) return true; wc().focus(); for (const type of ['mouseDown', 'mouseUp']) wc().sendInputEvent({ type, x: 60, y: 60, button: 'left', clickCount: 1 }) }, 'clic en la página')
+        return n0
+      }
+      let n0 = await conClic(`window.open('http://popad.test:${P}/promo')`)
+      await until(() => an.contadas(wc().id) === n0 + 1, 'la ventana directa al anuncio, cortada'); await wait(500); if (ventanas() !== antes) throw new Error('se abrió la ventana del anuncio')
+      n0 = await conClic(`const v = window.open('about:blank', 'p', 'width=500,height=400'); setTimeout(() => { v.location = 'http://popad.test:${P}/promo' }, 400)`)
+      await until(() => an.contadas(wc().id) === n0 + 1 && ventanas() === antes, 'la que se manda después al anuncio, cerrada')
+      if (!an.dominios(wc().id).some(([h]) => h === 'popad.test ↗')) throw new Error('la ventana en la tarjeta: ' + JSON.stringify(an.dominios(wc().id)))
+      await conClic(`window.open('${E}/dos')`); await until(() => ventanas() === antes + 1, 'una ventana normal sí abre')
+      for (const w of BaseWindow.getAllWindows()) if (w !== win) w.close(); await until(() => ventanas() === antes, 'cerrada')
+      // por cómo se abre, aunque el dominio no esté en las listas: el clic en una capa transparente que cubre la pantalla, o fuera de un enlace
+      // hacia ese sitio; un enlace de verdad y una ventana del mismo sitio sí abren
+      const O = `http://otrositio.test:${P}/dos`, conCapa = async (html, codigo) => {
+        await go(`${E}/dos`, 'Dos'); await until(async () => await wc().executeJavaScriptInIsolatedWorld(1001, [{ code: '!!window.__argClic' }]) && !await js(wc(), '!!window.__argClic'), 'mira los clics (en el mundo aislado: la página no lo ve)')
+        await js(wc(), `document.body.innerHTML = ${JSON.stringify(html)}; window.hecho = 0; document.onclick = e => { if (hecho++) return; ${codigo} }; 1`)
+        const n = an.contadas(wc().id) // navegar la pone en cero
+        await until(async () => { if (await js(wc(), 'window.hecho')) return true; wc().focus(); for (const type of ['mouseDown', 'mouseUp']) wc().sendInputEvent({ type, x: 60, y: 60, button: 'left', clickCount: 1 }) }, 'clic')
+        return n
+      }
+      const capa = '<div style="position:fixed;inset:0;z-index:9"></div>'
+      n0 = await conCapa(capa, `window.open('${O}')`)
+      await until(() => an.contadas(wc().id) === n0 + 1, 'la capa transparente, cortada'); await wait(500); if (ventanas() !== antes) throw new Error('abrió la de la capa')
+      await until(async () => /parecía un anuncio/.test(await avisos()), 'su aviso, con Abrirla')
+      n0 = await conCapa('<p style="height:400px">texto</p>', `window.open('${O}')`)
+      await until(() => an.contadas(wc().id) === n0 + 1, 'fuera de un enlace, cortada'); await wait(500); if (ventanas() !== antes) throw new Error('abrió la del texto')
+      n0 = await conCapa(`<a href="${O}" target="_blank" style="display:block;height:400px">enlace</a>`, '')
+      await until(() => ventanas() === antes + 1, 'un enlace de verdad abre'); if (an.contadas(wc().id) !== n0) throw new Error('contó el enlace'); for (const w of BaseWindow.getAllWindows()) if (w !== win) w.close(); await until(() => ventanas() === antes, 'cerrada')
+      n0 = await conCapa('<p style="height:400px">texto</p>', `window.open('${E}/dos')`)
+      await until(() => ventanas() === antes + 1, 'del mismo sitio abre'); for (const w of BaseWindow.getAllWindows()) if (w !== win) w.close(); await until(() => ventanas() === antes, 'cerrada')
+      if (an.contadas(wc().id) !== n0) throw new Error('contó una ventana buena')
       await go(`${L}/dos`, 'Dos'); if (await pide(`http://x.anuncio.test:${P}/a.js`) !== 'llega') throw new Error('cortó desde localhost')
       // permitirlo en el sitio (lo que hace el botón de ⓘ) y apagarlo
       await go(`${E}/dos`, 'Dos'); an.permitir(`${E}/dos`, true); if (!an.permitido(`${E}/otra`)) throw new Error('permitido por sitio')

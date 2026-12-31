@@ -263,7 +263,10 @@ Development, More). The search box above them looks inside every section: pickin
   EasyPrivacy (their per-domain rules, refreshed daily), it's on by default and it never touches `localhost` or private IPs. ⓘ shows how many were
   blocked on the page and allows them on a site that breaks; the allowed sites are listed here, with a button to update the lists.
   Its own button, on the right of the bar (🚫, with the count for the page), opens a card with the blocked domains, a switch for the site and
-  another for the whole blocker; it's also in the palette.
+  another for the whole blocker; it's also in the palette. It also stops the ad windows that open when you click anywhere on a page (the
+  `$popup` rules): one going straight to an ad isn't opened, and one opened blank and then sent to an ad is closed.
+  Ad domains change daily, so it also looks at how the window was opened: if the click landed on an invisible layer covering the page, or wasn't
+  on a link to that site, a window to another site is blocked, with «Open it» in the notice in case it was a good one.
 - **Extensions** (`Ctrl+Shift+K`), **API mocks**, **Blocked URLs** and **Headers**:
   editors per host (the page's comes preselected; "Also in" leads to the others that have data).
 

@@ -31,6 +31,23 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
   apagado o permitido. La tarjeta (`bloqueador.js` + `bloqueador.html`, en `deHerramienta()`), debajo del botón como la de ⓘ: el sitio y el número,
   «Bloquear en este sitio» (recarga), los dominios cortados con su cuenta (`anuncios.dominios()`), el interruptor general y «Ajustes…». Se pone al
   día mientras está abierta: `anuncios.alCortar` avisa a la ventana (repinta el botón y la tarjeta, agrupado). Comando `bloqueador` en la paleta, sin atajo.
+  **Ventanas de anuncios** (mismo día, pedido del usuario: «los pop molestos»): el bloqueador de ventanas de siempre (`notas/paginas.md`) frena
+  las que se abren sin un clic, pero las de anuncios aprovechan el clic en cualquier parte de la página. Con las reglas `||dominio^$popup` (valen
+  2: no cortan peticiones; ~930 dominios más, el resto ya estaba) y las normales: en `setWindowOpenHandler`, una ventana hacia esos dominios se niega
+  sin avisar; y una que se abrió en blanco (o en un acortador) y la mandan después al anuncio se cierra (`anuncioDespues`: sus navegaciones de
+  los primeros 15 s, con la URL de la madre). **Cerrarla o pararla dentro de su propia navegación tumba a Electron** (core dump, probado): se cierra
+  30 ms después, fuera del evento. Cuentan en el número del botón y en la tarjeta («dominio ↗»). Los avisos dentro de la página (overlays) son
+  otra cosa: harían falta los filtros cosméticos.
+  **Por cómo se abren** (mismo día; el usuario mostró su historial de jkanime: cada clic pasaba por `u5s5.com`, `brinkhertzunjustly.com`,
+  `veuveatar.cyou`, `*.qpon`: dominios nuevos cada día, las listas no llegan). Como el bloqueador de popups de Brave o uBlock: en el mundo aislado,
+  cada `pointerdown` dice si fue en un enlace (`href`) y si cayó en una capa transparente, vacía, `fixed/absolute`, de más de media pantalla
+  (`clics()` de `anuncios.js`, se manda con `toString()`: dentro de un template literal se perdían los `\(` de la expresión). Va por la consola con
+  una clave por página, que la página no conoce (no puede fingir un clic en un enlace). `sospechosa()`: una ventana que decide la página
+  (`foreground-tab` o `new-window`; la rueda y Ctrl+clic son del usuario) hacia otro sitio o en blanco se niega si el clic fue en la capa, o si
+  no fue en un enlace hacia ese sitio. Se salvan los popups con tamaño (login con Google, pagos; a esos los cubre `anuncioDespues`), los del mismo
+  sitio y un iframe que abre lo suyo. Al negar: aviso «Se bloqueó una ventana que parecía un anuncio» con «Abrirla» (los falsos positivos, p. ej.
+  un botón «Compartir» sin tamaño), y cuenta en el botón. Los clics dentro de un iframe no se ven (el reproductor de video suele serlo): su ventana
+  hacia otro sitio se niega, que es lo que se quiere en esas páginas.
 - **Mocks y CORS:** `mocks.json` por host (como `usuarios.json`), respondido por CDP (`Fetch`) solo en las URLs que
   coinciden. `Ctrl+Shift+X` vuelve a crear la vista con `webSecurity: false`, solo en localhost, y se reactiva al salir.
   **Ruta lenta** (18 de diciembre de 2026): una regla de mocks con `real: true`, no un archivo ni una sección aparte: la petición va

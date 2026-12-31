@@ -1953,6 +1953,7 @@
   "Sin tus cookies: una petición de una colección solo las lleva a localhost o al sitio de la página abierta": "Without your cookies: a request from a collection only sends them to localhost or the site of the open page",
   "el release no dice el sha256 del archivo: bájalo desde la página": "the release doesn’t give the file’s sha256: download it from the page",
   "Se bloqueó una ventana que la página abrió sola": "Blocked a window the page opened on its own",
+  "Se bloqueó una ventana que parecía un anuncio": "Blocked a window that looked like an ad",
   "Abrirla": "Open it",
   "Catálogo": "Catalog",
   "Las probadas en argonauta: suman un panel a las DevTools (Ctrl+Shift+I).": "The ones tested in argonauta: each adds a panel to DevTools (Ctrl+Shift+I).",

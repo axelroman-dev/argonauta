@@ -15,19 +15,21 @@ const LISTAS = () => process.env.ARGONAUTA_LISTAS ? process.env.ARGONAUTA_LISTAS
 const F = () => path.join(DIR, 'bloqueador.json'), DIA = 864e5
 const sitio = u => require('./historial').sitio(u)
 
-// Las reglas que se usan: ||dominio^ sin opciones, o solo con tipos de recurso y third-party (entonces solo desde otro sitio).
-// Las de una ruta (||x.com/ads), las de ciertos sitios ($domain=), las de la misma página ($~third-party) y las raras, no.
+// Las reglas que se usan: ||dominio^ sin opciones, o solo con tipos de recurso y third-party (entonces solo desde otro sitio), y las de
+// ventanas de anuncios (||dominio^$popup: las que se abren al hacer clic en cualquier parte de la página). Las de una ruta (||x.com/ads),
+// las de ciertos sitios ($domain=), las de la misma página ($~third-party) y las raras, no.
 const TIPOS = new Set(['script', 'image', 'stylesheet', 'xmlhttprequest', 'subdocument', 'media', 'font', 'ping', 'object', 'websocket', 'other', 'third-party', '3p', 'all'])
 const compilar = texto => {
-  const todos = new Map(), excep = new Set() // dominio -> 1 (siempre), 3 (solo de otro sitio) o 0 (tiene una excepción)
+  const todos = new Map(), excep = new Set() // dominio -> 1 (siempre), 3 (solo de otro sitio), 2 (solo sus ventanas) o 0 (tiene una excepción)
   for (const l of texto.split(/\r?\n/)) {
     const m = /^(@@)?\|\|([a-z0-9][a-z0-9.-]*\.[a-z]{2,})\^(?:\$(.*))?$/.exec(l.trim()); if (!m) continue
     const [, ex, d, ops = ''] = m
     if (ex) { excep.add(d); continue }
-    const o = ops ? ops.split(',') : []
+    const o = ops ? ops.split(',') : [], antes = todos.get(d)
+    if (o.includes('popup')) { if (o.every(x => x === 'popup' || x === 'third-party' || x === '3p') && !antes) todos.set(d, 2); continue } // una normal ya cierra sus ventanas
     if (!o.every(x => TIPOS.has(x.replace(/^~/, '')) && !/^~(third-party|3p)$/.test(x))) continue
     const tp = o.some(x => x === 'third-party' || x === '3p') ? 3 : 1
-    todos.set(d, Math.min(todos.get(d) || tp, tp))
+    todos.set(d, !antes || antes === 2 ? tp : Math.min(antes, tp))
   }
   for (const d of excep) todos.set(d, 0) // 0: no se bloquea, ni sus subdominios (aunque un padre esté en la lista)
   return Object.fromEntries(todos)
@@ -71,6 +73,53 @@ const corta = (url, pagina) => {
   if (local(url.replace(/^ws/, 'http')) || PRIVADA.test(h)) return false
   const r = regla(h); return r === 1 || (r === 3 && sitio(url.replace(/^ws/, 'http')) !== sitio(pagina))
 }
+// ¿Es una ventana de anuncios? Una que abre (o a la que manda) una página hacia un dominio de las listas: los de ventanas ($popup) y
+// los que se bloquean siempre; los de solo «otro sitio», si es otro sitio. Con las mismas excepciones que corta()
+const esVentana = (url, pagina) => {
+  if (!activo() || !info.n || !/^https?:/.test(url) || !/^https?:/.test(pagina || '')) return false
+  if (local(pagina) || PRIVADA.test(new URL(pagina).hostname) || permitido(pagina) || local(url)) return false
+  let h; try { h = new URL(url).hostname.toLowerCase() } catch { return false }
+  if (PRIVADA.test(h)) return false
+  const r = regla(h); return r === 1 || r === 2 || (r === 3 && sitio(url) !== sitio(pagina))
+}
+// ¿Se miran las ventanas de esta página? (el bloqueador encendido, fuera de localhost y la red, y el sitio no permitido)
+const vigilaVentanas = pagina => { try { return activo() && /^https?:/.test(pagina) && !local(pagina) && !PRIVADA.test(new URL(pagina).hostname) && !permitido(pagina) } catch { return false } }
+// Lo que corre en el mundo aislado de la página (la página no lo ve ni lo toca): en cada pointerdown, si fue en un enlace (su href) y si
+// cayó en una capa transparente que cubre la pantalla (s: el div de las páginas tramposas). Lo avisa con la clave de esa página (n): la
+// página escribe en la misma consola, pero no la conoce, así que no puede fingir un clic en un enlace
+function clics (n) { // se manda como texto (toString): corre en la página, sin nada de este módulo
+  if (window.__argClic) return; window.__argClic = 1
+  addEventListener('pointerdown', e => {
+    const el = e.composedPath?.()[0] || e.target, a = el.closest?.('a[href]'); let s = false
+    if (!a && el instanceof Element && el !== document.documentElement && el !== document.body) {
+      const r = el.getBoundingClientRect(), cs = getComputedStyle(el)
+      const area = Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)) * Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0))
+      const vacia = !(el.innerText || '').trim() && !el.querySelector('img,video,canvas,iframe,svg,input,button,select,textarea')
+      const transparente = +cs.opacity < 0.1 || (/^(transparent|rgba\(.*,\s*0(\.0+)?\))$/.test(cs.backgroundColor) && cs.backgroundImage === 'none')
+      s = area >= innerWidth * innerHeight * 0.5 && vacia && transparente && /fixed|absolute/.test(cs.position)
+    }
+    console.log('arg:blq-clic:' + n + ':' + JSON.stringify({ l: a ? a.href : '', s }))
+  }, true)
+}
+const CLICS = n => `(${clics})(${JSON.stringify(n)})`
+// ¿Parece una ventana de anuncios por cómo se abrió? Hacia otro sitio, y el clic cayó en una capa transparente, o no fue en un enlace hacia
+// ese sitio (fue en el video, un iframe o el texto). Se dejan los popups con tamaño (login con Google, pagos), salvo desde la capa, y un
+// iframe que abre su propio sitio. clic: { t, l, s } (el último pointerdown, de CLICS); de: la URL del marco que la abre
+const sospechosa = ({ url, pagina, clic, conTamano, de }) => {
+  if (!vigilaVentanas(pagina)) return false
+  const blanca = !url || url === 'about:blank', otro = blanca || (/^https?:/.test(url) && sitio(url) !== sitio(pagina)); if (!otro) return false
+  const c = clic && Date.now() - clic.t < 4000 ? clic : null
+  if (c?.s) return true // la capa transparente
+  if (conTamano) return false
+  if (c?.l && !blanca && sitio(c.l) === sitio(url)) return false // un enlace hacia ese sitio
+  if (!blanca && de && /^https?:/.test(de) && sitio(de) !== sitio(pagina) && sitio(de) === sitio(url)) return false // un iframe que abre lo suyo
+  return true
+}
+// Una ventana de anuncios cortada desde la página id: cuenta como lo demás (el número del botón y la tarjeta)
+const ventanaCortada = (id, url) => {
+  let h = ''; try { h = new URL(url).hostname } catch {}
+  const m = porHost.get(id) || new Map(), k = h + ' ↗'; cuenta.set(id, contadas(id) + 1); m.set(k, (m.get(k) || 0) + 1); porHost.set(id, m); avisar(id)
+}
 
 // Cuántas cortó en la página de cada webContents, y de qué dominios (se reinicia al navegar). alCortar: quien quiere saberlo
 // (la ventana repinta el botón de la barra y la tarjeta), con el id del webContents
@@ -97,4 +146,4 @@ const estado = (id, u) => {
   let aplica = /^https?:/.test(u || ''); try { aplica = aplica && !local(u) && !PRIVADA.test(new URL(u).hostname) } catch { aplica = false }
   return { aplica, on: activo(), permitido: aplica && permitido(u), sitio: aplica ? sitio(u) : '', n: contadas(id), hosts: dominios(id) }
 }
-module.exports = { estado, dominios, alCortar, compilar, cargar, actualizar, activo, encender, permitidos, permitido, permitir, quitarPermitido, corta, vigilar, contadas, info: () => ({ ...info, on: activo(), permitidos: permitidos() }), empezar, F }
+module.exports = { CLICS, sospechosa, vigilaVentanas, esVentana, ventanaCortada, estado, dominios, alCortar, compilar, cargar, actualizar, activo, encender, permitidos, permitido, permitir, quitarPermitido, corta, vigilar, contadas, info: () => ({ ...info, on: activo(), permitidos: permitidos() }), empezar, F }

@@ -679,9 +679,37 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       note(t('Se bloqueó una ventana que la página abrió sola'), { id: 'popup', tono: 'warn', ...(u && { boton: t('Abrirla'), accion: () => twin(u) }) })
       return true
     }
-    wc.setWindowOpenHandler(({ url, disposition, features, postBody }) => {
+    // Dónde hizo clic el usuario (anuncios.CLICS, en el mundo aislado, con la clave de esta página): para reconocer las ventanas de anuncios
+    let ultimoClic = null, claveClic = ''
+    const vigilarClics = () => { if (!anuncios.vigilaVentanas(wc.getURL())) return; claveClic = require('crypto').randomBytes(12).toString('hex'); ultimoClic = null; world(anuncios.CLICS(claveClic)) }
+    wc.on('dom-ready', vigilarClics)
+    wc.on('console-message', (e, ...a) => {
+      const m = String(e.message ?? a[1]), p = 'arg:blq-clic:'; if (!claveClic || !m.startsWith(p + claveClic + ':')) return
+      try { const o = JSON.parse(m.slice(p.length + claveClic.length + 1)); ultimoClic = { t: Date.now(), l: String(o.l || ''), s: !!o.s } } catch {}
+    })
+    // El truco de las ventanas de anuncios: abrir una en blanco (o en un acortador) y mandarla después al anuncio. Sus primeras navegaciones
+    // (15 s) se miran con la página que la abrió: si va a un dominio de las listas, se cierra
+    const anuncioDespues = nueva => {
+      const madre = wc.getURL(), madreId = wc.id, hasta = Date.now() + 15000; let hecho = false
+      const mira = (e, ...a) => {
+        const url = e.url ?? a[0], main = e.isMainFrame ?? a[2] ?? true; if (hecho || !main || Date.now() > hasta || nueva.isDestroyed() || !anuncios.esVentana(url, madre)) return
+        hecho = true; anuncios.ventanaCortada(madreId, url)
+        // fuera del evento: cerrar (o parar) la página dentro de su propia navegación tumba a Electron (probado)
+        setTimeout(() => { const w = [...wins].find(w => w.tiene(nueva)); if (w) w.win.close(); else if (!nueva.isDestroyed()) nueva.close() }, 30)
+      }
+      for (const ev of ['will-navigate', 'will-redirect', 'did-start-navigation']) nueva.on(ev, mira)
+    }
+    wc.setWindowOpenHandler(({ url, disposition, features, postBody, referrer }) => {
       if (permisos.esquema(url)) { // target=_blank o window.open a una aplicación (claude://…): se pregunta aquí, sin una ventana vacía
         permisos.abrirApp(wc, url, wc.getURL()).then(si => si && shell.openExternal(url).catch(() => {})); return { action: 'deny' } }
+      if (anuncios.esVentana(url, wc.getURL())) { anuncios.ventanaCortada(wc.id, url); return { action: 'deny' } } // una ventana de anuncios: sin abrirla ni avisar
+      if (disposition === 'foreground-tab' || disposition === 'new-window') { // las que decide la página (no la rueda ni Ctrl+clic, que son del usuario)
+        if (anuncios.sospechosa({ url, pagina: wc.getURL(), clic: ultimoClic, conTamano: disposition === 'new-window' && !!features, de: referrer?.url })) {
+          anuncios.ventanaCortada(wc.id, url || 'about:blank'); const u = /^https?:/i.test(url) && !postBody ? url : ''
+          note(t('Se bloqueó una ventana que parecía un anuncio'), { id: 'popup', tono: 'warn', ...(u && { boton: t('Abrirla'), accion: () => twin(u) }) })
+          return { action: 'deny' }
+        }
+      }
       if (bloquear(url, postBody)) return { action: 'deny' }
       // con tamaño: un popup (login con Google, OAuth), también de argonauta para que tenga el gestor de contraseñas y las passkeys
       const popup = disposition === 'new-window' && features ? medida(features) : null
@@ -689,6 +717,7 @@ function open(url, ask, { iso: isolate, perfil, adopt, ses: adoptSes, parent = n
       const from = disposition === 'foreground-tab' || popup ? me : null
       return { action: 'allow', createWindow: o => {
         open('', false, { ...mio, fondo: disposition === 'background-tab', aparte: disposition === 'new-window', junto: true, adopt: o.webContents, ses, parent: from, popup })
+        anuncioDespues(o.webContents)
         // Electron cierra la hija cuando la página madre se destruye (current-render-view-deleted): al cerrar la pantalla
         // del sistema se cerraba su reporte de Jasper. Se quita ese oyente, que agrega justo después de createWindow
         const keep = wc.listeners('current-render-view-deleted')

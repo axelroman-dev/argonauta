@@ -266,7 +266,10 @@ una versión anterior ve, una vez, una tarjeta con las novedades (también en la
   EasyPrivacy (sus reglas por dominio, renovadas cada día), viene encendido y nunca toca `localhost` ni las IP privadas. ⓘ muestra cuántos cortó en
   la página y los permite en un sitio que se rompa; aquí se ven los sitios permitidos, con un botón para actualizar las listas.
   Tiene su botón a la derecha de la barra (🚫, con el número de la página), que abre una tarjeta con los dominios cortados, un interruptor para el
-  sitio y otro para todo el bloqueador; también está en la paleta.
+  sitio y otro para todo el bloqueador; también está en la paleta. También frena las ventanas de anuncios que se abren al hacer clic en cualquier
+  parte de la página (las reglas `$popup`): la que va directo al anuncio no se abre, y la que se abre en blanco y después va al anuncio se cierra.
+  Como los dominios de anuncios cambian cada día, también mira cómo se abrió: si el clic cayó en una capa invisible que tapa la página, o no fue en un
+  enlace hacia ese sitio, una ventana hacia otro sitio se bloquea, con «Abrirla» en el aviso por si era buena.
 - **Extensiones** (`Ctrl+Shift+K`), **Mocks de API** y **URLs bloqueadas**: editores
   por host (viene puesto el de la página; «También en» lleva a los otros que tienen datos).
 
