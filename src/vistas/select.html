@@ -1,0 +1,36 @@
+<!--
+  El select de todas las vistas (vistas.js lo agrega al final de cada una): appearance: base-select (Chromium 135+) deja dibujar
+  también la lista que se abre, en vez del menú del sistema, que desentonaba con el tema oscuro. Va al final para ganarle a un
+  `all: unset` de la vista, pero no toca el tamaño, el fondo ni la letra del select cerrado: eso lo sigue decidiendo cada vista.
+  La lista es parte de la vista (no una ventana aparte): se acomoda arriba o abajo y tiene un alto máximo con scroll.
+-->
+<style>
+  select, ::picker(select) { appearance: base-select }
+  select:not([hidden]) { display: inline-flex } /* sin pisar el hidden de las vistas que no lo fuerzan */
+  select { align-items: center; justify-content: space-between; gap: 6px; cursor: pointer }
+  select > button { all: unset } /* un botón propio adentro (base-select lo permite): sin el estilo de los botones de la vista */
+  select::picker-icon {
+    content: ''; flex: none; width: 10px; height: 10px; transition: rotate .15s;
+    background: center / 10px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 3.5l3 3 3-3' fill='none' stroke='%23999' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+  }
+  select:open::picker-icon { rotate: 180deg }
+  select:disabled { cursor: default }
+  ::picker(select) {
+    box-sizing: border-box; min-width: anchor-size(width); max-height: min(340px, 70vh); overflow: auto; margin: 4px 0; padding: 4px;
+    background: #1f1f23; border: 1px solid #3a3a40; border-radius: 8px; box-shadow: 0 12px 30px #000b; color: #ddd;
+    opacity: 0; translate: 0 -3px; transition: opacity .12s, translate .12s, overlay .12s allow-discrete, display .12s allow-discrete
+  }
+  select:open::picker(select) { opacity: 1; translate: 0 0 }
+  @starting-style { select:open::picker(select) { opacity: 0; translate: 0 -3px } }
+  select option {
+    display: flex; align-items: center; gap: 8px; min-height: 28px; box-sizing: border-box; padding: 4px 10px 4px 8px; border-radius: 5px;
+    font-family: inherit; font-size: 13px; color: #ddd; background: none; outline: none; cursor: pointer; white-space: nowrap
+  }
+  select option::checkmark { content: '✓'; width: 12px; color: #8ab4f8; font-size: 12px }
+  select option:not(:checked)::checkmark { visibility: hidden }
+  select option:hover, select option:focus-visible { background: #2b2b31; color: #fff }
+  select option:checked { color: #fff }
+  select option:disabled { color: #666; cursor: default; background: none }
+  select optgroup { font: 600 11px system-ui; color: #888; padding: 6px 8px 2px }
+  @media (prefers-reduced-motion: reduce) { select::picker-icon, ::picker(select) { transition: none } }
+</style>

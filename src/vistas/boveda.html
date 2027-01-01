@@ -33,7 +33,7 @@
   input, textarea, select { box-sizing: border-box; width: 100%; background: #141416; border: 1px solid #3a3a40; border-radius: 6px; color: #eee; font: inherit; padding: 7px 9px; outline: none }
   input:focus, textarea:focus, select:focus { border-color: #8ab4f8 }
   textarea { resize: vertical; min-height: 60px }
-  .bus { display: flex; gap: 6px; margin: 10px 12px 4px } #q { flex: 1; min-width: 0 } #fc { flex: none; width: auto; max-width: 48%; padding: 7px 6px }
+  .bus { display: flex; gap: 6px; margin: 10px 12px 4px } #q { flex: 1; min-width: 0 } #fc { flex: none; width: auto; max-width: 48%; padding: 7px 6px } #fc::picker(select) { position-area: block-end span-inline-start } /* la lista, alineada a la derecha: no se sale de la tarjeta */
   /* sincronizar: gira mientras tanto; al terminar, verde un momento */
   #sinc.girando svg { animation: gira .9s linear infinite } #sinc.girando { color: #8ab4f8; cursor: progress }
   @keyframes gira { to { transform: rotate(360deg) } }

@@ -10,7 +10,8 @@ const read = n => idioma.vista(fs.readFileSync(path.join(__dirname, 'vistas', n 
 const VARS = `<script>const $t = (s, v = {}) => s.replace(/\\{(\\w+)\\}/g, (x, k) => k in v ? v[k] : x), $lang = '${idioma.actual}'</script>`
 const BASE = 'data:text/html;charset=utf-8,', PASIVAS = {} // las que se pueden volver a cargar si cambia un atajo: nombre -> URL
 const GUARDAN = new Set(['utilidades', 'agente', 'ia', 'bienvenida', 'toast', 'dialogo', 'cambiar', 'api', 'pestanas']) // no: perderían lo que tienen a medias
-const data = (html, name) => { const u = BASE + encodeURIComponent(VARS + html) + (name ? '#' + name : ''); if (name && !GUARDAN.has(name)) PASIVAS[name] = u; return u }
+const SELECT = read('select') // el estilo común de los select (y de su lista), al final: le gana al de cada vista
+const data = (html, name) => { const u = BASE + encodeURIComponent(VARS + html + SELECT) + (name ? '#' + name : ''); if (name && !GUARDAN.has(name)) PASIVAS[name] = u; return u }
 // La vista con los atajos actuales en sus textos (atajos.js): se pide al cargarla
 const viva = u => { const i = u.lastIndexOf('#'), h = decodeURIComponent(u.slice(BASE.length, i)), n = en(h); return n === h ? u : BASE + encodeURIComponent(n) + u.slice(i) }
 

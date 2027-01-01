@@ -129,3 +129,8 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
   visitarlos (una vez por host y proceso), ahora con permisos 600, y borrar del historial quita los que sobran (`iconos.limpiar()`). Autocompletado (no le gustaban las
   pastillas) y Usuarios de prueba (quería verlos todos, no uno por host) usan la misma tarjeta por sitio, `sitios.html`; el de la ventana, primero.
   `Ctrl+H`, igual: por día, con hora e ícono (`dias.html`, la pieza que comparte con Ajustes).
+- **Los select, con estilo propio en todas las vistas** (1 de enero de 2027, pedido del usuario: el menú del sistema «se siente raro»): `select.html`, que
+  `vistas.js` agrega al final de cada vista. `appearance: base-select` (Chromium 135+; Electron 45 trae el 142) deja dibujar también la lista abierta: oscura, con
+  ✓ en la elegida, flecha que gira y un alto máximo con scroll. Va al final para ganarle al `all: unset` de `marco.html`, pero el select cerrado (tamaño, fondo,
+  letra) lo sigue decidiendo cada vista; la flecha que dibujaba `marco.html` se quitó. `display` solo en `select:not([hidden])`: si no, pisaba el `hidden` de las
+  vistas que no lo fuerzan. La lista es parte de la vista, no una ventana aparte: no puede salirse de ella (la de la bóveda se alinea a la derecha).

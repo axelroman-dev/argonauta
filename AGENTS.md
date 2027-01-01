@@ -80,6 +80,7 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
 - El buscador decide en `busqueda()`, sin sugerencias: nada sale antes de Enter.
 - Las novedades se escriben en `src/novedades.json` (es y en, no en `en.json`): las muestra la bienvenida y, bajadas de la etiqueta, la tarjeta de la versión nueva. Al cambiarlas, subir su `version`.
 - Versión nueva: en grande al abrir argonauta (una vez por versión, sus novedades y actualizar); mientras se trabaja, solo un chip `↑ 0.30.0` en la barra (pedido del usuario).
+- Los `select` de todas las vistas, con estilo propio y su lista dibujada por argonauta (`select.html`, `appearance: base-select`), que `vistas.js` agrega al final de cada una.
 - **Descartado:** tema claro o colores propios, una barra por perfil, secuencias de teclas y esquemas Vim.
 
 ### Panel de IA → `notas/ia.md`
