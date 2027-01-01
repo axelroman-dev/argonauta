@@ -2,7 +2,7 @@
   La bóveda del gestor de contraseñas (boveda.js; el propio de argonauta o Bitwarden): una tarjeta debajo del botón del escudo, como la
   ventanita de la extensión de Bitwarden. La vista
   ocupa el área de la página; un clic fuera la cierra. Pide con arg:bov:{ n, op, … } (estado, lista, item, codigo, guardar, borrar,
-  generar, carpeta, desbloquear, crear, bloquear, sincronizar, copiar, abrir, ajustes) y main contesta respuesta(n, { ok } o { error }).
+  generar, carpeta, desbloquear, crear, bloquear, sincronizar, copiar, abrir, ajustes, escanear, rellenar) y main contesta respuesta(n, { ok } o { error }).
   main llama a abrir() al mostrarla. Las claves solo llegan al abrir una cuenta (o al copiarla desde la lista), y se copian por main (el
   portapapeles se vacía a los 60 s).
   Accesibilidad: cada fila es un botón con nombre (y sus botones de copiar, que aparecen con el ratón o el foco); flechas, Inicio y Fin en la
@@ -10,6 +10,9 @@
   en la tarjeta, sin tiempo límite, con el foco en Cancelar.
   En localhost main llama a abrir('prueba'): los usuarios de prueba del sitio (pruebas, prueba, guardarPrueba, borrarPrueba), con un botón
   a la bóveda; desde la bóveda, la línea de localhost vuelve a ellos.
+  Rellenar (en la fila, al lado de copiar, y en la cuenta) completa el login de la página y cierra la tarjeta; una cuenta que no es de
+  este sitio pregunta antes. El editor escanea el QR de la página (escanear: main lo lee de una captura) para el código de verificación.
+  La lista se filtra por carpeta (#fc). Sincronizar gira mientras tanto y avisa al terminar.
 -->
 <style>
   :root { color-scheme: dark }
@@ -30,7 +33,12 @@
   input, textarea, select { box-sizing: border-box; width: 100%; background: #141416; border: 1px solid #3a3a40; border-radius: 6px; color: #eee; font: inherit; padding: 7px 9px; outline: none }
   input:focus, textarea:focus, select:focus { border-color: #8ab4f8 }
   textarea { resize: vertical; min-height: 60px }
-  #q { margin: 10px 12px 4px; width: calc(100% - 24px) }
+  .bus { display: flex; gap: 6px; margin: 10px 12px 4px } #q { flex: 1; min-width: 0 } #fc { flex: none; width: auto; max-width: 48%; padding: 7px 6px }
+  /* sincronizar: gira mientras tanto; al terminar, verde un momento */
+  #sinc.girando svg { animation: gira .9s linear infinite } #sinc.girando { color: #8ab4f8; cursor: progress }
+  @keyframes gira { to { transform: rotate(360deg) } }
+  @keyframes late { 50% { opacity: .35 } }
+  @media (prefers-reduced-motion: reduce) { #sinc.girando svg { animation: late 1.2s ease-in-out infinite } }
   .sc { flex: 1; overflow: auto; padding: 4px 6px 10px }
   h2 { margin: 12px 8px 4px; font-size: 11px; font-weight: 600; color: #888; text-transform: uppercase; letter-spacing: .04em }
   .r { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; cursor: pointer }
@@ -83,18 +91,18 @@
     <button class=pri id=nuevaOk>{{Crear la bóveda}}</button></form>
   <!-- la lista -->
   <div id=lst hidden style="display:flex;flex-direction:column;min-height:0;flex:1">
-    <input id=q type=search placeholder="{{Buscar en la bóveda}}" aria-label="{{Buscar en la bóveda}}" aria-controls=filas spellcheck=false>
+    <div class=bus><input id=q type=search placeholder="{{Buscar en la bóveda}}" aria-label="{{Buscar en la bóveda}}" aria-controls=filas spellcheck=false><select id=fc aria-label="{{Carpeta}}" aria-controls=filas hidden></select></div>
     <div class=sc id=filas></div>
   </div>
   <!-- una cuenta -->
   <div id=det hidden style="display:flex;flex-direction:column;min-height:0;flex:1"><div class=sc id=campos></div>
-    <div class=pie id=detPie><button class=peligro id=borrar>{{Borrar}}</button><span class=es></span><button class=pri id=editar>{{Editar}}</button></div></div>
+    <div class=pie id=detPie><button class=peligro id=borrar>{{Borrar}}</button><span class=es></span><button class=sec id=editar>{{Editar}}</button><button class=pri id=llenar title="{{Rellenar el login de la página}}">{{Rellenar}}</button></div></div>
   <!-- crear o editar -->
   <form id=ed hidden style="display:flex;flex-direction:column;min-height:0;flex:1"><div class="sc ed">
     <label>{{Nombre}}<input id=eN></label>
     <label>{{Usuario}}<input id=eU autocomplete=off spellcheck=false></label>
     <label>{{Contraseña}}<span class=con><input id=eP type=password autocomplete=off spellcheck=false><button type=button class=ic id=ver title="{{Mostrar}}" aria-label="{{Mostrar}}" aria-pressed=false><svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx=8 cy=8 r=2 /></svg></button><button type=button class=ic id=gen title="{{Generar una contraseña}}"><svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round stroke-linejoin=round><path d="M13.5 8a5.5 5.5 0 0 1-9.6 3.7M2.5 8a5.5 5.5 0 0 1 9.6-3.7M12.5 1.8v2.8H9.7M3.5 14.2v-2.8h2.8"/></svg></button></span></label>
-    <label>{{Clave del código de verificación (TOTP)}}<input id=eT class=mono placeholder="{{base32 u otpauth://…}}" autocomplete=off spellcheck=false></label>
+    <label>{{Clave del código de verificación (TOTP)}}<span class=con><input id=eT class=mono placeholder="{{base32 u otpauth://…}}" autocomplete=off spellcheck=false><button type=button class=ic id=qrB title="{{Escanear el código QR de la página}}" aria-label="{{Escanear el código QR de la página}}"><svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4><rect x=2 y=2 width=4.5 height=4.5 rx=.6 /><rect x=9.5 y=2 width=4.5 height=4.5 rx=.6 /><rect x=2 y=9.5 width=4.5 height=4.5 rx=.6 /><path d="M9.5 9.5h2v2h-2zM12 12h2v2h-2zM12 9.5h2M9.5 14h1" stroke-linecap=round /></svg></button></span><span class=aviso id=escA role=status></span></label>
     <label>{{Direcciones (una por línea)}}<textarea id=eW spellcheck=false></textarea></label>
     <label>{{Carpeta}}<select id=eC></select><input id=eCN placeholder="{{Nombre de la carpeta nueva · Enter la crea}}" hidden></label>
     <label class=chk><input type=checkbox id=eF>{{Favorito}}</label>
@@ -182,6 +190,7 @@
     r.append(el('div', 'av', (i.n || '?').trim()[0] || '?'), t)
     if (i.totp) r.append(el('span', 'tag', '2FA')); if (i.pk) r.append(el('span', 'tag', 'passkey'))
     if (i.tipo !== 2) {
+      r.append(boton('rel', '{{Rellenar el login de la página}}', e => { e.stopPropagation(); llena(i.id) }, 'cp'))
       if (i.u) r.append(boton('usr', '{{Copiar el usuario}}', e => { e.stopPropagation(); copiaDe(i.id, 'u', e.currentTarget) }, 'cp'))
       r.append(boton('cop', '{{Copiar la contraseña}}', e => { e.stopPropagation(); copiaDe(i.id, 'p', e.currentTarget) }, 'cp'))
     }
@@ -189,12 +198,20 @@
     return r
   }
   async function lista() {
-    ver('lst'); q.focus(); await pintar()
+    ver('lst'); carpetas(); q.focus(); await pintar()
   }
+  // Las carpetas del filtro (se recuerda la elegida mientras exista)
+  const carpetas = () => {
+    const antes = fc.value
+    fc.replaceChildren(el('option', '', '{{Todas las carpetas}}'), ...(E.carpetas || []).map(c => Object.assign(el('option', '', c.n), { value: c.id })), Object.assign(el('option', '', '{{Sin carpeta}}'), { value: '-' }))
+    fc.firstChild.value = ''; fc.hidden = !E.carpetas?.length || !!E.limites?.soloSitio
+    fc.value = !fc.hidden && [...fc.options].some(o => o.value === antes) ? antes : ''
+  }
+  fc.onchange = () => { pintar(); di(fc.value ? $t('{{Carpeta: {n}}}', { n: fc.selectedOptions[0].textContent }) : '{{Todas las carpetas}}') }
   async function pintar() {
-    const s = q.value.trim(), out = []
-    if (!s && E.sitio?.length) out.push(el('h2', '', $t('{{Este sitio · {h}}}', { h: E.host })), ...E.sitio.map(fila))
-    if (!s && E.local) { // en desarrollo: los login de localhost van a Usuarios de prueba, no aquí
+    const s = q.value.trim(), out = [], c = fc.hidden ? '' : fc.value
+    if (!s && !c && E.sitio?.length) out.push(el('h2', '', $t('{{Este sitio · {h}}}', { h: E.host })), ...E.sitio.map(fila))
+    if (!s && !c && E.local) { // en desarrollo: los login de localhost van a Usuarios de prueba, no aquí
       const d = el('div', 'dev', '{{En localhost, los login se guardan en Usuarios de prueba (Ctrl+U los ofrece).}} '), b = el('button', '', '{{Verlos}}')
       b.onclick = () => pruebas(); d.append(b); out.push(d)
     }
@@ -203,8 +220,8 @@
       out.push(el('div', 'dev', $t('{{{g} solo le da a un navegador las cuentas del sitio abierto: las demás, en {g}.}}', { g: E.nombre })))
       filas.replaceChildren(...out); return
     }
-    let l = []; try { l = await pide('lista', { q: s }) } catch (e) { error(e.message) }
-    out.push(el('h2', '', (s ? '{{Resultados}}' : '{{Todas}}') + ` (${l.length})`), ...(l.length ? l.map(fila) : [el('div', 'vac', s ? '{{Nada coincide}}' : '{{La bóveda está vacía}}')]))
+    let l = []; try { l = await pide('lista', { q: s, carpeta: c }) } catch (e) { error(e.message) }
+    out.push(el('h2', '', (s ? '{{Resultados}}' : c ? fc.selectedOptions[0].textContent : '{{Todas}}') + ` (${l.length})`), ...(l.length ? l.map(fila) : [el('div', 'vac', s || c ? '{{Nada coincide}}' : '{{La bóveda está vacía}}')]))
     const f = document.activeElement?.closest?.('.r')?.dataset.id // volver a pintar no saca el foco de la fila
     filas.replaceChildren(...out); if (f) filas.querySelector(`.r[data-id="${CSS.escape(f)}"]`)?.focus()
     if (s) di(l.length ? $t('{{{n} resultados}}', { n: l.length }) : '{{Nada coincide}}')
@@ -221,10 +238,20 @@
   }
   filas.onkeydown = e => { if (navega(e, filas, q) === false && /^[a-zñ0-9]$/i.test(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) q.focus() } // escribir en la lista sigue buscando
   pruF.onkeydown = e => navega(e, pruF, null)
+  // Rellenar el login de la página (y la tarjeta se cierra). Una cuenta de otro sitio se abre y pregunta en su pie
+  const llena = async (id, igual) => {
+    try {
+      const r = await pide('rellenar', { id, igual: !!igual }); if (!r.otroSitio) return
+      if (det.hidden || actual?.id !== id) await cuenta(id)
+      pregunta(detPie, $t('{{«{n}» no está guardada para {h}. ¿Rellenar igual?}}', { n: actual?.n || '', h: r.otroSitio }), () => llena(id, true), '{{Rellenar igual}}')
+    } catch (e) { error(e.message) }
+  }
+  llenar.onclick = () => actual && llena(actual.id)
   // Una cuenta
   const copia = (s, secreto) => pide('copiar', { s, secreto }).catch(e => error(e.message))
   const BOT = { cop: '<svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4><rect x=5 y=5 width=8.5 height=9 rx=1.3 /><path d="M3 11V3a1.3 1.3 0 0 1 1.3-1.3H10"/></svg>',
     ver: '<svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx=8 cy=8 r=2 /></svg>',
+    rel: '<svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round stroke-linejoin=round><path d="M1.8 8h7.5M6.6 5.2L9.4 8l-2.8 2.8M9 2.5h3.7a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H9"/></svg>',
     usr: '<svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round><circle cx=8 cy=5.5 r=2.8 /><path d="M2.8 14c.6-2.8 2.7-4.3 5.2-4.3s4.6 1.5 5.2 4.3"/></svg>',
     ir: '<svg viewBox="0 0 16 16" fill=none stroke=currentColor stroke-width=1.4 stroke-linecap=round stroke-linejoin=round><path d="M9 2.5h4.5V7M13.5 2.5L7 9M11 9.5V13a.8.8 0 0 1-.8.8H3a.8.8 0 0 1-.8-.8V5.8A.8.8 0 0 1 3 5h3.5"/></svg>' }
   const boton = (k, title, f, cls = '') => { const b = el('button', 'ic ' + cls); b.innerHTML = BOT[k]; b.title = title; b.setAttribute('aria-label', title); b.onclick = f; return b }
@@ -254,7 +281,7 @@
     for (const p of i.pks) out.push(campo('{{Passkey}}', el('span', '', p.rp + (p.u ? ' · ' + p.u : ''))))
     if (i.notas) out.push(campo('{{Notas}}', el('span', '', i.notas)))
     if (!out.length) out.push(el('div', 'vac', '{{Sin datos para mostrar}}'))
-    campos.replaceChildren(...out); borrar.hidden = !!E.limites?.sinBorrar; editar.focus()
+    campos.replaceChildren(...out); borrar.hidden = !!E.limites?.sinBorrar; llenar.hidden = i.tipo === 2 || (!i.u && !i.p) || !E.host; (llenar.hidden ? editar : llenar).focus()
   }
   // Crear o editar
   function edicion(i) {
@@ -262,7 +289,7 @@
     eN.value = i?.n || ''; eU.value = i?.u || ''; eP.value = i?.p || ''; eP.type = 'password'; eT.value = i?.secreto || ''; eO.value = i?.notas || ''; eF.checked = !!i?.fav
     eW.value = (i?.uris || (i?.id ? [] : E.host ? ['https://' + E.host] : [])).join('\n')
     eC.replaceChildren(el('option', '', '{{Sin carpeta}}'), ...(E.carpetas || []).map(c => Object.assign(el('option', '', c.n), { value: c.id })), Object.assign(el('option', '', '{{+ Carpeta nueva…}}'), { value: '+' }))
-    eC.firstChild.value = ''; eC.value = i?.carpeta || ''; eCN.hidden = true; edE.textContent = ''
+    eC.firstChild.value = ''; eC.value = i?.carpeta || (i?.id ? '' : fc.hidden ? '' : fc.value.replace('-', '')); eCN.hidden = true; edE.textContent = ''; escA.textContent = ''
     $('ver').setAttribute('aria-pressed', false); $('ver').title = '{{Mostrar}}'
     for (const c of ['eN', 'eU', 'eP', 'eT', 'eW', 'eC', 'eF', 'eO']) $(c).closest('label').hidden = !!E.limites?.campos && !E.limites.campos.includes(c) // KeePassXC: usuario, clave y dirección
     original = foto(); (E.limites?.campos ? eU : eN).focus()
@@ -280,6 +307,15 @@
   }
   const verClave = si => { eP.type = si ? 'text' : 'password'; $('ver').setAttribute('aria-pressed', si); $('ver').title = si ? '{{Ocultar}}' : '{{Mostrar}}'; $('ver').setAttribute('aria-label', $('ver').title) }
   $('ver').onclick = () => verClave(eP.type === 'password')
+  // El QR de la página: el secreto va al campo, y el nombre y el usuario, si están vacíos
+  qrB.onclick = async () => {
+    const b = qrB; b.disabled = true; escA.textContent = '{{Buscando el código QR…}}'
+    try {
+      const r = await pide('escanear'); eT.value = r.secreto
+      if (!eN.value.trim() && r.emisor) eN.value = r.emisor; if (!eU.value.trim() && r.cuenta) eU.value = r.cuenta
+      escA.textContent = r.emisor || r.cuenta ? $t('{{Código QR leído: {c}}}', { c: [r.emisor, r.cuenta].filter(Boolean).join(' · ') }) : '{{Código QR leído}}'
+    } catch (e) { escA.textContent = ''; error(e.message) } finally { b.disabled = false }
+  }
   gen.onclick = async () => { try { eP.value = await pide('generar', {}); verClave(true); di('{{Contraseña generada}}') } catch (e) { error(e.message) } }
   ed.onsubmit = async e => {
     e.preventDefault(); guardar.disabled = true; edE.textContent = '{{Guardando…}}'
@@ -295,7 +331,17 @@
   }, '{{Borrar}}')
   nuevo.onclick = () => M ? editaPrueba(null) : edicion(null)
   atras.onclick = () => salirDelEditor(() => !pe.hidden ? pruebas() : !ed.hidden && actual?.id ? cuenta(actual.id) : lista())
-  sinc.onclick = async () => { sinc.disabled = true; try { await pide('sincronizar'); E = await pide('estado'); if (!lst.hidden) pintar() } catch (e) { error(e.message) } finally { sinc.disabled = false } }
+  // Sincronizar: gira mientras tanto (al menos un momento, para que se vea) y, al terminar, el ícono en verde y el aviso
+  sinc.onclick = async () => {
+    if (sinc.classList.contains('girando')) return
+    const desde = Date.now(); sinc.classList.add('girando'); sinc.setAttribute('aria-busy', 'true'); sinc.title = '{{Sincronizando…}}'; di(sinc.title); error('')
+    let ok = false
+    try { await pide('sincronizar'); E = await pide('estado'); ok = true } catch (e) { error(e.message) }
+    await new Promise(r => setTimeout(r, Math.max(0, 700 - (Date.now() - desde))))
+    sinc.classList.remove('girando'); sinc.removeAttribute('aria-busy'); sinc.title = '{{Sincronizar con el servidor}}'
+    if (!ok) return
+    listo(sinc, '{{Sincronizado}}'); if (!lst.hidden) { carpetas(); pintar() }
+  }
   bloq.onclick = async () => { try { await pide('bloquear') } catch (e) { return error(e.message) } abrir() }
   desb.onsubmit = async e => {
     e.preventDefault(); const c = clave.value; clave.value = ''; if (!c) return
@@ -325,6 +371,7 @@
     r.setAttribute('aria-label', [n, u.n && u.u].filter(Boolean).join(', ')); r.title = [u.n, u.u].filter(Boolean).join(' · ')
     const t = el('div', 'tx'); t.append(el('b', '', n), el('small', '', u.n ? u.u : ''))
     r.append(el('div', 'av', n.trim()[0] || '?'), t)
+    r.append(boton('rel', '{{Rellenar el login de la página}}', e => { e.stopPropagation(); pide('rellenarPrueba', { i: u.i, u: u.u }).catch(x => error(x.message)) }, 'cp'))
     if (u.u) r.append(boton('usr', '{{Copiar el usuario}}', e => { e.stopPropagation(); copiaP(u, 'u', e.currentTarget) }, 'cp'))
     r.append(boton('cop', '{{Copiar la contraseña}}', e => { e.stopPropagation(); copiaP(u, 'p', e.currentTarget) }, 'cp'))
     r.onclick = () => editaPrueba(u); r.onkeydown = e => { if (e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); editaPrueba(u) } }

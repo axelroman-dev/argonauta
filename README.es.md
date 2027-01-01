@@ -738,9 +738,12 @@ en `http://localhost`, las de Electron).
   desplegable ofrece el código actual de las cuentas del sitio, con los segundos que le quedan; también rellena los de seis
   cajitas. Lo calcula argonauta (RFC 6238, también `otpauth://` y Steam): el secreto no llega a la página.
 - **La bóveda** (el botón del escudo, que sale con un gestor encendido, o `Ctrl+Shift+Y`, como la extensión de Bitwarden): las cuentas
-  de este sitio primero, buscar, ver (copiar el usuario, la clave o el código en vivo; el portapapeles se vacía a los 60 s), crear
-  (con una contraseña generada), editar, borrar, carpetas y bloquear; con Bitwarden, también sincronizar, y todo va por `bw serve` a tu servidor.
-  En una página de `localhost` empieza en cambio por **los usuarios de prueba del sitio**, que son los que se usan ahí: copiarlos, editarlos, agregarlos y
+  de este sitio primero, buscar y filtrar por carpeta, ver (copiar el usuario, la clave o el código en vivo; el portapapeles se vacía a los 60 s),
+  **rellenar** el login de la página (desde la fila o la cuenta; una de otro sitio pregunta antes), crear (con una contraseña generada),
+  editar, borrar, carpetas y bloquear. Al editar, **escanea el código QR** que muestra la página al encender la verificación en dos pasos:
+  llena la clave del código, y el nombre y el usuario si están vacíos. Con Bitwarden, también sincronizar (el botón gira mientras tanto),
+  y todo va por `bw serve` a tu servidor.
+  En una página de `localhost` empieza en cambio por **los usuarios de prueba del sitio**, que son los que se usan ahí: copiarlos, rellenar con ellos, editarlos, agregarlos y
   borrarlos en la misma tarjeta, y su botón lleva a la bóveda.
 - **Clic derecho:** el submenú del gestor, como el de la extensión de Bitwarden: rellenar el login, copiar el usuario, la clave o el código,
   generar una contraseña (se escribe en el campo del clic y se copia) y abrir la bóveda.

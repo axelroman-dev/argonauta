@@ -93,6 +93,20 @@ El detalle y el porqué de cada decisión, en el orden en que se tomaron. El res
     abrir, editar, agregar y borrar (`pruebas`, `prueba`, `guardarPrueba`, `borrarPrueba` en `boveda.js`; se editan por posición y antes se
     comprueba que ahí sigue el mismo usuario; con `usuarios.json` roto no se escribe). «Bóveda de contraseñas» pasa a la bóveda (una cuenta
     de verdad en localhost: staging, un SSO), y su línea de localhost vuelve; «Todos los sitios», a los ajustes. Abierta, el atajo la cierra.
+  - **Rellenar, escanear el QR, filtrar por carpeta y el sync que se ve** (1 de enero de 2027, pedido del usuario). **Rellenar**: un botón
+    en cada fila (al lado de copiar, también en los usuarios de prueba) y en el pie de la cuenta; va por `rellenar.js` (`rellenar(u, p,
+    gestor)` → `__arg.rellenarAqui`, que ahora dice si encontró un login; sin el desplegable instalado, lo instala antes) y cierra la
+    tarjeta. Una cuenta que no es de este sitio (no está en `g.buscar(url)`) abre la cuenta y pregunta en el pie («¿Rellenar igual?»,
+    foco en Cancelar): así no se le da sin querer a una página que imita a otra, como avisa Bitwarden. **Escanear** (el botón al lado de
+    la clave del código en el editor, como el de la extensión): main captura la página (`capturePage`, lo que se ve: la tarjeta no
+    tapa nada porque es otra vista) y la lee con `leerqr.js`, escrito a mano (sin dependencias; `BarcodeDetector` no existe en Chromium
+    para Linux): localizadores por sus rachas 1:1:3:1:1 en filas, columna y diagonal, la grilla por los tres centros (un QR de pantalla
+    no tiene perspectiva), formato por BCH, Reed-Solomon y los modos numérico, alfanumérico y bytes. Las tablas de los cuatro niveles
+    y los patrones salen de `qr.js` (`patrones`, `zigzag`, `formato`; el codificador da lo mismo que antes). Solo acepta `otpauth://totp/`
+    o `steam://`; llena el nombre y el usuario con los del otpauth si están vacíos. **Carpetas**: un `select` al lado del buscador (sin
+    carpetas o con KeePassXC, oculto), con «Sin carpeta»; filtra en main antes de cortar en 300, y una cuenta nueva empieza en la carpeta
+    elegida. **Sincronizar** gira mientras tanto (al menos 0,7 s, para que se vea; con movimiento reducido, late), y al terminar se
+    pone verde y anuncia «Sincronizado».
   - **Integrado:** con nada guardado para el sitio, su grupo no sale en el desplegable ni en los códigos (Bitwarden sí dice «Nada guardado»). Sin
     crear no se crea por mirar: se crea al guardar (con el llavero, sin preguntar). Una página que llama a `navigator.credentials.get` sin bóveda
     sigue con lo de Electron. El submenú del clic derecho, solo en campos editables (Bitwarden, siempre, como su extensión). El escudo, por defecto.

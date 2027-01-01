@@ -111,10 +111,11 @@ function picker(list, show, warn, T, G) {
       A.filling = true; set(user, u); set(pw, p); A.filling = false; close()
       if (submit) { const s = scope.querySelector('button[type=submit],input[type=submit],button:not([type])'); s ? s.click() : (pw || t).form?.requestSubmit() }
     }
-    A.rellenarAqui = (u, p) => { // el menú contextual de Bitwarden: en el campo del clic, o en el login de la página
+    A.rellenarAqui = (u, p) => { // el menú contextual y la bóveda: en el campo enfocado, o en el login de la página (false: no hay)
       const a = document.activeElement
       A.target = a instanceof HTMLInputElement && (login(a) || text(a)) ? a : [...document.querySelectorAll('input[type=password]')].find(shown)
-      if (A.target) A.fill(u, p, false)
+      if (!A.target) return false
+      A.fill(u, p, false); return true
     }
     A.open = soloFoco => { // Ctrl+U; o lo del gestor, que llegó con el foco todavía en el login
       const a = document.activeElement

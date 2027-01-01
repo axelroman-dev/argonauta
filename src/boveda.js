@@ -2,10 +2,11 @@
 // como la ventanita de la extensión de Bitwarden, una tarjeta sobre la página: las cuentas de este sitio primero, buscar, ver (copiar el
 // usuario, la clave y el código), crear, editar y borrar, y generar contraseñas. Es la del gestor encendido (gestores.js): la propia de
 // argonauta (gestor-propio.js, cifrada en este equipo) o la de Bitwarden, por bw serve, que guarda en su servidor. La vista (boveda.html) pide con arg:bov:{ n, op, … } y main contesta respuesta(n, datos).
-// x: win, PG, front, mem, bar, pal, mkv, note, layout, rest, onEsc, msg, over, url (la de la página), twin (abrir en otra ventana)
+// x: win, PG, front, mem, bar, pal, mkv, note, layout, rest, onEsc, msg, over, wc, url (la de la página), twin (abrir en otra ventana),
+// rellenar(u, p, gestor) (el login de la página: rellenar.js)
 const { clipboard } = require('electron')
 const { t } = require('./idioma'), gestores = require('./gestores'), totp = require('./totp')
-const { BOVEDA } = require('./vistas'), tarjeta = require('./tarjeta')
+const { BOVEDA } = require('./vistas'), tarjeta = require('./tarjeta'), leerqr = require('./leerqr')
 
 // Lo que se muestra en la lista (sin la clave ni el secreto del código)
 const resumen = i => ({ id: i.id, n: String(i.name || ''), u: String(i.login?.username || ''), uri: String(i.login?.uris?.[0]?.uri || ''), tipo: i.type,
@@ -15,6 +16,13 @@ const detalle = i => ({ ...resumen(i), p: String(i.login?.password || ''), secre
   uris: (i.login?.uris || []).map(x => String(x.uri || '')).filter(Boolean), notas: String(i.notes || ''),
   pks: (i.login?.fido2Credentials || []).map(f => ({ rp: f.rpId, u: f.userName || f.userDisplayName || '', fecha: f.creationDate })), editado: i.revisionDate })
 const host = u => { try { return new URL(u).hostname } catch { return '' } }
+// Lo que dice un otpauth:// de su cuenta: el emisor y el usuario (otpauth://totp/Emisor:usuario?secret=…&issuer=Emisor)
+const etiqueta = s => {
+  try {
+    const u = new URL(s), l = decodeURIComponent(u.pathname.replace(/^\/+/, '')), k = l.indexOf(':')
+    return { emisor: (u.searchParams.get('issuer') || (k > 0 ? l.slice(0, k) : '')).trim(), cuenta: (k >= 0 ? l.slice(k + 1) : l).trim() }
+  } catch { return { emisor: '', cuenta: '' } }
+}
 
 let borrarT = null // el portapapeles con una clave se vacía a los 60 s, si sigue ahí
 const copiar = async (s, secreto) => { // en Electron 45 el portapapeles es asíncrono
@@ -40,7 +48,10 @@ module.exports = Object.assign(x => {
       }
       return o
     },
-    async lista(o) { return (await bw().lista(String(o.q || ''))).filter(i => i.type === 1 || i.type === 2).map(resumen).slice(0, 300) },
+    async lista(o) { // carpeta: su id, '-' sin carpeta, o todas
+      const c = String(o.carpeta || ''), l = (await bw().lista(String(o.q || ''))).filter(i => i.type === 1 || i.type === 2).map(resumen)
+      return (c ? l.filter(i => c === '-' ? !i.carpeta : i.carpeta === c) : l).slice(0, 300)
+    },
     async item(o) { const g = bw(), i = await g.item(String(o.id)), d = detalle(i); if (!d.codigo && i.otp && g.codigo) d.codigo = await g.codigo(i.id).catch(() => null); return d }, // KeePassXC: el código lo calcula él
     async codigo(o) { const g = bw(), i = await g.item(String(o.id)); return i.login?.totp ? totp.codigo(i.login.totp) : i.otp && g.codigo ? g.codigo(i.id) : null },
     async guardar(o) { // nuevo (sin id) o editado: se parte del ítem que hay, para no perder lo que el editor no muestra (passkeys, campos)
@@ -56,6 +67,25 @@ module.exports = Object.assign(x => {
       return detalle(r)
     },
     async borrar(o) { await bw().borrar(String(o.id)); return true }, // en Bitwarden, a su papelera
+    // El QR que muestra la página (al encender la verificación en dos pasos): se lee de una captura, aquí; la vista recibe el secreto
+    async escanear() {
+      const img = await x.wc.capturePage(), s = img.getScaleFactors?.()[0] || 1, px = img.toBitmap({ scaleFactor: s }), sz = img.getSize(s)
+      const w = px.length === sz.width * sz.height * 4 ? sz.width : Math.round(sz.width * Math.sqrt(px.length / 4 / (sz.width * sz.height || 1))) // con otra escala, del tamaño del bitmap
+      const l = leerqr.leer(px, w, w ? Math.floor(px.length / 4 / w) : 0)
+      const d = l.find(q => /^otpauth:\/\/totp\//i.test(q) && totp.leer(q)) || l.find(q => /^steam:\/\//i.test(q) && totp.leer(q))
+      if (!d) throw new Error(l.length ? t('El QR de la página no es de un código de verificación') : t('No encuentro un código QR en la página: tiene que verse entero en la pantalla'))
+      return { secreto: d, ...etiqueta(d) }
+    },
+    // Rellenar el login de la página con una cuenta. Una que no es de este sitio pregunta antes (otroSitio): así no se le da a una página
+    // que imita a otra
+    async rellenar(o) {
+      const g = bw(), u = x.url(); if (!/^https?:/.test(u)) throw new Error(t('Abre la página del login para rellenarlo'))
+      const i = await g.item(String(o.id)), us = String(i.login?.username || ''), p = String(i.login?.password || '')
+      if (!us && !p) throw new Error(t('Esta cuenta no tiene usuario ni contraseña'))
+      if (!o.igual && !((await g.buscar(u)).items || []).some(s => s.id === i.id)) return { otroSitio: host(u) }
+      if (!await x.rellenar(us, p, true)) throw new Error(t('No encuentro un login en la página'))
+      hide(); return { hecho: true }
+    },
     async generar(o) { return bw().generar(o) },
     async carpeta(o) { const r = await bw().crearCarpeta(String(o.n || '')); return { id: r.id, n: r.name } },
     async asociar() { await bw().asociar(); return true }, // KeePassXC: se acepta en su ventana
@@ -81,6 +111,11 @@ module.exports = Object.assign(x => {
       const l = Array.isArray(all[h]) ? all[h] : (all[h] = [])
       if (d.i == null) l.push(nu); else { const k = d.i | 0; cual(l, { i: k, u: d.antes }); l[k] = { ...l[k], ...nu } }
       m.saveUsers(all); x.users(false); return true
+    },
+    async rellenarPrueba(o) {
+      const { all } = usu().readUsers(), u = cual(de(all, sitio(all)), o)
+      if (!await x.rellenar(String(u.usuario || ''), String(u.clave || ''), false)) throw new Error(t('No encuentro un login en la página'))
+      hide(); return true
     },
     async borrarPrueba(o) {
       const m = usu(), { all, err } = m.readUsers(); if (err) throw new Error(err)

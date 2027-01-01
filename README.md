@@ -730,9 +730,12 @@ own too: its window asks which one to sign in with or where to save a new one (K
   offers the current code of the site's logins, with the seconds left; it also fills the six-box ones. argonauta computes
   it (RFC 6238, also `otpauth://` and Steam): the secret never reaches the page.
 - **The vault** (the shield button, which shows with a manager on, or `Ctrl+Shift+Y`, like Bitwarden's extension): this site's
-  logins first, search, view (copy the username, the password or the live code; the clipboard clears in 60 s), create
-  (with a generated password), edit, delete, folders and lock; with Bitwarden, also sync, and everything goes through `bw serve` to your server.
-  On a `localhost` page it starts with **this site's test users** instead, the ones you use there: copy, edit, add and delete them in the same card,
+  logins first, search and filter by folder, view (copy the username, the password or the live code; the clipboard clears in 60 s),
+  **fill in** the page's login (from the row or the login; one from another site asks first), create (with a generated password),
+  edit, delete, folders and lock. While editing, it **scans the QR code** the page shows when you turn on two-step verification:
+  it fills in the code's key, and the name and username if they're empty. With Bitwarden, also sync (the button spins meanwhile),
+  and everything goes through `bw serve` to your server.
+  On a `localhost` page it starts with **this site's test users** instead, the ones you use there: copy, fill in, edit, add and delete them in the same card,
   and its button goes to the vault.
 - **Right click:** the manager's submenu, like Bitwarden's extension: fill in the login, copy the username, password or code,
   generate a password (typed into the field you clicked, and copied) and open the vault.

@@ -48,6 +48,7 @@ y los detalles de Electron que ya costaron trabajo. Al decidir algo nuevo: el de
 - Las claves del gestor y las de prueba (`usuarios.json`) van en el mismo desplegable, en grupos distintos; en localhost (`local()`, también 127.x), solo las de prueba (pedido del usuario; el gestor, en el clic derecho, la bóveda y los códigos). El de autocompletar es otro.
 - «¿Guardar el inicio de sesión?» ofrece un solo lugar: en localhost, Usuarios de prueba; afuera, el gestor (sin gestor, Usuarios de prueba en un perfil con nombre). Nunca en aisladas ni con `--temp`.
 - En localhost, la tarjeta de la bóveda (botón, `Ctrl+Shift+Y`, paleta) empieza por los usuarios de prueba del sitio, editables ahí; un botón pasa a la bóveda (pedido del usuario).
+- La bóveda rellena el login de la página (una cuenta de otro sitio pregunta antes), filtra por carpeta y escanea el QR de la página para el código (`leerqr.js`, a mano, de una captura).
 
 ### Lo que pasa en una página → `notas/paginas.md`
 - localhost recibe todos los permisos; los demás preguntan (`permisos-pagina.js`, excepción a «sin preload»). Bloqueador de ventanas fuera de localhost.

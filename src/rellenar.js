@@ -63,6 +63,13 @@ module.exports = ctx => {
       boveda_,
     ])
   }
+  // Desde la bóveda (boveda.js): true si había un login. Sin el desplegable instalado (una página sin gestor ni usuarios de prueba), se instala antes
+  const rellenar = async (u, p, gestor) => {
+    const una = () => world(`window.__arg?.rellenarAqui ? window.__arg.rellenarAqui(${JSON.stringify(u)}, ${JSON.stringify(p)}) : 'falta'`)
+    let r = await una(); if (r === 'falta') { await users(false); r = await una() }
+    if (r !== true) return false
+    usadoGestor = gestor ? { host: new URL(ctx.wc.getURL()).host, u, p } : null; ctx.wc.focus(); return true
+  }
   const desbloquear = async id => { // la contraseña maestra, en la tarjeta de argonauta (o crear la bóveda propia, si no existe)
     const g = gestoresM.gestor(id); if (!g) return
     if (!await gestores.abrir(g, ctx.dlg, note)) return
@@ -86,5 +93,5 @@ module.exports = ctx => {
     return true
   }
 
-  return { users, menu: bwMenu, aviso, usado: () => usadoGestor }
+  return { users, menu: bwMenu, aviso, rellenar, usado: () => usadoGestor }
 }

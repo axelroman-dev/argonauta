@@ -2327,5 +2327,21 @@
   "EasyList y EasyPrivacy · {n} dominios": "EasyList and EasyPrivacy · {n} domains",
   "sin actualizar": "not updated",
   "Sin las listas todavía": "No lists yet",
-  "Bloqueador de anuncios: lo bloqueado en esta página, permitirlo en el sitio o apagarlo": "Ad blocker: what was blocked on this page, allow it on the site or turn it off"
+  "Bloqueador de anuncios: lo bloqueado en esta página, permitirlo en el sitio o apagarlo": "Ad blocker: what was blocked on this page, allow it on the site or turn it off",
+  "Rellenar el login de la página": "Fill the login on the page",
+  "Rellenar": "Fill",
+  "Escanear el código QR de la página": "Scan the QR code on the page",
+  "Todas las carpetas": "All folders",
+  "Carpeta: {n}": "Folder: {n}",
+  "«{n}» no está guardada para {h}. ¿Rellenar igual?": "“{n}” is not saved for {h}. Fill it anyway?",
+  "Rellenar igual": "Fill anyway",
+  "Buscando el código QR…": "Looking for the QR code…",
+  "Código QR leído: {c}": "QR code read: {c}",
+  "Código QR leído": "QR code read",
+  "Sincronizado": "Synced",
+  "El QR de la página no es de un código de verificación": "The QR code on the page is not for a verification code",
+  "No encuentro un código QR en la página: tiene que verse entero en la pantalla": "No QR code found on the page: it has to be fully visible on screen",
+  "Abre la página del login para rellenarlo": "Open the login page to fill it",
+  "Esta cuenta no tiene usuario ni contraseña": "This login has no username or password",
+  "No encuentro un login en la página": "No login form found on the page"
 }

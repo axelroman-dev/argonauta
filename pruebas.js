@@ -2610,6 +2610,24 @@ web.on('listening', () => tls.on('listening', () => {
         key(vc(), 'Escape')
       } finally { aj.save({ gestores: undefined }); g.cerrar(); fs.rmSync(f, { force: true }) }
     })
+    await check('leer un QR (leerqr.js): los cuatro niveles, a varias escalas, girado, claro sobre oscuro y con módulos mal leídos', async () => {
+      const Q = require('./src/qr'), R = require('./src/leerqr')
+      const pinta = (m, esc, rot, inv) => { // el QR con su margen sobre un fondo oscuro; rot: girado 90°
+        const n = m.length, off = Math.round(8 * esc), W = Math.ceil((n + 16) * esc), px = new Uint8Array(W * W * 4).fill(inv ? 250 : 35)
+        for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
+          let mx = Math.floor((x - off) / esc), my = Math.floor((y - off) / esc); if (rot) [mx, my] = [my, n - 1 - mx]
+          if (mx < -4 || my < -4 || mx >= n + 4 || my >= n + 4) continue
+          const osc = mx >= 0 && my >= 0 && mx < n && my < n && m[my][mx], v = osc !== !!inv ? 0 : 255, i = 4 * (y * W + x); px[i] = px[i + 1] = px[i + 2] = v
+        }
+        return [px, W, W]
+      }
+      for (const nv of 'LMQH') for (const s of ['otpauth://totp/Acme:ana?secret=JBSWY3DPEHPK3PXP&issuer=Acme', 'ñandú '.repeat(40)])
+        for (const [esc, rot, inv] of [[1, 0, 0], [3, 1, 0], [4.5, 0, 1]]) {
+          const r = R.leer(...pinta(Q.encode(s, nv), esc, rot, inv)); if (r[0] !== s) throw new Error(`${nv} ×${esc}${rot ? ' girado' : ''}${inv ? ' invertido' : ''}: ${JSON.stringify(r)}`)
+        }
+      const s = 'otpauth://totp/x?secret=GEZDGNBVGY3TQOJQ', m = Q.encode(s, 'M'); for (let y = 10; y < 18; y++) m[y][m.length - 1] = !m[y][m.length - 1]
+      if (R.decodificar(m) !== s) throw new Error('Reed-Solomon no corrigió')
+    })
     await check('bóveda de Bitwarden (Ctrl+Shift+Y, el escudo): este sitio, ver y copiar, el código, crear con una generada, editar sin perder las passkeys, borrar, bloquear', async () => {
       const aj = require('./src/ajustes'), http = require('http'), pedidas = []
       let estado = 'unlocked', n = 2
@@ -2623,7 +2641,8 @@ web.on('listening', () => tls.on('listening', () => {
           if (u.pathname === '/unlock') { if (JSON.parse(b).password !== 'maestra') return j('Invalid master password.', false); estado = 'unlocked'; return j({}) }
           if (u.pathname === '/lock') { estado = 'locked'; return j({}) }
           if (estado !== 'unlocked') return j('Vault is locked.', false)
-          if (u.pathname === '/list/object/items') return j({ data: items.filter(i => !u.searchParams.get('search') || i.name.toLowerCase().includes(u.searchParams.get('search').toLowerCase())) })
+          const hn = x => { try { return new URL(x).hostname } catch { return '' } }, url = u.searchParams.get('url') // como bw serve: con url, las de ese sitio
+          if (u.pathname === '/list/object/items') return j({ data: items.filter(i => (!u.searchParams.get('search') || i.name.toLowerCase().includes(u.searchParams.get('search').toLowerCase())) && (!url || (i.login?.uris || []).some(x => hn(x.uri) === hn(url)))) })
           if (u.pathname === '/list/object/folders') return j({ data: [{ id: null, name: 'No Folder' }, { id: 'f1', name: 'Trabajo' }] })
           if (u.pathname === '/generate') return j({ data: 'Gen3rada!Clave' })
           if (u.pathname === '/object/item' && q.method === 'POST') { const it = { ...JSON.parse(b), id: 'i' + n++ }; items.push(it); return j(it) }
@@ -2663,6 +2682,34 @@ web.on('listening', () => tls.on('listening', () => {
         await ev('pBov.click(), 1');
         await until(() => ev('/Este sitio · localhost/i.test(filas.innerText) && /Mi cuenta/.test(filas.innerText)'), 'las de este sitio')
         if (process.env.FOTOS) fs.writeFileSync(path.join(process.env.FOTOS, 'boveda.png'), (await V().webContents.capturePage()).toPNG())
+        // el filtro por carpeta: Trabajo deja solo la suya (sin «Este sitio»), Sin carpeta las otras
+        items.push({ type: 1, id: 'i9', name: 'Del trabajo', folderId: 'f1', login: { username: 'tra', password: 'p-tra', uris: [{ match: null, uri: 'https://otro.test/' }] } })
+        await until(() => ev('!fc.hidden && [...fc.options].map(o => o.textContent).join() === "Todas las carpetas,Trabajo,Sin carpeta"'), 'el filtro de carpetas')
+        await ev('fc.value = "f1"; fc.onchange(), 1'); await until(() => ev('/Trabajo \\(1\\)/i.test(filas.innerText) && /Del trabajo/.test(filas.innerText) && !/Mi cuenta|Este sitio/i.test(filas.innerText)'), 'solo la de Trabajo')
+        await ev('fc.value = "-"; fc.onchange(), 1'); await until(() => ev('/Mi cuenta/.test(filas.innerText) && !/Del trabajo/.test(filas.innerText)'), 'sin carpeta')
+        await ev('fc.value = ""; fc.onchange(), 1'); await until(() => ev('/Este sitio/i.test(filas.innerText) && /Del trabajo/.test(filas.innerText)'), 'todas otra vez')
+        // rellenar desde la fila: el login de la página, y la tarjeta se cierra
+        await ev('filas.querySelector(".r button[title=\'Rellenar el login de la página\']").click(), 1')
+        await until(async () => !V().getVisible() && await js(wc(), 'u.value + ":" + p.value') === 'bwuser:secreto-bw', 'rellenado desde la bóveda')
+        await js(wc(), 'u.value = p.value = "", 1'); key(wc(), 'Y', ['control', 'shift']); await until(() => V()?.getVisible() && ev('!pru.hidden'), 'otra vez la tarjeta'); await ev('pBov.click(), 1'); await until(() => ev('/Del trabajo/.test(filas.innerText)'), 'la bóveda')
+        // una de otro sitio pregunta antes; Cancelar no rellena
+        await ev('[...filas.querySelectorAll(".r")].find(r => /Del trabajo/.test(r.innerText)).querySelector("button[title=\'Rellenar el login de la página\']").click(), 1')
+        await until(() => ev(`!det.hidden && /no está guardada para localhost/.test(detPie.innerText) && document.activeElement.textContent === "Cancelar"`), 'pregunta por otro sitio')
+        await ev('document.activeElement.click(), 1'); if (await js(wc(), 'u.value')) throw new Error('rellenó sin confirmar')
+        await ev('llenar.click(), 1'); await until(() => ev('!!document.querySelector("#detPie .conf .peligro")'), 'otra vez la pregunta'); await ev('document.querySelector("#detPie .conf .peligro").click(), 1')
+        await until(async () => !V().getVisible() && await js(wc(), 'u.value') === 'tra', 'rellenada igual')
+        items.pop(); await js(wc(), 'u.value = p.value = "", 1')
+        // escanear el QR de la página al editar: el secreto, y el nombre y el usuario del otpauth
+        const OTP = 'otpauth://totp/Acme%20Corp:ana%40acme.com?secret=GEZDGNBVGY3TQOJQ&issuer=Acme%20Corp'
+        await js(wc(), `document.body.insertAdjacentHTML('afterbegin', '<img id=qr width=180 height=180 style="position:fixed;left:20px;top:60px" src="data:image/svg+xml;base64,${Buffer.from(require('./src/qr').svg(OTP)).toString('base64')}">'), 1`)
+        key(wc(), 'Y', ['control', 'shift']); await until(() => V()?.getVisible() && ev('!pru.hidden'), 'la tarjeta'); await ev('pBov.click(), 1'); await until(() => ev('!lst.hidden && !nuevo.hidden'), 'la bóveda')
+        await ev('nuevo.click(), 1'); await until(() => ev('!ed.hidden'), 'el editor'); await ev('eN.value = "", 1')
+        await ev('qrB.click(), 1'); await until(() => ev(`eT.value === ${JSON.stringify(OTP)} && eN.value === "Acme Corp" && eU.value === "ana@acme.com" && /Código QR leído/.test(escA.textContent)`), 'el QR leído').catch(async e => { throw new Error(e.message + ': ' + await ev('JSON.stringify([eT.value, eN.value, eU.value, err.textContent])')) })
+        await js(wc(), 'qr.remove(), 1'); await ev('eT.value = "", 1'); await ev('qrB.click(), 1'); await until(() => ev('/No encuentro un código QR/.test(err.textContent)'), 'sin QR, lo dice')
+        await ev('eN.value = eU.value = eT.value = "", 1'); await ev('cancelar.click(), 1'); await until(() => ev('!lst.hidden'), 'de vuelta en la lista')
+        // sincronizar: gira mientras tanto y después avisa
+        await ev('sinc.click(), 1'); if (!await ev('sinc.classList.contains("girando")')) throw new Error('sincronizar no gira')
+        await until(() => ev('!sinc.classList.contains("girando") && /Sincronizado/.test(voz.textContent)'), 'sincronizado'); if (!pedidas.some(x => x.p === '/sync')) throw new Error('no pidió /sync')
         await ev('filas.querySelector(".r").click(), 1'); await until(() => ev('!det.hidden && /bwuser/.test(campos.innerText) && /^\\d{3} \\d{3}$/.test(campos.querySelector(".cod")?.textContent || "")'), 'la cuenta, con su código')
         if (!await ev('/localhost · bwuser/.test(campos.innerText)')) throw new Error('sin la passkey')
         if (await ev('campos.innerText.includes("secreto-bw")')) throw new Error('la clave a la vista sin pedirla')
